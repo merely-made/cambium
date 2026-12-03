@@ -88,6 +88,8 @@ impl OwnedLayout {
             layout_with_text_us,
             content_extent_us,
             borrowed_work: Default::default(),
+            paint_cache: Default::default(),
+            pending_paint_text: None,
             generation: 1,
             input_lifetime: std::sync::Arc::new(()),
             a11y_journal: None,
@@ -141,10 +143,16 @@ impl OwnedLayout {
                 )
                 .unwrap_or(false);
         if retained {
+            self.pending_paint_text = self.borrowed_work.text_paint_edit.and_then(|_| {
+                mutations.iter().find_map(|mutation| match mutation {
+                    DomMutation::CharacterDataChanged { node } => Some(*node),
+                    _ => None,
+                })
+            });
             self.record_input_plane_batch(delta);
             self.layout_with_text_us = elapsed_us(phase.elapsed());
             self.journal_batch(mutations);
-            self.publish_geometry(dom);
+            self.publish_geometry(dom, !self.borrowed_work.document_scroll_extent_unchanged);
         } else {
             let attempted_us = elapsed_us(phase.elapsed());
             self.layout_resolved(dom);
@@ -170,6 +178,7 @@ impl OwnedLayout {
     }
 
     pub(super) fn layout_resolved<D: LayoutDom<NodeId = NodeId>>(&mut self, dom: &D) {
+        self.invalidate_text_paint();
         let (width, height) = self.viewport;
         let phase = crate::Instant::now();
         let (styles, fragments) = layout_with_text_system(
@@ -190,13 +199,17 @@ impl OwnedLayout {
         self.fragments = Rc::new(fragments);
         self.input_planes.reset();
         self.journal_full_layout();
-        self.publish_geometry(dom);
+        self.publish_geometry(dom, true);
     }
 
-    fn publish_geometry<D: LayoutDom<NodeId = NodeId>>(&mut self, dom: &D) {
-        let phase = crate::Instant::now();
-        self.content_extent = content_extent(dom, &self.styles, &self.fragments);
-        self.content_extent_us = elapsed_us(phase.elapsed());
+    fn publish_geometry<D: LayoutDom<NodeId = NodeId>>(&mut self, dom: &D, measure_extent: bool) {
+        self.content_extent_us = if measure_extent {
+            let phase = crate::Instant::now();
+            self.content_extent = content_extent(dom, &self.styles, &self.fragments);
+            elapsed_us(phase.elapsed())
+        } else {
+            0
+        };
         self.clamp_viewport_scroll();
         self.clamp_element_scroll(dom);
         self.generation = self.generation.saturating_add(1);
@@ -259,8 +272,11 @@ impl OwnedLayout {
     /// Draw the application's vector images at a new layout scale. Layout is
     /// unchanged: an image's box comes from its CSS, not its detail.
     pub(crate) fn set_vector_scale(&mut self, scale: f32) {
-        if let Some(vectors) = self.vectors.as_mut() {
+        if let Some(vectors) = self.vectors.as_mut()
+            && vectors.scale != scale
+        {
             vectors.scale = scale;
+            self.invalidate_text_paint();
         }
     }
 }
