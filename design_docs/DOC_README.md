@@ -5,7 +5,7 @@
 Read this index and [the documentation policy](DOC_POLICY.md) before making changes.
 Graphshell dependencies belong to its contract workspace only. Keep host-specific
 views in Graphshell. The source transition is recorded in
-graphshell/design_docs/cambium_docs/implementation_strategy/2026-12-13_cambium_split_plan.md.
+graphshell/design_docs/archive_docs/2026-12-14/2026-12-13_cambium_split_plan.md.
 
 ## Cambium family
 

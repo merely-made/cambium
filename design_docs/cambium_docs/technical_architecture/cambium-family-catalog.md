@@ -3,7 +3,7 @@
 **2026-12-14.** The workspace has 22 members and one excluded dialog fork.
 The [component catalog](component-catalog.md) covers control acceptance.
 Graphshell owns the four application views, Incipit, Cartography and the
-contract root. The handoff is recorded in `graphshell/design_docs/cambium_docs/implementation_strategy/2026-12-13_cambium_split_plan.md`.
+contract root. The handoff is recorded in `graphshell/design_docs/archive_docs/2026-12-14/2026-12-13_cambium_split_plan.md`.
 
 ## 1. Crates in the family
 
