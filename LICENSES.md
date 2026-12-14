@@ -2,7 +2,7 @@
 
 **This repository: MPL-2.0.** Every file Mark wrote carries Exhibit A and the
 SPDX tag `MPL-2.0`, per the
-[license posture brief](../mere/design_docs/2026-08-22_license_posture_brief.md)
+license posture brief
 of 2026-08-22 (mere `design_docs/2026-08-22_license_posture_brief.md`). The
 full text is in [`LICENSE`](LICENSE).
 
@@ -18,10 +18,12 @@ relicensed, and nothing here receives a Merely copyright line.
 
 | Path | License | Upstream | Notice files |
 |---|---|---|---|
-| `host/support/patches/light-file-dialog` | Zlib | [wengchengjian/light-file-dialog](https://github.com/wengchengjian/light-file-dialog), 3.21.3 with local dialog fixes | License and attribution in `README.md` and `Cargo.toml`, exact import and patch provenance in `UPSTREAM.json` |
-| `host/ports/pelt/examples/resources` | MPL-2.0 | [servo/servo](https://github.com/servo/servo) (`resources/`), by way of genet | Servo's |
+| `support/patches/light-file-dialog` | Zlib | [wengchengjian/light-file-dialog](https://github.com/wengchengjian/light-file-dialog), 3.21.3 with local dialog fixes | License and attribution in `README.md` and `Cargo.toml`, exact import and patch provenance in `UPSTREAM.json` |
+| `testing/assets/fonts/Roboto-Regular.ttf` | Apache-2.0 | Roboto 2.137, Copyright 2011 Google Inc. | Embedded name table; [license text](crates/cambium/meristem/LICENSE) |
+| `ports/pelt/examples/Ahem.ttf` | Public domain with fallback terms | Ahem 1.50 | Embedded name table and [upstream notice](http://dev.w3.org/CSS/fonts/ahem/COPYING) |
+| `ports/pelt/examples/resources` | MPL-2.0 | [servo/servo](https://github.com/servo/servo) (`resources/`), by way of genet | Servo's |
 
-`host/ports/pelt/examples/resources` holds two Servo logo images that Pelt's
+`ports/pelt/examples/resources` holds two Servo logo images that Pelt's
 example documents reference by URLs that climb to the repository root and
 descend again. They came with Pelt from genet on 2026-09-03, sat at the
 repository root until later the same day, and are Servo's work under the same
@@ -29,8 +31,7 @@ MPL-2.0, so they keep Servo's copyright and take no Merely line; genet's own
 ledger carries the identical row. The directory's `README.md` is Mark's and
 carries the house header.
 
-These are vendored patch trees consumed through
-`[patch]`; they are upstream's work carrying upstream's terms.
+The dialog fork remains outside workspace membership. Applications use its package name, `cambium-dialog`.
 
 ## Derivatives carrying MPL-2.0 with an upstream notice retained
 
@@ -52,12 +53,3 @@ long as the notice travels with it.
 `## Retained licenses` and `## Frozen evidence` tables above. Adding a path
 here documents a disposition; it does not exempt the path from receiving a
 header.
-
-## Published grants that arrived with a crate
-
-A published version keeps the grant it shipped with, permanently; MPL-2.0
-reaches it at its next functional bump, per the sweep plan's invariant 8.
-
-| Crate | Path | Published version's grant | In-tree notice files |
-|---|---|---|---|
-| `tinct` | `crates/tinct` | 0.1.2, MIT OR Apache-2.0 | — (deleted by Mark's ruling, `642ca2d7`, 2026-09-24) |

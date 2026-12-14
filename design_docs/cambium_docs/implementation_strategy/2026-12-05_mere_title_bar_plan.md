@@ -94,7 +94,7 @@ Search contact and invitation files carry public attestations, not signing keys.
 ## Findings
 
 - 2026-12-13: The command and hint styles added four lengths and two colours. All 408 names were unique, but the token test still expected 402.
-- 2026-12-13: `host/crates/cambium/cambium/src/scope_navigation.rs` used the same arrow for each destination. The Mere owner window already leads `graph-nav-row` with the compass in `host/ports/mere-panel/src/navigation.rs`; that row belongs to the graph, not the calling application.
+- 2026-12-13: `crates/cambium/cambium/src/scope_navigation.rs` used the same arrow for each destination. The Mere owner window already leads `graph-nav-row` with the compass in `host/ports/mere-panel/src/navigation.rs`; that row belongs to the graph, not the calling application.
 
 ## Progress
 

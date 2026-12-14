@@ -1,0 +1,61 @@
+# Cambium
+
+Cambium is a reactive Rust GUI toolkit for native and web applications over
+Genet. Meristem reconciles views, Cambium lowers them into a document, and
+Rootstock shares layout, painting and input between desktop and browser hosts.
+
+## Using the toolkit
+
+Choose packages by name. The directory names of the desktop, web and
+accessibility adapters differ from their Cargo package names.
+
+```toml
+[dependencies]
+cambium = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+cambium-desktop = { git = "https://github.com/merely-made/cambium.git", branch = "main" }
+```
+
+Use `cambium-web` for the browser adapter. Enable `cambium/frozen-table`
+only when using the frozen projection-table realization. See the
+[core guide](crates/cambium/README.md), [component catalog](design_docs/cambium_docs/technical_architecture/component-catalog.md)
+and [package map](design_docs/cambium_docs/technical_architecture/cambium-family-catalog.md).
+
+## Workspace
+
+- [Toolkit](crates/cambium/): controls, reactive core, document integration,
+  adapters, accessibility, workbench and [scene authoring](crates/cambium/scenes/).
+- [Tabard](crates/system/tabard/) and [Workshop](ports/tabard/workshop/):
+  themes, measures and embedded appearance editing.
+- [Uxtree](crates/forme/uxtree/), [surface contracts](crates/system/surface-api/),
+  the `mere-surface-api` re-export, [Pelt](ports/pelt/core/) and
+  the [embedding probe](testing/cambium-embed/).
+
+Graphshell supplies only the contracts in its root workspace. In particular,
+Scenograph uses `curation` directly. Incipit, Cartography, the application
+views and the resident belong to Graphshell's host workspace. Building
+Cambium does not require a sibling checkout.
+
+## Local checks
+
+From the repository root, with the stable Rust toolchain:
+
+```sh
+cargo check -p cambium --lib
+cargo check -p cambium --lib --features frozen-table
+cargo test --workspace --lib
+cargo test -p scenomise --test span_edits
+cargo check -p cambium -p cambium-web --lib --target wasm32-unknown-unknown
+```
+
+Install the wasm target with `rustup target add wasm32-unknown-unknown`.
+The family tracks Git branches. Locks are local; `house resolved show <commit>`
+reads the dependency resolution recorded in Git notes. See the
+[design index](design_docs/DOC_README.md) for the architecture and design system.
+
+## Source and licenses
+
+History was filtered from Graphshell through
+[`4b92e20b`](https://github.com/merely-made/graphshell/commit/4b92e20bc7cbe9a9f84aa61ce5ad7aacf3c70d03).
+The old `host/` paths remain in that history. The workspace includes the
+separately licensed, non-member [dialog fork](support/patches/light-file-dialog/).
+See [MPL-2.0](LICENSE) and [notices and exceptions](LICENSES.md).

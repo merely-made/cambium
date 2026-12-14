@@ -1,7 +1,7 @@
 # Xilem provenance and patch ledger
 
 **Revised 2026-12-08 against graphshell host code:** file table and notices
-checked against `host/crates/cambium`; Meristem's version, the missing
+checked against `crates/cambium`; Meristem's version, the missing
 `upstream-xilem` remote and one unlocatable brief are noted.
 
 > **Historical note (2026-09-05):** The recorded revisions and replay describe
@@ -17,7 +17,7 @@ checked against `host/crates/cambium`; Meristem's version, the missing
 Meristem began as Linebender's Apache-2.0 `xilem_core`, vendored into Serval at
 `10b557c3d27003288bd54b86bb5225b4d8127e82`. The extraction repository replays
 the four Serval commits that touched that subtree, preserving their authors,
-dates, and messages before moving the files to `host/crates/cambium/meristem`.
+dates, and messages before moving the files to `crates/cambium/meristem`.
 
 The upstream side is a path-only replay of the 113 commits that touched
 `xilem_core` through the recorded `mark-ik/xilem` base. The filtered tip is
@@ -65,7 +65,7 @@ receipts were in `docs/2026-08-12_meristem_scope_cut_and_component_contract_brie
 at the root of the repository Cambium lived in then; that file was not found
 at `graphshell/docs/` or `mere/docs/` on 2026-12-08. The cut shipped as
 `meristem` 0.2.0. The workspace version is 0.3.0 on 2026-12-08; registry state
-is in the [Cambium publish plan](../../graphshell_docs/implementation_strategy/2026-11-05_cambium_publish_plan.md).
+is in the Cambium publish plan (`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-11-05_cambium_publish_plan.md`).
 
 ### 2026-10-30 reactive diagnostic decisions
 
@@ -85,7 +85,7 @@ upstream scheduler, environment or effect protocol.
 
 `views/memoize.rs` returns from the 2026-08-12 cut with a consumer: the data
 grid's banded rows, memoized so an unchanged row is neither built nor diffed
-([table plan](../../graphshell_docs/implementation_strategy/2026-11-14_table_projection_plan.md)
+(table plan (`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-11-14_table_projection_plan.md`)
 D82). `Frozen` stays cut. One semantic patch over upstream: when equal data
 arrives at a different view path (the subtree was adopted elsewhere), the
 retained view is rebuilt against itself so its
@@ -101,7 +101,7 @@ Cambium's Genet backend was templated on Linebender's Apache-2.0 `xilem_web`
 Authors' copyright line above the MPL header, as Meristem's files do (Apache-2.0
 section 4). This is notice-keeping, not legal advice.
 
-| Cambium file (`host/crates/cambium/cambium/src/`) | Upstream (`xilem_web/src/`) | Class | Notice |
+| Cambium file (`crates/cambium/cambium/src/`) | Upstream (`xilem_web/src/`) | Class | Notice |
 |---|---|---|---|
 | `splice.rs` | `vec_splice.rs` (2023); `DomChildrenSplice` in `elements.rs` (2024) | Port: `VecSplice` keeps the struct, fields and the `new`/`skip`/`delete_next`/`insert`/`mutate`/`clear_tail` bodies; `GenetChildrenSplice` keeps `DomChildrenSplice`'s fields and `with_scratch` shape | 2023, 2024 |
 | `optional_action.rs` | `optional_action.rs` | Port: near-verbatim `Action`, sealed `OptionalAction` and its three impls | 2023 |

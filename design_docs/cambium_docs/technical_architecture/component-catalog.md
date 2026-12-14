@@ -1,10 +1,9 @@
 # Component catalog acceptance surface
 
-**Revised 2026-12-08 against graphshell host code:** commands now run from
-`host/`, the hosted-CI claim is replaced by the local-checks rule, and the
+**Revised 2026-12-14:** commands run from the Cambium workspace root, the hosted-CI claim is replaced by the local-checks rule, and the
 components the catalog does not cover yet are listed.
 
-`host/crates/cambium/cambium/examples/component_catalog.rs` is both a renderable catalog and
+`crates/cambium/cambium/examples/component_catalog.rs` is both a renderable catalog and
 an executable acceptance test. It is the first place a new Cambium component
 should appear.
 
@@ -50,7 +49,7 @@ visual host can expose structural regressions immediately.
 
 ## Commands
 
-Run from `host/`. The executable headless contract:
+Run from the workspace root. The executable headless contract:
 
 ```sh
 cargo run -p cambium --example component_catalog --all-features
@@ -66,12 +65,12 @@ There is no hosted CI. GitHub Actions stay off for development repositories
 and locks are untracked, so `--locked` no longer applies (`Code/AGENTS.md`).
 The example test is part of `cargo test --workspace --all-features
 --all-targets` run locally. A workflow file left at
-`host/crates/cambium/.github/workflows/ci.yml` predates the move, still names
+`crates/cambium/.github/workflows/ci.yml` predates the move, still names
 the removed `cambium-nematic`, and is not at the repository root, so it does
 not run.
 
 The example also writes the two HTML fixtures under
-`host/crates/cambium/cambium/tests/fixtures/` when run with
+`crates/cambium/cambium/tests/fixtures/` when run with
 `-- --write-receipts`, and its test compares them byte for byte.
 
 ## Addition rule

@@ -10,11 +10,12 @@ Cambium is an application toolkit over Genet. Meristem produces and reconciles
 view structure. Cambium translates that structure into Genet's neutral DOM,
 custom-leaf, presentation, and document-engine seams.
 
-## Where the family lives (2026-12-08)
+## Where the family lives (2026-12-14)
 
-The Cambium family is part of Graphshell's `host/` workspace, under
-`host/crates/cambium`. It moved from Mere on 2026-11-11 (engine split D107,
-D110, D111). Directory and package names differ in four places:
+The toolkit has its own workspace, `merely-made/cambium`. The core is in
+`crates/cambium`. See the [package map](cambium-family-catalog.md) for scenes,
+themes, platform support and examples. Graphshell supplies contracts from
+its root workspace. Its host consumes Cambium, never the reverse.
 
 | Directory | Package |
 | --- | --- |
@@ -81,17 +82,17 @@ separate devices; embedding in a shared core is not automatic across an entire
 application. Accepting that core and a winit event loop also does not establish
 compatibility with every toolkit, render target or GPU context.
 
-Source: [native host](../../../host/crates/cambium/cambium-genet-winit-host/src/lib.rs),
-[multi-window host](../../../host/crates/cambium/cambium-genet-winit-host/src/windows.rs),
-[shared window state](../../../host/crates/cambium/cambium-rootstock/src/multi_host.rs)
-and [Pelt appearance editor](../../../host/ports/pelt/desktop/appearance_editor.rs).
+Source: [native host](../../../crates/cambium/cambium-genet-winit-host/src/lib.rs),
+[multi-window host](../../../crates/cambium/cambium-genet-winit-host/src/windows.rs),
+[shared window state](../../../crates/cambium/cambium-rootstock/src/multi_host.rs)
+and [Pelt appearance editor](../../../ports/pelt/desktop/appearance_editor.rs).
 Existing native/device-recovery evidence keeps its original bounds in the
 [shared-device recovery record](2026-10-11_shared_device_recovery_owner.md).
 This wording update adds no new native or physical-device qualification.
 
 ## Command menus (2026-09-30)
 
-Cambium's [`CommandMenuBar`](../../../host/crates/cambium/cambium/src/command_menu_bar.rs)
+Cambium's [`CommandMenuBar`](../../../crates/cambium/cambium/src/command_menu_bar.rs)
 supplies retained menu views, open/selection state and pointer/key delivery.
 The product supplies its command catalog, enabled descriptions and dispatch
 callback. Menu structure does not establish permission or application authority.
@@ -115,14 +116,14 @@ keeps the `leaf_fragments` map on a turn with no surface. `resume_surface`
 makes a new surface from the same core; no device is created.
 
 The map is cleared when the shared device is lost
-([`recovery.rs`](../../../host/crates/cambium/cambium-rootstock/src/recovery.rs)) and handed
+([`recovery.rs`](../../../crates/cambium/cambium-rootstock/src/recovery.rs)) and handed
 off when a host is disposed. Device loss is the subject of the
 [shared-device recovery record](2026-10-11_shared_device_recovery_owner.md).
 
 **Retained fragments are registered but not placed.** `sync_leaf_fragments`
-([`frame/layout.rs`](../../../host/crates/cambium/cambium-rootstock/src/frame/layout.rs))
+([`frame/layout.rs`](../../../crates/cambium/cambium-rootstock/src/frame/layout.rs))
 reconciles the renderer's fragment registry with the frame's leaves, but
-`emit_paint_list` ([`frame.rs`](../../../host/crates/cambium/cambium-rootstock/src/frame.rs))
+`emit_paint_list` ([`frame.rs`](../../../crates/cambium/cambium-rootstock/src/frame.rs))
 passes `|_| None` as the fragment lookup, so custom leaves are emitted as
 ordinary commands in their Livery slot. The code comment gives the reason: a
 retained fragment has no CSS clip or layer identity in the renderer yet, and
@@ -186,8 +187,8 @@ coordinates may leave the content box. The application maps admitted content
 coordinates to its last rendered scene and owns any depth query or selection.
 
 The API and lifecycle implementation are in
-[`producer.rs`](../../../host/crates/cambium/cambium-rootstock/src/producer.rs) and
-[`producer/registry.rs`](../../../host/crates/cambium/cambium-rootstock/src/producer/registry.rs).
+[`producer.rs`](../../../crates/cambium/cambium-rootstock/src/producer.rs) and
+[`producer/registry.rs`](../../../crates/cambium/cambium-rootstock/src/producer/registry.rs).
 `FrameProfile.producers` attributes producer rendering and image staging separately
 from document raster and presentation. This is CPU attribution, not a GPU-time
 measurement.
@@ -211,11 +212,11 @@ onto it — that plane arrives after the new session has already laid out, so a 
 `clamp_nested_scroll` (`genet/components/genet-livery/src/document/scrolling.rs`), but
 rootstock reuses its own `element_scroll_range` and its own overflow test rather than
 copying code across repositories. Implementation in
-[`owned_layout/scrolling.rs`](../../../host/crates/cambium/cambium-rootstock/src/owned_layout/scrolling.rs)
+[`owned_layout/scrolling.rs`](../../../crates/cambium/cambium-rootstock/src/owned_layout/scrolling.rs)
 (`clamp_viewport_scroll`, `clamp_element_scroll`), called from `layout_resolved` in
-[`owned_layout/construction.rs`](../../../host/crates/cambium/cambium-rootstock/src/owned_layout/construction.rs), with
+[`owned_layout/construction.rs`](../../../crates/cambium/cambium-rootstock/src/owned_layout/construction.rs), with
 four cases in
-[`owned_layout/tests.rs`](../../../host/crates/cambium/cambium-rootstock/src/owned_layout/tests.rs):
+[`owned_layout/tests.rs`](../../../crates/cambium/cambium-rootstock/src/owned_layout/tests.rs):
 a shrinking container, a box that stops scrolling or leaves the DOM, an untouched
 sibling, and a plane carried onto a fresh session. Three of the four fail with the clamp
 calls removed. Validated on Rust 1.97.1, `--offline --locked`: rootstock's 40 tests and
@@ -353,16 +354,16 @@ on resize, `Host::relayout`. `cambium-genet-web-host` was checked for
 `viewport_scroll()` so a test can tell the window's offset from a container's.
 
 Implementation (locations checked 2026-12-08): `AppCtx::scroll_into_view` in
-[`host/context.rs`](../../../host/crates/cambium/cambium-rootstock/src/host/context.rs),
+[`host/context.rs`](../../../crates/cambium/cambium-rootstock/src/host/context.rs),
 `ScrollIntoView` and `ScrollRequest` in
-[`host/events.rs`](../../../host/crates/cambium/cambium-rootstock/src/host/events.rs), resolution in
-`Host::relayout` in [`frame/layout.rs`](../../../host/crates/cambium/cambium-rootstock/src/frame/layout.rs),
-`ScrollAlign` in [`owned_layout.rs`](../../../host/crates/cambium/cambium-rootstock/src/owned_layout.rs) and
+[`host/events.rs`](../../../crates/cambium/cambium-rootstock/src/host/events.rs), resolution in
+`Host::relayout` in [`frame/layout.rs`](../../../crates/cambium/cambium-rootstock/src/frame/layout.rs),
+`ScrollAlign` in [`owned_layout.rs`](../../../crates/cambium/cambium-rootstock/src/owned_layout.rs) and
 `OwnedLayout::scroll_into_view` in
-[`owned_layout/scrolling.rs`](../../../host/crates/cambium/cambium-rootstock/src/owned_layout/scrolling.rs).
+[`owned_layout/scrolling.rs`](../../../crates/cambium/cambium-rootstock/src/owned_layout/scrolling.rs).
 `AppCtx::scroll_text_position`, added since, queues a text byte position the same way.
 Eight harness cases in
-[`tests/scroll_request.rs`](../../../host/crates/cambium/cambium-genet-winit-host/tests/scroll_request.rs)
+[`tests/scroll_request.rs`](../../../crates/cambium/cambium-genet-winit-host/tests/scroll_request.rs)
 drive the request from an `after_dispatch` hook: an element far below the fold reaches
 the viewport top (and an element above the new offset comes back up); a nested
 container scrolls and the window does not; a grow-to-content `overflow: auto` box is
@@ -384,7 +385,7 @@ reconstruction. Rootstock's outer text system, a Reader `SmolwebDocument`, and
 an isolated Stylesheet `LiveryDocument` are three separate owners; registering
 outer faces alone does not provision the producer documents. Host-selected CSS
 generic mappings preserve authored family requests and quoted aliases. See the
-[Workshop host resource seam](../../../host/ports/tabard/workshop/README.md#retained-host-font-resources)
+[Workshop host resource seam](../../../ports/tabard/workshop/README.md#retained-host-font-resources)
 and `genet/components/genet-livery/README.md` for the owned APIs. Invalid resource
 replacement is typed and batch-atomic; it must not advance accepted source
 revision or image authority. GPU/session execution refusals have their own
@@ -479,12 +480,12 @@ The 2026-09-29 gate and integration records are in the receipts file.
 
 The 2026-09-29 work was DOM semantic parity. Since then the semantic projection
 also composes Sprigging and producer semantics (checked 2026-12-08 in
-[`semantics.rs`](../../../host/crates/cambium/cambium-rootstock/src/semantics.rs)). Complete
+[`semantics.rs`](../../../crates/cambium/cambium-rootstock/src/semantics.rs)). Complete
 HTML/CSS visibility/role conformance remains outside it. The projection is a
 copied read, not a presentation revision, target lease or operation-outcome
 authority. The diagnostics design
 (`mere/design_docs/archive_docs/2026-10-28/2026-06-08_system_diagnostics_and_accessibility_plan.md`,
-continued in the [diagnostics and accessibility plan](../../graphshell_docs/implementation_strategy/2026-10-28_diagnostics_and_accessibility_plan.md))
+continued in the diagnostics and accessibility plan (`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-10-28_diagnostics_and_accessibility_plan.md`))
 requires producer-supplied identity/revision references rather than inventing
 correlation from this limitation. No shared diagnostics store is implemented by
 the selector work.

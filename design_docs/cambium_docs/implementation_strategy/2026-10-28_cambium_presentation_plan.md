@@ -65,7 +65,7 @@ the workbench's window model. PT1 and composition P6 share the headed move,
 scroll, focus/IME and accessibility qualification; each receipt states which
 boundary it proves. Component retention alone does not prove physical
 presentation. Diagnostic collection and exact-frame qualification remain in
-the [diagnostics plan](../../graphshell_docs/implementation_strategy/2026-10-28_diagnostics_and_accessibility_plan.md).
+the diagnostics plan (`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-10-28_diagnostics_and_accessibility_plan.md`).
 
 ## Phases
 
@@ -100,7 +100,7 @@ Closing Task 7 meant removing only owned worktrees after their commits were inte
 ### UA3. UA shadow slot and the cheap widgets (overlay roots P3)
 `<details>` and `<summary>` (a pure toggle, no IME) and `<input type=checkbox|radio>` through the existing Cambium control views, mounted as a UA shadow root whose element box is the host box.
 - Done when: a fetched page's checkbox toggles, reflects into the page-visible checked state, and the widget is invisible to page scripts except through the standard reflected attributes.
-- Needs: open question 3 (the substrate); Cambium controls in `host/crates/cambium/cambium/src/controls/` and `host_pool` in `tags.rs`.
+- Needs: open question 3 (the substrate); Cambium controls in `crates/cambium/cambium/src/controls/` and `host_pool` in `tags.rs`.
 - Rulings: OQ-1 (adopt the spec vocabularies); the two directives.
 - From: `mere/design_docs/archive_docs/2026-10-28/2026-07-05_overlay_roots_and_ua_widgets_plan.md:197-201, 215-219`
 
@@ -183,7 +183,7 @@ frame; none is built, and no phase is sized yet (open question 14).
 
 - **D1. A tab carries fallback semantics (Mark, 2026-11-21):** Evidence: a tile's `ContentSource::Open`
   lane "degrades to an empty pane" when the host does not recognise its `kind`
-  (`host/crates/cambium/workbench/lib.rs:139`), while a scene item keeps a label, role and actions
+  (`crates/cambium/workbench/lib.rs:139`), while a scene item keeps a label, role and actions
   "when the richest resource cannot be decoded" (`crates/chirograph/src/lib.rs:191`,
   `PresentationSemantics`). Offered: the same semantics on a tab (recommended); a tab takes the full
   richest-first list of offers; leave tabs as they are. Answer: "Yes, same semantics (Recommended)".
@@ -195,7 +195,7 @@ frame; none is built, and no phase is sized yet (open question 14).
   Links: area Surfaces · draws on mere:surfaces.3 · summary A workbench tab carries a label, role and advertised actions so an unrenderable supplier still shows what it is.
 
 - **D2. A multi-view supplier proposes and may also nest (Mark, 2026-11-21):** Evidence: the host is
-  the single writer of the tree (`host/crates/cambium/workbench/lib.rs:176`), so a supplier with a
+  the single writer of the tree (`crates/cambium/workbench/lib.rs:176`), so a supplier with a
   document and an inspector cannot say so. Offered: the supplier proposes and the host places
   (recommended); one tile that arranges inside itself; both. Answer: "Both". What follows: a supplier
   declares its views and a preferred relation between them, which the host applies or ignores as the
@@ -242,8 +242,8 @@ frame; none is built, and no phase is sized yet (open question 14).
 - 2026-11-08: superseded for the viewer: it ships one artifact, `pkg/webgl2/` (no Classic Vello), to every browser, with no Auto probe and no remount; `pkg/webgpu/` is an opt-in comparison build (Graphshell host plan, T7). The full page and the extension keep both presenters and Auto.
 - 2026-10-15: the viewer ships per-route artifacts (`pkg/webgpu/`, `pkg/webgl2/`); Auto probes for an actual WebGPU device and remounts on WebGL2 if the WebGPU artifact refuses at boot. The Classic Vello opt-out is a compile error off wasm32. From: `mere/design_docs/archive_docs/2026-10-28/2026-10-13_browser_presentation_tenants_plan.md:295-296`
 - 2026-10-17: the extent walker excludes descendant content behind nested hidden, clip, auto and scroll boundaries while keeping each boundary's border box and visible overflow; the document-scroll observation reports unavailable when no layout exists. From: `mere/design_docs/archive_docs/2026-10-28/2026-10-13_browser_presentation_tenants_plan.md:481-488`
-- 2026-10-06, path corrected 2026-12-08: `PortableKeyed` lives in `host/crates/cambium/cambium/src/portable.rs` and its nursery in `context.rs`; Frisket keys `Slot::View` tiles by `TileId` (`frisket.rs`); `GenetMultiRunner::push_forest_projection` (`multi.rs`) is used by cambium-rootstock and Turnstone; Turnstone's `TearOutActivePane` keeps the pane's DOM, widget state and scroll untouched by the move. From: `mere/design_docs/archive_docs/2026-10-28/2026-07-08_portable_tiles_plan.md:4-15, 25-29, 151-154`
-- 2026-10-06: the overlay roots' surviving library parts are the controls (`host/crates/cambium/cambium/src/controls/`, `select.rs`, `slider.rs`) and `host_pool` with its splice-safety test (`tags.rs`); no `HighlightRegistry`, `OverlayRegistry`, `set_overlay` or `ContentLayout` remains in Mere or Genet's components. From: `mere/design_docs/archive_docs/2026-10-28/2026-07-05_overlay_roots_and_ua_widgets_plan.md:4-12, 118-123`
+- 2026-10-06, path corrected 2026-12-08: `PortableKeyed` lives in `crates/cambium/cambium/src/portable.rs` and its nursery in `context.rs`; Frisket keys `Slot::View` tiles by `TileId` (`frisket.rs`); `GenetMultiRunner::push_forest_projection` (`multi.rs`) is used by cambium-rootstock and Turnstone; Turnstone's `TearOutActivePane` keeps the pane's DOM, widget state and scroll untouched by the move. From: `mere/design_docs/archive_docs/2026-10-28/2026-07-08_portable_tiles_plan.md:4-15, 25-29, 151-154`
+- 2026-10-06: the overlay roots' surviving library parts are the controls (`crates/cambium/cambium/src/controls/`, `select.rs`, `slider.rs`) and `host_pool` with its splice-safety test (`tags.rs`); no `HighlightRegistry`, `OverlayRegistry`, `set_overlay` or `ContentLayout` remains in Mere or Genet's components. From: `mere/design_docs/archive_docs/2026-10-28/2026-07-05_overlay_roots_and_ua_widgets_plan.md:4-12, 118-123`
 
 ## Progress
 
@@ -284,9 +284,9 @@ The [composition plan](../../archive_docs/2026-12-08/2026-10-29_cambium_composit
 - Genet-internal invalidation provenance, other panes, and the diagnostics plan's M7 exact-frame and readback links.
 - Row transfer across panes or documents and live deletion-undo retention: later capabilities, refused in the pilot (`cambium-composition D3`, `D5`).
 - A consumer whose source sees frequent outside edits decides its own conflict timing and does not inherit `cambium-composition D6`.
-- Not covered by any run: Windows and Linux, a free move of a window's position (no scenario verb), and a person with assistive technology. The platform gates belong to the [platform qualification plan](../../graphshell_docs/implementation_strategy/2026-10-28_platform_qualification_plan.md).
+- Not covered by any run: Windows and Linux, a free move of a window's position (no scenario verb), and a person with assistive technology. The platform gates belong to the platform qualification plan (`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-10-28_platform_qualification_plan.md`).
 - Seen in Turnstone's Settings scenarios and not established as defects: a torn-out window stays open after its pane returns to the primary; keyboard focus lands on Undo, Redo, Save arrangement and the switch, which advertise no Focus action; a role selector for "Hide" matches every row's button.
-- Changed after that plan's last entry (verified in source 2026-12-08): its `MAX_CAUSE_EDGES` is gone. A producer carries a cause limit the host sets, `DEFAULT_CAUSE_LIMIT` 8 up to `MAX_CAUSE_LIMIT` 256 (`host/crates/cambium/cambium/src/reactive_diagnostics.rs`), ruled as `graphshell_synthesis D28` in `turnstone/design_docs/2026-12-01_graphshell_synthesis_plan.md`.
+- Changed after that plan's last entry (verified in source 2026-12-08): its `MAX_CAUSE_EDGES` is gone. A producer carries a cause limit the host sets, `DEFAULT_CAUSE_LIMIT` 8 up to `MAX_CAUSE_LIMIT` 256 (`crates/cambium/cambium/src/reactive_diagnostics.rs`), ruled as `graphshell_synthesis D28` in `turnstone/design_docs/2026-12-01_graphshell_synthesis_plan.md`.
 
 ## Received from the raster retention plan, 2026-12-08
 

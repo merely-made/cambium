@@ -1,6 +1,6 @@
 # App composition brief: one Cambium application inside another
 
-> **Governed by [the hosting contract](../../graphshell_docs/technical_architecture/2026-12-06_hosting_contract.md) (2026-12-06).** Where this document disagrees with it about hosts, guests, endpoints, carriers or nesting, the contract wins.
+> **Governed by the hosting contract (`graphshell/design_docs/graphshell_docs/technical_architecture/2026-12-06_hosting_contract.md`) (2026-12-06).** Where this document disagrees with it about hosts, guests, endpoints, carriers or nesting, the contract wins.
 
 **Date:** 2026-10-06
 **Status (2026-10-09):** research, ruled. AC1 to AC6 are ruled (§9,
@@ -17,7 +17,7 @@ names Mere's archive, and Mesquite is noted as `mandrake`. State of what the
 brief left open, read from source with nothing run:
 
 - **E1b** is still owed. Its probe is
-  `host/crates/cambium/cambium-winit-a11y/examples/e1b_two_sessions.rs`.
+  `crates/cambium/cambium-winit-a11y/examples/e1b_two_sessions.rs`.
   Turnstone carries the walks in
   `turnstone/design_docs/2026-11-02_browser_surface_implementation_plan.md`; the
   unusual-protocols plan cited below as owner is archived, and its successor is
@@ -28,12 +28,12 @@ brief left open, read from source with nothing run:
   `StyleSet::cambium(sheets)`, now at
   `cambium-rootstock/src/owned_layout/construction.rs:40`.
 - **AC12** is not built. `RetainedMount`
-  (`host/crates/cambium/cambium/src/retained_mount.rs`) neither attaches nor
+  (`crates/cambium/cambium/src/retained_mount.rs`) neither attaches nor
   exposes a shadow root.
 - **The forest mount** is still reserved and has no consumer. The AC7 probe
   remains as `cambium-rootstock/src/mount_probe_tests.rs`.
 - **F2's session contract** has gained `published_record`, which returns a
-  `SurfaceRecord` (`host/crates/cambium/cambium/src/surface.rs`), under
+  `SurfaceRecord` (`crates/cambium/cambium/src/surface.rs`), under
   `graphshell_synthesis D4` and `D7` in
   `turnstone/design_docs/2026-12-01_graphshell_synthesis_plan.md`. The four
   gaps F2 lists were not re-checked.
@@ -55,7 +55,7 @@ and the forest mount's owner is the shadow host. See the
 [probe note and AC11 to AC12](#progress-mount-probe-ac7-run-2026-10-15) in §12.
 
 Read against Mere `362c5d5a` (main moved during the read; no commit in that
-window touched `host/crates/cambium`), Turnstone `032463ae` (the committed tree:
+window touched `crates/cambium`), Turnstone `032463ae` (the committed tree:
 another session is repinning its working tree, which was not used), Knot
 `210ee64b`, Woodshed `cefc903d`, wgpu-graft `95bab7e5`, wgpu-weld `b5cf0435`,
 wgpu-scry `2c3ebd24`, netrender `0edc6077`, Genet `90c5ef50`, and the AccessKit
@@ -151,7 +151,7 @@ window's chrome is a window-root of one `GenetMultiRunner` document
 
 ### F2. The session contract erases a whole app, and stops short of four things
 
-`RetainedSurfaceSession` (`host/crates/cambium/cambium/src/surface.rs`, lines 55 to
+`RetainedSurfaceSession` (`crates/cambium/cambium/src/surface.rs`, lines 55 to
 75) is an object-safe Cambium app: a descriptor, availability, its document and
 root, focus, focus traversal, focusables, pointer capture, hit-target queries,
 viewport sync and event dispatch. It was frozen as v1 with the descriptor
@@ -163,7 +163,7 @@ scrolling policy, accessibility hosting, or lifetime management for the host"
 - **No accessibility of its own.** The host projects the session's DOM.
 - **No value or file events.** `ResolvedSurfaceEvent` (lines 45 to 53) has
   click, key, pointer, hover and wheel. The runner has `dispatch_value`
-  (`host/crates/cambium/cambium/src/runner.rs`, line 1151), which a screen reader's
+  (`crates/cambium/cambium/src/runner.rs`, line 1151), which a screen reader's
   SetValue reaches in rootstock hosts.
 - **No state access.** Redshank works around it with a shared handle:
   "that trait carries no state access at all, so the two facts a host must
@@ -175,10 +175,10 @@ scrolling policy, accessibility hosting, or lifetime management for the host"
   screen-reader user that is a trap at every composed boundary.
 
 IME is not missing: `Key::Composition` carries preedit and commit
-(`host/crates/cambium/cambium/src/key.rs`, lines 50 to 77), and a session receives it
+(`crates/cambium/cambium/src/key.rs`, lines 50 to 77), and a session receives it
 as a key event. The candidate window's position comes from the laid-out caret,
 which the host has under B (rootstock's `sync_ime_area`,
-`host/crates/cambium/cambium-rootstock/src/frame.rs`, lines 406 to 430).
+`crates/cambium/cambium-rootstock/src/frame.rs`, lines 406 to 430).
 
 ### F3. The forest document is one application's windows
 
@@ -189,19 +189,19 @@ painted per window (S29). In code:
 
 - `GenetMultiRunner` owns one `State`, and "All projections share one
   `Logic`/`V` *type* ... heterogeneous window types would need boxing and have
-  no consumer yet" (`host/crates/cambium/cambium/src/multi.rs`, lines 78 to 95).
+  no consumer yet" (`crates/cambium/cambium/src/multi.rs`, lines 78 to 95).
 - A dispatch in any window rebuilds every other projection
   (`rebuild_others`, lines 212 to 226, called from each dispatch).
 - `MultiHost` lends the one runner, the shared host state and the hooks to
-  each window's turn (`host/crates/cambium/cambium-rootstock/src/multi_host.rs`,
+  each window's turn (`crates/cambium/cambium-rootstock/src/multi_host.rs`,
   lines 373 to 397 and 525 to 555). Its mutation router files each mutation
   under the window whose subtree it touched (lines 222 to 343).
 - Every window-root is a direct child of the document (`multi.rs`, lines 132
   to 145), and `WindowDom` presents it as the whole page, so that a `:root`
   rule matches the window's top element
-  (`host/crates/cambium/cambium-rootstock/src/window_dom.rs`, lines 20 to 27).
+  (`crates/cambium/cambium-rootstock/src/window_dom.rs`, lines 20 to 27).
 - The windows share one author sheet, with a generation counter
-  (`host/crates/cambium/cambium-rootstock/src/host.rs`, `swap_sheet`, line 1508).
+  (`crates/cambium/cambium-rootstock/src/host.rs`, `swap_sheet`, line 1508).
 
 The forest is the substrate for one application's windows. It is not one for
 several applications. Knot and Woodshed are rootstock hosts, but both use the
@@ -221,8 +221,8 @@ Mounting a second application as another root would need:
 ### F4. View-level embedding exists
 
 Meristem carries Xilem's `lens`, `map_state` and `map_action`
-(`host/crates/cambium/meristem/src/views/lens.rs`, lines 40 to 92;
-`host/crates/cambium/meristem/src/views/map_state.rs`). Knot's document view and
+(`crates/cambium/meristem/src/views/lens.rs`, lines 40 to 92;
+`crates/cambium/meristem/src/views/map_state.rs`). Knot's document view and
 sheet are exported for reuse (`KNOT_DOCUMENT_CSS`, `knot_document_view` in
 `knot-editor/crates/knot-document/src/lib.rs`), and Woodshed's views are "View
 fns + CSS sheets consumed by both hosts"
@@ -233,14 +233,14 @@ actions are mapped into the host's.
 ### F5. Producers are same-process and describe themselves thinly
 
 `TextureProducer` renders on the host's own `wgpu::Device` and queue
-(`host/crates/cambium/cambium-rootstock/src/producer.rs`, lines 68 to 79). Its
+(`crates/cambium/cambium-rootstock/src/producer.rs`, lines 68 to 79). Its
 accessibility is `ProducerSemantics`, a slot role and name with one flat level
 of `ProducerNode` children. Each child has a key, one of five roles (list, list
 item, group, image, graphics object), a name, a rectangle and actions
 (lines 127 to 203). There is no text, value, caret, selection or nesting.
 `cambium-winit-a11y` lowers it to AccessKit nodes, with each action as a child
-button (`host/crates/cambium/cambium-winit-a11y/src/lib.rs`, lines 290 to 351), and
-the web host lowers it to ARIA (`host/crates/cambium/cambium-genet-web-host/src/mirror.rs`,
+button (`crates/cambium/cambium-winit-a11y/src/lib.rs`, lines 290 to 351), and
+the web host lowers it to ARIA (`crates/cambium/cambium-genet-web-host/src/mirror.rs`,
 line 83 onward). That suits a graph canvas. It cannot describe a text editor.
 
 ### F6. Cross-process pixels: the host half exists, the guest half exists only on Windows, and freshness is hard
@@ -367,7 +367,7 @@ The heads read pin five Mere revisions between them:
 Two Mere revisions in one graph give two copies of every type, so a guest
 compiled into a host must build at the host's revisions. Mere and Knot already
 move in lockstep for this reason. The frozen v1 contracts (`surface-api`'s, then named `mere-surface-api`,
-descriptor, `host/crates/system/surface-api/surface.rs` line 11, and
+descriptor, `crates/system/surface-api/surface.rs` line 11, and
 `RetainedSurfaceSession`) narrow what can break. But a guest still links
 Cambium and Genet themselves, so a breaking change moves every composed guest
 first. A process boundary removes this: each side builds at its own revisions,
@@ -637,11 +637,11 @@ with A and B.
 (Turnstone U15's lane), windowless, against `accesskit_consumer` 0.35, 0.36
 and 0.38, the consumers under the Windows, AT-SPI and macOS adapters:
 
-- *Tree half,* `host/crates/forme/uxtree/tests/e1a_subtrees.rs`, 27 checks: the
+- *Tree half,* `crates/forme/uxtree/tests/e1a_subtrees.rs`, 27 checks: the
   join itself with model guests whose ids coincide, including one focus move
   into a new guest and between two held guests, and both controls failing as
   they must.
-- *Session half,* `host/crates/cambium/cambium-winit-a11y/tests/e1a_sessions.rs`,
+- *Session half,* `crates/cambium/cambium-winit-a11y/tests/e1a_sessions.rs`,
   18 checks: two `RunnerSurfaceSession`s in `ContainedSession`, laid out and
   projected on their own; done-conditions 1 to 6 above, with a shared leaf
   registry as the control for 6.
@@ -653,7 +653,7 @@ and 0.38, the consumers under the Windows, AT-SPI and macOS adapters:
   reading above does not hold for in-process sessions.
 
 E1b, the headed walks, is next and needs Mark at each machine. Its probe is
-`host/crates/cambium/cambium-winit-a11y/examples/e1b_two_sessions.rs` (in Mere:
+`crates/cambium/cambium-winit-a11y/examples/e1b_two_sessions.rs` (in Mere:
 `Code/testing/mere/` is not reachable from the lane's cloud session). It
 publishes a host menu and two `ContainedSession` panes, joined by
 `uxtree::graft`, through AccessKit's own winit adapter. `--omit-a` and
@@ -819,7 +819,7 @@ controller in `pelt-core`) and S8 (page accessibility).
 
 - Stack seams plan (`mere/design_docs/archive_docs/2026-10-28/2026-10-04_stack_seams_plan.md`):
   P2 and rulings S23 to S31; F16 to F20.
-- [One state, N windows design](../../graphshell_docs/design/2026-07-05_one_state_n_windows_design.md).
+- One state, N windows design (`graphshell/design_docs/graphshell_docs/design/2026-07-05_one_state_n_windows_design.md`).
 - [Cambium architecture](../technical_architecture/2026-09-03_cambium_architecture.md):
   external viewport producers; Mesquite paint sidecars.
 - Dynamics grammar plan (`mere/design_docs/archive_docs/2026-10-28/2026-10-02_dynamics_grammar_plan.md`):
@@ -829,7 +829,7 @@ controller in `pelt-core`) and S8 (page accessibility).
   tear-out operations brief (`mere/design_docs/mere_docs/research/2026-05-11_tearout_operations_brief.md`).
 - Native-surface compositing plan (`mere/design_docs/archive_docs/2026-07-03_completed_plans/2026-06-19_native_surface_compositing_plan.md`):
   the split of host surfaces by nature; finding 5 on input by API.
-- [Port GUI composition brief](../../graphshell_docs/research/2026-09-02_port_gui_composition_and_comparable_stacks_brief.md)
+- Port GUI composition brief (`graphshell/design_docs/graphshell_docs/research/2026-09-02_port_gui_composition_and_comparable_stacks_brief.md`)
   and family composition thesis (`mere/design_docs/2026-08-12_family_composition_thesis_brief.md`)
   §3: Scenograph is "present in every application with its own graph",
   holding a lens and never truth. It is the standing example of a component
@@ -938,8 +938,8 @@ stack.
 ### Findings
 
 **F13. The mount exists, and it is unscoped.** `Runner::new_at`
-(`host/crates/cambium/cambium/src/runner.rs`, line 1246) builds beneath a live mount
-owned by the caller. `RetainedMount` (`host/crates/cambium/cambium/src/retained_mount.rs`,
+(`crates/cambium/cambium/src/runner.rs`, line 1246) builds beneath a live mount
+owned by the caller. `RetainedMount` (`crates/cambium/cambium/src/retained_mount.rs`,
 landed in `d5850920` on 2026-10-14) hosts a runner inline in a shared forest
 document. It reparents the owner container between stations and keeps its DOM
 and state intact. Graphshell's port uses it
@@ -947,7 +947,7 @@ and state intact. Graphshell's port uses it
 container is a plain `div`, `cambium-retained-owner`, so a guest inherits the
 host's sheet. AC5's scope class has not been applied. Rootstock's `WindowDom`
 already limits `shadow_roots()` to its own window
-(`host/crates/cambium/cambium-rootstock/src/window_dom.rs`, line 129).
+(`crates/cambium/cambium-rootstock/src/window_dom.rs`, line 129).
 
 **F14. Genet's Shadow DOM supplies the boundary.** It landed 2026-09-07/08
 (`genet/design_docs/2026-09-07_shadow_dom_plan.md`). The flat tree spans both
@@ -1103,7 +1103,7 @@ The disk precondition above is met (1.1 TB free on 2026-10-15). Mark approved
 the probe on 2026-10-15 and ruled "Approve dev-dep (Recommended)" on its one
 fork. It ran against Mere `90ce8f12` with Genet `ae3d9f5`, which contains the
 accessibility fix `85252e20`. The code is
-`host/crates/cambium/cambium-rootstock/src/mount_probe_tests.rs`, declared in
+`crates/cambium/cambium-rootstock/src/mount_probe_tests.rs`, declared in
 `lib.rs` as a test-only module, with `genet-document-resources` added as a
 dev-dependency of `cambium-rootstock` (already a workspace dependency and in
 `Cargo.lock`). It sits in Rootstock because `WindowDom` lives there. It changes

@@ -1,42 +1,37 @@
 # Cambium family catalog
 
-**Status: branch inventory, 2026-12-07, reconciled with the hosting merge
-2026-12-13.** The four application crates live in `host/crates/views/`.
-`surface-api` and its old-name re-export `mere-surface-api` are both 0.3.0.
-For repository ownership and the independent consumer roots, use the
-[split plan](../implementation_strategy/2026-12-13_cambium_split_plan.md).
-[Component catalog](component-catalog.md) covers acceptance of base controls.
-
-Line counts are `src/**/*.rs` including tests, at branch `hosting-contract`. "Dir" is relative to `host/crates/cambium/` unless it starts with `views/` (`host/crates/views/`).
-"Class" is a proposal: **base** (generic toolkit), **host** (platform glue),
-**domain** (names a product contract or data model), **tool** (test/probe).
+**2026-12-14.** The workspace has 22 members and one excluded dialog fork.
+The [component catalog](component-catalog.md) covers control acceptance.
+Graphshell owns the four application views, Incipit, Cartography and the
+contract root. The handoff is recorded in `graphshell/design_docs/cambium_docs/implementation_strategy/2026-12-13_cambium_split_plan.md`.
 
 ## 1. Crates in the family
 
-| Dir | Package | Lines | Class | What it is | Notable deps |
-|---|---|---|---|---|---|
-| meristem | meristem | 3.6k | base | View/element/message core, reactive trace | kurbo, anymore |
-| sprigging | sprigging | 3.0k | base | Layout geometry: slots, grid, arrange, paths, glyphs | accesskit, vello |
-| backstep | backstep | 0.6k | base | Undo history, clipboard, nav | none |
-| control-tokens | control-tokens | 0.6k at merge | base | Control sheet validation, token tables and build-time CSS expansion | none |
-| cambium-winit | cambium-winit | 0.3k | host | winit scroll mapping | cambium, winit |
-| cambium | cambium | 54.7k | base + domain (mixed) | Controls, runner, composition; see section 2 | see section 2 |
-| workbench | workbench | 1.9k (no src/, files at crate root) | base | Split-and-tab workspace model | serde |
-| cambium-rootstock | cambium-rootstock | 34.8k | host | Host runtime: frame, input, a11y publication, multi-host, presentation | genet-*, netrender, wgpu, accesskit |
-| cambium-genet-winit-host | cambium-desktop | 5.7k | host | Desktop window host, decorations, placement | rootstock, cambium-a11y, taproot, genet-winit |
-| cambium-genet-web-host | cambium-web | 5.8k | host | Web host, mirror, mount, recovery | rootstock, genet-presenter |
-| cambium-winit-a11y | cambium-a11y | 6.1k | host | AccessKit forest publishing for winit | rootstock, sprigging, genet-winit |
-| mandrake | mandrake | 6.3k | tool | Scripted probe harness: clicks, captures, checkpoints, cost | cambium, rootstock, apparatus-core |
-| views/mere-view | mere-view | 11.2k | domain | Mere graph views: query, subgraph, tiers, editors | cartography, incipit, kernel, uxtree, platen |
-| views/mere-overmap | mere-overmap | 5.1k | domain | Owner graph history, saved views, routes, wire | graphshell-client, graphshell-door, cartography, portolan |
-| views/sheet-leaf | sheet-leaf | 0.5k | domain | Sheet surface theme leaf | cartography, tabard |
-| views/dramatis-pane | graphshell-dramatis-pane | 0.5k | domain | Dramatis pane (personae, vault) | cambium, control-tokens, dramatis-surface, graphshell-client, graphshell-endpoint |
-| scenes/scenograph | scenograph | part of 19.1k | domain | Authoring model for Scenograph projection definitions | |
-| scenes/scenomise | scenomise | part of 19.1k | domain | Placement algorithms for scenograph scores | |
-
-Observations:
-- Meristem, Sprigging, Backstep, Workbench and control-tokens are independent of the application views.
-- mere-view, mere-overmap, sheet-leaf and dramatis-pane are consumers of Cambium and now live in `host/crates/views/`. The scenes crates stay: sceno and scenograph are shared vocabulary (ruling below).
+| Package | Source | Role |
+|---|---|---|
+| `backstep` | [crates/cambium/backstep](../../../crates/cambium/backstep) | An editor's ephemeral state: snapshot undo with keyed coalescing and a saved marker, a host-implemented clipboard contract, and linear back/forward navigation. |
+| `cambium` | [crates/cambium/cambium](../../../crates/cambium/cambium) | A Meristem backend and application toolkit for Genet |
+| `cambium-a11y` | [crates/cambium/cambium-winit-a11y](../../../crates/cambium/cambium-winit-a11y) | AccessKit hosting for genet-backed Cambium applications on winit |
+| `cambium-desktop` | [crates/cambium/cambium-genet-winit-host](../../../crates/cambium/cambium-genet-winit-host) | The single-root Cambium desktop host: winit lifecycle, Livery/Buckram layout and paint, input routing, and AccessKit sync over one GenetAppRunner |
+| `cambium-dialog` | [support/patches/light-file-dialog](../../../support/patches/light-file-dialog) | Local dialog fork, excluded from workspace membership. |
+| `cambium-embed` | [testing/cambium-embed](../../../testing/cambium-embed) | Probe: Cambium scenes embedded in a caller-owned egui or iced toolkit, over cambium-rootstock's public surface |
+| `cambium-rootstock` | [crates/cambium/cambium-rootstock](../../../crates/cambium/cambium-rootstock) | The stock a Cambium application host is grafted onto: input vocabulary, routing, layout, paint, and accessibility, with no event source of its own |
+| `cambium-web` | [crates/cambium/cambium-genet-web-host](../../../crates/cambium/cambium-genet-web-host) | The browser event source for a Cambium application host: DOM events and a canvas, grafted onto cambium-rootstock |
+| `cambium-winit` | [crates/cambium/cambium-winit](../../../crates/cambium/cambium-winit) | winit input translation for Cambium applications |
+| `control-tokens` | [crates/cambium/control-tokens](../../../crates/cambium/control-tokens) | Control tokens for stylesheets: a token table as data, the rule that keeps a sheet to its tokens, and the build step that checks and expands it |
+| `mandrake` | [crates/cambium/mandrake](../../../crates/cambium/mandrake) | The scenario lane for a Cambium document host: ticks a taproot scenario per presented frame, arms captures, writes PNGs and one JSON receipt, checks pixels, accounts cost, and sets the exit code, behind a Product trait each app implements |
+| `mere-surface-api` | [crates/system/mere-surface-api](../../../crates/system/mere-surface-api) | Old name of surface-api, kept so dependents that name mere-surface-api keep building. Re-exports surface-api; delete once no sibling names it. |
+| `meristem` | [crates/cambium/meristem](../../../crates/cambium/meristem) | The reactive diff and message core of the Cambium GUI toolkit |
+| `pelt-core` | [ports/pelt/core](../../../ports/pelt/core) | Window-neutral retained-session controller for the Pelt reference browser. |
+| `pelt-desktop` | [ports/pelt/desktop](../../../ports/pelt/desktop) | Pelt's desktop shell: the winit/wgpu present stack and the engine lanes behind it. |
+| `scenograph` | [crates/cambium/scenes/scenograph](../../../crates/cambium/scenes/scenograph) | Host-neutral authoring model for durable Scenograph projection definitions. |
+| `scenomise` | [crates/cambium/scenes/scenomise](../../../crates/cambium/scenes/scenomise) | Choreography for the scenograph projection engine: placement algorithms that realize persisted scores into arranged scenes. |
+| `sprigging` | [crates/cambium/sprigging](../../../crates/cambium/sprigging) | Retained custom-paint leaves and arrangement helpers for Rust GUI hosts |
+| `surface-api` | [crates/system/surface-api](../../../crates/system/surface-api) | Application host contracts above Genet: the settings projection and product surface admission vocabulary. Formerly mere-surface-api. |
+| `tabard` | [crates/system/tabard](../../../crates/system/tabard) | Shared theme-authoring library: Tinct seeds in, typed DTCG design tokens and Livery CSS custom-property stylesheets out. |
+| `tabard-workshop` | [ports/tabard/workshop](../../../ports/tabard/workshop) | Tabard's reusable appearance workshop surface and authored-theme workflow |
+| `uxtree` | [crates/forme/uxtree](../../../crates/forme/uxtree) | Portable a11y / automation tree for the Mere browser — projects mere structural elements into AccessKit nodes. |
+| `workbench` | [crates/cambium/workbench](../../../crates/cambium/workbench) | Reusable split-and-tab workspace organization for Genet hosts. |
 
 ## 2. Modules inside `cambium`
 
@@ -68,44 +63,21 @@ After the rulings in section 3, every row here except projection_table's frozen 
 
 ## 3. Rulings and research (2026-12-07)
 1. **sceno and scenograph are shared vocabulary (markik).** They count as base. graph_canvas, atlas, opened_link, backdrop_scene and projection_table's scene parts stay in `cambium`; only projection_table's frozen form (graphshell-client, behind `frozen-table`) is domain. Treat the `scenes/` crates as base too.
-2. **surface-api (was mere-surface-api) is product-neutral.** Renamed 2026-12-07. It lives at `host/crates/system/surface-api`, and its only dependency is workbench (for `SettingsRef`). It holds two contracts and does not let an app present a mere or reach a reservoir:
+2. **surface-api (was mere-surface-api) is product-neutral.** Renamed 2026-12-07. It lives at `crates/system/surface-api`, and its only dependency is workbench (for `SettingsRef`). It holds two contracts and does not let an app present a mere or reach a reservoir:
    - `settings`: a settings projection (`SettingSpec`, `SettingControl`, `SettingsProvider`) plus an opt-in compare-and-commit form (`RevisionedSettingsProvider`). The product owns values and storage; a host renders the projection.
    - `surface`: a data-only descriptor for discovering and admitting a product surface (`SurfaceDescriptor`, `SurfaceSourceShape`, `SurfaceAvailability`), frozen as v1 on 2026-08-26.
-   Users in the host tree: cambium, cambium-a11y, system/settings-wit, pelt desktop.
+   Users across the two trees: cambium, cambium-a11y, system/settings-wit, pelt desktop.
    Class: base contract. The setting_row group and `surface` stay in `cambium`.
 3. Still open: hodograph (scope_navigation) and hest (command_surface) are small shared crates. Proposal: base, the same reasoning as sceno.
-4. Importers: section 4.
 
-## 3a. What the split shrinks to, if the proposals hold
-Inside `cambium`, the only domain code left is projection_table's frozen form (already gated), persona_picker (gated) and highlight (gated). The folder move is done (`host/crates/views/`).
+## Importers and contract boundary
 
-## 4. Importers (2026-12-07, from sibling Cargo.toml files at HEAD)
+Consumers select packages by name from `https://github.com/merely-made/cambium.git`
+on `main`, including `mere-surface-api` where they still use the old name.
+That package re-exports `surface-api`. Both are 0.3.0. The URL change applies
+to registry patches as well as direct dependencies.
 
-| Crate | turnstone | woodshed | knot-editor | cleromancy | isocosm | distillery | merelyllc.com |
-|---|---|---|---|---|---|---|---|
-| cambium | x | x | x | x | x | x | x |
-| cambium-desktop | x | x | x | x | x | x | |
-| cambium-rootstock | x | x | x | | x | | |
-| cambium-web | x | x | | | | | |
-| cambium-a11y, cambium-winit | x | | | | | | |
-| meristem (direct) | | | | x | | | |
-| sprigging | x | x | x | x | x | | x |
-| backstep | x | | x | | | | x |
-| workbench | x | x | x | x | x | | x |
-| mandrake | x | x | x | x | x | | |
-| scenograph | x | x | x | x | | x | x |
-| scenomise | x | x | x | x | x | x | x |
-| surface-api (as mere-surface-api) | x | x | x | x | | x | x |
-| mere-view | x | | x | x | | | |
-| mere-overmap | x | | x | x | | | |
-| sheet-leaf | x | | | | | | |
-| graphshell-dramatis-pane | x | | | | | | |
-
-In the host tree: mere-panel and mere-resident use mere-view and mere-overmap; cambium, cambium-a11y, settings-wit and pelt desktop use surface-api.
-
-Domain-bound cambium items used outside graphshell (from `cambium::<name>` paths; braced `use` lists not counted): persona_picker (woodshed), scope_navigation (woodshed, knot), opened_link_swatch (woodshed, knot), graph_canvas (woodshed), graph_atlas_swatch (isocosm). Modules are private and re-exported at the crate root, so a per-module importer list would mean mapping each symbol to its module; not done.
-
-Siblings that name `mere-surface-api` by git (turnstone, woodshed, knot-editor, cleromancy, distillery, merelyllc.com) keep building unchanged: `host/crates/system/mere-surface-api` is a re-export of `surface-api` under the old name, and both patch tables point the old name at it. Each can move to `surface-api` at its own pace; delete the re-export once none names the old one. Registry users are a separate question: `mere-surface-api` 0.2.0 is on crates.io and `surface-api` is not published. The folder move breaks nothing for git dependents, since Cargo finds git crates by name.
-
-## 5. Done-condition for the catalog
-Every crate and module above has a class, each crate's importers are listed (section 4), and the proposals in section 3 are accepted or overruled. Importers are kept per crate, not per module: cambium's modules are private and reach users through crate-root re-exports, so a per-module list would track symbols rather than modules.
+Scenograph takes `SubgraphSpec` from the Graphshell contract `curation`.
+The default toolkit excludes Incipit and Mere. Only `frozen-table` enables
+the Graphshell client for the frozen realization. Check normal and build
+dependencies separately from tests; the self dev-dependency enables the feature.

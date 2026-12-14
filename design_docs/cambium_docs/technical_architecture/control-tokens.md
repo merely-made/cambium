@@ -42,13 +42,13 @@ is published as
 
 ## The token list is data
 
-The `control-tokens` crate (`host/crates/cambium/control-tokens`, `std` only)
+The `control-tokens` crate (`crates/cambium/control-tokens`, `std` only)
 holds the model: `ControlToken` (name, kind, old variables, default) and
 `ControlSheet` (a stylesheet file, the prefix its tokens carry, its tokens).
 Any crate that owns stylesheets can declare sheets and use it.
 
 Cambium's sheets are `cambium::CONTROL_SHEETS`, declared under
-`host/crates/cambium/cambium/src/control_sheets/`: `sheets.rs` lists them, and
+`crates/cambium/cambium/src/control_sheets/`: `sheets.rs` lists them, and
 each sheet has its own table file (`shell.rs`, `title_bar.rs`, `workspace.rs`, `command_menu_bar.rs`,
 `status_bar.rs`, `backdrop_scene.rs`, `frisket.rs`, `graph_canvas.rs`,
 `projection_table.rs`, `highlight.rs`, `controls.rs`),

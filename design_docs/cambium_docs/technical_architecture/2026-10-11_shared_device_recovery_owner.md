@@ -2,7 +2,7 @@
 
 **Revised 2026-12-08 against graphshell host code:** names checked, decision
 unchanged. `SharedRenderCore` is Genet's (`genet_render_host`); Rootstock's
-side is `host/crates/cambium/cambium-rootstock/src/recovery.rs`, described in
+side is `crates/cambium/cambium-rootstock/src/recovery.rs`, described in
 that crate's `DEVICE_RECOVERY.md`. The three receipt paths cited under
 "Validation gates" were not found on 2026-12-08:
 `Code/testing/mere` does not exist, and

@@ -36,7 +36,7 @@ palette against the emitted structural classes.
 
 ## Since this note (checked 2026-12-08)
 
-The code is in `host/crates/cambium/cambium/src/graph_canvas.rs` and
+The code is in `crates/cambium/cambium/src/graph_canvas.rs` and
 `graph_canvas/`; `GraphCanvas` and `GraphViewport` are Sprigging's
 (`sprigging/src/glyphs.rs`). The 260 by 128 default is set in
 `GraphCanvasSwatch::new` (`graph_canvas/builder.rs`).

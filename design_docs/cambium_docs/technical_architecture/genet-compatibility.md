@@ -10,7 +10,7 @@ Cambium consumes Genet through published DOM, style, layout, paint, input and
 accessibility interfaces. Genet's engine-side Livery and Scripted document
 runtime remains in `genet-documents`. The application-facing reader and smolweb
 lanes left for Inker on 2026-11-07 (engine split plan, P1) and reach this
-workspace as `mere-lanes` from `inker.git` (`host/Cargo.toml`).
+workspace as `mere-lanes` from `inker.git` (`Cargo.toml`).
 
 **Corrected 2026-10-06:** `cambium-nematic` folded into `cambium` as feature
 `nematic` on 2026-09-25, and that feature and its views were removed on
@@ -23,11 +23,11 @@ in the receipts file.
 
 ## Current boundary (2026-12-08)
 
-Read from `host/Cargo.toml` and the member manifests on this date.
+Read from `Cargo.toml` and the member manifests on this date.
 
-- **Home.** The Cambium family is a set of members of Graphshell's `host/`
-  workspace, under `host/crates/cambium`. It moved here from Mere on 2026-11-11
-  (engine split D107, D110, D111) and had been in Mere since 2026-09-03.
+- **Home (2026-12-14).** The family has its own workspace. The core
+  lives in `crates/cambium`. The [catalog](cambium-family-catalog.md)
+  lists the platform and scene packages and their owners.
 - **Genet source.** Every Genet row in `[workspace.dependencies]` is
   `{ git = "https://github.com/merely-made/genet.git", branch = "main" }`,
   with a lower-bound version where the crate has one. No manifest names a Genet
@@ -37,22 +37,17 @@ Read from `host/Cargo.toml` and the member manifests on this date.
 - **One source per family.** The dated records enforce this by revision. It
   now holds by source: every Genet row names the same repository and branch,
   and so does every Netrender row. Two sources for one crate split its types.
-- **Parley.** The `parley` key is package `genet-parley`, taken from
-  `genet.git`. There is no `[patch.crates-io]` row for parley or fontique; the
-  manifest notes that such a row would match no package and fail resolution.
 - **Netrender.** `netrender`, `paint_list_api` and `paint_list_render` come
   from `netrender.git` `main`. `[patch.crates-io]` points `netrender` and
   `netrender_device` at the same source so `cue-netrender` shares their types.
   `vello` is `netrender-vello` `>=0.11.1` from crates.io. `wgpu` is `30.0.2`.
-- **Errand.** `errand` is `0.4.0` from `errand.git`. It is not a workspace
-  member here.
 - **Turnstone's web host.** `turnstone/ports/graphshell/web/Cargo.toml` is a
   separate workspace that names Genet and Netrender on its own rows, also at
   `branch = "main"`.
 
 The Cambium stack as the manifests state it:
 
-| Directory under `host/crates/cambium` | Package | Version | Publishable |
+| Directory under `crates/cambium` | Package | Version | Publishable |
 | --- | --- | --- | --- |
 | `meristem` | `meristem` | 0.3.0 | yes |
 | `sprigging` | `sprigging` | 0.4.0 | yes |
@@ -66,7 +61,7 @@ The Cambium stack as the manifests state it:
 | `workbench` | `workbench` | 0.2.0 | yes |
 
 Registry state is owned by the
-[Cambium publish plan](../../graphshell_docs/implementation_strategy/2026-11-05_cambium_publish_plan.md),
+Cambium publish plan (`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-11-05_cambium_publish_plan.md`),
 which records the desktop chain as published on 2026-11-20 and 2026-11-21. The
 older claim that the accessibility host can never publish is superseded:
 `cambium-a11y` is publishable and that plan records it at 0.3.0.

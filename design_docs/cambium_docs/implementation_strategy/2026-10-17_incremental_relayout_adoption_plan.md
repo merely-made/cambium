@@ -3,7 +3,7 @@
 **Date:** 2026-10-17. **Status:** 2026-12-08: in progress. P0 and P1 landed. P2 and P3 exist as two
 routes rather than the general session: a batch of text edits, and the table's scroll batch, both
 at an unchanged viewport. P4 is open here. Work after 2026-11-20 is carried and recorded by the
-[table projection plan](../../graphshell_docs/implementation_strategy/2026-11-14_table_projection_plan.md)
+table projection plan (`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-11-14_table_projection_plan.md`)
 (its D59 to D85); see "State on 2026-12-08". Approved by the owner 2026-10-17 as proposed; P1 landed
 be7906481.
 
@@ -15,7 +15,7 @@ Receipts are in `archive_docs/receipts/2026-10-17_incremental_relayout_adoption_
 (DOC_POLICY section 8).
 
 Citations are `file:line`. `mere:` paths are Rootstock's, relative to
-`host/crates/cambium/cambium-rootstock/src/` (in Mere when read, in Graphshell since 2026-11-11);
+`crates/cambium/cambium-rootstock/src/` (in Mere when read, in Graphshell since 2026-11-11);
 line numbers are from the 2026-10-17 read and have moved since. Other Mere paths are repo-root-relative; Genet paths are relative to `components/genet-livery/src/` unless marked `genet:`.
 Genet was read at `fa27ea5421c`; Mere pins `e37762d752e` (`Cargo.lock:6425`), which contains the
 same retained path (`document/frame.rs` there references `layout_retained_formatting_root`).
@@ -39,7 +39,7 @@ same retained path (`document/frame.rs` there references `layout_retained_format
   AccessKit (`genet:components/genet-winit-host/Cargo.toml:10`).
 - The retained path is driven by `LiveryDocument<ScriptedDom>` in three Mere/Genet consumers:
   `genet:components/genet-documents/src/engines/livery.rs:434` and `:598`,
-  `host/ports/pelt/desktop/frisket_surface.rs:741`, and
+  `ports/pelt/desktop/frisket_surface.rs:741`, and
   `crates/canvas/pictograph/src/canvas.rs:407` *(historical citation)* <!-- doc-audit: historical-path -->.
 - The entry points are `LiveryDocument::apply_dom_mutations(&[DomMutation])` (`document.rs:377`) or
   `mutate_dom` (`:399`), then `frame(w, h)` (`document/frame.rs:301`). `frame` tries, in order:
