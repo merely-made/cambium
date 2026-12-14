@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- A surface can publish a search (Turnstone synthesis plan D56: a pane publishes
+  a search and the Omnibar reads it). `RetainedSurfaceSession` gains
+  `published_search`, `search` and `activate_search_row`, all with provided
+  defaults (no search; both calls refused), so this is additive to v1. The owner
+  stamps what it publishes with a `revision` (`SurfaceSearch`,
+  `SurfaceSearchRows`), the follower echoes it (`SurfaceSearchQuery`,
+  `SurfaceSearchActivation`), and `admit` refuses a stale one with
+  `STALE_SEARCH`. `ContainedSession` forwards the three calls and retires the
+  session on a panic. The `ContainedSession` trait impl moved to
+  `surface/contained.rs` to keep `surface.rs` under the line limit; no public
+  path changed.
 - Breaking: cambium depends on `surface-api`, the new name of
   `mere-surface-api` (the settings projection and surface descriptor; nothing
   in it is Mere-specific). Code naming `mere_surface_api` keeps building
@@ -68,6 +79,11 @@
   padding, gap and minimum height the owner's code computes with; those stay
   raw. mere-view, the Dramatis pane, the Mere panel and the Tabard workshop
   declare their own sheets under their own prefixes.
+- Add `ReadIdentity` and `read_toolbar_with_identity`: a reading header led by
+  the page's mark, title and host (`.read-identity`), ahead of Aa, Find and the
+  host's trailing controls. The identity takes the header's free width and
+  truncates first; `read_toolbar_with_trailing` is unchanged.
+  Its sizes and colours are control tokens (`read-identity-*`).
 - Add `InputVector::changed_since`, the dependencies new or changed against a
   previous vector (by source, owner incarnation and domain), and
   `CompositionInputQueue::has_gap`, true once mutation records were dropped or
