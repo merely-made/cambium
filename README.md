@@ -40,12 +40,18 @@ Cambium does not require a sibling checkout.
 From the repository root, with the stable Rust toolchain:
 
 ```sh
+python3 scripts/check_port_boundaries.py
 cargo check -p cambium --lib
 cargo check -p cambium --lib --features frozen-table
 cargo test --workspace --lib
 cargo test -p scenomise --test span_edits
 cargo check -p cambium -p cambium-web --lib --target wasm32-unknown-unknown
 ```
+
+The boundary check uses Cargo's all-feature resolution. It checks that
+Graphshell dependencies come from its top-level `crates/`, that library
+crates do not depend on ports, and that `crates/cambium/` keeps required
+runtime dependencies on the document stack out of the toolkit.
 
 Install the wasm target with `rustup target add wasm32-unknown-unknown`.
 The family tracks Git branches. Locks are local; `house resolved show <commit>`
