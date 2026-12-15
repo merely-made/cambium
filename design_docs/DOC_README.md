@@ -9,7 +9,7 @@ graphshell/design_docs/archive_docs/2026-12-14/2026-12-13_cambium_split_plan.md.
 
 ## Cambium family
 
-- [Paper fallback](cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md): **in progress, 2026-12-15**: Tabard names a paper and ink pair, and Reader and unstyled web pages in Turnstone follow the theme. Includes standalone text and Pandect persistence. Depends on Genet's page-defaults plan (genet/design_docs/2026-12-14_page_defaults_plan.md).
+- [Paper fallback](cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md): **complete, 2026-12-15**: Turnstone 7001a15c uses Tabard paper and ink for unstyled web pages and standalone text, with independent Reader colours, Workshop preview and Pandect persistence. Genet 4bc64ceef33 supplies the page defaults.
 
 - [Split closeout](cambium_docs/implementation_strategy/2026-12-14_split_closeout_plan.md): dependency gates, desktop probes, surface clients and Pelt Workshop.
 

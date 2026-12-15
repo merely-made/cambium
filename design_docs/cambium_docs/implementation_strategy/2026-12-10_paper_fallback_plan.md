@@ -1,6 +1,6 @@
 # Paper and ink for unstyled pages and Reader, from Tabard
 
-**Status (2026-12-15): in progress.** Tabard and Workshop implemented and tested. D17–D21 settle the review findings.
+**Status (2026-12-15): complete.** Turnstone 7001a15c integrates Tabard, Workshop's shared Reader mapping, Inker, Pandect and Genet's page defaults. See Progress and the [test results](../../archive_docs/receipts/2026-12-10_paper_fallback_plan_receipts.md).
 Genet owns the page engine and all three iframe compositors; this plan covers its consumers.
 
 This is one of two plans (D16). Genet's `design_docs/2026-12-14_page_defaults_plan.md` holds the
@@ -215,10 +215,18 @@ Read on 2026-12-14. `C` is this repository at `cde6b3be`. `T` is Turnstone `main
 - **F15. Placement.** Both `shell/render/shell_render.rs:161` and `shell/lens/shell_render_lens.rs:75`
   pump documents. `shell_publish_engine_inventory.rs:504` syncs placements before pumping.
   Pelt `pool.rs:143` invalidates retained paint on mutable access; `lib.rs:610` retires the frame
-  on mutable session access. Compare before borrowing. Verify actual first paint separately.
+  on mutable session access. Compare before borrowing. **Result:** zero presented frames pass
+  before host colours arrive. Turnstone synchronizes after choosing the per-surface appearance
+  but before `set_placements`. Pelt's `sync_visibility` can then prepare focused input by
+  drawing. The Livery test observes generation zero at spawn and one at admission, still one
+  when the first returned scene shows the selected dark paper.
 - **F16. Routing.** Inker `crates/inker/inker/src/presentation/builtin.rs:53` routes text/plain
   to nematic.text. Turnstone `src/shell/smolweb_session_engine_ids.rs` omits it. Inker
   `smolweb.rs:299` lowers MIME before scheme, so exclude protocol-specific documents explicitly.
+  The headed baseline exposed a second gap: a file URL without a response type selected
+  unregistered `nematic.file`, even though the scenario reported content ready. Supply the
+  missing MIME for local .txt, .htm and .html at route and spawn, keeping explicit types and
+  viewer overrides. Check rendered content and spawn diagnostics as well as scenario exit.
 - **F17. Contrast.** All built-in papers pass the ink, Reader link and quote floors; emphasis equals
   ink. Light ActiveText fails even on pure white. D17 preserves Genet's palette. This is a test of
   system tokens, not a claim that every anchor has a UA colour rule.
@@ -419,5 +427,14 @@ did not create.
 - 2026-12-15: verified ownership, live setting and presentation paths, contrast and routing.
   Recorded D17 to D21. The companion Genet plan covers all three frame consumers.
 - 2026-12-15: Phase 1 implemented. Paper and ink are Tabard roles in Rust, CSS and DTCG.
+- 2026-12-15: Phase 2 implemented in Inker `4682279`. The retained theme is mutable; explicit
+  styles stay intact. Phase 2b implemented in Mere `1e3b75c68`. Pandect omits default values
+  so a legacy settings file can round-trip byte for byte.
 - 2026-12-15: Phase 3 implemented. Reader preview uses the shared mapping and D20 fallback.
   Workshop's accessibility test now compares transformed window bounds with painted boxes.
+- 2026-12-15: Phase 4 landed on Turnstone main as `7001a15c` against Genet `4bc64ceef33`.
+  The settings and content pool suites passed (137 tests). The first and settled
+  application captures matched the expected paper and ink in all 24 headed cases.
+  The separate window tear-out timeout is recorded in the test results.
+- 2026-12-15: Phase 5 closed the paper work in Turnstone's synthesis P5 and this index.
+  Tile identity bars and the other P5 work remain separate.

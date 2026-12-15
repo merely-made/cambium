@@ -147,6 +147,12 @@ existing document-canvas style/measurement path, preserving heading hierarchy
 and unrelated role defaults. The author CSS follows preferences in the cascade.
 The editor's own neutral text remains independent of the authored theme.
 
+The Reader preview uses the same five colours as Turnstone's **Reader colours:
+Theme** setting. Paper and ink are the theme's surface and text. Links and quotes
+use the syntax roles; code blocks use the second surface. A mode with an authored
+stylesheet borrows the default theme's Reader colours for that mode (dark for
+a custom mode). Other seed specimens still show the selected seeds.
+
 The visible application chrome and syntax samples consume the same Tabard role
 declarations as the isolated stylesheet and production adapters. Interface fonts
 reach sample toolbar/actions, Heading reaches the sample title, Label reaches
