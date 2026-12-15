@@ -9,7 +9,7 @@ graphshell/design_docs/archive_docs/2026-12-14/2026-12-13_cambium_split_plan.md.
 
 ## Cambium family
 
-- [Paper fallback](cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md): **plan, 2026-12-14; nothing built**: Tabard names a paper and ink pair, and Reader and unstyled web pages in Turnstone follow the theme. Sixteen rulings. Depends on Genet's page-defaults plan (genet/design_docs/2026-12-14_page_defaults_plan.md).
+- [Paper fallback](cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md): **reviewed, 2026-12-15**: Tabard names a paper and ink pair, and Reader and unstyled web pages in Turnstone follow the theme. Includes standalone text and Pandect persistence. Depends on Genet's page-defaults plan (genet/design_docs/2026-12-14_page_defaults_plan.md).
 
 - [Split closeout](cambium_docs/implementation_strategy/2026-12-14_split_closeout_plan.md): dependency gates, desktop probes, surface clients and Pelt Workshop.
 

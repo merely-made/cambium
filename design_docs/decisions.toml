@@ -265,3 +265,38 @@ source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fall
 area = "theming"
 summary = "Genet's page-defaults plan lands first and this plan depends on it"
 amends = ["paper-fallback D1"]
+
+[decisions."paper-fallback D17"]
+title = "Pin active red (Mark, 2026-12-15)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "pin active text and check link and visited contrast"
+draws_on = ["paper-fallback D11"]
+
+[decisions."paper-fallback D18"]
+title = "Persist in Pandect (Mark, 2026-12-15)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "Pandect stores both preferences"
+draws_on = ["paper-fallback D14"]
+
+[decisions."paper-fallback D19"]
+title = "Standalone text follows pages (Mark, 2026-12-15)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "standalone plain text follows page colours through Nematic"
+draws_on = ["paper-fallback D7"]
+
+[decisions."paper-fallback D20"]
+title = "Preview matches Reader (Mark, 2026-12-15)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "Reader preview honours authored fallback"
+draws_on = ["paper-fallback D9"]
+
+[decisions."paper-fallback D21"]
+title = "Shared frame contract (Mark, 2026-12-15)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "Genet owns universal frame correction through the paint slot"
+draws_on = ["genet:page-defaults D5"]

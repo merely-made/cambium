@@ -1,18 +1,17 @@
 # Paper and ink for unstyled pages and Reader, from Tabard
 
-**Status (2026-12-14): plan, nothing built.** All sixteen forks are answered (Decisions). The phases
-are written to be executed without further questions. Where a phase could meet a fact this plan did
-not verify, it names a stop condition that returns to Mark.
+**Status (2026-12-15): reviewed, implementation pending.** D17–D21 settle the review findings.
+Genet owns the page engine and all three iframe compositors; this plan covers its consumers.
 
 This is one of two plans (D16). Genet's `design_docs/2026-12-14_page_defaults_plan.md` holds the
-page engine's half and lands first. This plan holds Tabard (this repository), one setter in Inker,
-and Turnstone's wiring and settings.
+page engine's half. Turnstone needs that work, Tabard (here), Inker's live theme setter and
+Mere's Pandect settings before integrating.
 
 ## Outcome
 
 In a Turnstone tile, a web page that sets no colour of its own on its root or body is drawn on the
 person's theme: the theme's surface colour as paper and its text colour as ink, in light, dark and
-both high-contrast modes. Reader pages use the same paper and ink, with the theme's own link and
+both high-contrast modes. Standalone plain text follows the same switch. Reader pages use the same paper and ink, with the theme's own link and
 quote colours. Each has a row in Appearance. Gopher and Gemini pages keep their per-site colours.
 A page that styles itself is untouched.
 
@@ -97,6 +96,31 @@ what else was offered, the answer in the card's words, and what follows.
   Genet plan names no Tabard type and can land and be tested alone.
   Links: area theming · amends paper-fallback D1 · summary Genet's page-defaults plan lands first and this plan depends on it
 
+- **D17. Pin active red (Mark, 2026-12-15).** Asked whether to change the colour, block or
+  except it, Mark chose "Keep D11 and record active red as an explicit exception. Test the other
+  two at 4.5:1 and pin the active colour." Outcome: *applies* D11; refines the test.
+  Links: area theming · draws on paper-fallback D11 · summary pin active text and check link and visited contrast
+- **D18. Persist in Pandect (Mark, 2026-12-15).** Asked whether to add a sidecar or include Mere,
+  Mark chose "Include Mere for the two typed fields, defaults and persistence tests. Keep the UI
+  and palette logic in Turnstone." Outcome: *refines*.
+  Links: area theming · draws on paper-fallback D14 · summary Pandect stores both preferences
+- **D19. Standalone text follows pages (Mark, 2026-12-15).** Asked whether text uses the page
+  switch, Reader choice or neither, Mark chose "Use the page toggle for standalone plain text
+  through Nematic, with white/black when off. Preserve protocol-specific Gopher and Gemini colours."
+  Outcome: *refines*.
+  Links: area theming · draws on paper-fallback D7 · summary standalone plain text follows page colours through Nematic
+- **D20. Preview matches Reader (Mark, 2026-12-15).** Rather than keep Reader a seed specimen:
+  "Match Turnstone in the Reader preview, including default-theme fallback for authored sheets.
+  Leave other seed specimens alone." Outcome: *applies*.
+  Links: area theming · draws on paper-fallback D9 · summary Reader preview honours authored fallback
+- **D21. Shared frame contract (Mark, 2026-12-15).** Initially opted for the parent query and
+  asked "why don't we want a contract?" Native, scripted and WPT compositors all consume slots.
+  "Fix mismatches in every host and revise the byte-for-byte compatibility promise for those
+  frames." On seeing all three paths: "Let that session own Genet including the shared slot
+  contract. Implement Cambium, Mere, Inker and Turnstone here against its published API."
+  Outcome: *applies* Genet D5.
+  Links: area theming · draws on genet:page-defaults D5 · summary Genet owns universal frame correction through the paint slot
+
 ### Readings Mark has not ruled
 
 Choices this plan makes so that it can be executed. Build them as written.
@@ -109,8 +133,7 @@ Choices this plan makes so that it can be executed. Build them as written.
 4. **Reader's theme changes through a session setter** in Inker, for D5's reason: one code path, and
    a mode or theme change reloads nothing.
 5. **Pelt's desktop viewer keeps its own mapping** (F6). It is behind a preview feature.
-6. **If Genet's link colours fail 4.5:1 on a built-in theme's paper** (Phase 4's test), the failing
-   pairs come back to Mark. Nothing is adjusted to make the test pass.
+6. **Link failures** return to Mark, subject to D17's active-red exception.
 
 ## Findings
 
@@ -178,9 +201,27 @@ Read on 2026-12-14. `C` is this repository at `cde6b3be`. `T` is Turnstone `main
 - **F12. Turnstone's unmerged synthesis branch** (`synthesis-merge`, not on origin) also edits
   `content_pool.rs`, the settings tests and the Appearance rows. Land Phase 4 on `main`; the branch's
   owner merges it.
-- **Not verified.** Who deserializes a `DtcgColorGroup`. Whether a first frame can be drawn between
-  a Livery session's spawn and its first placement. Where `ApplicationSettings` is declared. Whether
-  Reader repaints after a session-level change with no nudge (the colour mode path suggests it does).
+### Review, 2026-12-15
+
+- **F13. Palette lookup.** `presentation_palette` clones an already derived palette even if passed a
+  different mode. Resolve both presentations from the applied theme, pairing HC with HC. Turnstone
+  `src/settings_pane.rs:79-116` only retains two for System. Preserve both across catalog-only
+  refresh (`settings_pane/live_settings.rs:185`). Workshop `state.rs:553` clears sheets for seed
+  specimens, which is wrong for D20. DTCG reads found in Tabard are export round trips.
+- **F14. Persistence and revisions.** Mere `crates/system/pandect/src/application_settings_store.rs:63`
+  owns the typed file. Turnstone `settings_provider/owner.rs:507,530` and
+  `settings_pane/composition.rs:416` must recognize both ids and external changes. Publishing a
+  setting must preserve the applied theme, not silently load an edited draft.
+- **F15. Placement.** Both `shell/render/shell_render.rs:161` and `shell/lens/shell_render_lens.rs:75`
+  pump documents. `shell_publish_engine_inventory.rs:504` syncs placements before pumping.
+  Pelt `pool.rs:143` invalidates retained paint on mutable access; `lib.rs:610` retires the frame
+  on mutable session access. Compare before borrowing. Verify actual first paint separately.
+- **F16. Routing.** Inker `crates/inker/inker/src/presentation/builtin.rs:53` routes text/plain
+  to nematic.text. Turnstone `src/shell/smolweb_session_engine_ids.rs` omits it. Inker
+  `smolweb.rs:299` lowers MIME before scheme, so exclude protocol-specific documents explicitly.
+- **F17. Contrast.** All built-in papers pass the ink, Reader link and quote floors; emphasis equals
+  ink. Light ActiveText fails even on pure white. D17 preserves Genet's palette. This is a test of
+  system tokens, not a claim that every anchor has a UA colour rule.
 
 ## Contract
 
@@ -198,9 +239,8 @@ Names and signatures are illustrative, not compile-ready.
 
 ## Order
 
-1. Genet's page-defaults plan lands on Genet `main`.
-2. Phase 1 (Tabard) and Phase 2 (Inker) land on their `main`s. They depend on nothing and on each
-   other only through Phase 3.
+1. Genet owns its page-defaults plan and must land before Turnstone integration.
+2. Phase 1 (Tabard), Phase 2 (Inker) and Phase 2b (Pandect) are independent of Genet and each other.
 3. Phase 3 (Workshop) follows Phase 1.
 4. Phase 4 (Turnstone) follows all of them. Turnstone names its family dependencies by
    `branch = "main"`, so they must be pushed first, and Turnstone's lock is repinned before the
@@ -270,10 +310,17 @@ library `mere_document_lanes`).
 
 Done when: those pass and the change is on Inker `main`.
 
-### Phase 3: the Workshop preview uses Tabard's mapping (reading 3)
+### Phase 2b: Pandect stores both choices (D18)
+
+In Mere's `pandect`, add the typed fields from Contract to `ApplicationSettings` and its default.
+Test legacy files including flattened themes, and save/reload non-default values. Done when
+`cargo test -p pandect -- application_settings_store` passes and the public types are on main.
+
+### Phase 3: the Workshop preview uses Tabard's mapping (D20)
 
 `palette_for_state` (F6) calls `reader_palette()` on the derived appearance and converts the five
-strings to Inker's `SmolwebPalette`. With F7 the preview's pixels do not change.
+strings to Inker's `SmolwebPalette`. For an authored sheet use the default theme instead (D20).
+Test this with a distinct draft and leave all non-Reader seed previews alone.
 
 Test: the Workshop's existing reader tests pass unedited. Add one: `palette_for_state` equals the
 converted `reader_palette()` for the default theme in light and dark.
@@ -284,11 +331,11 @@ Done when: that passes. Pelt's desktop viewer is not touched (reading 5).
 
 ### Phase 4: Turnstone wires both (D5, D7, D10, D11, D14)
 
-Repin first: Genet, Cambium and Inker at the commits that hold the work above. Then, on Turnstone
+Repin first: Genet, Cambium, Mere and Inker at the commits that hold the work above. Then, on Turnstone
 `main`:
 
-1. **Settings.** Add the two fields to the persisted settings and to `AppearanceConfig` (F10), with
-   serde defaults so an existing settings file loads. Add the two rows after the theme rows,
+1. **Settings.** Project the Pandect fields through `ChromeSettings` and `AppearanceConfig` (F14).
+   Test revisioned writes, reload and both settings changing independently. Add the two rows after the theme rows,
    copying the toggle and the choice in F11, and their `apply` arms. Update the row counts in the two
    test files (F11).
 2. **The pair.** Where the colour mode is computed (F9), also compute the live `ModePalette` with
@@ -304,7 +351,9 @@ Repin first: Genet, Cambium and Inker at the commits that hold the work above. T
    from the host's. Extend the Reader branch: set the theme when it differs. Gopher and Gemini
    sessions keep their branch unchanged. If `content_pool.rs` would pass 600 lines, move the
    per-engine sync into a new sibling file first.
-5. **The first frame (D5).** A just-spawned Livery or Reader session must hold the host's values
+5. **Plain text (D19).** Register Nematic text. Test standalone file and HTTP text, both toggle
+   states, and protocol text retaining its site theme. Do not route plain text through HTML.
+6. **The first frame (D5).** A just-spawned Livery or Reader session must hold the host's values
    before its first drawn frame. Find how many frames can pass between spawn and the first run of
    the stale check, and record it in Findings.
 
@@ -318,7 +367,7 @@ Tests, beside `content_pool`'s existing tests:
 - Settings: both rows appear, apply, persist and reload; a settings file written before this change
   loads with both defaults.
 - D11's check: for each built-in theme, in light and dark, Genet's default `LinkText`,
-  `VisitedText` and `ActiveText` for that scheme meet 4.5:1 on the theme's paper (reading 6).
+  and `VisitedText` meet 4.5:1. Pin `ActiveText` to #ff0000 in light and #ff7070 in dark (D17).
 
 Commands, from Turnstone's root, with the environment the repository's own rules give:
 `cargo check --lib --tests`, `cargo test --lib -- content_pool`, `cargo test --lib -- settings`.
@@ -367,3 +416,5 @@ did not create.
 - 2026-12-14: the toolkit moved from Graphshell to this repository. Mark answered sixteen forks.
   Plan rewritten against the code at the commits in Findings and split in two (D16). No code
   touched.
+- 2026-12-15: verified ownership, live setting and presentation paths, contrast and routing.
+  Recorded D17 to D21. The companion Genet plan covers all three frame consumers.
