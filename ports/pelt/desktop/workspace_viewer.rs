@@ -70,6 +70,7 @@ use tabard::theme::choice::{InMemoryThemeChoiceStore, ThemeChoiceStore};
 mod accessibility;
 mod appearance_native;
 mod controls;
+mod raster;
 mod receipts;
 #[cfg(test)]
 mod tests;
@@ -1261,6 +1262,7 @@ struct WorkspaceApp {
     theme_catalog: ThemeCatalog,
     applied_theme: Result<tabard::ResolvedThemeChoice, String>,
     editor_requested: bool,
+    browser_redraw_owed: bool,
     editor: Option<crate::appearance_editor::EditorWindow>,
     editor_idle: cambium_rootstock::IdlePolicy,
     close_after_editor: bool,
@@ -1677,6 +1679,7 @@ impl WorkspaceApp {
             theme_catalog,
             applied_theme,
             editor_requested: false,
+            browser_redraw_owed: false,
             editor: None,
             editor_idle: cambium_rootstock::IdlePolicy::Wait,
             close_after_editor: false,
@@ -2516,6 +2519,13 @@ impl WorkspaceApp {
     }
 
     fn render(&mut self, event_loop: &dyn ActiveEventLoop) {
+        // The Workshop owns the shared core until its native frame completes.
+        // Keep the browser dirty; the editor wake will release this redraw.
+        if self.editor_owns_frame() {
+            self.browser_redraw_owed = true;
+            return;
+        }
+        self.browser_redraw_owed = false;
         if let Err(error) = self.drive_native_appearance() {
             self.receipt_error = Some(error);
             event_loop.exit();
@@ -2740,36 +2750,26 @@ impl WorkspaceApp {
         let Some(host) = self.host.as_ref() else {
             return;
         };
-        let (_frame_texture, frame_view) = host.rasterize_scaled(
+        let layers = raster::layers(
+            &host.shared_core(),
             &pane_frame.scene,
+            &workspace_frame.tiles,
             self.width,
             self.height,
-            ColorLoad::Clear(wgpu::Color {
-                r: 0.10,
-                g: 0.10,
-                b: 0.12,
-                a: 1.0,
-            }),
             self.scale_factor,
         );
-        let tile_layers = workspace_frame
-            .tiles
-            .into_iter()
-            .map(|layer| {
-                let (width, height) = (
-                    physical_extent(layer.rect.width, self.scale_factor),
-                    physical_extent(layer.rect.height, self.scale_factor),
-                );
-                let (texture, view) = host.rasterize_scaled(
-                    &layer.frame,
-                    width,
-                    height,
-                    ColorLoad::Clear(wgpu::Color::WHITE),
-                    self.scale_factor,
-                );
-                (texture, view, layer.rect)
-            })
-            .collect::<Vec<_>>();
+        let (frame_view, tile_layers) = match layers {
+            Ok(layers) => layers,
+            Err(message) => {
+                self.chrome_status = ChromeStatus::Error(message.clone());
+                self.paint_refusal = Some(message.clone());
+                if self.appearance_native.is_some() || paint_refusal_ends_receipt(&self.config) {
+                    self.receipt_error = Some(message);
+                    event_loop.exit();
+                }
+                return;
+            },
+        };
         let inspector_overlay = pane_frame
             .inspector_rect
             .map(|rect| fragment_placement(rect, (self.width, self.height), self.scale_factor));
@@ -2863,7 +2863,7 @@ impl WorkspaceApp {
             self.height,
             ExternalTexturePlacement::new([0.0, 0.0, self.width as f32, self.height as f32]),
         );
-        for (_texture, view, rect) in &tile_layers {
+        for (view, rect) in &tile_layers {
             host.renderer().compose_external_texture(
                 view,
                 &target,
@@ -3090,6 +3090,14 @@ impl WorkspaceApp {
         }
     }
 
+    fn editor_owns_frame(&self) -> bool {
+        self.editor.is_some()
+            && self
+                .host
+                .as_ref()
+                .is_some_and(|host| host.shared_core().native_frame_busy())
+    }
+
     fn service_editor(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.editor_idle = cambium_rootstock::IdlePolicy::Wait;
         if self.editor_requested {
@@ -3126,6 +3134,13 @@ impl WorkspaceApp {
         }
         if let Some(editor) = self.editor.as_mut() {
             editor.host.wake_turn();
+            if self.appearance_native.is_some()
+                && let Some(error) = &editor.host.s.last_raster_failure
+            {
+                self.receipt_error = Some(format!("Workshop presentation refused: {error}"));
+                event_loop.exit();
+                return;
+            }
             self.editor_idle = editor.host.idle_turn();
             if self.close_after_editor
                 && !editor.host.s.close_requested
@@ -4061,36 +4076,11 @@ fn compose_document_workspace_frame(
                 .to_owned(),
         );
     }
-    let (_pane_texture, pane_view) = core.rasterize_scaled(
-        pane_scene,
-        width,
-        height,
-        ColorLoad::Clear(wgpu::Color {
-            r: 0.10,
-            g: 0.10,
-            b: 0.12,
-            a: 1.0,
-        }),
-        scale_factor,
-    );
-    let tile_layers = frame
-        .tiles
-        .iter()
-        .map(|layer| {
-            let (tile_width, tile_height) = (
-                physical_extent(layer.rect.width, scale_factor),
-                physical_extent(layer.rect.height, scale_factor),
-            );
-            let (texture, view) = core.rasterize_scaled(
-                &layer.frame,
-                tile_width,
-                tile_height,
-                ColorLoad::Clear(wgpu::Color::WHITE),
-                scale_factor,
-            );
-            (texture, view, layer.rect)
-        })
-        .collect::<Vec<_>>();
+    if core.native_frame_busy() {
+        return Ok(false);
+    }
+    let (pane_view, tile_layers) =
+        raster::layers(core, pane_scene, &frame.tiles, width, height, scale_factor)?;
     let Some(swap) = surface.acquire(core) else {
         return Ok(false);
     };
@@ -4114,7 +4104,7 @@ fn compose_document_workspace_frame(
         height,
         ExternalTexturePlacement::new([0.0, 0.0, width as f32, height as f32]),
     );
-    for (_texture, view, rect) in &tile_layers {
+    for (view, rect) in &tile_layers {
         core.renderer().compose_external_texture(
             view,
             &target,
@@ -4154,18 +4144,10 @@ fn compose_tearout_shell_frame(
     height: u32,
     scale_factor: f32,
 ) -> Result<bool, String> {
-    let (_texture, pane_view) = core.rasterize_scaled(
-        pane_scene,
-        width,
-        height,
-        ColorLoad::Clear(wgpu::Color {
-            r: 0.10,
-            g: 0.10,
-            b: 0.12,
-            a: 1.0,
-        }),
-        scale_factor,
-    );
+    if core.native_frame_busy() {
+        return Ok(false);
+    }
+    let pane_view = raster::chrome(core, pane_scene, width, height, scale_factor)?;
     let Some(swap) = surface.acquire(core) else {
         return Ok(false);
     };
@@ -5483,6 +5465,10 @@ impl ApplicationHandler for WorkspaceApp {
 
     fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.service_editor(event_loop);
+        if self.browser_redraw_owed && !self.editor_owns_frame() {
+            self.browser_redraw_owed = false;
+            self.request_redraw();
+        }
         // A caption Close can arrive through any dispatch path - the pointer,
         // or an AccessKit Click on the button - and this hook runs after all
         // of them.

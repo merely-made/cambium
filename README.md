@@ -49,6 +49,8 @@ cargo test -p scenomise --test span_edits
 cargo check -p cambium -p cambium-web --lib --target wasm32-unknown-unknown
 ```
 
+The `port-boundaries` pre-commit hook runs on every commit, including
+manifest-only changes. Run it explicitly with `prek run port-boundaries --all-files`.
 The boundary check uses Cargo's all-feature resolution. Graphshell packages
 must resolve under its top-level `crates/`, even through path aliases or when
 the package omits its repository. Library crates cannot depend on ports.
@@ -58,6 +60,24 @@ Install the wasm target with `rustup target add wasm32-unknown-unknown`.
 The family tracks Git branches. Locks are local; `house resolved show <commit>`
 reads the dependency resolution recorded in Git notes. See the
 [design index](design_docs/DOC_README.md) for the architecture and design system.
+
+## Desktop window checks
+
+Run these PowerShell scripts from this checkout. Each exercises
+`cambium-desktop`'s `smoke` example and writes local evidence to
+`Code/testing/cambium/` by default. Set `-Out` to a new directory to override.
+
+- `./scripts/windows-maximized-receipt.ps1` checks restored and maximized geometry.
+- `./scripts/windows-snap-receipt.ps1` brings the window forward, moves the
+  pointer and captures the full desktop. Run it only in an attended session.
+- `./scripts/wayland-frame-receipt.ps1 -Target HOST` checks both frame policies.
+- `./scripts/x11-shadow-receipt.ps1 -Target HOST` checks the live XWayland
+  window's frame extents under GNOME.
+
+The last two need an explicit SSH destination with an active desktop, a clean
+Cambium checkout there, and Genet's `scripts/remote-receipt.ps1` locally
+(default: sibling checkout). Use `-RemoteReceipt`, `-RemotePath` and
+`-RemoteCargoTargetDir` for other layouts.
 
 ## Source and licenses
 

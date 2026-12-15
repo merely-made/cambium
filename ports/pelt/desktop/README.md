@@ -1,6 +1,6 @@
 # Pelt desktop appearance
 
-Run the browser workspace with `cargo run -p pelt -- --workspace PATH_OR_URL`.
+From the [Turnstone](https://github.com/merely-made/turnstone) checkout, run the browser workspace with `cargo run -p pelt -- --workspace PATH_OR_URL`.
 The Appearance button opens Pelt's saved theme and mode controls. **Edit themes**
 opens the shared Tabard workshop in a tool window using Pelt's existing render
 core and device. Saving the workshop publishes a definition to the shared
@@ -37,20 +37,23 @@ the editor and primary window open with the failure visible.
 
 ## Native acceptance
 
-Build with `cargo build -p pelt --bin pelt`. On macOS, use the shared
+Build the executable in Turnstone with `cargo build -p pelt --bin pelt`.
+The fixtures belong to Turnstone, the scenarios to Cambium. The command below
+runs in Turnstone with sibling checkouts and `CARGO_TARGET_DIR` set to its
+build directory. On macOS, use Mere's shared
 LaunchServices runner so the product's own native windows receive normal
 activation. Choose a fresh scratch directory; do not use application stores:
 
 ```sh
-python3 scripts/run_macos_scenario.py \
-  --binary target/debug/pelt --prefix PELT_APPEARANCE \
-  --scenario ports/pelt/desktop/scenarios/appearance.scn \
+python3 ../mere/scripts/run_macos_scenario.py \
+  --binary "$CARGO_TARGET_DIR/debug/pelt" --prefix PELT_APPEARANCE \
+  --scenario ../cambium/ports/pelt/desktop/scenarios/appearance.scn \
   --output /tmp/pelt-appearance/fresh --timeout 120 \
   --env PELT_APPEARANCE_BROWSER_CAPTURE=/tmp/pelt-appearance/fresh/browser.png \
   -- --workspace --size 1180x800 \
   --appearance-store /tmp/pelt-appearance/settings.json \
   --theme-library /tmp/pelt-appearance/themes.json \
-  ports/pelt/examples/workspace/p6-appearance/index.html
+  "$PWD/ports/pelt/examples/workspace/p6-appearance/index.html"
 ```
 
 The acceptance driver clicks the ordinary Appearance and Edit themes controls,

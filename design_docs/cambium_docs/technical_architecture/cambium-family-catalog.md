@@ -73,9 +73,10 @@ After the rulings in section 3, every row here except projection_table's frozen 
 ## Importers and contract boundary
 
 Consumers select packages by name from `https://github.com/merely-made/cambium.git`
-on `main`, including `mere-surface-api` where they still use the old name.
-That package re-exports `surface-api`. Both are 0.3.0. The URL change applies
-to registry patches as well as direct dependencies.
+on `main`. Use `surface-api` for surface and settings contracts. The old
+`mere-surface-api` package only re-exports it. Keep the shim until synthesis
+has absorbed the migration and fresh consumer graphs, including registry
+patches, are clear. See the [closeout plan](../implementation_strategy/2026-12-14_split_closeout_plan.md).
 
 Scenograph takes `SubgraphSpec` from the Graphshell contract `curation`.
 The default toolkit excludes Incipit and Mere. Only `frozen-table` enables
