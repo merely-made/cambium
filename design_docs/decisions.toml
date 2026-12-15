@@ -162,3 +162,106 @@ title = "Action and location pressure (Mark, 2026-12-13)"
 source = "design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md"
 area = "navigation"
 summary = "preserve labeled access to commands and an editable address at narrow widths"
+
+[decisions."paper-fallback D1"]
+title = "The plan is filed in Cambium (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "the paper fallback plan lives in Cambium, with Tabard"
+draws_on = ["turnstone:graphshell-synthesis D50"]
+
+[decisions."paper-fallback D2"]
+title = "The pair lives in Tabard only (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "paper and ink are a Tabard value; Tinct's sixteen roles do not change"
+
+[decisions."paper-fallback D3"]
+title = "The pair is derived from each theme's neutral seed (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "paper and ink follow the theme's neutral seed under the mode"
+
+[decisions."paper-fallback D4"]
+title = "Genet gets a separate input for what an undeclared page resolves to (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "the preferred scheme follows the mode and Genet resolves color-scheme normal from a separate input"
+
+[decisions."paper-fallback D5"]
+title = "Turnstone sets the pair on each session (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "Turnstone sets page colours on each session after spawn and on every change"
+
+[decisions."paper-fallback D6"]
+title = "A page with no colour on its root or body counts as unstyled (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "only a page with no colour of its own on root or body takes the pair"
+
+[decisions."paper-fallback D7"]
+title = "One on-off row in Appearance (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "unstyled pages follow the theme behind one Appearance toggle"
+
+[decisions."paper-fallback D8"]
+title = "High-contrast modes derive their own pair; Custom uses the dark one (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "each high-contrast mode has its own pair at 7:1 and Custom borrows dark"
+
+[decisions."paper-fallback D9"]
+title = "An authored-stylesheet theme borrows the default theme's pair (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "an authored-stylesheet theme takes the default theme's paper and ink"
+
+[decisions."paper-fallback D10"]
+title = "Reader takes the Tabard pair (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "Reader pages are drawn on the theme's paper and ink"
+draws_on = ["turnstone:graphshell-synthesis D50"]
+
+[decisions."paper-fallback D11"]
+title = "Web links keep Genet's colours (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "unstyled web pages keep Genet's link, visited and active colours"
+
+[decisions."paper-fallback D12"]
+title = "Paper and ink are the theme's surface and text (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "paper is palette.surface and ink is palette.text in every mode"
+amends = ["paper-fallback D3"]
+
+[decisions."paper-fallback D13"]
+title = "Reader's link, quote and code-block colours are the theme's syntax colours (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "Reader's link and quote are the theme's contrast-gated syntax colours"
+draws_on = ["paper-fallback D10"]
+
+[decisions."paper-fallback D14"]
+title = "Reader gets its own row (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "Reader's colours have their own Appearance row, theme or warm"
+draws_on = ["paper-fallback D7"]
+
+[decisions."paper-fallback D15"]
+title = "Tabard publishes paper and ink as CSS and DTCG tokens too (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "Tabard writes paper and ink as CSS properties and DTCG tokens beside the Rust accessor"
+amends = ["paper-fallback D2"]
+
+[decisions."paper-fallback D16"]
+title = "Two plans: one in Genet, one in Cambium (Mark, 2026-12-14)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md"
+area = "theming"
+summary = "Genet's page-defaults plan lands first and this plan depends on it"
+amends = ["paper-fallback D1"]
