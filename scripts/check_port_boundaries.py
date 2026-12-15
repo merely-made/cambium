@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterator
+from functools import cache
 from pathlib import Path
 import subprocess
 import sys
+import tomllib
 from urllib.parse import urlsplit
 
 
@@ -32,14 +34,39 @@ def is_graphshell(url: str | None) -> bool:
     return f"{source.hostname}{name}".lower() == GRAPH
 
 
+@cache
+def workspace_is_graphshell(directory: Path) -> bool:
+    manifest = directory / "Cargo.toml"
+    if not manifest.is_file():
+        return False
+    with manifest.open("rb") as file:
+        workspace = tomllib.load(file).get("workspace", {})
+    return is_graphshell(workspace.get("package", {}).get("repository"))
+
+
+def belongs_to_graphshell(package: dict, manifest: Path) -> bool:
+    if package["source"]:
+        return is_graphshell(package["source"])
+    if is_graphshell(package.get("repository")):
+        return True
+    # Cargo reports neither source nor repository for a path dependency
+    # whose package does not inherit workspace.package.repository. Check its
+    # enclosing workspaces, stopping at the checkout even in a worktree.
+    for directory in manifest.parents:
+        if workspace_is_graphshell(directory):
+            return True
+        if (directory / ".git").exists():
+            break
+    return False
+
+
 def violations(metadata: dict) -> Iterator[str]:
     root = Path(metadata["workspace_root"]).resolve()
     members = set(metadata["workspace_members"])
     for package in metadata["packages"]:
         name = package["name"]
         manifest = Path(package["manifest_path"]).resolve()
-        source = package["source"]
-        if is_graphshell(source) or (not source and is_graphshell(package.get("repository"))):
+        if belongs_to_graphshell(package, manifest):
             # host/crates/ is not the contract workspace. Check the resolved
             # package path from the checkout root, not a substring or an alias.
             checkout = next((p for p in manifest.parents if (p / ".git").exists()), None)
