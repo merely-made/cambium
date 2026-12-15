@@ -1,6 +1,6 @@
 # Paper and ink for unstyled pages and Reader, from Tabard
 
-**Status (2026-12-15): reviewed, implementation pending.** D17–D21 settle the review findings.
+**Status (2026-12-15): in progress.** Tabard and Workshop implemented and tested. D17–D21 settle the review findings.
 Genet owns the page engine and all three iframe compositors; this plan covers its consumers.
 
 This is one of two plans (D16). Genet's `design_docs/2026-12-14_page_defaults_plan.md` holds the
@@ -305,7 +305,7 @@ Tests, beside the existing colour-mode tests in `document-lanes`:
   warm colours for the current mode.
 - Scroll position, folds and focus survive a theme change.
 
-Commands, from Inker's root: `cargo test -p mere-lanes -- theme` (the package is `mere-lanes`, the
+Commands, from Inker's root: `cargo test -p mere-lanes --features smolweb -- theme` (the package is `mere-lanes`, the
 library `mere_document_lanes`).
 
 Done when: those pass and the change is on Inker `main`.
@@ -418,3 +418,6 @@ did not create.
   touched.
 - 2026-12-15: verified ownership, live setting and presentation paths, contrast and routing.
   Recorded D17 to D21. The companion Genet plan covers all three frame consumers.
+- 2026-12-15: Phase 1 implemented. Paper and ink are Tabard roles in Rust, CSS and DTCG.
+- 2026-12-15: Phase 3 implemented. Reader preview uses the shared mapping and D20 fallback.
+  Workshop's accessibility test now compares transformed window bounds with painted boxes.

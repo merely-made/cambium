@@ -26,6 +26,7 @@ impl DtcgColorGroup {
         syntax: SyntaxPalette,
         derivation: DtcgDerivation,
     ) -> Self {
+        let pair = PaperInk::from(palette);
         let mut extensions = BTreeMap::new();
         extensions.insert(
             TABARD_EXTENSION_KEY.to_owned(),
@@ -41,6 +42,8 @@ impl DtcgColorGroup {
         Self {
             description: "Tinct-derived base palette authored by Tabard.".to_owned(),
             extensions,
+            paper: pair.paper.into(),
+            ink: pair.ink.into(),
             bg: palette.bg.into(),
             surface: palette.surface.into(),
             surface_2: palette.surface_2.into(),

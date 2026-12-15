@@ -37,8 +37,11 @@ pub(super) fn custom_properties(
     stylesheet
 }
 
-pub(super) fn color_roles(palette: Palette) -> [ColorRole; 16] {
+pub(super) fn color_roles(palette: Palette) -> [ColorRole; 18] {
+    let pair = PaperInk::from(palette);
     [
+        ColorRole { name: "paper", value: pair.paper },
+        ColorRole { name: "ink", value: pair.ink },
         ColorRole {
             name: "bg",
             value: palette.bg,

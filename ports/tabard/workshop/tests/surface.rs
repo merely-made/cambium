@@ -498,7 +498,7 @@ fn native_keyboard_reaches_edits_and_can_undo_them() {
 
 #[test]
 fn native_accessibility_announces_named_controls_and_their_hit_boxes() {
-    let mut host = host(WorkshopState::in_memory());
+    let host = host(WorkshopState::in_memory());
     let (tree, map) = host.a11y_tree();
     for (name, role, selector) in [
         (
@@ -534,9 +534,17 @@ fn native_accessibility_announces_named_controls_and_their_hit_boxes() {
             .unwrap_or_else(|| panic!("missing announced control {name}"));
         assert_eq!(control.label(), Some(name), "announced name for {name}");
         assert_eq!(control.role(), role, "announced role for {name}");
-        let bounds = control
-            .bounds()
-            .unwrap_or_else(|| panic!("{name} needs announced bounds"));
+        // Native bounds are local. Compose every parent-relative translation
+        // before comparing with the painted window coordinates (table D71).
+        let mut bounds = control.bounds().unwrap_or_else(|| panic!("{name} needs announced bounds"));
+        let mut current = Some((*id, control));
+        while let Some((key, item)) = current {
+            if let Some(transform) = item.transform() {
+                bounds = transform.transform_rect_bbox(bounds);
+            }
+            current = tree.nodes.iter().find(|(_, parent)| parent.children().contains(&key))
+                .map(|(key, parent)| (*key, parent));
+        }
         let node = *map
             .get(id)
             .expect("an announced control must route back to the DOM");

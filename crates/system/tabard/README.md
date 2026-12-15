@@ -24,6 +24,9 @@ syntax spans rather than decide their appearance.
 
 The first implementation is deliberately portable and library-only:
 
+- `ModePalette::paper_ink()` returns surface and text for document defaults.
+  CSS publishes `--tabard-color-paper` and `--tabard-color-ink`, DTCG publishes
+  `color.paper` and `color.ink`, and `reader_palette()` adds link, quote and code colours.
 - Theme owns an id, a name and tinct::Seeds, plus the registry's derivation
   settings (source, high contrast, harmony, per-mode sheets), then derives
   Tinct's normal-contrast base palette. It is also the registry's authored

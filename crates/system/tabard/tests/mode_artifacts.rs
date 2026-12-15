@@ -27,8 +27,10 @@ fn theme() -> Theme {
     )
 }
 
-fn base_roles(p: Palette) -> [(&'static str, Srgb); 16] {
+fn base_roles(p: Palette) -> [(&'static str, Srgb); 18] {
     [
+        ("paper", p.surface),
+        ("ink", p.text),
         ("bg", p.bg),
         ("surface", p.surface),
         ("surface-2", p.surface_2),
@@ -57,9 +59,11 @@ fn assert_documents_equivalent(actual: &DtcgDocument, expected: &DtcgDocument) {
         actual.color.syntax.description,
         expected.color.syntax.description
     );
-    fn base_tokens(document: &DtcgDocument) -> [&tabard::DtcgColorToken; 16] {
+    fn base_tokens(document: &DtcgDocument) -> [&tabard::DtcgColorToken; 18] {
         let color = &document.color;
         [
+            &color.paper,
+            &color.ink,
             &color.bg,
             &color.surface,
             &color.surface_2,

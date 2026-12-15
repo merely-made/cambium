@@ -13,6 +13,7 @@ use inker::{EngineDocument, inline_text};
 use mere_document_lanes::reader::{StaticArticleOutcome, extract_static_article};
 use mere_document_lanes::{SmolwebDocument, SmolwebPalette, SmolwebTheme, lower_article};
 use netrender::Scene;
+#[cfg(test)]
 use tinct::color_to_hex;
 
 use crate::WorkshopState;
@@ -108,15 +109,22 @@ impl ReaderSpecimen {
     /// profile. Links and quotes use the exact surface against which Tinct
     /// derived their contrast; document-lanes owns all role/style mapping.
     pub fn palette_for_state(state: &WorkshopState) -> SmolwebPalette {
-        let palette = state.preview_palette();
-        let syntax = state.preview_syntax();
-        SmolwebPalette {
-            bg: color_to_hex(syntax.surface),
-            fg: color_to_hex(syntax.emphasis),
-            link: color_to_hex(syntax.link),
-            quote: color_to_hex(syntax.quote),
-            pre_bg: color_to_hex(palette.surface_2),
+        use tabard::theme::registry::THEME_ID_DEFAULT;
+        let mut draft = state.draft_theme().clone();
+        // Editing the name must not prevent a colour preview.
+        if draft.name.trim().is_empty() {
+            draft.name = "Theme preview".into();
         }
+        let mode = state.mode();
+        let presentation = draft.presentation_for_mode(mode)
+            .unwrap_or_else(|_| tabard::ThemePresentation::AuthoredStylesheet(Vec::new()));
+        let palette = tabard::presentation_palette(&presentation, mode, THEME_ID_DEFAULT);
+        Self::convert_palette(palette.reader_palette())
+    }
+
+    fn convert_palette(palette: tabard::smolweb::SmolwebPalette) -> SmolwebPalette {
+        let tabard::smolweb::SmolwebPalette { bg, fg, link, quote, pre_bg } = palette;
+        SmolwebPalette { bg, fg, link, quote, pre_bg }
     }
 
     /// Invalidate retained layout only when appearance changes. The fixed
@@ -213,6 +221,25 @@ impl ReaderSpecimen {
 mod tests {
     use super::*;
     use tabard::theme::registry::Mode;
+
+    #[test]
+    fn reader_matches_derived_and_authored_host_presentations() {
+        use tabard::theme::registry::{ThemeRegistry, THEME_ID_DEFAULT, THEME_ID_MERELY};
+        let registry = ThemeRegistry::default();
+        for mode in [Mode::Light, Mode::Dark] {
+            let default = registry.theme_def(THEME_ID_DEFAULT).unwrap();
+            let expected = default.palette_for_mode(&mode).unwrap().reader_palette();
+            let mut authored = registry.theme_def(THEME_ID_MERELY).unwrap().clone();
+            assert_ne!(authored.palette_for_mode(&mode).unwrap().reader_palette(), expected);
+            authored.mode_sheets.insert(mode.as_key(), vec!["body { color: red; }".into()]);
+            for theme in [default, &authored] {
+                let mut state = WorkshopState::in_memory();
+                state.edit_definition(theme, Some(mode.clone())).unwrap();
+                assert_eq!(ReaderSpecimen::palette_for_state(&state),
+                           ReaderSpecimen::convert_palette(expected.clone()));
+            }
+        }
+    }
 
     #[test]
     fn font_changes_remeasure_the_existing_source_and_reset_its_defaults() {

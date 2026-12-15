@@ -22,6 +22,8 @@ pub mod appearance;
 pub mod artifact;
 pub mod library;
 pub mod measures;
+mod paper;
+pub use paper::PaperInk;
 pub mod portable;
 pub mod smolweb;
 pub mod theme;
@@ -384,6 +386,8 @@ pub struct DtcgColorGroup {
     pub description: String,
     #[serde(rename = "$extensions")]
     pub extensions: BTreeMap<String, DtcgProvenance>,
+    pub paper: DtcgColorToken,
+    pub ink: DtcgColorToken,
     pub bg: DtcgColorToken,
     pub surface: DtcgColorToken,
     #[serde(rename = "surface-2")]

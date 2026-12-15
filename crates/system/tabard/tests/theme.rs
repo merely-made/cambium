@@ -83,6 +83,8 @@ fn token_and_css_output_are_deterministic_and_map_every_base_role() {
     let css = theme.css_custom_properties();
     let palette = theme.palette();
     let expected = [
+        ("paper", palette.surface),
+        ("ink", palette.text),
         ("bg", palette.bg),
         ("surface", palette.surface),
         ("surface-2", palette.surface_2),
@@ -123,7 +125,7 @@ fn exported_palette_keeps_tinct_contrast_roles() {
 fn livery_resolves_the_emitted_custom_properties() {
     let theme = theme();
     let stylesheet = format!(
-        "{}\n.probe {{ color: var(--tabard-color-text); background-color: var(--tabard-color-surface); }}",
+        "{}\n.probe {{ color: var(--tabard-color-text); background-color: var(--tabard-color-surface); border-top-color: var(--tabard-color-paper); }}",
         theme.css_custom_properties()
     );
     let styles = StyleSet::cambium(&[&stylesheet]);
@@ -149,6 +151,10 @@ fn livery_resolves_the_emitted_custom_properties() {
     assert_eq!(
         computed.color,
         color_to_hex(palette.text).parse::<Color>().unwrap()
+    );
+    assert_eq!(
+        computed.border_top_color,
+        color_to_hex(palette.surface).parse::<Color>().unwrap()
     );
     assert_eq!(
         computed.background_color,
