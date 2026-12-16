@@ -7,7 +7,7 @@
 //! Native caption controls over the existing portable titlebar slots and
 //! window-command queue. Platform framing remains the host's responsibility.
 
-use cambium::{TitleBarSlot, button, el};
+use cambium::{TitleBarSlot, button_with, el};
 
 use crate::WindowCommands;
 
@@ -111,7 +111,25 @@ pub fn window_caption_controls<State: 'static>(
     window_caption_controls_with_state(commands, labels, false)
 }
 
-/// Draw the restore glyph when the host knows the window is maximized.
+/// A line mark drawn by `title_bar.css`, so every caption shares one size and
+/// centre line instead of taking each glyph's own font metrics.
+fn caption_mark<State: 'static>(kind: &str) -> TitleBarSlot<State> {
+    let parts: Vec<TitleBarSlot<State>> = (0..2)
+        .map(|part| -> TitleBarSlot<State> {
+            Box::new(el("span", ()).attr(
+                "class",
+                format!("window-caption-part window-caption-part-{part}"),
+            ))
+        })
+        .collect();
+    Box::new(
+        el("span", parts)
+            .attr("class", format!("window-caption-mark window-caption-{kind}"))
+            .attr("aria-hidden", "true"),
+    )
+}
+
+/// Draw the restore mark when the host knows the window is maximized.
 /// The host supplies the corresponding accessible name in `labels.maximize`.
 pub fn window_caption_controls_with_state<State: 'static>(
     commands: &WindowCommands,
@@ -123,17 +141,17 @@ pub fn window_caption_controls_with_state<State: 'static>(
     let close = commands.clone();
     let buttons: Vec<TitleBarSlot<State>> = vec![
         Box::new(
-            button("—", move |_: &mut State, _| minimize.minimize())
+            button_with(caption_mark("minimize"), move |_: &mut State, _| minimize.minimize())
                 .attr("aria-label", labels.minimize.clone())
                 .attr("data-window-action", "minimize"),
         ),
         Box::new(
-            button(if maximized { "❐" } else { "□" }, move |_: &mut State, _| maximize.toggle_maximize())
+            button_with(caption_mark(if maximized { "restore" } else { "maximize" }), move |_: &mut State, _| maximize.toggle_maximize())
                 .attr("aria-label", labels.maximize.clone())
                 .attr("data-window-action", "maximize"),
         ),
         Box::new(
-            button("×", move |_: &mut State, _| close.close())
+            button_with(caption_mark("close"), move |_: &mut State, _| close.close())
                 .attr("aria-label", labels.close.clone())
                 .attr("data-window-action", "close"),
         ),
@@ -141,7 +159,7 @@ pub fn window_caption_controls_with_state<State: 'static>(
     Box::new(
         el("div", buttons)
             .attr("class", "window-caption-controls")
-            .attr("style", "display: flex; --app-region: no-drag;"),
+            .attr("style", "--app-region: no-drag;"),
     )
 }
 

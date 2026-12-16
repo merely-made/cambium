@@ -30,6 +30,8 @@ pub const TITLE_BAR: ControlSheet = ControlSheet {
         Length "title-bar-actions-gap" ["--titlebar-action-gap"] => "var(--tabard-space-4, 8px)";
         Length "title-bar-caption-min-height" [] => "30px";
         Length "title-bar-caption-padding" [] => "var(--tabard-space-2, 4px) var(--tabard-space-4, 8px)";
+        Length "title-bar-caption-gap" [] => "0px";
+        Length "title-bar-caption-mark-size" [] => "12px";
         Color "title-bar-caption-hover-background" ["--titlebar-control-hover"] => "var(--tabard-color-surface-2, transparent)";
     ],
 };

@@ -294,3 +294,21 @@ fn selected_frame_gets_controls_only_when_this_platform_draws_them_in_app() {
         assert_eq!(host.app_region_at(title_x, title_y), AppRegion::Drag);
     }
 }
+
+#[test]
+fn caption_marks_share_one_size_and_sit_in_the_centre_of_their_buttons() {
+    let host = harness("");
+    let mut marks = Vec::new();
+    for (action, class) in [
+        ("minimize", "window-caption-mark window-caption-minimize"),
+        ("maximize", "window-caption-mark window-caption-maximize"),
+        ("close", "window-caption-mark window-caption-close"),
+    ] {
+        let (bx, by) = center(&host, "data-window-action", action);
+        let (mx, my) = center(&host, "class", class);
+        assert!((bx - mx).abs() < 0.6 && (by - my).abs() < 0.6, "{action}: {bx},{by} {mx},{my}");
+        let (_, y, w, h) = host.painted_rect(node(&host, "class", class)).unwrap();
+        marks.push((y, w, h));
+    }
+    assert!(marks.windows(2).all(|pair| pair[0] == pair[1]), "{marks:?}");
+}

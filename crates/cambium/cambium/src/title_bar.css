@@ -54,7 +54,15 @@
     min-height: var(--cambium-title-bar-caption-min-height);
     padding: var(--cambium-title-bar-caption-padding);
 }
+.window-caption-controls {
+    display: flex;
+    align-items: center;
+    gap: var(--cambium-title-bar-caption-gap);
+}
 .window-caption-controls button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     box-sizing: border-box;
     color: inherit;
     background-color: transparent;
@@ -68,6 +76,23 @@
     outline: 2px solid currentColor;
     outline-offset: -3px;
 }
+
+/* Drawn marks: one size and one centre line, whatever the interface font. */
+.window-caption-mark {
+    display: block;
+    position: relative;
+    flex: none;
+    width: var(--cambium-title-bar-caption-mark-size);
+    height: var(--cambium-title-bar-caption-mark-size);
+}
+.window-caption-part { display: none; position: absolute; box-sizing: border-box; }
+.window-caption-minimize .window-caption-part-0 { display: block; left: 0; top: calc(50% - 0.5px); width: 100%; height: 1px; background-color: currentColor; }
+.window-caption-maximize .window-caption-part-0 { display: block; left: 0; top: 0; width: 100%; height: 100%; border: 1px solid currentColor; }
+.window-caption-restore .window-caption-part-0 { display: block; right: 0; top: 0; width: 75%; height: 75%; border-top: 1px solid currentColor; border-right: 1px solid currentColor; }
+.window-caption-restore .window-caption-part-1 { display: block; left: 0; bottom: 0; width: 75%; height: 75%; border: 1px solid currentColor; }
+.window-caption-close .window-caption-part-0,
+.window-caption-close .window-caption-part-1 { display: block; left: -15%; top: calc(50% - 0.5px); width: 130%; height: 1px; background-color: currentColor; transform: rotate(45deg); }
+.window-caption-close .window-caption-part-1 { transform: rotate(-45deg); }
 
 /* Keep the caption group intact. A document title may elide; an action
  * must remain an entire target. Hide decorative identity before shrinking it. */
