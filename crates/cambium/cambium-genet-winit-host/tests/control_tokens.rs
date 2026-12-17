@@ -96,9 +96,14 @@ fn measures(density: Density) -> String {
 }
 
 #[test]
-fn the_density_seed_moves_all_three_control_families() {
+fn the_density_seed_moves_sizes_on_the_scale_and_leaves_written_ones() {
     let [compact, regular, roomy] = Density::ALL.map(|density| heights(&measures(density)));
-    for family in 0..3 {
+    // The workspace button's 30px is on no control step, so it is a written
+    // size: see "Sizes and the scale" in control-tokens.md.
+    for measured in [compact, regular, roomy] {
+        assert!((measured[2] - 30.0).abs() < 0.6, "{measured:?}");
+    }
+    for family in 0..2 {
         assert!(
             compact[family] < regular[family] && regular[family] < roomy[family],
             "family {family}: {compact:?} {regular:?} {roomy:?}"

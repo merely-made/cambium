@@ -156,8 +156,9 @@ regular density). A host that does not publish them sees none.
 - `cambium` unit tests in `control_sheets.rs`: the published sheets equal the
   expanded sources and token names are unique across sheets.
 - `cambium-desktop` `tests/control_tokens.rs`, through real layout: the
-  density seed changes the title bar, shell control and workspace button
-  heights; with no theme sheet they keep 36 px and 28 px; an old variable
+  density seed changes the title bar and shell control heights and leaves the
+  workspace button at its written 30 px; with no theme sheet the first two keep
+  36 px and 28 px; an old variable
   beats the theme and an override beats both.
 - `tabard` `measures` tests: old theme files read as regular, each seed moves
   only its own scales.
