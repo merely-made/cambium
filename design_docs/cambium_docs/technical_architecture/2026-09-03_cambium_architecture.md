@@ -10,6 +10,22 @@ Cambium is an application toolkit over Genet. Meristem produces and reconciles
 view structure. Cambium translates that structure into Genet's neutral DOM,
 custom-leaf, presentation, and document-engine seams.
 
+## Hosting Scenograph (target, 2026-12-19)
+
+See `graphshell/design_docs/scenograph_docs/implementation_strategy/2026-12-19_scenograph_engine_plan.md`
+(`graphshell:scenograph-engine D1` to D3). The package map below describes
+the current checkout. The target gives Cambium two peer engines to host.
+
+Cambium mounts a scene view in an allocated region, forwards local input,
+and publishes its semantic children. It supplies Genet when a slot needs
+document content. Rootstock retains the output on the host device. A
+swatch's native targets and its drawn marks must use the same presented
+geometry, including after zoom, clipping or motion.
+
+Keep the controls for swatches, tables and projection editing here.
+Compose the engine's draft edits with Backstep history and Workbench
+panels in the toolkit so that a headless solver need not take either.
+
 ## Where the family lives (2026-12-14)
 
 The toolkit has its own workspace, `merely-made/cambium`. The core is in
