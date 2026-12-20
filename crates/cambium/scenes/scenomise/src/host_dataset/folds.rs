@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host membership adapted into portable scene folds (site Ruling 161).
-//!
-//! Visibility is derived only from `Scene::fold_effect`. Nested source
-//! membership produces a non-overlapping frontier of active `sceno::Fold`
-//! facts, never nested hiding rules. Entering filters focus and retains
-//! dependency context; it leaves source instances and placement intact.
-//! The caller names the parent-to-member relationship kind. Dependencies do
-//! not establish containment. Bundles retain their source relationship ids;
-//! this projection neither invents source assertions nor edits the input.
-
 use crate::projection::{
     DisclosedRelationship, ProjectionDataset, ProjectionValue, relationship_disclosure_issues,
 };
@@ -23,7 +7,6 @@ use sceno::{
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-/// View choices, independent of source membership and coordinates.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FoldViewState {
@@ -31,7 +14,6 @@ pub struct FoldViewState {
     pub entered: Option<String>,
 }
 
-/// A visible edge with its original witnesses, including parallel assertions.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct FoldedRelation {
     pub from: String,
@@ -40,21 +22,16 @@ pub struct FoldedRelation {
     pub relationship_ids: Vec<String>,
 }
 
-/// A folded scene and exact relationship accounting for one view.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FoldProjection {
-    /// Complete source placement with portable Fold facts; no items are removed.
     pub scene: Scene,
     pub visible: BTreeSet<String>,
     pub boundary: BTreeSet<String>,
     pub relations: Vec<FoldedRelation>,
-    /// Dependencies inside a visible summary, rather than invented self loops.
     pub internal_relationships: BTreeMap<String, Vec<String>>,
     pub breadcrumbs: Vec<String>,
 }
 
-/// Validated forest over occurrence identities. Ambiguous parents and cycles
-/// refuse instead of choosing an owner or duplicating a component.
 #[derive(Clone, Debug)]
 pub struct HostDatasetFolds {
     kind: String,
@@ -196,7 +173,6 @@ impl HostDatasetFolds {
         path
     }
 
-    /// Descendants are source membership, never a second visibility mechanism.
     fn descendants(&self, root: &str) -> BTreeSet<String> {
         let mut members = BTreeSet::new();
         let mut pending = vec![root.to_owned()];
@@ -209,9 +185,6 @@ impl HostDatasetFolds {
         members
     }
 
-    /// Closed ancestors fold the union of their descendants. Their inner folds
-    /// disappear until the ancestor opens, keeping active facts disjoint while
-    /// remembering the reader's choices at every level.
     pub fn scene(&self, state: &FoldViewState) -> Result<Scene, String> {
         for group in state.expanded.iter().chain(state.entered.iter()) {
             if !self.children.contains_key(group) {
@@ -349,7 +322,6 @@ impl HostDatasetFolds {
             if inside_from.is_none() && inside_to.is_none() {
                 continue;
             }
-            // Membership is shown only between visible original endpoints.
             if relation.kind == self.kind
                 && (inside_from != Some(&relation.from_occurrence)
                     || inside_to != Some(&relation.to_occurrence))

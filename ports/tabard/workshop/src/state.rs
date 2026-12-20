@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::io;
 use std::path::{Path, PathBuf};
 use std::{cell::RefCell, rc::Rc};
@@ -64,8 +58,6 @@ impl SeedRole {
     }
 }
 
-/// Retained workshop state. Preview selection and text-control focus are
-/// local to the workshop; authored definitions are saved explicitly.
 pub struct WorkshopState {
     pub(crate) registry: ThemeRegistry,
     pub(crate) draft: ThemeDraft,
@@ -206,9 +198,6 @@ impl WorkshopState {
         self.library.as_ref().map(ThemeLibraryStore::path)
     }
 
-    /// The exact registered save point and preview mode a host may explicitly
-    /// apply. Staged fields and unsaved intakes never produce an app choice.
-    /// Library persistence (when configured) completed before registration.
     pub fn saved_choice(&self) -> Result<ThemeChoice, String> {
         if self.has_changes() || self.name.text() != self.draft_theme().name {
             return Err("Save the theme before applying it to the application.".into());
@@ -223,10 +212,6 @@ impl WorkshopState {
         Ok(ThemeChoice::new(theme.id.clone(), Some(self.mode.clone())))
     }
 
-    /// Open a saved user definition or fork an external/built-in definition
-    /// into a fresh user draft. All validation happens before replacing the
-    /// editor state; failure preserves staged fields and the current draft.
-    /// This never activates a registry theme or writes the authored library.
     pub fn edit_definition(&mut self, theme: &Theme, mode: Option<Mode>) -> Result<(), String> {
         if self.has_changes() || self.name.text() != self.draft_theme().name {
             return Err("Save or discard the current changes before editing another theme.".into());
@@ -317,8 +302,6 @@ impl WorkshopState {
         ];
     }
 
-    /// Used after native IME updates; ordinary controls synchronize their own
-    /// model action in the retained view's message path.
     pub fn sync_controls(&mut self) {
         self.sync_name();
     }
@@ -409,7 +392,6 @@ impl WorkshopState {
         self.status = "Changes discarded".into();
     }
 
-    /// Fork the current look into a fresh identity without altering its source.
     pub fn new_copy(&mut self) {
         self.delete_requested = false;
         if !self.prepare_edits() {
@@ -547,9 +529,6 @@ impl WorkshopState {
         self.derived_appearance().syntax
     }
 
-    // These typed specimens deliberately show the seed-derived fallback when
-    // the active mode has arbitrary CSS. The isolated application document
-    // renders that exact stylesheet instead. All canonical math lives in Tabard.
     fn derived_appearance(&self) -> tabard::ModePalette {
         let mode = match &self.mode {
             Mode::Custom(_) => Mode::Dark,
@@ -568,7 +547,6 @@ impl WorkshopState {
         }
         let mut theme = source.clone();
         theme.mode_sheets.clear();
-        // An incomplete name must not prevent editing or previewing colors.
         if theme.name.trim().is_empty() {
             theme.name = "Theme preview".into();
         }
@@ -599,8 +577,6 @@ impl WorkshopState {
             || self.sheet_text.text() != self.authored_sheet()
     }
 
-    /// Apply staged field edits before saving/exporting/navigation. Invalid
-    /// RGB input stays visible and cannot silently disappear into a saved file.
     pub(crate) fn prepare_edits(&mut self) -> bool {
         self.sync_name();
         if !self.apply_fonts() || !self.apply_hex() {
@@ -622,7 +598,6 @@ impl WorkshopState {
         let changed = self.draft.edit(Edit::Seeds(theme.seeds));
         self.hex_error = None;
         if changed {
-            // Refresh only seed controls; keep staged CSS and native name text.
             let sheet = self.sheet_text.clone();
             let font_fields = (
                 self.fonts.family.clone(),
@@ -698,8 +673,6 @@ impl WorkshopState {
         self.status = format!("{} is the theme's default mode", self.mode.label());
     }
 
-    /// Native close requests and embedding hosts share the same edit guard.
-    /// An untouched initial blank draft can close immediately.
     pub fn request_close(&mut self) -> bool {
         self.sync_name();
         if self.exit_requested || (!self.has_changes() && !self.unsaved_intake) {
@@ -761,7 +734,6 @@ impl WorkshopState {
         self.stylesheet.clone()
     }
 
-    /// A shared renderer appearance of the held extracted article.
     pub fn reader_preview(&self) -> Rc<RefCell<ReaderSpecimen>> {
         self.reader
             .borrow_mut()
@@ -773,7 +745,6 @@ impl WorkshopState {
         self.reader.clone()
     }
 
-    /// The same graph leaf whose native targets the workshop view mounts.
     pub fn graph_leaf(&self) -> cambium::GraphCanvas {
         self.graph.paint_leaf(self.draft_theme(), self.mode())
     }

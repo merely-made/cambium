@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The scenario lane, driven headless: the harness stands in for the event
-//! loop, calling `after_frame` once per frame, then delivering the pointer the
-//! lane queued and running the window verbs, as the headed host does.
-//!
-//! A headless run presents no frames, so no capture can land here. That makes
-//! the lost-capture path testable, and leaves real captures to the headed smoke.
-
 use mandrake::LaneConfig;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
@@ -146,7 +133,6 @@ impl mandrake::Product for TestLane {
     }
 }
 
-/// A scratch directory per test, so parallel tests never share a receipt.
 fn scratch(test: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
         "cambium-scenario-lane-{}-{test}",
@@ -157,13 +143,10 @@ fn scratch(test: &str) -> PathBuf {
     dir
 }
 
-/// Run `scenario` to its receipt and return the receipt text, with the harness
-/// for the assertions the receipt cannot make.
 fn run(test: &str, scenario: &str) -> (String, Harness<App, Logic, Child>) {
     run_in(&scratch(test), scenario)
 }
 
-/// [`run`], in a directory the test has already put files in.
 fn run_in(dir: &Path, scenario: &str) -> (String, Harness<App, Logic, Child>) {
     run_lane(dir, scenario, SHEET, false)
 }
@@ -198,7 +181,6 @@ impl mandrake::Product for TestProduct {
     ) -> (f32, f32) {
         let calls = &ctx.runner.state().target_calls;
         calls.set(calls.get() + 1);
-        // Deliberately use an off-centre point inside the button.
         let point = (rect[0] + rect[2] * 0.25, rect[1] + rect[3] * 0.25);
         ctx.runner.state().target_point.set(Some(point));
         point
@@ -298,8 +280,6 @@ fn product_click_verbs_share_the_lanes_scroll_and_dispatch_wait() {
     assert_eq!(h.state().count, 1);
 }
 
-/// A harness that has laid out but is still open: a finished lane has asked
-/// its window to close, and a closing host refuses accessibility actions.
 fn open_harness() -> Harness<App, Logic, Child> {
     let mut h = Harness::with_hooks(
         Init {
@@ -344,7 +324,6 @@ fn semantic_click_and_accessibility_action_reach_the_same_named_control() {
             receipt.starts_with("RESULT ok") || receipt.contains("\"ok\": true"),
             "{receipt}",
         );
-        // The lane's last step asks its window to close; that host refuses.
         assert!(finished.close_requested());
         let (_, closing) = shared_action(&mut finished);
         assert_eq!(
@@ -353,7 +332,6 @@ fn semantic_click_and_accessibility_action_reach_the_same_named_control() {
         );
         assert_eq!(finished.state().count, 1, "a closing host takes no action");
 
-        // The same control, named the same way, on a host that is open.
         let mut h = open_harness();
         let (_, target) = shared_action(&mut h);
         assert_eq!(
@@ -720,7 +698,6 @@ fn a_capture_that_never_lands_fails_rather_than_hangs() {
 
 #[test]
 fn a_scenario_supplies_a_file_through_the_same_event_without_a_dialog() {
-    // The file sits beside the scenario, whose directory the path is read from.
     let dir = scratch("file");
     std::fs::write(dir.join("hello.txt"), "hi").expect("fixture file");
     let (receipt, h) = run_in(
@@ -875,8 +852,6 @@ fn product_acceptance_can_fail_either_receipt_format() {
     }
 }
 
-/// Completion receives capture failures as well as script failures, and can
-/// retain an interactive trial without continuing to drive it.
 #[test]
 fn product_completion_runs_once_and_preserves_failures_when_kept_open() {
     struct Completion {

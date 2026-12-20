@@ -1,17 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Recipe defaults for the three graph primitives (primitive representations M2).
-
 use crate::presentation::{
     Context, Effect, InputAvailability, Issue, NodeMark, RelationForm, Resolution, RuleSet,
 };
 use serde::{Deserialize, Serialize};
 
-/// How a set or field is shown. The realization owns drawing these forms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FieldForm {
@@ -21,7 +12,6 @@ pub enum FieldForm {
     Guide,
 }
 
-/// Missing slots retain the host's existing defaults.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MarkSlots {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -50,7 +40,6 @@ impl MarkSlots {
     }
 }
 
-/// Effective forms and the defaults and rule trace that explain them.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ResolvedMarks {
     pub defaults: MarkSlots,
@@ -59,8 +48,6 @@ pub struct ResolvedMarks {
 }
 
 impl RuleSet {
-    /// Resolve one occurrence with host-disclosed inputs over recipe defaults.
-    /// Whole node marks and legacy detail effects compete for the same property.
     pub fn resolve_marks(
         &self,
         defaults: &MarkSlots,

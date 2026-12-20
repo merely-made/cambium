@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Explicit persistence for authored user themes. This library does not store
-//! the host's active theme choice or apply a theme to any running host.
-
 use std::collections::BTreeSet;
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, Write};
@@ -30,13 +21,6 @@ struct LibraryDocument {
     themes: Vec<Theme>,
 }
 
-/// A validated snapshot of an authored theme library on disk.
-///
-/// Saves replace the file atomically after checking that its bytes still
-/// match the last successful load/save. A separate `.lock` file coordinates
-/// cooperating writers across that replacement; busy writers return an error.
-/// External editors that do not use the lock are checked again immediately
-/// before replacement, but must cooperate to exclude all concurrent races.
 #[derive(Debug)]
 pub struct ThemeLibraryStore {
     path: PathBuf,
@@ -45,12 +29,8 @@ pub struct ThemeLibraryStore {
 }
 
 impl ThemeLibraryStore {
-    /// Read a library, treating a missing file as an empty library. Malformed,
-    /// unsupported or inadmissible libraries return `InvalidData`.
-    /// Reading does not create the file or its containing directory.
     pub fn load(path: impl Into<PathBuf>) -> io::Result<Self> {
         let path = path.into();
-        // Anchor a relative path now so later cwd changes cannot redirect saves.
         let path = if path.is_absolute() {
             path
         } else {
@@ -101,19 +81,14 @@ impl ThemeLibraryStore {
         })
     }
 
-    /// Authored definitions in their persisted order.
     pub fn themes(&self) -> &[Theme] {
         &self.themes
     }
 
-    /// The absolute file path captured when this store was loaded.
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    /// Validate and persist the complete authored library. Invalid definitions,
-    /// changed files and failed writes leave this store's snapshot unchanged.
-    /// A stale store must be reloaded before it can save again.
     pub fn save(&mut self, themes: &[Theme]) -> io::Result<()> {
         validate(themes).map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
         let document = LibraryDocument {
@@ -145,8 +120,6 @@ fn validate(themes: &[Theme]) -> Result<(), String> {
     Ok(())
 }
 
-/// Validation shared by the library, portable artifacts and draft constructors.
-/// A portable built-in remains an inert definition until explicitly forked.
 pub(crate) fn validate_definition(theme: &Theme) -> Result<(), String> {
     theme.typography.validate()?;
     let id = theme.id.trim().to_ascii_lowercase();
@@ -182,9 +155,6 @@ pub(crate) fn validate_user_theme(theme: &Theme) -> Result<(), String> {
     validate_definition(theme)
 }
 
-/// One shared writer for libraries and exported artifacts. An optional
-/// expected snapshot protects an already loaded library. Exports capture the
-/// current bytes under the same lock, then check them before replacement.
 pub(crate) fn atomic_write(
     path: &Path,
     bytes: &[u8],
@@ -248,13 +218,9 @@ pub(crate) fn atomic_write(
         drop(temp);
         match mode {
             WriteMode::Replace => fs::rename(&temp_path, &path),
-            // Publishing a hard link is atomic and refuses an existing path,
-            // including one created after the initial existence check.
             WriteMode::CreateNew => fs::hard_link(&temp_path, &path),
         }
     })();
-    // On successful CreateNew the complete file is now reachable at its final
-    // path; cleanup errors cannot turn a published artifact into a failed save.
     let _ = fs::remove_file(&temp_path);
     result
 }

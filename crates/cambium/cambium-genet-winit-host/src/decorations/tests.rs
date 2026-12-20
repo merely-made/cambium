@@ -47,8 +47,6 @@ fn commands_queue_and_drain_once() {
 
 #[test]
 fn a_clone_shares_the_queue() {
-    // The whole point: the application stores one clone in its state and
-    // the host keeps another.
     let host_side = WindowCommands::new();
     let app_side = host_side.clone();
     app_side.toggle_maximize();
@@ -97,7 +95,6 @@ fn geometry_off_every_monitor_is_unreachable() {
     };
     assert!(on.is_reachable_on(&[laptop]));
 
-    // The classic: last seen on a second monitor that is now unplugged.
     let orphaned = WindowGeometry {
         position: (2600.0, 300.0),
         size: (800.0, 600.0),
@@ -109,8 +106,6 @@ fn geometry_off_every_monitor_is_unreachable() {
         "plug the monitor back in and it is fine",
     );
 
-    // Dragged almost entirely off the bottom: the title bar is gone, so
-    // there is nothing left to grab.
     let sunk = WindowGeometry {
         position: (100.0, 1039.0),
         size: (800.0, 600.0),

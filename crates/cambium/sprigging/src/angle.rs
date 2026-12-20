@@ -1,30 +1,15 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A compact, read-only strip for cyclic normalized positions.
-//!
-//! The strip paints geometry only. Callers keep names, values, and any
-//! interaction in DOM siblings or their wrapping view.
-
 use paint_list_api::ColorF;
 
 use crate::path::Path;
 use crate::{Leaf, PaintCx, Size, SizeHint};
 
-/// One colored position on an [`AngleStrip`]'s cyclic `0..1` track.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AngleStripMark {
-    /// Normalized cyclic position. [`AngleStrip::new`] and
-    /// [`AngleStrip::set_marks`] canonicalize this with modulo `1.0`.
     pub position: f32,
     pub color: ColorF,
 }
 
 impl AngleStripMark {
-    /// Construct a mark with its position normalized into `0.0..1.0`.
     pub fn new(position: f32, color: ColorF) -> Self {
         Self {
             position: normalize_position(position),
@@ -32,24 +17,15 @@ impl AngleStripMark {
         }
     }
 
-    /// Construct an opaque RGB mark without exposing `ColorF` to a consumer.
     pub fn rgb(position: f32, r: f32, g: f32, b: f32) -> Self {
         Self::new(position, ColorF { r, g, b, a: 1.0 })
     }
 }
 
-/// Read-only horizontal track for a group of cyclic normalized positions.
-///
-/// Multiple marks may share a position and paint in input order. The leaf is
-/// deliberately inert: its wrapping DOM view owns semantics beyond the
-/// graphics-object fallback, labels, values, and any interaction.
 pub struct AngleStrip {
     marks: Vec<AngleStripMark>,
-    /// Color of the horizontal track behind the marks.
     pub track_color: ColorF,
-    /// Track thickness in device px.
     pub track_height: f32,
-    /// Radius of each mark in device px.
     pub marker_radius: f32,
     intrinsic: Size,
     dirty: bool,
@@ -72,13 +48,10 @@ impl AngleStrip {
         }
     }
 
-    /// Construct a strip from its marks and intrinsic device-pixel dimensions.
     pub fn with_size(marks: Vec<AngleStripMark>, width: f32, height: f32) -> Self {
         Self::new(marks, Size { width, height })
     }
 
-    /// Replace all marks, canonicalizing every position into `0.0..1.0`.
-    /// Paint is dirtied only when the normalized mark set changes.
     pub fn set_marks(&mut self, marks: Vec<AngleStripMark>) {
         let marks = normalize_marks(marks);
         if marks != self.marks {
@@ -108,8 +81,6 @@ impl Leaf for AngleStrip {
         let track_height = self.track_height.clamp(0.0, height);
         let center_y = height * 0.5;
 
-        // Edge positions and large marker styling are both allowed, so the
-        // leaf must establish its own clip before painting either primitive.
         cx.push_clip_rect(0.0, 0.0, width, height);
         if track_height > 0.0 {
             cx.fill_rect(

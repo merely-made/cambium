@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Structural scope and temporal history are independent. Hosts resolve actual
-//! identities, contextual routes, reading anchors and destinations before accepting
-//! a visit. Controls and history do not prescribe an application taxonomy.
 use crate::{
     FocusPhase, HoverPhase, OptionalAction, ShellSlot, clickable, el, on_focus, on_hover,
     shell_control,
@@ -14,8 +5,6 @@ use crate::{
 use serde::{Deserialize, Serialize};
 use std::rc::Rc;
 
-/// Release-based activation shared by graph hosts. Drags, modified gestures,
-/// different members and a third click cannot accidentally open a reading.
 #[derive(Clone, Debug)]
 pub struct NodeActivation<M> {
     press: Option<(M, (f32, f32))>,
@@ -76,8 +65,6 @@ impl<M: Clone + PartialEq> NodeActivation<M> {
     }
 }
 
-/// Closing a background reading keeps focus. Closing the current one chooses
-/// its next neighbor, falling back to the previous reading at the end.
 pub fn reading_after_close<M: Clone + PartialEq>(
     members: &[M],
     focus: Option<&M>,
@@ -93,7 +80,6 @@ pub fn reading_after_close<M: Clone + PartialEq>(
         .cloned()
 }
 
-/// A close chooses another tab in its own tiled stack before crossing cells.
 pub fn reading_after_close_in_stack<M: Clone + PartialEq>(
     members: &[M],
     stack: &[M],
@@ -139,12 +125,9 @@ pub enum ScopeDirection {
 pub enum ScopeCommand<T = ()> {
     Navigate(ScopeDirection),
     To(T),
-    /// Edit the current graph location without recording a visit until accepted.
     EditLocation,
     Hint(Option<ScopeDirection>),
 }
-/// A host with one history supplies plain labels. A host that chains
-/// histories names the next step explicitly, never by parsing its label.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HistoryTarget {
     Visit(String),
@@ -172,7 +155,6 @@ impl<H> Default for ScopeControls<H> {
     }
 }
 
-/// Place first in the owning navigation row, after native insets or an app mark.
 pub fn scope_controls<S: 'static, A: 'static, T: 'static, O: OptionalAction<A> + 'static>(
     controls: ScopeControls<impl Into<HistoryTarget>>,
     handler: impl Fn(&mut S, ScopeCommand<T>) -> O + 'static,
@@ -271,8 +253,6 @@ pub fn scope_trail<S: 'static, A: 'static, T: Clone + 'static, O: OptionalAction
     scope_trail_with_location_edit(crumbs, true, handler)
 }
 
-/// Hosts without a location editor render the current place as text. Ancestor
-/// destinations stay actionable; the current label does not claim an edit action.
 pub fn scope_trail_with_location_edit<
     S: 'static,
     A: 'static,
@@ -321,8 +301,6 @@ pub fn scope_trail_with_location_edit<
     )
 }
 
-/// One location slot: the quiet trail at rest, the host's existing editable
-/// field while active. Text ownership and destination admission stay with hosts.
 pub fn scope_location<
     S: 'static,
     A: 'static,

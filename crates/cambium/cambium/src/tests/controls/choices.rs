@@ -1,17 +1,11 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
-/// A `checkbox` over a `bool`: clicking toggles the bool and reflects it as
-/// `aria-checked` + the `checked` class (for a11y + styling).
 #[test]
 fn checkbox_toggles_and_reflects_state() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
     let mut runner =
         GenetAppRunner::<_, _, _, ()>::new(dom.clone(), |c: &bool| checkbox(*c), false);
-    let cb = runner.root(); // the checkbox is the whole view → its root element
+    let cb = runner.root();
 
     assert_eq!(runner.state(), &false);
     assert_eq!(
@@ -23,7 +17,6 @@ fn checkbox_toggles_and_reflects_state() {
         Some("checkbox")
     );
 
-    // Click → checked.
     runner.dispatch_click(cb, PointerClick::at((0.0, 0.0)));
     assert_eq!(runner.state(), &true);
     assert_eq!(
@@ -35,7 +28,6 @@ fn checkbox_toggles_and_reflects_state() {
         Some("checkbox checked")
     );
 
-    // Click again → back to unchecked.
     runner.dispatch_click(cb, PointerClick::at((0.0, 0.0)));
     assert_eq!(runner.state(), &false);
 
@@ -46,8 +38,6 @@ fn checkbox_toggles_and_reflects_state() {
     assert!(*runner.state(), "Space toggles a checkbox");
 }
 
-/// `select`: clicking the box opens the option list (an absolute `top: 100%`
-/// child appears); clicking an option sets `selected` and closes the list.
 #[test]
 fn select_opens_picks_and_closes() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -59,7 +49,6 @@ fn select_opens_picks_and_closes() {
     );
     let root = runner.root();
 
-    // Closed: selected = 0, the root has only the box child (no list).
     assert_eq!(runner.state().selected, 0);
     assert!(!runner.state().open);
     assert_eq!(
@@ -68,7 +57,6 @@ fn select_opens_picks_and_closes() {
         "closed: box only"
     );
 
-    // Click the box (root's first child) → the list opens.
     let box_node = dom.borrow().dom_children(root).next().expect("box");
     runner.dispatch_click(box_node, PointerClick::at((0.0, 0.0)));
     assert!(runner.state().open, "clicking the box opens the list");
@@ -78,7 +66,6 @@ fn select_opens_picks_and_closes() {
         "open: box + list"
     );
 
-    // Click the second option (index 1) → selected = 1, list closes.
     let opt1 = {
         let dom = dom.borrow();
         let list = dom.dom_children(root).nth(1).expect("list");
@@ -93,7 +80,6 @@ fn select_opens_picks_and_closes() {
         "closed again: box only"
     );
 
-    // The box now shows the new selection.
     let box_node = dom.borrow().dom_children(root).next().expect("box");
     assert_eq!(
         text_child(&dom.borrow(), box_node).as_deref(),
@@ -108,8 +94,6 @@ fn select_opens_picks_and_closes() {
     assert!(!runner.state().open, "Escape closes the list");
 }
 
-/// `radio_group`: clicking an option selects it (and only it), reflected in
-/// `selected` and `aria-checked`.
 #[test]
 fn radio_group_selects_one() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -122,7 +106,6 @@ fn radio_group_selects_one() {
     let root = runner.root();
     assert_eq!(runner.state().selected, 0);
 
-    // Click the third option (index 2).
     let opt2 = {
         dom.borrow()
             .dom_children(root)
@@ -132,7 +115,6 @@ fn radio_group_selects_one() {
     runner.dispatch_click(opt2, PointerClick::at((0.0, 0.0)));
     assert_eq!(runner.state().selected, 2, "clicking option 2 selects it");
 
-    // aria-checked reflects the selection: option 2 true, option 0 false.
     let opt0 = dom
         .borrow()
         .dom_children(root)
@@ -177,8 +159,6 @@ fn radio_group_selects_one() {
         "the radio component consumes Space"
     );
 
-    // The focused radio is the command origin even if selection was changed
-    // independently, as can happen through programmatic or AT focus.
     let opt1 = dom
         .borrow()
         .dom_children(root)
@@ -200,17 +180,12 @@ fn radio_group_selects_one() {
     );
     assert_eq!(runner.focus(), Some(opt2));
 
-    // A retained request is an edge for its exact target. An unrelated
-    // rebuild after focus leaves must not steal focus back.
     runner.set_focus(None);
     runner.update(|state| state.selected = 1);
     assert_eq!(runner.state().selected, 1);
     assert_eq!(runner.focus(), None);
 }
 
-/// Disabled radio options keep their place but cannot be clicked, focused
-/// or reached by arrows, `Home` or `End`; the indicator is its own element
-/// beside the label text, so the option's text is the label alone.
 #[test]
 fn radio_options_skip_disabled_and_draw_a_separate_indicator() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -303,8 +278,6 @@ fn radio_options_skip_disabled_and_draw_a_separate_indicator() {
     );
 }
 
-/// A saved selection that has become disabled stays checked, and the first
-/// enabled option becomes the tab stop.
 #[test]
 fn radio_options_keep_a_disabled_selection_but_move_the_tab_stop() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -329,8 +302,6 @@ fn radio_options_keep_a_disabled_selection_but_move_the_tab_stop() {
     assert_eq!(attr(&dom.borrow(), a, "tabindex").as_deref(), Some("0"));
 }
 
-/// The checkbox draws through an empty `control-mark` child and a disabled
-/// one is announced and inert.
 #[test]
 fn checkbox_mark_is_a_child_and_disabled_is_inert() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -360,8 +331,6 @@ fn checkbox_mark_is_a_child_and_disabled_is_inert() {
     assert_eq!(attr(&dom.borrow(), cb, "tabindex"), None);
 }
 
-/// ARIA roles expose semantics; they do not opt arbitrary nodes into
-/// Cambium's authored-widget keyboard behavior.
 #[test]
 fn runner_does_not_invent_radio_behavior_from_roles() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));

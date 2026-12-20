@@ -1,15 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 use super::Frame;
 use netrender::vello_backends::{HybridSession, SparseResourceLimits, SparseSessionError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-/// Caller render-pass attachment contract. The private intermediate is
-/// single-sample RGBA8 with premultiplied sRGB values; painting uses source-over.
-/// For an sRGB attachment the shader decodes RGB before hardware re-encoding.
 pub struct TargetConfig {
     pub format: wgpu::TextureFormat,
     pub sample_count: u32,
@@ -27,10 +19,6 @@ impl From<SparseSessionError> for GpuError {
     }
 }
 
-/// Resources for one independent appearance on the supplied device generation.
-/// No window/surface/adapter is created. No method calls Queue::submit. The
-/// caller must submit the encoded frame before preparing this appearance again,
-/// because the renderer updates GPU buffers using writes to the supplied queue.
 pub struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -46,9 +34,6 @@ pub struct Gpu {
     disposed: bool,
 }
 impl Gpu {
-    /// Capabilities declared before allocation. Sparse GPU uses ordinary wgpu
-    /// baseline features/limits; optional provider/backend capabilities remain
-    /// with Netrender's existing admission owner.
     pub fn required_features() -> wgpu::Features {
         wgpu::Features::empty()
     }
@@ -192,9 +177,6 @@ fn decode(v:vec3<f32>)->vec3<f32> {{
     pub fn config(&self) -> TargetConfig {
         self.config
     }
-    /// The caller's shared renderer recovery owner supplies the new generation
-    /// and GPU handles after its detachment barrier. This adapter owns only its
-    /// device-bound scene resources; retained owner/session facts stay outside.
     pub fn recover(
         &mut self,
         device: &wgpu::Device,
@@ -245,8 +227,6 @@ fn decode(v:vec3<f32>)->vec3<f32> {{
                 "appearance dimensions exceed caller device/sparse limits",
             ));
         }
-        // Keep the previous usable target until complete scene admission and
-        // encoding succeed. Failure never exposes a partially prepared image.
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("Mere embedded scene"),
             size: wgpu::Extent3d {
@@ -287,8 +267,6 @@ fn decode(v:vec3<f32>)->vec3<f32> {{
         self.texture = Some(texture);
         Ok(())
     }
-    /// Paint into a caller render pass whose viewport/scissor identify this
-    /// appearance. egui/Iced set those before their custom rendering callback.
     pub fn paint(&self, pass: &mut wgpu::RenderPass<'_>) -> bool {
         if self.disposed {
             return false;

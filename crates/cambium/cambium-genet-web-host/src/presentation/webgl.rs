@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! A context owned by one browser appearance, independently of wgpu.
 use cambium_rootstock::{
     CaptureRefusal, ContextGeneration, FrameContentMode, PendingPresentationCapture,
     PortableSceneCache, PreparedFrame, PreparedPaint, PresentationBackend, PresentationDriver,
@@ -88,7 +82,6 @@ impl PresentationDriver for WebGlPresentation {
         None
     }
     fn resize(&mut self, _: u32, _: u32) -> Result<(), PresentationFailure> {
-        // Target dimensions are committed only after full recording admission.
         Ok(())
     }
     fn present(
@@ -209,7 +202,6 @@ impl PresentationDriver for WebGlPresentation {
             PresentationState::Ready => return Ok(true),
             PresentationState::Disposed => return Ok(false),
             PresentationState::Lost => {
-                // The host calls restoration only after the browser restores it.
                 let generation = self
                     .generation()
                     .0
@@ -293,11 +285,9 @@ impl Drop for WebGlPresentation {
     }
 }
 
-/// Own the exclusive context before a driver exists, including rejected rAFs.
 struct InitialContext(Option<HtmlCanvasElement>);
 impl Drop for InitialContext {
     fn drop(&mut self) {
-        // Let the provider bind first so its context attributes remain authoritative.
         if let Some(canvas) = &self.0 {
             if let Ok(Some(context)) = canvas.get_context("webgl2") {
                 if let Ok(gl) = context.dyn_into::<web_sys::WebGl2RenderingContext>() {

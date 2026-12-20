@@ -1,16 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Per-tag element-view helpers: `div(children)` for `el("div", children)`, etc.
-//!
-//! Thin ergonomic wrappers over [`el`](crate::el) for the common HTML tags, so
-//! authoring reads as `div((p("hi"), button("+")))` rather than repeating
-//! `el("div", ..)`. Each returns an [`El`], so it is an
-//! [`ElementView`](crate::ElementView) and composes with `.attr` / `on_click` /
-//! `on_key` exactly as `el` does. `xilem_web` generates a per-tag view per HTML
-//! element; Genet has one element type, so these are one-liners over `el`.
-
 use crate::pod::GenetElement;
 use crate::{El, GenetCtx, el};
 use meristem::ViewSequence;
@@ -32,45 +19,20 @@ macro_rules! tag_fns {
 }
 
 tag_fns! {
-    /// A `<div>` element view.
     div => "div",
-    /// A `<span>` element view.
     span => "span",
-    /// A `<p>` (paragraph) element view.
     p => "p",
-    // Note: no `button` tag helper — `controls::button(label, handler)` is the
-    // button view (a button without a handler does nothing). For a `<button>`
-    // with custom children, use `on_click(el("button", children), handler)`.
-    /// An `<input>` element view.
     input => "input",
-    /// A `<label>` element view.
     label => "label",
-    /// An `<a>` (anchor) element view.
     a => "a",
-    /// An `<h1>` heading element view.
     h1 => "h1",
-    /// An `<h2>` heading element view.
     h2 => "h2",
-    /// An `<h3>` heading element view.
     h3 => "h3",
-    /// A `<ul>` (unordered list) element view.
     ul => "ul",
-    /// An `<ol>` (ordered list) element view.
     ol => "ol",
-    /// An `<li>` (list item) element view.
     li => "li",
 }
 
-/// An `<external-texture>` element view: a host-composited texture region.
-///
-/// The producer registers a `wgpu::Texture` with the renderer under `key` (a stable
-/// `u64`); Genet lays out a `width`×`height` block box, and paint emits a
-/// `DrawExternalTexture` at it that the host composites the producer's texture into —
-/// a constellation actor scene, a scrying WebView, or a pelt tile's external-content
-/// lane. A leaf: it has no Genet-painted children (the texture *is* its content).
-/// The element sets its own `display:block` + intrinsic size via the `style`
-/// attribute, so it needs no stylesheet rule; override the size with CSS as for any
-/// replaced box.
 pub fn external_texture<State, Action>(key: u64, width: u32, height: u32) -> El<(), State, Action>
 where
     State: 'static,
@@ -84,15 +46,6 @@ where
         )
 }
 
-/// A `<custom-leaf>` element view for host-painted widget content.
-///
-/// The host registers a Sprigging `Leaf` under `key` (a stable `u64`) in its
-/// `LeafRegistry`; Genet lays out a `width`×`height` block box and paint splices
-/// the leaf's own Path-A `PaintCmd`s (from the host's `LeafPaintSource`) at it — or,
-/// later, a Path-B external texture. A leaf: it has no Genet-painted children (the
-/// widget *is* its content). This mirrors [`external_texture`]: the view carries only
-/// the stable `key` + a box, and the host registers the payload under that key out of
-/// band. See `design_docs/archive_docs/2026-10-28/2026-07-07_chisel_widget_leaf_design.md`.
 pub fn custom_leaf<State, Action>(key: u64, width: u32, height: u32) -> El<(), State, Action>
 where
     State: 'static,
@@ -104,7 +57,6 @@ where
     )
 }
 
-/// Compatibility constructor for the former Chisel-specific spelling.
 #[deprecated(note = "use custom_leaf")]
 pub fn chisel_leaf<State, Action>(key: u64, width: u32, height: u32) -> El<(), State, Action>
 where
@@ -114,12 +66,6 @@ where
     custom_leaf(key, width, height)
 }
 
-/// A leaf element whose children are owned by the host, not the view tree.
-///
-/// The element itself is still diffed like any other [`El`], but it carries an empty
-/// child sequence, so rebuilds leave any host-appended descendants untouched. The host
-/// can then treat it as a stable island for retained children it reconciles directly
-/// against the `ScriptedDom`.
 pub fn host_pool<State, Action>(
     name: impl Into<String>,
     pool_id: impl Into<String>,
@@ -157,8 +103,6 @@ mod tests {
         None
     }
 
-    /// `div(span("hi"))` builds a `<div>` element with a `<span>` child —
-    /// confirming the helpers name their tags and nest like `el`.
     #[test]
     fn tag_helpers_build_named_elements() {
         let dom = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -175,9 +119,6 @@ mod tests {
         assert_eq!(AsRef::<str>::as_ref(&d.element_name(child).unwrap().local), "span");
     }
 
-    /// `external_texture(7, 320, 240)` builds an `<external-texture>` element carrying
-    /// the host texture key and a block box sized via its `style` attribute — the
-    /// element Livery paints as a `DrawExternalTexture` compositor pass.
     #[test]
     fn external_texture_builds_keyed_element() {
         use layout_dom_api::{LocalName, Namespace};
@@ -207,10 +148,6 @@ mod tests {
         );
     }
 
-    /// `custom_leaf(7, 20, 10)` builds a `<custom-leaf>` element carrying the leaf
-    /// key and a block box sized via its `style` attribute — the element
-    /// Livery/Buckram treats as a replaced leaf whose paint is the host leaf's
-    /// Path-A commands. Mirrors `external_texture_builds_keyed_element`.
     #[test]
     fn custom_leaf_builds_keyed_element() {
         use layout_dom_api::{LocalName, Namespace};
@@ -266,8 +203,6 @@ mod tests {
         )
     }
 
-    /// A `host_pool` survives surrounding sibling diffs without losing host-owned
-    /// descendants appended directly into the DOM.
     #[test]
     fn host_pool_retains_host_owned_children_across_rebuilds() {
         let dom = Rc::new(RefCell::new(ScriptedDom::new()));

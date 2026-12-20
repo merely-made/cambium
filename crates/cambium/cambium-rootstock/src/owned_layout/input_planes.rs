@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A published packet keeps immutable layout and style planes. On a retained
-//! scroll the UI writes the other pair. After presentation the retired pair
-//! can accept the same local row splice, ready for the following scroll.
-
 use super::*;
 use genet_livery::ScrollBatchDelta;
 use std::cell::Cell;
@@ -53,7 +43,6 @@ impl OwnedLayout {
         if self.input_planes.started.replace(true) {
             (self.styles.clone(), self.fragments.clone())
         } else {
-            // Seed both buffers on the first capture, before the first row enters.
             self.copy_input_planes()
         }
     }
@@ -80,8 +69,6 @@ impl OwnedLayout {
         });
     }
 
-    /// The caller has published the successor and verified its DOM and layout
-    /// stamps. Only the immediately preceding, exclusively owned pair qualifies.
     pub(crate) fn recycle_input_planes(
         &mut self,
         dom: &crate::WindowDom<'_>,
@@ -92,8 +79,6 @@ impl OwnedLayout {
         }
         let generation = previous.layout_generation();
         if generation == self.generation {
-            // A scroll-offset-only publication may retire the independent cold
-            // pair before the first structural change. It is already current.
             if Rc::strong_count(&previous.styles) == 1 && Rc::strong_count(&previous.fragments) == 1
             {
                 self.input_planes.writable = Some((previous.styles, previous.fragments));

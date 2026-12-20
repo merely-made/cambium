@@ -1,17 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::HashSet;
 
 use layout_dom_api::DomMutation;
 
 use super::{DomStamp, FrozenDom, LayoutDom, Node, NodeId, WindowDom};
 
-// A gap or a backlog beyond this limit takes the full capture route. Native
-// input needs one current base, and never retains a sequence of old roots.
 const MAX_DRAINED_MUTATIONS: usize = 4096;
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -29,7 +21,6 @@ pub(crate) struct FrozenDomCapture {
 }
 
 impl FrozenDomCapture {
-    /// Transfer the exact batch which layout drained, if it extends our base.
     pub(crate) fn record_mutations(
         &mut self,
         dom: &WindowDom<'_>,
@@ -79,8 +70,6 @@ impl FrozenDomCapture {
             for mutation in mutations {
                 edits.record(&previous, dom, mutation);
             }
-            // Epoch-only structural edits are beyond the mutation replay
-            // contract. Changes to quirks alone need only a fresh stamp.
             if previous.stamp.structure != stamp.structure && !edits.structural {
                 return None;
             }
@@ -140,8 +129,6 @@ impl Edits {
             },
             DomMutation::CharacterDataChanged { node } => {
                 self.dirty.insert(node);
-                // ScriptedDom also refreshes an uncontrolled textarea's
-                // value when its direct text child changes.
                 if dom.is_live(node)
                     && matches!(
                         dom.kind(node),
@@ -168,8 +155,6 @@ impl Edits {
 
     fn branch(&mut self, id: NodeId, old: &FrozenDom, dom: &WindowDom<'_>) {
         self.structural = true;
-        // SubtreeReplaced can already have queued this node for membership
-        // reconciliation. A later reparent still affects both sibling edges.
         self.branches.insert(id);
         if let Some(node) = old.nodes.get(&id) {
             self.dirty.extend(node.previous);
@@ -187,8 +172,6 @@ impl Edits {
         dom: &WindowDom<'_>,
         stamp: DomStamp,
     ) -> (FrozenDom, FrozenDomWork) {
-        // Walk whole branches only when membership of their root changed.
-        // A move within the view changes the root, its parents and neighbors.
         let mut pending: Vec<_> = self.branches.iter().copied().collect();
         while let Some(id) = pending.pop() {
             self.dirty.insert(id);

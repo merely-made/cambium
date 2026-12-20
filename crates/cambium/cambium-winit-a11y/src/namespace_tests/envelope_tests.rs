@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use uxtree::envelope::Stability;
 
@@ -47,8 +41,6 @@ fn published_tree_has_finalized_envelopes_for_every_node_and_real_command() {
                 .iter()
                 .any(|e| e.provenance == envelope.provenance)
         );
-        // Numeric source/native coincidences are valid. The address must name
-        // this final tree node regardless of what number the source used.
         if node.label() == Some("Pin") {
             assert_eq!(envelope.action_ids, ["pin"]);
             assert_eq!(
@@ -111,7 +103,6 @@ fn native_publication_retains_a_tree_with_advisory_bounds_findings() {
     let prepared = NativeIds::default()
         .prepare(projection.tree, bindings)
         .unwrap();
-    // The installed output is a valid AccessKit tree even with the advisory finding.
     let consumer = accesskit_consumer::Tree::new(prepared.tree.clone(), true);
     let lint = uxtree::lint::inspect(
         accesskit::TreeId::ROOT,

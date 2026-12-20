@@ -1,23 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A settings row over the `genet-host-api` settings projection vocabulary.
-//!
-//! [`setting_row`] renders one [`SettingSpec`] as a labelled control with an
-//! Apply button. The in-progress edit (the draft) is component-local: it is
-//! not application truth and never appears in the caller's state. The only
-//! value that crosses the boundary is the applied [`SettingValue`], which the
-//! caller lowers into its own action vocabulary and provider.
-//!
-//! The committed value remains parent-controlled: when a spec arrives with a
-//! different setting `id`, `value` or `control` (a replacement binding, external
-//! write or provider reload), the draft re-derives from it. A draft must never
-//! carry into another setting just because its control and value match.
-//! Editing the draft alone never resets it, because
-//! the row is memoized on its props and a local edit marks the component
-//! dirty rather than changing the spec.
-
 use surface_api::settings::{SettingControl, SettingOption, SettingSpec, SettingValue};
 use meristem::{MessageResult, View, lens, map_message_result};
 
@@ -30,23 +10,17 @@ use crate::{
 
 impl Action for SettingValue {}
 
-/// Parent-owned props for one row: the spec plus the label text to render.
-///
-/// The label is separate from `spec.label` so a host can render a diagnostic
-/// or annotated label without that presentation choice entering the spec.
 #[derive(Clone, Debug, PartialEq)]
 struct RowProps {
     spec: SettingSpec,
     label: String,
 }
 
-/// Component-local draft state for one row. Never the caller's concern.
 enum SettingDraft {
     Text(TextInput),
     Number(Slider),
     Toggle(bool),
     Choice(RadioGroup),
-    /// A colour or a length, edited as text.
     Typed(TextInput),
     Unsupported,
 }
@@ -99,9 +73,6 @@ fn draft_for(spec: &SettingSpec) -> SettingDraft {
     }
 }
 
-/// The draft controls are `Action = ()` views that mutate the draft in place;
-/// the Apply button is the row's only emitter. This adapter carries the
-/// silent cluster into the row's `SettingValue`-typed tree.
 fn silence(_: &mut SettingDraft, result: MessageResult<()>) -> MessageResult<SettingValue> {
     match result {
         MessageResult::Action(()) | MessageResult::Nop => MessageResult::Nop,
@@ -219,8 +190,6 @@ fn row_body(props: &RowProps, draft: &SettingDraft) -> ComponentView<SettingDraf
                 props,
                 lens(
                     move |choice: &mut RadioGroup| {
-                        // Owned labels: `radio_group` builds retained rows from
-                        // these values, so the view borrows nothing from here.
                         let labels: Vec<String> = display_options
                             .iter()
                             .map(|option| option.label.clone())
@@ -273,8 +242,6 @@ fn row_body(props: &RowProps, draft: &SettingDraft) -> ComponentView<SettingDraf
                     let SettingDraft::Typed(input) = draft else {
                         unreachable!("typed draft routes to a typed apply");
                     };
-                    // Text the control does not admit applies the value the
-                    // row already had, so a bad edit never leaves the row.
                     read_typed(&applied, input.text()).unwrap_or_else(|| kept.clone())
                 },
             )
@@ -287,12 +254,6 @@ fn row_body(props: &RowProps, draft: &SettingDraft) -> ComponentView<SettingDraf
     }
 }
 
-/// One settings row: label, draft-local control, Apply.
-///
-/// `on_apply` receives the applied [`SettingValue`] and lowers it into the
-/// caller's action vocabulary; the caller already knows the setting id it
-/// passed in. The row is memoized on `(spec, label)`, so unchanged rows skip
-/// their body on parent rebuilds.
 pub fn setting_row<State, A, Output, L, F>(
     spec: &SettingSpec,
     label: L,

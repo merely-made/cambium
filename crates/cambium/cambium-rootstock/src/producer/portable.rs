@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Staged portable capture. Admission precedes registry lifecycle/cache changes.
 use super::*;
 use paint_list_render::bundle::{BundleError, ResourceAlpha, ResourceEncoding};
 use std::sync::Arc;
@@ -264,8 +257,6 @@ impl ProducerRegistry {
             );
         }
         let limits = paint_list_render::bundle::BundleLimits::default();
-        // Own the callbacks' outputs first. The entire borrowed plan must fit
-        // its aggregate budget before a digest clones or serializes any Scene.
         let sources = || {
             plan.slots
                 .values()
@@ -389,7 +380,6 @@ impl ProducerRegistry {
         Ok(capture)
     }
 
-    /// Called only after the intact envelope and entire resource ledger pass admission.
     pub(crate) fn commit_portable(&mut self, plan: PortablePlan) {
         for key in plan.retire {
             self.remove(key);

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl CompositionInputQueue {
@@ -20,20 +14,14 @@ impl CompositionInputQueue {
         }))))
     }
 
-    /// Cause references kept per component and recorded per decision; the
-    /// rest are counted as omitted. See [`Producer::set_cause_limit`].
     pub fn cause_limit(&self) -> usize {
         self.0.borrow().producer.cause_limit()
     }
 
-    /// Set this queue's cause limit, for a host whose flush spans more
-    /// components than the default explains.
     pub fn set_cause_limit(&self, limit: usize) {
         self.0.borrow().producer.set_cause_limit(limit);
     }
 
-    /// Publish a complete coherent input table. One pending record is kept per
-    /// live component, with the latest vector and bounded causal references.
     pub fn publish(
         &self,
         inputs: CompositionInputs,
@@ -50,8 +38,6 @@ impl CompositionInputQueue {
         self.publish_with_causes(inputs, causes)
     }
 
-    /// Publish one coherent full input table with per-component causal
-    /// parents. The cause map must address live keys in this table.
     pub fn publish_with_causes(
         &self,
         inputs: CompositionInputs,
@@ -176,8 +162,6 @@ impl CompositionInputQueue {
         Ok(())
     }
 
-    /// Capture all latest inputs and the exact pending generations to be
-    /// acknowledged by a completed rebuild.
     pub fn capture(&self) -> CompositionInputSnapshot {
         let state = self.0.borrow();
         let captured: BTreeMap<ComponentKey, CapturedInput> = state
@@ -232,8 +216,6 @@ impl CompositionInputQueue {
         self.0.borrow().producer.producer_id()
     }
 
-    /// Nonconsuming snapshot of the latest nonempty DOM range for each live
-    /// component. The queue is bounded by the composition component limit.
     pub fn latest_mutations(&self) -> Vec<MutationRecord> {
         self.0.borrow().latest_mutations.values().copied().collect()
     }
@@ -242,15 +224,10 @@ impl CompositionInputQueue {
         self.0.borrow().dropped_mutation_records
     }
 
-    /// Count of refused queue publications after the checked generation
-    /// counter reached its terminal value. This is a coverage gap, not a
-    /// frozen runtime state: the queue continues accepting no further jobs.
     pub fn generation_exhaustions(&self) -> u64 {
         self.0.borrow().generation_exhaustions
     }
 
-    /// True once the queue has lost coverage: a mutation record was dropped or
-    /// a publication was refused at generation exhaustion.
     pub fn has_gap(&self) -> bool {
         self.dropped_mutation_records() > 0 || self.generation_exhaustions() > 0
     }

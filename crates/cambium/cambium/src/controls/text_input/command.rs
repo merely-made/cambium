@@ -1,18 +1,7 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Platform-neutral text commands and the one mutation path that applies them.
-//!
-//! DOM fields translate focused [`KeyEvent`]s into these commands. A host with
-//! its own action spine can lower the same command as application intent and
-//! call [`TextInput::apply`] later, without creating a second editor.
-
 use crate::{CompositionEvent, Key, KeyEvent, NamedKey};
 
 use super::{CaretSelection, TextInput};
 
-/// Whether a field accepts line breaks and vertical navigation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextFieldMode {
     #[default]
@@ -20,9 +9,6 @@ pub enum TextFieldMode {
     Multiline,
 }
 
-/// Logical caret movement that needs no layout. A layout-aware host can instead
-/// compute a [`CaretSelection`] through Parley and send
-/// [`TextCommand::SetSelection`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CaretMove {
     GraphemeLeft,
@@ -37,7 +23,6 @@ pub enum CaretMove {
     BufferEnd,
 }
 
-/// One platform-neutral editing intent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextCommand {
     Insert(String),
@@ -62,11 +47,6 @@ pub enum TextCommand {
     Redo,
 }
 
-/// Translate a focused Cambium event into an editing command.
-///
-/// Primary-modifier shortcuts not owned by the editor return `None`, so
-/// Ctrl/Cmd+C/V/X go to [`clipboard_command_from_key`](super::clipboard_command_from_key)
-/// instead of inserting literal `c`, `v`, or `x` into the field.
 pub fn text_command_from_key(event: &KeyEvent, mode: TextFieldMode) -> Option<TextCommand> {
     let extend = event.mods.shift;
     let primary = event.mods.ctrl || event.mods.meta;
@@ -166,14 +146,10 @@ pub fn text_command_from_key(event: &KeyEvent, mode: TextFieldMode) -> Option<Te
 }
 
 impl TextInput {
-    /// Apply one editing command. Returns whether logical or composition state
-    /// changed. Mutating commands enter the built-in bounded undo journal;
-    /// motion breaks typing coalescence without creating an undo step.
     pub fn apply(&mut self, command: TextCommand) -> bool {
         if let Some(log) = &mut self.log {
             log.push(command.clone());
             if matches!(command, TextCommand::Undo | TextCommand::Redo) {
-                // The history is the recorder's: it replays the command there.
                 return false;
             }
         }
@@ -263,25 +239,18 @@ impl TextInput {
         }
     }
 
-    /// The inline autocomplete suffix (empty when there is no completion).
     pub fn ghost(&self) -> &str {
         &self.ghost
     }
 
-    /// Set the ghost-completion suffix shown dim after the text. Not committed to
-    /// the buffer until [`accept_ghost`](Self::accept_ghost).
     pub fn set_ghost(&mut self, text: impl Into<String>) {
         self.ghost = text.into();
     }
 
-    /// Clear the ghost suffix.
     pub fn clear_ghost(&mut self) {
         self.ghost.clear();
     }
 
-    /// Start or stop logging every applied command. While logging, `Undo` and
-    /// `Redo` only enter the log: the field keeps no history of its own to run
-    /// them on, and whoever drains the log applies them to the history they own.
     pub fn record_commands(&mut self, on: bool) {
         match (on, self.log.is_some()) {
             (true, false) => self.log = Some(Vec::new()),
@@ -290,30 +259,18 @@ impl TextInput {
         }
     }
 
-    /// Whether logged commands wait to be taken.
     pub fn has_commands(&self) -> bool {
         self.log.as_ref().is_some_and(|log| !log.is_empty())
     }
 
-    /// Take the logged commands, oldest first.
     pub fn take_commands(&mut self) -> Vec<TextCommand> {
         self.log.as_mut().map(std::mem::take).unwrap_or_default()
     }
 
-    /// Apply a focused key/IME event using the shared command mapping.
     pub fn apply_key(&mut self, event: &KeyEvent, mode: TextFieldMode) -> bool {
         text_command_from_key(event, mode).is_some_and(|command| self.apply(command))
     }
 
-    /// Replace the byte `range` with `text` and set `selection` afterwards, as
-    /// one undo step whose snapshot keeps the selection held before the edit,
-    /// so Undo restores both the bytes and that selection. For a host applying
-    /// a validated batch as one transaction (Knot macro packs MP1), collapsed
-    /// into one spanning replacement. Not recorded by
-    /// [`record_commands`](Self::record_commands): it is not a command.
-    ///
-    /// Returns whether the text or selection changed. A range that is
-    /// reversed, past the end or off a UTF-8 boundary changes nothing.
     pub fn replace_range(
         &mut self,
         range: std::ops::Range<usize>,
@@ -548,8 +505,6 @@ mod tests {
         assert_eq!(input.text(), "say \u{201c}hi\u{201d} 日本");
     }
 
-    /// Exhaustive finite operation wall: every four-command sequence over
-    /// insertion, deletion, and movement must undo back to byte-identical text.
     #[test]
     fn undo_restores_buffer_byte_exactly_for_edit_sequences() {
         fn command(index: usize) -> TextCommand {

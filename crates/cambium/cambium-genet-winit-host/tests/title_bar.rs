@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shared titlebar slots and native caption commands exercised through the
-//! real retained host's layout, frame-aware pointer routing and keyboard path.
-
 use cambium::{TITLE_BAR_CSS, TitleBarSlot, el, icon_button, title_bar};
 use cambium_genet_winit_host::{
     AppRegion, CaptionLabels, Harness, HostOptions, WindowCommand, WindowCommands,

@@ -1,17 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A hidden receiving window needs its adapter before its first real picture.
-
 use super::*;
 use accesskit::{Node, Role, TreeId, TreeInfo};
 
 fn window_root() -> TreeUpdate {
-    // NativeIds allocates from one, process-wide. Zero belongs only to the
-    // bootstrap window and never names a DOM, leaf or producer action target.
     let root = A11yNodeId(0);
     TreeUpdate {
         nodes: vec![(root, Node::new(Role::Window))],
@@ -23,7 +13,6 @@ fn window_root() -> TreeUpdate {
 
 impl A11yHost {
     pub(super) fn bootstrap_native_window(&mut self) {
-        // Later pending frames retain the already accepted AT tree and routes.
         if self.installed {
             return;
         }
@@ -39,13 +28,9 @@ impl A11yHost {
             Ok(()) => self.installed = true,
             Err(error) => {
                 eprintln!("[cambium-winit] accessibility window bootstrap failed: {error}");
-                // Match normal publication's existing failure fallback: an
-                // unavailable adapter must not keep the application hidden.
-                // Successful installation still precedes revealing the HWND.
             },
         }
         window.set_visible(true);
-        // The host records PendingPresentation, never Submitted, for bootstrap.
     }
 }
 
@@ -128,7 +113,6 @@ mod tests {
 
     #[test]
     fn later_pending_bootstrap_preserves_installed_tree_routes() {
-        // CPU control of the installed guard, not a physical adapter receipt.
         let mut host = A11yHost::new(|| {});
         host.installed = true;
         let dom = genet_scripted_dom::ScriptedDom::new();

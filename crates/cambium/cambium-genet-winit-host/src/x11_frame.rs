@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! X11 metadata for app-drawn frame effects.
-
 use cambium_rootstock::AppFrameInsets;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
@@ -15,26 +7,11 @@ use x11rb::wrapper::ConnectionExt as _;
 
 const GTK_FRAME_EXTENTS: &[u8] = b"_GTK_FRAME_EXTENTS";
 
-/// The property's own word order: left, right, top, bottom.
-///
-/// The scale is the **layout** scale, zoom included, because the insets are
-/// CSS pixels and the application draws that margin out of its own stylesheet
-/// — see [`AppFrameInsets::scaled`], where the rule and its test live, since
-/// this module compiles on Linux only.
 fn device_extents(insets: AppFrameInsets, layout_scale: f64) -> [u32; 4] {
     let device = insets.scaled(layout_scale);
     [device.left, device.right, device.top, device.bottom]
 }
 
-/// Publish the client-drawn transparent margins on an X11 window.
-///
-/// `None` means this is a Wayland window or the app reserved no transparent
-/// margins. Property presence itself tells Mutter that the client owns outer
-/// frame geometry, so an ordinary host-framed window must leave it absent.
-///
-/// `layout_scale` comes from the caller rather than off the window: the insets
-/// carry zoom (see [`device_extents`]), and the window knows only its device
-/// scale.
 pub(crate) fn publish_gtk_frame_extents(
     window: &dyn Window,
     insets: AppFrameInsets,
@@ -93,10 +70,6 @@ mod tests {
 
     #[test]
     fn published_extents_carry_zoom_because_the_app_draws_the_frame_in_css_pixels() {
-        // Device scale 2, zoom 1.25: the stylesheet's 8 CSS px of transparent
-        // margin is painted at the layout scale, so it lands on 20 device
-        // pixels. Publishing at the device scale alone claims 16 and names a
-        // boundary four pixels inside the one the application actually paints.
         let insets = AppFrameInsets::uniform(8);
         assert_eq!(device_extents(insets, 2.0 * 1.25), [20, 20, 20, 20]);
         assert_eq!(device_extents(insets, 2.0), [16, 16, 16, 16]);

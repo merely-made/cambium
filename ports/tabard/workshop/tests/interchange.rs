@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -295,8 +289,6 @@ fn missing_editor_files_are_protected_through_symlinked_parent_aliases() {
     let child_alias = directory.path().join("child-alias");
     symlink(&actual, &alias).unwrap();
     symlink(actual.join("child"), &child_alias).unwrap();
-    // More than one missing directory exercises longest-existing-ancestor
-    // resolution rather than just canonicalizing the immediate parent.
     let library = actual.join("future/subdir/themes.json");
     let mut state = WorkshopState::load(&library).unwrap();
     state.request_export();
@@ -331,7 +323,6 @@ fn missing_editor_files_are_protected_through_symlinked_parent_aliases() {
             assert!(!actual.join("missing").exists());
         }
     }
-    // A different artifact path through that alias remains a valid export.
     let destination = alias.join("future/subdir/exported.theme.json");
     state.complete_export(artifact.clone(), Some(destination));
     assert!(state.status().starts_with("Exported"));
@@ -442,7 +433,6 @@ fn remembered_selection_and_preview_mode_survive_without_activating_host_theme()
     assert_eq!(reopened.mode(), &Mode::HcLight);
     assert_eq!(reopened.registry().active_theme(), active);
     assert_eq!(fs::read(&path).unwrap(), original_bytes);
-    // A removed remembered identity falls back to a remaining registered user.
     ThemeLibraryStore::load(&path)
         .unwrap()
         .save(std::slice::from_ref(&second))
@@ -510,8 +500,6 @@ fn removing_custom_stylesheet_by_apply_or_clear_restores_and_remembers_authored_
         assert!(state.is_dirty());
         let preferences = FileThemeChoiceStore::load(preference_path(&path)).unwrap();
         assert_eq!(preferences.choice().theme_mode, Some(Mode::HcLight));
-        // A redo can remove the sheet after the author returns to that custom
-        // mode. History must keep the current picker/preview valid too.
         state.undo();
         state.set_mode(mode.clone());
         assert_eq!(state.mode(), &mode);

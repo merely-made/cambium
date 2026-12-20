@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -169,9 +165,6 @@ fn erased_sessions_retain_distinct_runner_state_and_dispatch_independently() {
     assert_eq!(root_text(&second_dom, second_root), "second:20:240");
 }
 
-/// A session whose host turns on focus exits reports Tab past its last
-/// focusable as an effect, so the host can move on; with exits off it
-/// wraps, as standalone apps expect.
 #[test]
 fn contained_poll_updates_when_due_and_stays_idle_afterwards() {
     let runner = GenetAppRunner::new(
@@ -324,9 +317,6 @@ fn a_session_reports_focus_leaving_past_its_edge() {
     );
 }
 
-/// A panic in one guest's dispatch is caught at the boundary: that guest
-/// retires as unhealthy and is never called again, and a guest beside it
-/// carries on.
 #[test]
 fn a_contained_session_retires_on_a_panic_and_its_neighbour_carries_on() {
     fn boom(_: &mut First, _: PointerClick) {
@@ -407,7 +397,6 @@ fn a_contained_session_retires_on_a_panic_and_its_neighbour_carries_on() {
     assert_eq!(second.availability(), SurfaceAvailability::Available);
 }
 
-/// A leaf the test can tell apart from another under the same key.
 struct Tagged(&'static str);
 
 impl sprigging::Leaf for Tagged {
@@ -429,10 +418,6 @@ impl sprigging::Leaf for Tagged {
     }
 }
 
-/// Two sessions that place a leaf under the same key each keep their own
-/// leaf, because each owns its registry. The control: one registry shared
-/// between them holds one leaf per key, so one session would paint the
-/// other's.
 #[test]
 fn sessions_keep_their_own_leaves_under_a_shared_key() {
     const KEY: u64 = 0x5753_4642;

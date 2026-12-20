@@ -1,9 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Shared disclosure behavior, plus accordion and recursive tree compositions.
-
 use std::hash::Hash;
 
 use meristem::{AnyView, ViewSequence};
@@ -13,7 +7,6 @@ use crate::{
     request_focus,
 };
 
-/// Controlled state for a single disclosure.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DisclosureState {
     pub id: String,
@@ -28,14 +21,6 @@ impl Default for DisclosureState {
     }
 }
 
-/// Render a labelled disclosure button and its controlled content.
-///
-/// Explicit inputs in, caller-state handler out (the grid's house style): the
-/// [`DisclosureState`] is an input the caller owns and stores wherever it
-/// likes, and the toggle is reported back through `on_toggle`. The panel's
-/// content is therefore a view over the *application's* state, so a row inside
-/// the panel calls the application's own verbs. Where the application state is
-/// the disclosure state itself, the handler is [`DisclosureState::toggle`].
 pub fn disclosure<State, Action, Content, Toggle>(
     state: &DisclosureState,
     content: Content,
@@ -50,7 +35,6 @@ where
     disclosure_with(state, state.label.clone(), content, on_toggle)
 }
 
-/// Render a disclosure with application-defined trigger content.
 pub fn disclosure_with<State, Action, Trigger, Content, Toggle>(
     state: &DisclosureState,
     trigger: Trigger,
@@ -71,8 +55,6 @@ where
         .attr("id", trigger_id.clone())
         .attr("class", "disclosure-trigger")
         .attr("type", "button");
-    // `disabled` is read off the state as passed, so the widget still refuses
-    // the toggle while disabled no matter what the caller's handler does.
     let control = disclosure_control(
         control,
         Some(panel_id.clone()),
@@ -94,12 +76,6 @@ where
         .attr("class", "disclosure")
 }
 
-/// A disclosure's trigger alone, for a host that keeps the disclosed content
-/// elsewhere in its own tree (a toolbar button for a region further down, or
-/// content it builds only while open). The button announces `aria-expanded` and
-/// toggles through `on_toggle`; the label may change with the state ("Show
-/// …" / "Hide …"). Where the content follows the trigger directly, prefer
-/// [`disclosure`].
 pub fn disclosure_trigger<State, Action, Label, Toggle>(
     label: Label,
     expanded: bool,
@@ -118,7 +94,6 @@ where
     disclosure_control(control, None, expanded, false, true, false, on_toggle)
 }
 
-/// Whether an accordion permits one or many expanded panels.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AccordionMode {
     Single,
@@ -126,7 +101,6 @@ pub enum AccordionMode {
     Multiple,
 }
 
-/// Semantic and behavior settings for an [`accordion`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AccordionConfig {
     pub heading_level: u8,
@@ -142,7 +116,6 @@ impl Default for AccordionConfig {
     }
 }
 
-/// Application-owned accordion state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccordionState<Id> {
     pub id: String,
@@ -158,7 +131,6 @@ impl<Id> Default for AccordionState<Id> {
     }
 }
 
-/// One accordion header and its default text body.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AccordionItem<Id> {
     pub id: Id,
@@ -167,12 +139,6 @@ pub struct AccordionItem<Id> {
     pub body: String,
 }
 
-/// Render an accordion with text panel bodies.
-///
-/// Same shape as [`disclosure`]: the [`AccordionState`] is an input and each
-/// header reports its item's identity through `on_toggle`. Where the
-/// application state is the accordion state itself, the handler is
-/// [`AccordionState::toggle`].
 pub fn accordion<State, Action, Id, Toggle>(
     state: &AccordionState<Id>,
     items: &[AccordionItem<Id>],
@@ -188,7 +154,6 @@ where
     accordion_with(state, items, config, |item| item.body.clone(), on_toggle)
 }
 
-/// Render an accordion with application-defined panel content.
 pub fn accordion_with<State, Action, Id, Content, Render, Toggle>(
     state: &AccordionState<Id>,
     items: &[AccordionItem<Id>],
@@ -256,7 +221,6 @@ where
         .attr("aria-label", state.label.clone())
 }
 
-/// One node in a [`tree_view`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeItem<Id> {
     pub id: Id,
@@ -265,7 +229,6 @@ pub struct TreeItem<Id> {
     pub children: Vec<TreeItem<Id>>,
 }
 
-/// Whether moving tree focus also changes selection.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TreeSelectionMode {
     Explicit,
@@ -273,7 +236,6 @@ pub enum TreeSelectionMode {
     FollowsFocus,
 }
 
-/// Roving focus, expansion, and selection state for a recursive tree.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeState<Id> {
     pub id: String,
@@ -302,7 +264,6 @@ struct VisibleNode<Id> {
 
 type TreeNodeView<Id> = Box<dyn AnyView<TreeState<Id>, (), GenetCtx, GenetElement>>;
 
-/// Render a recursive, single-select tree with selection following focus.
 pub fn tree_view<Id>(
     state: &mut TreeState<Id>,
     items: &[TreeItem<Id>],

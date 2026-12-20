@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Windows-only registered Scrying producer used by Pelt's P4 forcing receipt.
-
 use std::ffi::c_void;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -105,8 +97,6 @@ impl SurfaceEngine for ScryingReceiptEngine {
     }
 }
 
-/// Defers HWND- and device-dependent Scrying construction until Pelt's winit
-/// host is resumed, while preserving the normal Scrying Inker control plane.
 struct PeltScryingProducer {
     host: ScryingReceiptHost,
     url: String,
@@ -128,8 +118,6 @@ impl PeltScryingProducer {
             .with_offset(self.offset.0 as f32, self.offset.1 as f32)
             .with_diagnostic_backdrop((24, 32, 48))
             .with_dx12_fence_synchronizer(host.fence.clone());
-            // SAFETY: WorkspaceApp retains the live top-level window for longer
-            // than every routed producer and installs its HWND into this host.
             let producer =
                 unsafe { PlatformWebSurfaceProducer::new(host.hwnd as *mut c_void, config) }
                     .map_err(map_error)?;

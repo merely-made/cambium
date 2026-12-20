@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The browser's file chooser: a file input the host keeps in the page.
-//!
-//! A request clicks the input, which opens the browser's chooser while the
-//! press that asked still counts as a user gesture. The input's `change` reads
-//! the chosen files and answers the request, and its `cancel` answers it with
-//! nothing chosen. The input stays out of a reader's way, since the view's own
-//! control is what a reader operates, but it stays in the page, where a tool
-//! can set files on it without the dialog.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -24,14 +9,12 @@ use web_sys::{HtmlCanvasElement, HtmlInputElement};
 
 use crate::MountLifetime;
 
-/// Opens files through a file input kept beside the canvas.
 pub struct WebFileChooser {
     input: HtmlInputElement,
     pending: Rc<RefCell<Option<FileAnswer>>>,
 }
 
 impl WebFileChooser {
-    /// Put the chooser's input in the page beside `canvas`.
     pub fn new(canvas: &HtmlCanvasElement) -> Result<Self, String> {
         Self::new_inner(canvas, None)
     }
@@ -93,7 +76,6 @@ impl WebFileChooser {
                     .files()
                     .map(|list| (0..list.length()).filter_map(|i| list.item(i)).collect())
                     .unwrap_or_default();
-                // Choosing the same file again must fire `change` again.
                 input.set_value("");
                 let read_lifetime = lifetime.clone();
                 wasm_bindgen_futures::spawn_local(async move {
@@ -145,7 +127,6 @@ impl WebFileChooser {
 
 impl FileChooser for WebFileChooser {
     fn open(&mut self, request: &FileRequest, answer: FileAnswer) {
-        // A request still waiting is answered with nothing chosen.
         if let Some(earlier) = self.pending.borrow_mut().replace(answer) {
             earlier.send(FileEvent::default());
         }
@@ -162,15 +143,12 @@ impl FileChooser for WebFileChooser {
 }
 
 impl Drop for WebFileChooser {
-    /// The chooser's input belongs to its appearance. Lifetime-owned listeners
-    /// are removed by mount disposal; the element and any waiting answer go here.
     fn drop(&mut self) {
         self.pending.borrow_mut().take();
         self.input.remove();
     }
 }
 
-/// One chosen file's bytes and what the browser says of it.
 async fn read(file: web_sys::File) -> Option<OpenedFile> {
     let buffer = wasm_bindgen_futures::JsFuture::from(file.array_buffer())
         .await

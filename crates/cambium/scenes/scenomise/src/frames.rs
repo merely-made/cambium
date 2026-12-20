@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Frame capability checks and the geometry supplied to existing arrangements.
-
 use crate::{
     SolveError, SolverRegistry,
     catalog::Family,
@@ -112,9 +104,6 @@ pub(crate) fn validate_score(score: &Score, registry: &SolverRegistry) -> Result
     check_kind(frame, &accepted).map_err(|message| refuse(score, message))
 }
 
-/// Keep the family structs' old fields as compatibility inputs for old Scores.
-/// New frames supply the effective rectangle/origin on a working copy, so there
-/// is one authority during placement and the authored Score remains untouched.
 pub(crate) fn prepare(score: &Score) -> Result<Cow<'_, Score>, SolveError> {
     let Some(frame) = &score.frame else {
         return Ok(Cow::Borrowed(score));
@@ -148,7 +137,6 @@ pub(crate) fn prepare(score: &Score) -> Result<Cow<'_, Score>, SolveError> {
             Arrangement::Custom { .. } => {},
             _ => unreachable!("frame capability was checked"),
         },
-        // The page width bounds the scene; columns keep their widths.
         (Arrangement::Table(table), Frame::Flow { origin, .. }) => table.origin = *origin,
         (Arrangement::Grid(grid), Frame::Flow { origin, width }) => {
             configure_grid(score, grid, *origin, *width, None)?;
@@ -226,7 +214,6 @@ fn configure_grid(
     Ok(())
 }
 
-/// Generated ordered cells use the same width limit as the arrangement reader.
 pub(crate) fn column_limit(definition: &ProjectionDefinition, sizes: ItemSizes) -> Option<u32> {
     let width = match definition.frame.as_ref()? {
         Frame::Flow { width, .. } => *width,

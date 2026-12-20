@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A recipe's ordered fields list (table projection plan, T1).
-//!
-//! A field is described in SHACL's property-shape terms with DASH's `viewer`
-//! added. List position is the order; SHACL's `order` is written on export.
-
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
@@ -16,30 +5,22 @@ use serde_json::{Value, json};
 
 use crate::ValidationIssue;
 
-/// The viewer a field gets when it names none: its type's plain form.
 pub const DEFAULT_VIEWER: &str = "default";
-/// Where our own viewer ids become IRIs in an exported shape.
 pub const VIEWER_NAMESPACE: &str = "https://mere.computer/ns/viewer#";
 
 const SHACL: &str = "http://www.w3.org/ns/shacl#";
 const DASH: &str = "http://datashapes.org/dash#";
 const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
-/// Viewer ids that DASH already names.
 const DASH_VIEWERS: &[(&str, &str)] = &[("thumbnail", "ImageViewer")];
 
-/// One field of a recipe, in reading order.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct FieldSpec {
-    /// The dataset's key for the field.
     pub path: String,
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
-    /// The section of columns this field belongs to; exported as SHACL's
-    /// `sh:group` (table D7).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub section: Option<String>,
-    /// A registered viewer id; absent means [`DEFAULT_VIEWER`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub viewer: Option<String>,
 }
@@ -60,13 +41,10 @@ impl FieldSpec {
     }
 }
 
-/// The viewer ids a host can realize. Declared as data so a host or a guest
-/// can add to it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ViewerCatalog(BTreeSet<String>);
 
 impl ViewerCatalog {
-    /// The viewers of the first table: default, chip, bar and check.
     pub fn built_in() -> Self {
         Self(
             [DEFAULT_VIEWER, "chip", "bar", "check"]
@@ -96,8 +74,6 @@ impl Default for ViewerCatalog {
     }
 }
 
-/// Checks that need no dataset: every field has a path and a name, and no
-/// path appears twice.
 pub fn validate_fields(issues: &mut Vec<ValidationIssue>, fields: &[FieldSpec]) {
     let mut seen = BTreeSet::new();
     for (index, field) in fields.iter().enumerate() {
@@ -121,8 +97,6 @@ pub fn validate_fields(issues: &mut Vec<ValidationIssue>, fields: &[FieldSpec]) 
     }
 }
 
-/// The fields as a SHACL node shape in JSON-LD. `base` is the source's
-/// namespace; a path becomes `base` plus the escaped dataset key.
 pub fn to_shape(fields: &[FieldSpec], base: &str) -> Value {
     let properties: Vec<Value> = fields
         .iter()
@@ -153,8 +127,6 @@ pub fn to_shape(fields: &[FieldSpec], base: &str) -> Value {
     })
 }
 
-/// Read a shape written by [`to_shape`], or one in the same compact form,
-/// back into a fields list sorted by `sh:order`.
 pub fn from_shape(shape: &Value, base: &str) -> Result<Vec<FieldSpec>, String> {
     let properties = shape
         .get("sh:property")
@@ -210,7 +182,6 @@ fn viewer_id(iri: &str) -> String {
     }
 }
 
-/// Percent-escape everything outside RFC 3986's unreserved set.
 fn escape(key: &str) -> String {
     let mut out = String::with_capacity(key.len());
     for byte in key.bytes() {

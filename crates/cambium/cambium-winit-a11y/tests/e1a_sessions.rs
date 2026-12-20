@@ -1,23 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Experiment E1a, the session half: two retained Cambium sessions, each with
-//! its own state type and document, laid out and projected on their own, then
-//! joined under one host as AccessKit subtrees (app composition brief §8 and
-//! AC3, ruled 2026-10-07).
-//!
-//! What the tree half (`uxtree/tests/e1a_subtrees.rs`) shows with model
-//! guests, this shows with real sessions behind the seam a host uses:
-//! `ContainedSession` around `RunnerSurfaceSession`. Tab past A's last
-//! focusable lands on B's first through `SurfaceEffect::FocusExit`; a Click
-//! routed by tree reaches B's button through B's own id map; B's bounds come
-//! from B's own layout, offset by its pane; a panic in B's dispatch retires B
-//! and its graft while A and the host carry on; and two sessions that place a
-//! leaf under one key each keep their own leaf. Each check runs against
-//! `accesskit_consumer` 0.39.1, shared by the Windows, AT-SPI and macOS
-//! adapters.
-
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -53,13 +33,11 @@ fn place(x: i32, y: i32, w: i32, h: i32) -> String {
     format!("position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;")
 }
 
-/// Guest A's state: one editable field and a leaf.
 #[derive(Default)]
 struct Notes {
     typed: usize,
 }
 
-/// Guest B's state: a counter, a button that panics, and a leaf.
 #[derive(Default)]
 struct Counter {
     count: u32,
@@ -90,7 +68,6 @@ fn notes_view(_state: &Notes) -> NotesView {
     )
 }
 
-/// B's second button: a guest bug, for the containment check.
 fn explode(_: &mut Counter, _: PointerClick) {
     panic!("guest bug");
 }
@@ -119,7 +96,6 @@ fn counter_view(state: &Counter) -> CounterView {
     )
 }
 
-/// A leaf that names itself, so the projection shows whose leaf it is.
 struct Named(&'static str);
 
 impl Leaf for Named {
@@ -190,15 +166,11 @@ fn session_b() -> Box<dyn RetainedSurfaceSession> {
     Box::new(session)
 }
 
-/// One guest's projection this frame: its own tree, and its own map from
-/// AccessKit id back to its DOM.
 struct Projected {
     update: TreeUpdate,
     nodes: HashMap<A11yNodeId, NodeId>,
 }
 
-/// Lay out a session's own document and project it, against its own leaves
-/// (or against `shared`, for the control).
 fn project(
     session: &mut dyn RetainedSurfaceSession,
     shared: Option<&mut LeafRegistry<u64>>,
@@ -242,7 +214,6 @@ struct Host {
     a_tree: TreeId,
     b_tree: TreeId,
     table: GraftTable<Pane>,
-    /// The last projection of each guest, for routing actions to DOM nodes.
     a_nodes: HashMap<A11yNodeId, NodeId>,
     b_nodes: HashMap<A11yNodeId, NodeId>,
 }
@@ -298,7 +269,6 @@ impl Host {
         }
     }
 
-    /// Retire B once its session reports itself unavailable.
     fn reap(&mut self) {
         let unhealthy = self
             .b
@@ -339,7 +309,6 @@ impl Host {
         Composition::new(self.host_update(), guests).expect("the host composes a whole frame")
     }
 
-    /// Apply a guest's effects: a focus exit moves the host to its next stop.
     fn follow(&mut self, from: Pane, effects: Vec<SurfaceEffect>) {
         for effect in effects {
             if let SurfaceEffect::FocusExit(exit) = effect {
@@ -366,8 +335,6 @@ impl Host {
         self.follow(pane, effects);
     }
 
-    /// Route a screen reader's Click by tree, through the owning guest's own
-    /// id map, as a host's adapter callback would.
     fn act(&mut self, request: &ActionRequest) {
         let (pane, nodes) = match self.table.route(request) {
             ActionTarget::Guest(Pane::A) => (Pane::A, &self.a_nodes),
@@ -458,17 +425,6 @@ macro_rules! e1a_sessions_against {
                     .and_then(|node| node.label().map(|label| (label, node.locate().1)))
             }
 
-            /// Done-condition 1: one tree, in host reading order, holding the
-            /// host and both sessions' real projections.
-            ///
-            /// The brief read that two fresh documents would number their
-            /// nodes alike. They do not: Genet's `NodeId` carries a
-            /// process-wide arena id, so in-process sessions never share
-            /// AccessKit ids. The subtrees here still carry each session's
-            /// focus, route its actions and retire it whole, and the tree
-            /// half (`uxtree/tests/e1a_subtrees.rs`) covers coinciding ids,
-            /// which trees from other sources (path-hashed host nodes, other
-            /// processes) do produce.
             #[test]
             fn one_tree_from_two_real_sessions() {
                 let mut host = Host::new();
@@ -487,8 +443,6 @@ macro_rules! e1a_sessions_against {
                 assert!(at("B count 0") < at("B explode"));
             }
 
-            /// Done-condition 2: focus follows the graft chain into A's
-            /// field, and Tab past A's last focusable lands on B's first.
             #[test]
             fn tab_hands_focus_from_a_to_b() {
                 let mut host = Host::new();
@@ -504,8 +458,6 @@ macro_rules! e1a_sessions_against {
                 assert_eq!(focus(&tree), Some(("B count 0".into(), host.b_tree)));
             }
 
-            /// Done-condition 3: a Click addressed to B's tree reaches B's
-            /// button through B's own id map; A is untouched.
             #[test]
             fn a_click_routed_by_tree_reaches_b() {
                 let mut host = Host::new();
@@ -522,14 +474,10 @@ macro_rules! e1a_sessions_against {
                 assert_eq!(find(&tree, "A field").locate().1, host.a_tree);
             }
 
-            /// Done-condition 4: B's button bounds are its own laid-out
-            /// rectangle offset by B's pane origin.
             #[test]
             fn b_bounds_are_its_layout_offset_by_its_pane() {
                 let mut host = Host::new();
                 let update = project(host.b.as_mut().unwrap().as_mut(), None).update;
-                // Bounds sit at the node's origin; sum the parent-relative
-                // translates (table plan D71) for B's own layout position.
                 let mut at = update
                     .nodes
                     .iter()
@@ -565,9 +513,6 @@ macro_rules! e1a_sessions_against {
                 assert_eq!(find(&tree, "B count 0").bounding_box(), Some(expected));
             }
 
-            /// Done-condition 5: a panic in B's dispatch is caught, B reports
-            /// itself unhealthy, the next frame removes B's graft and
-            /// subtree, and A and the host carry on.
             #[test]
             fn a_panic_in_b_retires_b_alone() {
                 let mut host = Host::new();
@@ -597,15 +542,11 @@ macro_rules! e1a_sessions_against {
                 find(&tree, "A field");
                 find(&tree, "Host menu");
 
-                // A still works after its neighbour failed.
                 host.key(Pane::A, KeyEvent::new(Key::Character("x".into())));
                 push(&mut tree, &mut grafts, &mut host);
                 find(&tree, "A field");
             }
 
-            /// Done-condition 6: both sessions place a leaf under one key, and
-            /// each projects its own. Control: one shared registry gives both
-            /// panes the second leaf.
             #[test]
             fn each_session_projects_its_own_leaf_under_a_shared_key() {
                 let mut host = Host::new();

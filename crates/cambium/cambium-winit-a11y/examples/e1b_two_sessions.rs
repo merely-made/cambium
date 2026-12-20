@@ -1,42 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Experiment E1b's probe: one window, two retained Cambium sessions joined as
-//! AccessKit subtrees, for a person to walk with a screen reader (app
-//! composition brief §8, AC3, ruled 2026-10-07).
-//!
-//! The window holds a host menu button and two panes. Pane A is a text field
-//! (type into it; an input method's candidate window sits at its caret). Pane B
-//! is a list with a counting button. The window's title shows B's count and
-//! where focus is, for a sighted operator; the panes are not painted.
-//!
-//! ```text
-//! cargo run -p cambium-winit-a11y --example e1b_two_sessions
-//! ```
-//!
-//! The walk, on each system (Narrator or NVDA, VoiceOver, Orca on Fedora and
-//! Mint), is done when:
-//!
-//! 1. the reader walks the host menu, A's field, and B's list to its last
-//!    item, reading names;
-//! 2. typing in A is echoed;
-//! 3. B's button, activated by the reader's default action, raises B's count
-//!    (the title and the button's name both say so);
-//! 4. Tab cycles host, A, B and host;
-//! 5. composing with a CJK input method in A puts the candidate window at A's
-//!    field.
-//!
-//! Positive controls, which must fail the walk:
-//!
-//! - `--omit-a` leaves A's graft out: A's field must be unreachable.
-//! - `--unboxed` strips B's button of its box: on Windows, Narrator stops
-//!   there, as it did on 2026-08-20.
-//!
-//! `--guests 0|1|2` (default 2) and the printed resident memory are the
-//! brief's recorded, unbarred measure. `--self-check` runs without a window:
-//! it reads the joined tree through the AT-SPI consumer and exits.
-
 use std::collections::HashMap;
 
 use accesskit::{
@@ -74,8 +35,6 @@ const B_GRAFT: A11yNodeId = A11yNodeId(11);
 fn place(x: i32, y: i32, w: i32, h: i32) -> String {
     format!("position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;")
 }
-
-// --- The two guests -------------------------------------------------------
 
 #[derive(Default)]
 struct Notes {
@@ -178,8 +137,6 @@ fn session_b() -> Box<dyn RetainedSurfaceSession> {
     Box::new(session)
 }
 
-// --- The host -------------------------------------------------------------
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pane {
     A,
@@ -267,7 +224,6 @@ struct Host {
     table: GraftTable<Pane>,
     a_nodes: HashMap<A11yNodeId, NodeId>,
     b_nodes: HashMap<A11yNodeId, NodeId>,
-    /// A's field box in window coordinates, for the input method.
     a_field: Option<(f64, f64, f64, f64)>,
 }
 
@@ -308,7 +264,6 @@ impl Host {
         }
     }
 
-    /// Host stops in Tab order: the menu, then each live pane.
     fn order(&self) -> Vec<Stop> {
         let mut order = vec![Stop::Menu];
         if self.a_grafted() {
@@ -320,8 +275,6 @@ impl Host {
         order
     }
 
-    /// Move to the next or previous host stop; a pane is entered at its first
-    /// (or, backward, last) focusable.
     fn step(&mut self, forward: bool) {
         let order = self.order();
         let at = order
@@ -489,7 +442,6 @@ impl Host {
     }
 }
 
-/// Positive control: one node with no box.
 fn strip_one_box(update: &mut TreeUpdate, label_prefix: &str) {
     if let Some((_, node)) = update.nodes.iter_mut().find(|(_, node)| {
         node.label()
@@ -518,8 +470,6 @@ fn resident_memory() -> Option<String> {
     Some(format!("{} MiB resident", pages * 4096 / (1024 * 1024)))
 }
 
-// --- The window -----------------------------------------------------------
-
 struct App {
     host: Host,
     grafts: Grafts,
@@ -531,7 +481,6 @@ struct App {
 }
 
 impl App {
-    /// Publish this frame's trees, in the order the adapter must take them.
     fn publish(&mut self) {
         let composition = self.host.composition();
         if let Some(adapter) = self.adapter.as_mut() {
@@ -572,8 +521,6 @@ impl ApplicationHandler for App {
         let window = event_loop
             .create_window(attributes)
             .expect("the probe's window opens");
-        // The first frame's host tree answers activation; the adapter must
-        // exist before the window is first shown.
         let composition = self.host.composition();
         let wake = self.proxy.clone();
         let mut adapter = genet_winit_host::AccessKitBridge::new(move || wake.wake_up());
@@ -647,8 +594,6 @@ impl ApplicationHandler for App {
     }
 }
 
-/// Without a window: join the trees, read them through the AT-SPI consumer,
-/// and walk Tab and a Click once, printing what a reader would meet.
 fn self_check(options: Options) {
     use accesskit_consumer::{NodeRef as Read, Tree as ConsumerTree, TreeChangeHandler};
 

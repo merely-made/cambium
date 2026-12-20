@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::{GenetAppRunner, PointerClick, Slot, WorkspaceModel, el, on_click};
 use genet_scripted_dom::ScriptedDom;
@@ -70,7 +64,6 @@ fn actual_owner_keeps_dom_and_state_after_destination_first_mount() {
         (),
     );
     assert_ne!(dom.borrow().parent(mount.node()), Some(old_parent));
-    // Explicit source teardown cannot withdraw a destination-first body.
     source.update(|enabled| *enabled = false);
     destination.update(|_| {});
     assert_eq!(dom.borrow().parent(button), Some(mount.node()));
@@ -120,8 +113,6 @@ fn source_first_withdrawal_gc_and_remount_preserve_actual_runner() {
         true,
     );
     source.update(|enabled| *enabled = false);
-    // Exercise the actual eager remove boundary and host collection while
-    // the source wrapper is gone and the destination does not exist yet.
     dom.borrow_mut().collect([]);
     assert!(dom.borrow().is_live(mount.node()));
     assert!(dom.borrow().is_live(button));
@@ -153,8 +144,6 @@ fn final_owner_releases_after_actual_runner_state_and_cleans_parking() {
             self.destroyed.set(true);
         }
     }
-    // Host field order is part of custody: the actual runner is released
-    // before the retained mount's final strong owner.
     struct Owned<Runner> {
         _runner: Runner,
         _mount: RetainedMount,

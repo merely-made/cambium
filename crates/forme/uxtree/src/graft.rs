@@ -1,29 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Joining independent accessibility trees as AccessKit subtrees.
-//!
-//! A host that shows several retained sessions in one window (a contributed
-//! pane, a document tile, a session projection) publishes one tree per session
-//! instead of hashing every session's nodes into its own id space, as
-//! [`stitch`](crate::stitch) does. Each session keeps its own `NodeId`s. The
-//! host's tree carries one *graft node* per session, and AccessKit joins them:
-//! the graft's only child is the session tree's root, focus follows the graft
-//! chain, bounds compose through the graft's transform, and a screen reader's
-//! action names its tree in [`ActionRequest::target_tree`].
-//!
-//! AccessKit 0.25.1 implements subtrees in the consumer layer under every
-//! pinned adapter (`accesskit_windows` 0.35.1, `accesskit_unix` 0.24.0,
-//! `accesskit_macos` 0.27.1). The consumer enforces its rules by panicking
-//! inside the adapter on the host's frame. [`Composition::new`] checks the same
-//! rules first and returns a [`GraftError`] instead.
-//!
-//! Ruled as the stack's join (app composition brief, AC2, 2026-10-07):
-//! `design_docs/cambium_docs/research/2026-10-06_app_composition_brief.md`.
-
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 
@@ -33,15 +7,6 @@ use accesskit::{
     ActionRequest, Affine, Node, NodeId, Rect, Role, TreeId, TreeInfo, TreeUpdate, Uuid,
 };
 
-/// Derive a stable [`TreeId`] from a domain path, as [`node_id_for_path`]
-/// does for nodes: the same path always names the same tree, so automation
-/// and tests can pin a session's tree across runs.
-///
-/// The path must be unique among the trees one host shows at a time. A host
-/// that can show the same session twice includes an admission generation in
-/// the path. The result is never [`TreeId::ROOT`].
-///
-/// [`node_id_for_path`]: crate::node_id_for_path
 pub fn tree_id_for_path(path: &str) -> TreeId {
     let half = |salt: &str| {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -50,18 +15,10 @@ pub fn tree_id_for_path(path: &str) -> TreeId {
         hasher.finish()
     };
     let (high, low) = (half("uxtree.tree.high"), half("uxtree.tree.low"));
-    // The nil UUID is the root tree's id; nudge the one colliding value.
     let low = if high == 0 && low == 0 { 1 } else { low };
     TreeId(Uuid::from_u64_pair(high, low))
 }
 
-/// A graft node for `tree`, placed at `origin` in the host's coordinates with
-/// the given `size`.
-///
-/// The origin becomes the node's transform, so the guest's tree keeps its own
-/// coordinates and AccessKit offsets every bounding box below the graft by the
-/// origin. The node's own bounds are `(0, 0)` to `size` for the same reason:
-/// Narrator stops at a node with no bounds, so a graft always carries them.
 pub fn graft_node(role: Role, tree: TreeId, origin: (f64, f64), size: (f64, f64)) -> Node {
     let mut node = Node::new(role);
     node.set_tree_id(tree);
@@ -70,12 +27,6 @@ pub fn graft_node(role: Role, tree: TreeId, origin: (f64, f64), size: (f64, f64)
     node
 }
 
-/// Re-address a guest's own tree update as the subtree `tree`.
-///
-/// A guest builds its update as if it were a whole window: rooted, with tree
-/// data, addressed to [`TreeId::ROOT`]. A subtree's first update must carry
-/// tree data, so an update without it gets one rooted at the guest's first
-/// node that no other node lists as a child.
 pub fn as_subtree(mut update: TreeUpdate, tree: TreeId) -> TreeUpdate {
     update.tree_id = tree;
     if update.tree.is_none() {
@@ -91,26 +42,18 @@ pub fn as_subtree(mut update: TreeUpdate, tree: TreeId) -> TreeUpdate {
     update
 }
 
-/// A host frame's trees broke a rule the AccessKit consumer enforces.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GraftError {
-    /// A guest's tree has no graft node in the host's update.
     MissingGraft(TreeId),
-    /// A graft node in the host's update has no guest tree this frame.
     MissingGuest(TreeId),
-    /// Two graft nodes name the same tree.
     DuplicateGraft {
         tree: TreeId,
         first: NodeId,
         second: NodeId,
     },
-    /// Two guests share one tree id.
     DuplicateGuest(TreeId),
-    /// A graft node lists children; its only child comes from its subtree.
     GraftWithChildren(NodeId),
-    /// A guest was addressed to the root tree, or to the host's own tree.
     NotASubtree(TreeId),
-    /// A guest's update has no nodes, so it has no root.
     EmptyGuest(TreeId),
 }
 
@@ -134,13 +77,6 @@ impl std::fmt::Display for GraftError {
 
 impl std::error::Error for GraftError {}
 
-/// One frame of a host's accessibility: its own tree and every grafted guest.
-///
-/// A composition is whole. Every graft in the host's update has its guest,
-/// and every guest has its graft, so the adapter never sees a graft without a
-/// subtree or a subtree without a graft. To retire a guest, leave both its
-/// graft and its tree out of the next frame: AccessKit drops the subtree with
-/// its graft. [`Grafts`] turns compositions into the adapter's updates.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Composition {
     host: TreeUpdate,
@@ -148,8 +84,6 @@ pub struct Composition {
 }
 
 impl Composition {
-    /// Check `host` and `guests` against the consumer's rules and address each
-    /// guest to its tree.
     pub fn new(host: TreeUpdate, guests: Vec<(TreeId, TreeUpdate)>) -> Result<Self, GraftError> {
         let mut grafts: HashMap<TreeId, NodeId> = HashMap::new();
         for (id, node) in &host.nodes {
@@ -195,15 +129,10 @@ impl Composition {
         })
     }
 
-    /// The host's tree this frame.
     pub fn host(&self) -> &TreeUpdate {
         &self.host
     }
 
-    /// The host's tree as an adapter's activation request takes it, before
-    /// any subtree exists: a focus on a graft moves to the host's root. Pure;
-    /// a host that answers activation on another thread keeps this ready and
-    /// calls [`Grafts::activate`] once the adapter has asked.
     pub fn initial_host(&self) -> TreeUpdate {
         let mut host = self.host.clone();
         if grafted(&host).contains_key(&host.focus)
@@ -215,18 +144,6 @@ impl Composition {
     }
 }
 
-/// What one adapter holds between frames: the subtrees it has received, the
-/// host's root, and the host focus it last applied.
-///
-/// A screen reader hears every change of the effective focus, which follows
-/// the host's focus through a graft to that guest's own focus. When the host
-/// moves its focus into a guest, the host's update cannot carry the move: the
-/// guest's subtree may not exist yet (AccessKit refuses focus on a graft
-/// without one), and if it does, its focus is last frame's until the guest's
-/// own update arrives. [`frame`](Self::frame) therefore keeps the focus it
-/// last applied in the host's update, sends the guest the focus moves into,
-/// then moves the focus with one focus-only update, then sends the rest. The
-/// reader hears one move.
 #[derive(Clone, Debug, Default)]
 pub struct Grafts {
     live: HashSet<TreeId>,
@@ -239,10 +156,6 @@ impl Grafts {
         Self::default()
     }
 
-    /// The update for an adapter's activation request, which takes the host's
-    /// tree before any subtree exists. A focus on a graft moves to the host's
-    /// root. The adapter holds no subtrees afterwards, so the next
-    /// [`frame`](Self::frame) sends every guest as new.
     pub fn activate(&mut self, composition: &Composition) -> TreeUpdate {
         self.live.clear();
         let host = composition.initial_host();
@@ -253,20 +166,6 @@ impl Grafts {
         host
     }
 
-    /// The frame's updates in the order the adapter must apply them:
-    ///
-    /// 1. the host's, so every graft exists before its subtree arrives;
-    /// 2. each guest the adapter does not hold yet, and the guest the host's
-    ///    focus moves into this frame;
-    /// 3. if the focus moves into a guest, one update that moves it there;
-    /// 4. every other guest, so a guest that loses the focus changes its own
-    ///    focus only after the focus has left it.
-    ///
-    /// While the focus moves into a guest, the host's update in 1 keeps the
-    /// focus last applied if that node is in this frame's host update, and
-    /// otherwise the host's root. A host that sends its whole tree each frame
-    /// therefore always gets one move. Within 2 and 4, guests keep the
-    /// composition's order.
     pub fn frame(&mut self, composition: Composition) -> Vec<TreeUpdate> {
         let Composition { mut host, guests } = composition;
         if let Some(tree) = &host.tree {
@@ -323,19 +222,13 @@ fn grafted(host: &TreeUpdate) -> HashMap<NodeId, TreeId> {
         .collect()
 }
 
-/// Where a screen reader's action goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActionTarget<'a, K> {
-    /// The host's own tree.
     Host,
-    /// A guest's tree; the request's `target_node` is in the guest's own ids.
     Guest(&'a K),
-    /// A tree this host does not know, such as a guest retired since the
-    /// screen reader last read the tree. Drop the request.
     Unknown(TreeId),
 }
 
-/// The host's table from guest tree to the session that owns it.
 #[derive(Clone, Debug)]
 pub struct GraftTable<K> {
     host: TreeId,
@@ -343,7 +236,6 @@ pub struct GraftTable<K> {
 }
 
 impl<K> GraftTable<K> {
-    /// A table for a host whose own tree is `host`, usually [`TreeId::ROOT`].
     pub fn new(host: TreeId) -> Self {
         Self {
             host,
@@ -351,23 +243,18 @@ impl<K> GraftTable<K> {
         }
     }
 
-    /// Record `key` as the owner of `tree`, returning any earlier owner.
     pub fn insert(&mut self, tree: TreeId, key: K) -> Option<K> {
         self.guests.insert(tree, key)
     }
 
-    /// Forget `tree`, returning its owner.
     pub fn remove(&mut self, tree: TreeId) -> Option<K> {
         self.guests.remove(&tree)
     }
 
-    /// The owner of `tree`.
     pub fn get(&self, tree: TreeId) -> Option<&K> {
         self.guests.get(&tree)
     }
 
-    /// Resolve the owning session for a tree-qualified address. The owner
-    /// checks that the local node still exists and supports the action.
     pub fn resolve(&self, (tree, _): TreeAddress) -> ActionTarget<'_, K> {
         if tree == self.host {
             return ActionTarget::Host;
@@ -378,7 +265,6 @@ impl<K> GraftTable<K> {
         }
     }
 
-    /// Route the same address supplied by the AccessKit request.
     pub fn route(&self, request: &ActionRequest) -> ActionTarget<'_, K> {
         self.resolve((request.target_tree, request.target_node))
     }
@@ -518,7 +404,6 @@ mod tests {
         let composition = Composition::new(host, vec![(a, guest())]).unwrap();
         let mut grafts = Grafts::new();
         assert_eq!(grafts.activate(&composition).focus, NodeId(1));
-        // The new subtree arrives before the focus that names its graft.
         let updates = grafts.frame(composition.clone());
         let focus: Vec<(TreeId, NodeId)> = updates
             .iter()
@@ -532,7 +417,6 @@ mod tests {
                 (TreeId::ROOT, NodeId(10))
             ]
         );
-        // Once the adapter holds it, the host's update carries the focus.
         let updates = grafts.frame(composition);
         assert_eq!(updates.len(), 2);
         assert_eq!(updates[0].focus, NodeId(10));

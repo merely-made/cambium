@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Presentation selection and the lifetime of context-bound resources.
-//! Application state and content revisions are independent of this lifetime.
-
-/// Browser presentation policy. Explicit choices never attempt another route.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PresentationChoice {
     #[default]
@@ -16,14 +6,12 @@ pub enum PresentationChoice {
     WebGl2,
 }
 
-/// The graphics route. A wgpu adapter reports its actual platform separately.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PresentationBackend {
     Wgpu,
     WebGl2,
 }
 
-/// Identity of a graphics lifetime within its owning host/context.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ContextGeneration(pub u64);
 
@@ -35,8 +23,6 @@ pub enum PresentationState {
     Disposed,
 }
 
-/// Loss invalidates completions immediately; generation advances only after
-/// rebuilt resources are ready. The owner also scopes every resource to itself.
 #[derive(Debug)]
 pub struct PresentationLifetime {
     generation: ContextGeneration,
@@ -59,7 +45,6 @@ impl PresentationLifetime {
         self.state
     }
 
-    /// Idempotent for a lost context; a new loss cancels an unfinished rebuild.
     pub fn lose(&mut self) {
         if self.state != PresentationState::Disposed {
             self.state = PresentationState::Lost;
@@ -96,7 +81,6 @@ impl PresentationLifetime {
     }
 }
 
-/// Ordered boot attempts, rather than a claim that an available API can boot.
 pub const fn backend_attempts(choice: PresentationChoice) -> &'static [PresentationBackend] {
     match choice {
         PresentationChoice::Auto => &[PresentationBackend::Wgpu, PresentationBackend::WebGl2],

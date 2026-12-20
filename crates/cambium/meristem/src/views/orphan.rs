@@ -1,30 +1,15 @@
-// Copyright 2024 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::{MessageCtx, MessageResult, Mut, View, ViewElement, ViewMarker, ViewPathTracker};
 
-/// This trait provides a way to add [`View`] implementations for types that would be restricted otherwise by the orphan rules.
-///
-/// Every type that can be supported with this trait needs a concrete `View`
-/// implementation in `meristem`, possibly feature-gated.
 pub trait OrphanView<V, State: 'static, Action>: ViewPathTracker + Sized {
-    /// See [`View::Element`]
     type OrphanElement: ViewElement;
-    /// See [`View::ViewState`]
     type OrphanViewState;
 
-    /// See [`View::build`]
     fn orphan_build(
         view: &V,
         ctx: &mut Self,
         app_state: &mut State,
     ) -> (Self::OrphanElement, Self::OrphanViewState);
 
-    /// See [`View::rebuild`]
     fn orphan_rebuild(
         new: &V,
         prev: &V,
@@ -34,7 +19,6 @@ pub trait OrphanView<V, State: 'static, Action>: ViewPathTracker + Sized {
         app_state: &mut State,
     );
 
-    /// See [`View::teardown`]
     fn orphan_teardown(
         view: &V,
         view_state: &mut Self::OrphanViewState,
@@ -42,7 +26,6 @@ pub trait OrphanView<V, State: 'static, Action>: ViewPathTracker + Sized {
         element: Mut<'_, Self::OrphanElement>,
     );
 
-    /// See [`View::message`]
     fn orphan_message(
         view: &V,
         view_state: &mut Self::OrphanViewState,
@@ -106,12 +89,10 @@ macro_rules! impl_orphan_view_for {
     };
 }
 
-// string impls - should be used for immutable strings which can be selected within and copied from
 impl_orphan_view_for!(&'static str);
 impl_orphan_view_for!(alloc::string::String);
 impl_orphan_view_for!(alloc::borrow::Cow<'static, str>);
 
-// number impls
 impl_orphan_view_for!(f32);
 impl_orphan_view_for!(f64);
 impl_orphan_view_for!(i8);
@@ -127,8 +108,6 @@ impl_orphan_view_for!(isize);
 impl_orphan_view_for!(usize);
 
 #[cfg(feature = "kurbo")]
-/// These [`OrphanView`] implementations can be used in vector-graphics
-/// contexts whose child types differ from the backend's generic elements.
 mod kurbo {
     use super::OrphanView;
     use crate::{MessageCtx, MessageResult, Mut, View, ViewMarker};

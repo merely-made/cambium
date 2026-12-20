@@ -1,15 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A positioned, dismissible surface over Cambium's overlay geometry.
-//!
-//! This is the shared behavior layer beneath popovers, dialogs, sheets, and
-//! transient cards. The caller owns open state and content; this component owns
-//! edge-aware placement, outside-click interception, Escape dismissal, and the
-//! semantic container. Its ancestor key listener is passive, so it can observe
-//! Escape from focused panel content without adding a Tab stop.
-
 use meristem::ViewSequence;
 
 use crate::{
@@ -17,14 +5,12 @@ use crate::{
     on_click, on_key, overlay_rect,
 };
 
-/// Why an [`overlay_surface`] asked its owner to close.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OverlayDismiss {
     OutsideClick,
     Escape,
 }
 
-/// The accessible role of an overlay panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OverlayRole {
     Tooltip,
@@ -43,14 +29,10 @@ impl OverlayRole {
     }
 }
 
-/// Geometry, semantics, and dismissal policy for [`overlay_surface`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct OverlaySurface {
-    /// Trigger box `(x, y, width, height)` in the positioned root's space.
     pub trigger: (f32, f32, f32, f32),
-    /// Measured panel size `(width, height)`.
     pub panel_size: (f32, f32),
-    /// Available `(x0, y0, x1, y1)` bounds.
     pub bounds: (f32, f32, f32, f32),
     pub placement: Placement,
     pub role: OverlayRole,
@@ -115,19 +97,11 @@ impl OverlaySurface {
         self
     }
 
-    /// Edge-aware top-left panel point.
     pub fn panel_point(&self) -> (f32, f32) {
         anchor_point_clamped(self.trigger, self.panel_size, self.placement, self.bounds)
     }
 }
 
-/// Render one controlled overlay surface.
-///
-/// The caller keeps open state and removes this view after `on_dismiss`. A
-/// transparent dismissal layer is emitted only when outside-click dismissal is
-/// enabled. The panel is its later sibling, so clicks within panel content do
-/// not hit that layer. Escape bubbles from focused descendants to a passive key
-/// listener on the composite root.
 pub fn overlay_surface<State, Action, Seq, Dismiss>(
     surface: &OverlaySurface,
     content: Seq,

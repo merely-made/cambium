@@ -1,16 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Disjoint native wall intervals. Existing UI stage spans remain subsets.
-
 use crate::{Duration, FrameProfile, Instant};
 use genet_render_host::NativeFrameTiming;
 
-/// Round cumulative boundaries so adjacent integer-microsecond intervals
-/// retain an exact sum, including sub-microsecond observations.
 fn rounded_partition<const N: usize>(spans: [Duration; N]) -> [u64; N] {
     let mut elapsed = Duration::ZERO;
     let mut previous = 0;

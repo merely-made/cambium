@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! One state, N windows (stack seams S24, S28, S29): a forest document with a
-//! window-root per window, each window driving the same per-window pipeline as
-//! a single-window host.
-//!
-//! The windows take turns. A window's turn borrows what the application
-//! shares, the multi-window runner and the hooks, so the pipeline runs on
-//! plain borrows exactly as it does for one window; the turn hands them back
-//! when it ends.
-
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -28,11 +13,8 @@ use crate::meristem_bounds::RootView;
 use crate::tree::sealed;
 use crate::{AppShared, Host, HostHooks, HostOptions, HostTree};
 
-/// The runner every window shares: one state, one window projection each.
 pub type MultiRunner<State, Logic, V> = GenetMultiRunner<State, Logic, V, ()>;
 
-/// One window's tree during its turn: the shared runner, lent, and the window
-/// it is lent to. A hook's `ctx.runner` under a multi-window host.
 pub struct WindowTree<State: 'static, Logic, V>
 where
     Logic: FnMut(&State) -> V,
@@ -44,15 +26,10 @@ where
     window: ProjectionId,
 }
 
-/// What turns asked of the event source, acted on when they end.
 #[derive(Default)]
 pub struct WindowRequests {
-    /// Windows to open, each with its options; their projections exist.
     pub opened: Vec<(ProjectionId, HostOptions)>,
-    /// Windows to close.
     pub closed: Vec<ProjectionId>,
-    /// Windows to redraw: a change they show that no document mutation
-    /// carries, such as a leaf's or a producer's own state.
     pub redraws: Vec<ProjectionId>,
 }
 
@@ -62,14 +39,10 @@ where
     Logic: FnMut(&State) -> V,
     V: RootView<State>,
 {
-    /// The window this turn belongs to.
     pub fn window(&self) -> ProjectionId {
         self.window
     }
 
-    /// Open a window whose view is `logic`, a lens over the shared state, with
-    /// its own options. It joins the document at once; the event source gives
-    /// it a native window when this turn ends.
     pub fn open(&mut self, logic: Logic, options: HostOptions) -> ProjectionId {
         let dom = HostTree::dom(self);
         let id = self.runner.push_forest_projection(dom, logic);
@@ -77,29 +50,22 @@ where
         id
     }
 
-    /// Close window `id`, this one or another, when this turn ends.
     pub fn close(&mut self, id: ProjectionId) {
         if !self.requests.closed.contains(&id) {
             self.requests.closed.push(id);
         }
     }
 
-    /// Ask window `id` to redraw when this turn ends: for a change it shows
-    /// that no document mutation carries (a leaf's or producer's own state),
-    /// which the host cannot see.
     pub fn redraw(&mut self, id: ProjectionId) {
         if !self.requests.redraws.contains(&id) {
             self.requests.redraws.push(id);
         }
     }
 
-    /// The runner every window shares.
     pub fn multi(&self) -> &MultiRunner<State, Logic, V> {
         &self.runner
     }
 
-    /// Update the shared state and rebuild only this window, for a change
-    /// only this window shows.
     pub fn update_local(&mut self, f: impl FnOnce(&mut State)) {
         self.runner.update_local(self.window, f);
     }
@@ -227,14 +193,6 @@ where
     }
 }
 
-/// One drain of the shared document, split by window.
-///
-/// Every window's relayout asks for its own mutations; the first to ask after
-/// a change drains the document once and files each mutation under the window
-/// whose subtree it touched. A mutation it cannot place (a node detached by a
-/// later mutation in the same batch, a change at the document itself) is filed
-/// under every window, so a window is never left stale; the cost of a wrong
-/// guess is one extra rebuild.
 #[derive(Default)]
 pub(crate) struct MutationRouter {
     queues: HashMap<ProjectionId, Vec<DomMutation<NodeId>>>,
@@ -257,8 +215,6 @@ impl MutationRouter {
         }
     }
 
-    /// Drain the document and file what it held. Returns the windows that
-    /// received something, which a host asks to redraw.
     pub(crate) fn collect<State, Logic, V>(
         &mut self,
         runner: &MultiRunner<State, Logic, V>,
@@ -284,8 +240,6 @@ impl MutationRouter {
             .collect();
         let dom = dom.borrow();
         let window_of = |node: NodeId| -> Option<ProjectionId> {
-            // A node retired since (a closed window's subtree) has no
-            // ancestors to read, so it cannot be placed.
             let mut current = Some(node);
             while let Some(id) = current {
                 if !dom.is_live(id) {
@@ -339,7 +293,6 @@ impl MutationRouter {
         touched
     }
 
-    /// The windows holding mutations they have not laid out yet.
     pub(crate) fn pending(&self) -> HashSet<ProjectionId> {
         self.queues
             .iter()
@@ -348,15 +301,11 @@ impl MutationRouter {
             .collect()
     }
 
-    /// Drop a closed window's queue.
     pub(crate) fn forget(&mut self, window: ProjectionId) {
         self.queues.remove(&window);
     }
 }
 
-/// A multi-window host's per-window slot: a [`Host`] over a [`WindowTree`], or
-/// an event source's wrapper around one (the winit host's, which adds the
-/// native window).
 pub trait WindowSlot<State: 'static, Logic, V>
 where
     Logic: FnMut(&State) -> V,
@@ -382,13 +331,6 @@ where
     }
 }
 
-/// The windows of one application over one forest document, taking turns.
-///
-/// Between turns the multi host keeps what every window shares: the runner and
-/// its mutation router, the [`AppShared`] part of host state, and the
-/// application's hooks. [`with_window`](Self::with_window) lends them to one
-/// window's [`Host`] for the length of a closure, so that window runs the same
-/// frame and input pipeline a single-window host runs, then takes them back.
 pub struct MultiHost<
     State: 'static,
     Logic,
@@ -402,9 +344,6 @@ pub struct MultiHost<
     shared: AppShared,
     hooks: HostHooks<State, Logic, V, WindowTree<State, Logic, V>>,
     dom: DomHandle,
-    /// Index-aligned with the runner's projection slots, which are never
-    /// reused: `windows[id.0]` is window `id`, `None` before it is attached
-    /// and once it closed.
     windows: Vec<Option<W>>,
 }
 
@@ -415,7 +354,6 @@ where
     V: RootView<State>,
     W: WindowSlot<State, Logic, V>,
 {
-    /// A multi-window host over `state`, with no windows yet.
     pub fn new(
         state: State,
         shared: AppShared,
@@ -434,9 +372,6 @@ where
         }
     }
 
-    /// Open a window whose view is `logic` (its lens over the shared state)
-    /// under a fresh window-root of the one document, with `window` as its
-    /// host.
     pub fn open(&mut self, logic: Logic, window: W) -> ProjectionId {
         let (runner, ..) = self.tree.as_mut().expect("windows open between turns");
         let id = runner.push_forest_projection(self.dom.clone(), logic);
@@ -444,7 +379,6 @@ where
         id
     }
 
-    /// Give window `id`, opened from a hook, its host.
     pub fn attach(&mut self, id: ProjectionId, window: W) {
         if self.windows.len() <= id.0 {
             self.windows.resize_with(id.0 + 1, || None);
@@ -452,16 +386,11 @@ where
         self.windows[id.0] = Some(window);
     }
 
-    /// What hooks asked of the event source since the last call: windows to
-    /// open (a host to attach to each), to close, and to redraw.
     pub fn take_requests(&mut self) -> WindowRequests {
         let (.., requests) = self.tree.as_mut().expect("asked between turns");
         std::mem::take(requests)
     }
 
-    /// Close window `id`: tear its tree and its window-root down, retire the
-    /// producers whose nodes went with it, and hand its host back to drop. The
-    /// shared state and the other windows are untouched.
     pub fn close(&mut self, id: ProjectionId) -> Option<W> {
         let (runner, router, _) = self.tree.as_mut().expect("windows close between turns");
         runner.remove_projection(id);
@@ -476,8 +405,6 @@ where
         self.windows.get_mut(id.0).and_then(Option::take)
     }
 
-    /// The windows whose layout predates the shared sheet: one window swapped
-    /// it, and the others lay out afresh when they next draw.
     pub fn behind_on_sheet(&self) -> Vec<ProjectionId> {
         self.windows()
             .filter(|&id| {
@@ -488,18 +415,14 @@ where
             .collect()
     }
 
-    /// Window `id`'s slot between turns, for what the event source keeps
-    /// beside the host (its native window). Host methods need a turn.
     pub fn slot(&self, id: ProjectionId) -> Option<&W> {
         self.windows.get(id.0).and_then(Option::as_ref)
     }
 
-    /// The same, mutably.
     pub fn slot_mut(&mut self, id: ProjectionId) -> Option<&mut W> {
         self.windows.get_mut(id.0).and_then(Option::as_mut)
     }
 
-    /// The open windows, in the order they were opened.
     pub fn windows(&self) -> impl Iterator<Item = ProjectionId> + '_ {
         self.windows
             .iter()
@@ -507,7 +430,6 @@ where
             .filter_map(|(index, slot)| slot.as_ref().map(|_| ProjectionId(index)))
     }
 
-    /// The application state every window renders.
     pub fn state(&self) -> &State {
         self.tree
             .as_ref()
@@ -516,26 +438,20 @@ where
             .state()
     }
 
-    /// The document every window's subtree lives in.
     pub fn dom(&self) -> DomHandle {
         self.dom.clone()
     }
 
-    /// Window `id`'s window-root element.
     pub fn window_root(&self, id: ProjectionId) -> Option<NodeId> {
         self.tree.as_ref()?.0.window_root(id)
     }
 
-    /// Drain the document and report which windows a change reached since
-    /// they last laid out, so the event source asks those to redraw.
     pub fn touched_windows(&mut self) -> HashSet<ProjectionId> {
         let (runner, router, _) = self.tree.as_mut().expect("asked between turns");
         router.collect(runner);
         router.pending()
     }
 
-    /// Run `f` as window `id`'s turn: its host holds the runner, the shared
-    /// part and the hooks until `f` returns. `None` for a closed window.
     pub fn with_window<R>(&mut self, id: ProjectionId, f: impl FnOnce(&mut W) -> R) -> Option<R> {
         let held_elsewhere: HashSet<u64> = self
             .windows

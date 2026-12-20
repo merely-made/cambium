@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::projection::ItemSizes;
 use sceno::Size2;
@@ -13,8 +7,6 @@ use scenograph::{
 };
 use serde_json::json;
 
-/// A host-shaped envelope: three occurrences, one disclosed relationship, and
-/// two published revisions with the dataset at the second.
 fn envelope() -> Value {
     let source = json!({ "authority": "host", "domain": "example.graph", "resource": "graph:1" });
     let occurrence = |id: &str, label: &str, x: f64, y: f64| {
@@ -77,7 +69,6 @@ fn accepts_a_valid_envelope() {
     assert_eq!(parsed.relationships[0].from_occurrence, "a");
     assert_eq!(parsed.revisions.len(), 2);
     assert_eq!(parsed.dataset.revision.as_str(), "r2");
-    // The envelope round-trips through its own serde.
     let again = parse_host_dataset(&serde_json::to_string(&parsed).unwrap()).unwrap();
     assert_eq!(again, parsed);
 }
@@ -299,7 +290,6 @@ fn compiler() -> ProjectionCompiler {
     })
 }
 
-/// A host's own definition over the envelope's dataset.
 fn definition(data: &HostDatasetV1, kind: &str, x: &str) -> ProjectionDefinition {
     ProjectionDefinition {
         frame: None,
@@ -347,7 +337,6 @@ fn definition(data: &HostDatasetV1, kind: &str, x: &str) -> ProjectionDefinition
     }
 }
 
-/// Every routed relation runs between the placed positions of its endpoints.
 fn assert_routed(compiled: &HostProjection) {
     let scene = &compiled.projection.scene;
     assert_eq!(scene.relations.len(), compiled.relationships.len());

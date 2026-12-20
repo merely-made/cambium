@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! CPU qualification of retained output selection; these tokens are not GPU images.
-
 use super::QualifiedRasterCache;
 use crate::presentation::{ContextGeneration, PreparedFrame, PreparedPaint};
 use crate::{PortablePaintCapture, ProducerImageIdentity};
@@ -50,7 +42,6 @@ fn envelope() -> PaintEnvelope {
                 content_generation: Some(11),
             }),
         ],
-        // CPU key comparison treats font bytes as opaque; it does not decode a font.
         fonts: vec![FontResource {
             key: FontInstanceKey(IdNamespace(3), 9),
             data: Arc::new(vec![0, 1, 2, 3]),

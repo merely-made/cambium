@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! An application's request to bring one of its own elements into view,
-//! issued from a hook through `AppCtx::scroll_into_view` and resolved by the
-//! host against its next layout.
-//!
-//! Every box is placed in pixels and holds no text, so the offsets below are
-//! arithmetic: the page is 2000px tall in a 400px window, so the viewport
-//! scrolls at most 1600.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -22,12 +8,8 @@ use layout_dom_api::{LayoutDom, LocalName, Namespace};
 
 #[derive(Default)]
 struct App {
-    /// Drop everything below 900px, so the page is shorter than an offset
-    /// taken against the full one.
     short: bool,
-    /// Remove `#gone`, leaving a stale handle to it.
     removed: bool,
-    /// Bumped to force a DOM mutation that changes no geometry.
     marker: u32,
 }
 
@@ -44,21 +26,6 @@ fn block(id: &'static str, style: String) -> Child {
     Box::new(el("div", ()).attr("id", id).attr("style", style))
 }
 
-/// | element     | box / content                                          |
-/// |-------------|--------------------------------------------------------|
-/// | `#scroller` | (0, 100, 200, 100), `overflow:auto` over 600px         |
-/// | `#inner`    | 300px down inside it, 40px tall: laid out at y=400     |
-/// | `#framed`   | (250, 100, 100, 100) under a 10px top border, scrolls  |
-/// | `#framed-in`| 300px down inside it: laid out at y=410                |
-/// | `#top`      | (0, 250, 100, 40), visible without scrolling           |
-/// | `#mid`      | (0, 600, 100, 40)                                      |
-/// | `#gone`     | (0, 800, 100, 40), until `removed`                     |
-/// | `#deep`     | (0, 1000, 200, 100), `overflow:auto` over 600px        |
-/// | `#deeper`   | 300px down inside it, 40px tall: laid out at y=1300    |
-/// | `#far`      | (0, 1200, 100, 40)                                     |
-/// | `#grows`    | (0, 1400), `overflow:auto` but as tall as its content  |
-/// | `#grown`    | 80px inside `#grows`                                   |
-/// | `#last`     | (0, 1900, 100, 40), inside the last screenful          |
 fn root(state: &App) -> Child {
     let mut children: Vec<(u32, Child)> = vec![
         (
@@ -161,8 +128,6 @@ fn root(state: &App) -> Child {
     )
 }
 
-/// A harness whose `after_dispatch` hook turns the queue into scroll requests,
-/// the way an application asks after a dispatch. Not yet laid out.
 fn unlaid() -> (Host, Queue) {
     let queue = Queue::default();
     let mut hooks = inert_hooks();
@@ -191,7 +156,6 @@ fn harness() -> (Host, Queue) {
     (host, queue)
 }
 
-/// Queue requests, run the dispatch tail that issues them, then lay out.
 fn request(host: &mut Host, queue: &Queue, requests: &[(NodeId, ScrollAlign)]) {
     queue.borrow_mut().extend_from_slice(requests);
     host.after_dispatch();
@@ -232,8 +196,6 @@ fn a_request_brings_an_element_far_below_the_fold_to_the_viewport_top() {
     near(top(&host, far), 0.0, "#far's top after the request");
     near(host.viewport_scroll().1, 1200.0, "viewport offset");
 
-    // The request is relative to where the page is now, so an element above
-    // the current offset scrolls back up to the top rather than past it.
     let mid = node(&host, "mid");
     request(&mut host, &queue, &[(mid, ScrollAlign::Start)]);
     near(top(&host, mid), 0.0, "#mid's top after the second request");
@@ -261,8 +223,6 @@ fn inside_a_nested_scroll_container_the_container_scrolls_not_the_window() {
     near(host.element_scroll_total(), 300.0, "the container's offset");
 }
 
-/// A container is measured by its scrollport, inside its border: `Start` puts
-/// the element under the border, not beneath it.
 #[test]
 fn start_aligns_to_the_scrollport_inside_a_border() {
     let (mut host, queue) = harness();
@@ -282,9 +242,6 @@ fn start_aligns_to_the_scrollport_inside_a_border() {
     );
 }
 
-/// The container moves by the request's alignment, and the window then moves
-/// only as far as the element needs: `#deep` is itself below the fold, so the
-/// container alone would leave `#deeper` out of sight.
 #[test]
 fn a_container_below_the_fold_brings_the_window_along() {
     let (mut host, queue) = harness();
@@ -306,8 +263,6 @@ fn a_container_below_the_fold_brings_the_window_along() {
     );
 }
 
-/// Knot's preview pane is `overflow:auto` but grows to its content, so the
-/// window carries the offset. A request must pass over such a box.
 #[test]
 fn an_overflow_box_that_grows_to_its_content_is_passed_over_for_the_window() {
     let (mut host, queue) = harness();
@@ -330,7 +285,6 @@ fn a_request_for_an_element_that_does_not_exist_is_a_no_op() {
     request(&mut host, &queue, &[(gone, ScrollAlign::Start)]);
     near(host.viewport_scroll().1, 1200.0, "the offset is untouched");
 
-    // Nor does it take the requests queued with it down.
     let mid = node(&host, "mid");
     request(
         &mut host,
@@ -384,8 +338,6 @@ fn the_offsets_survive_a_rebuild() {
     let (mut host, queue) = harness();
     let far = node(&host, "far");
     let inner = node(&host, "inner");
-    // `#inner` first: its container shows it without the window moving, and
-    // `#far` then moves the window alone, so both planes hold an offset.
     request(
         &mut host,
         &queue,
@@ -393,13 +345,10 @@ fn the_offsets_survive_a_rebuild() {
     );
     near(host.viewport_scroll().1, 1200.0, "viewport offset");
 
-    // A DOM mutation rebuilds the retained session in place.
     host.update(|state| state.marker += 1);
     assert!(host.relayout_profile().layout_rebuilt);
     near(top(&host, far), 0.0, "#far after an in-place rebuild");
 
-    // A new surface size builds a fresh session, and the frame carries both
-    // planes onto it.
     host.layout_at(380.0, 400.0);
     near(top(&host, far), 0.0, "#far after a fresh session");
     near(
@@ -425,7 +374,6 @@ fn an_offset_past_the_end_of_the_content_is_clamped() {
         "#last cannot reach the viewport top",
     );
 
-    // The content shrinks under that offset: the rebuild pulls it back.
     host.update(|state| state.short = true);
     near(
         host.viewport_scroll().1,
@@ -446,7 +394,6 @@ fn nearest_moves_only_as_far_as_the_element_needs() {
     request(&mut host, &queue, &[(visible, ScrollAlign::Nearest)]);
     assert_eq!(host.viewport_scroll(), (0.0, 0.0), "already fully visible");
 
-    // Below the fold: its bottom edge meets the viewport's bottom.
     let far = node(&host, "far");
     request(&mut host, &queue, &[(far, ScrollAlign::Nearest)]);
     near(
@@ -455,7 +402,6 @@ fn nearest_moves_only_as_far_as_the_element_needs() {
         "#far's top once its bottom is in view",
     );
 
-    // Above the viewport: its top edge meets the viewport's top.
     let mid = node(&host, "mid");
     request(&mut host, &queue, &[(mid, ScrollAlign::Nearest)]);
     near(top(&host, mid), 0.0, "#mid's top once it is in view");

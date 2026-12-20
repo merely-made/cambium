@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::{NodeId, OwnedLayout, ScriptedDom, Surface};
 use layout_dom_api::{LayoutDom, LayoutDomMut, LocalName, Namespace, QualName};
@@ -175,7 +169,6 @@ fn cpu_content_extent_and_pointer_mapping_exclude_border_and_padding() {
         vec![(7, (80.0, 40.0))]
     );
     let geometry = layout.element_geometry(&dom, node).unwrap();
-    // Content starts at (20+2*12,30+2*12). One content pixel is two document pixels.
     let local = geometry.map_to_content(54.0, 68.0).unwrap();
     assert!((local.0 - 5.0).abs() < 1e-5 && (local.1 - 7.0).abs() < 1e-5);
     assert_eq!(geometry.map_to_content(42.0, 54.0), None);
@@ -256,10 +249,6 @@ fn pixel_at(
         .unwrap()
 }
 
-/// One registry painted per window (S29): a producer whose key another
-/// window's layout holds is that window's, so this window's frame leaves it
-/// alone. The same frame with no other window holding the key retires it,
-/// which is the control.
 #[test]
 fn gpu_a_producer_another_window_holds_is_not_retired() {
     let surface = surface();
@@ -287,7 +276,6 @@ fn gpu_a_producer_another_window_holds_is_not_retired() {
     assert!(!registry.contains(7));
 }
 
-/// Two windows over one document (S28): window roots `a` and `b`.
 fn forest() -> (ScriptedDom, NodeId, NodeId) {
     let mut dom = ScriptedDom::new();
     let doc = dom.document();
@@ -305,8 +293,6 @@ fn leaf_under(dom: &mut ScriptedDom, parent: NodeId, key: &str) -> NodeId {
     node
 }
 
-/// One window's frame over its subtree, judged by the rule the host's bridge
-/// applies: another window owns a producer whose node lives under its root.
 fn window_frame(
     registry: &mut ProducerRegistry,
     surface: &TestSurface,
@@ -319,9 +305,6 @@ fn window_frame(
     registry.prepare_window(surface, &layout, &view, 1.0, &elsewhere)
 }
 
-/// A producer whose node moved to another window is that window's, whichever
-/// window draws first; one whose node left the document is retired (the
-/// control).
 #[test]
 fn gpu_a_producer_moved_to_another_window_survives_either_order() {
     let surface = surface();
@@ -357,9 +340,6 @@ fn gpu_a_producer_moved_to_another_window_survives_either_order() {
     assert!(!registry.contains(7));
 }
 
-/// One key laid out in two windows is a duplicate, as two nodes with one key
-/// in one window are: the second window does not take the producer from the
-/// first. Once the first window's node is gone, the second may (the control).
 #[test]
 fn gpu_one_key_in_two_windows_is_a_duplicate_not_a_theft() {
     let surface = surface();
@@ -381,8 +361,6 @@ fn gpu_one_key_in_two_windows_is_a_duplicate_not_a_theft() {
     assert_eq!(registry.error(7), None);
 }
 
-/// A closed window's producers retire with its subtree; one whose node is
-/// still in the document stays (the control).
 #[test]
 fn gpu_a_closed_windows_producers_retire() {
     let surface = surface();

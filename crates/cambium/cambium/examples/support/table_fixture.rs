@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The table fixture both table hosts open (table projection plan, T4): a
-//! reading list of `rows` books with one field of each value type, shown
-//! plainly and through the chip, bar and check viewers.
-//!
-//! Included by `#[path]` from the desktop and browser table examples, so
-//! the two draw the same recipe over the same data.
-
 use std::collections::BTreeMap;
 
 use cambium::projection_table::{PROJECTION_TABLE_CSS, ProjectionTable, TableViewers};
@@ -54,12 +41,10 @@ fn source() -> SourceBinding {
     }
 }
 
-/// `rows` books. Every eleventh has no page count, so a missing value shows.
 pub fn dataset(rows: usize) -> ProjectionDataset {
     let occurrences = (0..rows)
         .map(|i| {
             let id = format!("book-{i:06}");
-            // A fixed scramble, so ids and titles do not sort alike.
             let k = (i.wrapping_mul(2_654_435_761)) % 1_000_003;
             let title = format!(
                 "{} {} {}",
@@ -130,7 +115,6 @@ fn field(path: &str, name: &str, viewer: Option<&str>) -> FieldSpec {
     field
 }
 
-/// The table recipe: six fields, realized on the data grid.
 pub fn draft(rows: usize) -> ProjectionDraft {
     let mut draft = ProjectionDraft::new();
     draft.id = "reading-list".into();
@@ -183,7 +167,6 @@ pub fn draft(rows: usize) -> ProjectionDraft {
     draft
 }
 
-/// Open the fixture with a body `viewport_height` px tall.
 pub fn open(rows: usize, viewport_height: f32) -> ProjectionTable {
     let compiler = ProjectionCompiler::new(ItemSizes {
         card: Size2::new(COLUMN_WIDTH, ROW_HEIGHT),
@@ -199,10 +182,7 @@ pub fn open(rows: usize, viewport_height: f32) -> ProjectionTable {
     table
 }
 
-/// A scenario's condition: `pages ge 450`, `title contains 1`, `read is
-/// true`, `pages is_empty`. A value reads as a number or true or false where
-/// it can, and as text otherwise.
-#[allow(dead_code)] // the browser page drives no scenario
+#[allow(dead_code)]
 pub fn condition(field: &str, op: &str, value: &str) -> Result<Condition, String> {
     let op = match op {
         "is" => FilterOp::Is,
@@ -230,8 +210,7 @@ pub fn condition(field: &str, op: &str, value: &str) -> Result<Condition, String
     Ok(Condition::new(field, op, value))
 }
 
-/// A scenario's keys: `read:desc author` is read descending, then author.
-#[allow(dead_code)] // the browser page drives no scenario
+#[allow(dead_code)]
 pub fn keys(words: &[&str]) -> Vec<SortKey> {
     words
         .iter()
@@ -242,7 +221,6 @@ pub fn keys(words: &[&str]) -> Vec<SortKey> {
         .collect()
 }
 
-/// The host's colours over the table's structural sheet.
 pub fn sheet() -> String {
     format!(
         "{PROJECTION_TABLE_CSS} \

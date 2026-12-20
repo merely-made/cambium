@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A single-line field keeps a long value on one line at a width the value
-//! does not set, and the host keeps its caret in view: scrolling the field as
-//! the caret moves past an edge, painting the caret where the scrolled text
-//! is, and placing a clicked caret under the pointer.
-//!
-//! The field is 200px of content inside 8px of padding and a 1px border, so
-//! its padding box runs from 11 to 227 on x.
-
 use cambium::{
     AnyView, CaretPosition, CaretSelection, GenetCtx, GenetElement, TextCommand, TextInput, el,
     lens, text_field,
@@ -34,7 +20,6 @@ const LONG: &str = "C:/Users/someone/AppData/Local/Temp/a/very/long/folder/struc
 const SIZED: &str = "[role=\"textbox\"] { position:absolute; left:10px; top:10px; width:200px; \
      padding:4px 8px; border:1px solid black; font-size:16px; }";
 
-/// No width anywhere: the field's width is its own default.
 const UNSIZED: &str = "[role=\"textbox\"] { position:absolute; left:10px; top:10px; \
      padding:4px 8px; border:1px solid black; font-size:16px; }";
 
@@ -122,7 +107,6 @@ fn sizing_style(host: &Host) -> Vec<(&'static str, Option<String>)> {
     .collect()
 }
 
-/// Focus the field with a click near its left edge.
 fn focus(host: &mut Host) {
     let (x, y, _, height) = host.painted_rect(field(host)).expect("the field paints");
     host.click_at(x + 12.0, y + height / 2.0);
@@ -236,7 +220,6 @@ fn a_click_in_a_scrolled_field_places_the_caret_under_the_pointer() {
     focus(&mut host);
     host.key(Key::Named(NamedKey::End));
     let (x, y, width, height) = host.painted_rect(field(&host)).expect("the field paints");
-    // Near the right edge the scrolled field shows the end of the value.
     host.click_at(x + width - 12.0, y + height / 2.0);
     let byte = host.state().text.caret_position().byte;
     assert!(

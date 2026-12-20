@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Recipes as authored TOML (table projection plan, T1). JSON stays the
-//! carried form; this is the form a person writes and a pack ships.
-
 use crate::{AuthoredProjectionDefinition, ProjectionDefinition};
 
 macro_rules! toml_io {
@@ -16,7 +7,6 @@ macro_rules! toml_io {
                 toml::to_string(self)
             }
 
-            /// Parse only; call `validate` before trusting the result.
             pub fn from_toml(text: &str) -> Result<Self, toml::de::Error> {
                 toml::from_str(text)
             }
@@ -98,14 +88,11 @@ note = ""
                 },
             ]
         );
-        // An absent optional value is absent, not an error, both ways.
         assert_eq!(recipe.reading.value, None);
         let written = recipe.to_toml().expect("writes");
-        // A set of columns is a section; SHACL's `group` is the shape's word (table D7).
         assert!(written.contains("section = \"Status\"") && !written.contains("group"));
         let again = ProjectionDefinition::from_toml(&written);
         assert_eq!(again.expect("reads back"), recipe);
-        // The carried form holds the same recipe.
         let json = recipe.to_json_bytes().expect("json");
         let carried: ProjectionDefinition = serde_json::from_slice(&json).expect("json reads");
         assert_eq!(carried, recipe);
@@ -162,7 +149,6 @@ note = ""
         let json = recipe.to_json_bytes().expect("json");
         let carried: ProjectionDefinition = serde_json::from_slice(&json).expect("json reads");
         assert_eq!(carried, recipe);
-        // Empty slots are absent from both saved forms.
         let plain = ProjectionDefinition::from_toml(RECIPE).expect("reads");
         let saved = plain.to_toml().expect("writes");
         assert!(!saved.contains("filter") && !saved.contains("[[reading.group"));

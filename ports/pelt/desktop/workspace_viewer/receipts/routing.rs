@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Capability-routing receipts and the shared receipt step machine.
-//!
-//! Holds `Mixed` and `Fallback` (capability routing proper), the dispatch
-//! and timeout scaffolding every other receipt advances through, and the
-//! synthetic click helpers they drive input with.
-
 use crate::workspace_viewer::*;
 
 impl WorkspaceApp {
@@ -218,10 +206,6 @@ impl WorkspaceApp {
             || rect.x + rect.width > logical_width as f32 + 1.0
             || rect.y + rect.height > logical_height as f32 + 1.0
         {
-            // A physical resize event can arrive one frame before the retained
-            // workspace has recomputed its logical layout. That old rectangle
-            // is expected during a pending matrix step; keep polling until the
-            // new layout and native frame agree.
             if baseline.is_some() {
                 return Ok(false);
             }
@@ -292,8 +276,6 @@ impl WorkspaceApp {
         }
         self.pointer_move(x, y);
         let _ = self.pointer_down();
-        // Smolweb uses Inker's compatibility click-on-press floor. Pointer-up
-        // still closes capture, but the replacement session need not redraw.
         let _ = self.pointer_up();
         if !self
             .workspace
@@ -302,10 +284,6 @@ impl WorkspaceApp {
         {
             return Err("mixed receipt Gemtext gesture did not navigate tile 1".to_owned());
         }
-        // P4 pins the initial Gemtext fixture so the native proof does not
-        // depend on host MIME inference. The real link has now updated the
-        // held address; release only that fixture pin and let the shared
-        // policy choose the HTML owner for this tile.
         if !self.workspace.set_route_override(tile, None)? {
             return Err("mixed receipt did not release tile 1's Gemtext fixture pin".to_owned());
         }
@@ -653,10 +631,6 @@ impl WorkspaceApp {
         {
             let stats = self.native_surfaces.stats();
             self.native_surfaces.view(TileId(4)).is_some()
-                // WebView2 deliberately allocates a fresh shared destination
-                // for each capture because the host has no consumer-done
-                // signal. Requiring frame reuse here would reward an unsafe
-                // overwrite rather than prove composition readiness.
                 && stats.frames > 0
                 && stats.imports > 0
                 && stats.waits >= 2

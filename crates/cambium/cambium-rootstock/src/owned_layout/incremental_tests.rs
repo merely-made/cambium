@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Equivalence gate for incremental restyle: after every frame of drained
-//! mutations the session must equal one built fresh over the same final DOM.
-//!
-//! The list is the Cambium shape: a row is `div(span label, span count,
-//! button)`. Each scenario is a stage of one running session, so a stage also
-//! proves the cascade left by the stages before it.
-
 use super::*;
 use crate::WindowDom;
 use genet_livery::resolve_styles;
@@ -30,8 +17,6 @@ const PLAIN: &str = "
     .row.tall { height: 40px; }
     button { width: 40px; height: 20px; }";
 
-/// Sibling and structural selectors widen every hint to the parent, and
-/// counters re-run over the whole plane.
 const STRUCTURAL: &str = "
     .list { display: block; counter-reset: row; }
     .row { display: flex; height: 24px; counter-increment: row; }
@@ -167,7 +152,6 @@ impl List {
             this.dom.append_child(list, row.node);
             this.rows.push(row);
         }
-        // The build is not a frame's work: a session starts from this DOM.
         this.dom.drain_mutations(&mut Vec::new());
         this
     }
@@ -205,8 +189,6 @@ impl List {
         )
     }
 
-    /// One host frame: drain the log, rebuild incrementally, and require the
-    /// result to equal a fresh session over the same DOM.
     fn frame(&mut self, layout: &mut OwnedLayout, scrolled: bool, stage: &str) -> usize {
         let mut mutations = Vec::new();
         self.dom.drain_mutations(&mut mutations);
@@ -220,7 +202,6 @@ impl List {
         let mut fresh = self.session();
         let mut states = [&mut *layout, &mut fresh];
         if scrolled {
-            // Past the first screenful, clamped by each session's own extent.
             for state in &mut states {
                 state.set_viewport_scroll((0.0, 500.0));
             }
@@ -284,8 +265,6 @@ impl List {
     }
 }
 
-/// Every stage of the plan's gate, in one running session. The restyle count
-/// of the stage is returned so a caller can pin how local the work stayed.
 fn run_stages(count: usize, sheet: &'static str, scrolled: bool) -> Vec<(&'static str, usize)> {
     let mut list = List::new(count, sheet);
     let mut layout = list.session();
@@ -333,7 +312,6 @@ fn run_stages(count: usize, sheet: &'static str, scrolled: bool) -> Vec<(&'stati
     list.rows.insert(0, last);
     stage(&mut list, &mut layout, "row move");
 
-    // The pre-`moveBefore` spelling: Removed + Inserted of the same subtree.
     let moved = list.rows.remove(1);
     let end = list.rows.last().expect("rows remain").node;
     list.dom.insert_before(list.list, moved.node, Some(end));
@@ -368,8 +346,6 @@ fn incremental_style_equals_a_fresh_session_at_1000_rows() {
     run_stages(1_000, STRUCTURAL, true);
 }
 
-/// The point of the exercise: a one-row change restyles a handful of
-/// elements, not the document. Also the plain-sheet equivalence run at 1,000.
 #[test]
 #[cfg_attr(
     debug_assertions,
@@ -383,8 +359,6 @@ fn a_text_change_and_a_row_attribute_change_restyle_locally() {
     assert!(restyled("two rows in one frame") <= 10, "{work:?}");
 }
 
-/// A window of a forest document is laid out through `WindowDom`, whose root
-/// is an element presented as the document.
 #[test]
 fn incremental_style_equals_a_fresh_session_under_a_window_root() {
     let mut list = List::new(40, PLAIN);
@@ -429,8 +403,6 @@ fn incremental_style_equals_a_fresh_session_under_a_window_root() {
     }
 }
 
-/// A viewport change reaches `rebuild` as a device change, which must take the
-/// full path rather than reuse a plane resolved for another viewport.
 #[test]
 fn a_viewport_change_falls_back_to_a_full_restyle() {
     let sheet = "@media (min-width: 500px) { .row { height: 60px; } } .row { height: 24px; }";

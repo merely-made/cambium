@@ -1,38 +1,17 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Explicit mount cancellation and owned disposal. A request changes authority
-//! synchronously; browser cleanup waits for a microtask, so it cannot drop the
-//! JS closure currently executing or reenter that callback's host borrow.
-
 use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
-// A wasm32 panic aborts: nothing unwinds, so every borrow the panicking
-// callback held stays taken and its state may be half-applied. Re-entering
-// would only panic again on those borrows (`RefCell already borrowed`) or act
-// on that state, so the first panic ends admission for every mount on its
-// thread. Thread-local, as the mounts are.
 thread_local! {
     static STOPPED: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Whether a panic has stopped this thread's mounts. Their listeners, frames
-/// and wakes no longer run; a page can read this to show its own failure
-/// state. The panic itself is reported once, by the application's hook.
 pub fn stopped_by_panic() -> bool {
     STOPPED.with(Cell::get)
 }
 
-/// Record panics ahead of the hook installed now (for example
-/// `console_error_panic_hook`). Mounting installs this once; an application
-/// hook set after the first mount replaces it.
 #[cfg(any(all(target_arch = "wasm32", panic = "abort"), test))]
 pub(crate) fn watch_for_panic() {
     static WATCH: std::sync::Once = std::sync::Once::new();
@@ -54,11 +33,6 @@ pub enum MountPhase {
     Disposed,
 }
 
-/// Copied observations of owned Rust/browser resources. Disposed means startup
-/// Rust future and registered cleanup actions have completed, not destruction
-/// of a physical device or cancellation of an outstanding JS WebGPU promise.
-/// Group-owned device recovery tasks keep their own finite deadline and may
-/// outlive this mount. Application-owned GPU caches need on_dispose cleanup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MountStatus {
     pub phase: MountPhase,
@@ -76,9 +50,6 @@ struct Inner {
     liveness: Option<Box<dyn Fn() -> bool>>,
 }
 
-/// Create before any startup await. Clones name the same one-use mount.
-/// Dropping a handle preserves compatibility with document-lifetime mounts;
-/// call dispose explicitly to cancel startup or release an activated mount.
 #[derive(Clone)]
 pub struct MountLifetime(Rc<Inner>);
 impl Default for MountLifetime {
@@ -90,12 +61,6 @@ impl MountLifetime {
     pub fn new() -> Self {
         Self::create(None)
     }
-    /// Opt in to a root-bound startup admission predicate. It is checked at
-    /// mount checkpoints, not observed continuously: removal alone does not
-    /// wake or cancel an acquisition promise. This lets an in-flight private
-    /// acquisition finish and be explicitly destroyed when late admission is
-    /// refused. Call dispose to cancel the Rust startup task, or to tear down
-    /// an already activated mount. Default lifetimes impose no DOM requirement.
     pub fn with_liveness(predicate: impl Fn() -> bool + 'static) -> Self {
         Self::create(Some(Box::new(predicate)))
     }
@@ -142,8 +107,6 @@ impl MountLifetime {
         if !self.is_live() {
             return Err("mount root is no longer live".into());
         }
-        // A caller predicate is application code; do not let a reentrant
-        // disposal request be overwritten by admission or activation.
         if !self.admitted() {
             return Err("mount disposed".into());
         }
@@ -184,9 +147,6 @@ impl MountLifetime {
             self.update(|s| s.phase = MountPhase::Disposed);
         }
     }
-    /// Add application-owned cleanup (for example TREE and gesture bindings).
-    /// Runs once outside a mount callback on disposal. Registration after a
-    /// disposal request is also deferred and prevents a premature Disposed.
     pub fn on_dispose(&self, action: impl FnOnce() + 'static) {
         self.0.cleanup.borrow_mut().push(Box::new(action));
         if matches!(
@@ -197,8 +157,6 @@ impl MountLifetime {
             self.schedule_cleanup();
         }
     }
-    /// Request cancellation/disposal once. Cleanup completes asynchronously in
-    /// the browser; observe status instead of equating this return with release.
     pub fn dispose(&self) -> bool {
         if matches!(
             self.status().phase,
@@ -226,8 +184,6 @@ impl MountLifetime {
         lifetime.clean();
     }
     fn clean(&self) {
-        // Release the RefCell before cleanup callbacks can register another
-        // action. Reverse order removes listeners/RAF before host GPU teardown.
         loop {
             let actions = std::mem::take(&mut *self.0.cleanup.borrow_mut());
             if actions.is_empty() {
@@ -242,9 +198,6 @@ impl MountLifetime {
     }
     pub(crate) async fn startup<F: Future>(&self, future: F) -> Result<F::Output, String> {
         if let Err(error) = self.begin() {
-            // Even a not-yet-polled caller future may own an actual candidate.
-            // Release it before disposal can report completed cleanup. Reuse
-            // refusal must not dispose an already-active lifetime.
             drop(future);
             if self.status().phase == MountPhase::New {
                 self.dispose();
@@ -289,7 +242,6 @@ impl MountLifetime {
                     s.listener_removal_failures += 1;
                 }
             });
-            // Dropping Rust closures after removal releases their host handles.
             keep_closure();
         });
         Ok(())
@@ -420,8 +372,6 @@ mod tests {
             polls: polls.clone(),
             output: Some(Acquisition(drops.clone())),
         };
-        // This is the production startup wrapper with a CPU-owned future and
-        // output. It proves admission semantics, not GPU/device destruction.
         let mut pending = Box::pin(lifetime.startup(async move {
             checkpoint.check()?;
             let acquired = acquisition.await;
@@ -445,8 +395,6 @@ mod tests {
         assert!(!lifetime.status().raf_pending);
     }
 
-    /// On wasm32 the panic aborts with the host still borrowed; the next
-    /// listener, frame or wake must not borrow it again.
     #[test]
     fn a_panic_ends_admission_for_every_mount_on_its_thread() {
         let mount = MountLifetime::new();

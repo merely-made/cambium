@@ -1,21 +1,9 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Text forms for colour and length setting rows.
-//!
-//! Both row kinds edit these values in a text field. Empty text is
-//! [`SettingValue::Unset`], so clearing the field hands the setting back to
-//! whatever it follows.
-
 use surface_api::settings::{
     SettingColor, SettingControl, SettingLength, SettingLengthUnit, SettingValue,
 };
 
-/// Shown in an empty colour or length field.
 pub(crate) const UNSET_HINT: &str = "Follows the theme";
 
-/// Whether `control` and `value` are a pair the text editor handles.
 pub(crate) fn is_typed(control: &SettingControl, value: &SettingValue) -> bool {
     matches!(
         (control, value),
@@ -29,7 +17,6 @@ pub(crate) fn is_typed(control: &SettingControl, value: &SettingValue) -> bool {
     )
 }
 
-/// The text a field starts with.
 pub(crate) fn typed_text(value: &SettingValue) -> String {
     match value {
         SettingValue::Color(color) => color.to_string(),
@@ -38,8 +25,6 @@ pub(crate) fn typed_text(value: &SettingValue) -> String {
     }
 }
 
-/// Reads a field back. `None` means the text is not a value the control
-/// admits, and the row keeps the value it had.
 pub(crate) fn read_typed(control: &SettingControl, text: &str) -> Option<SettingValue> {
     if text.trim().is_empty() {
         return Some(SettingValue::Unset);
@@ -55,7 +40,6 @@ pub(crate) fn read_typed(control: &SettingControl, text: &str) -> Option<Setting
     control.admits(&value).then_some(value)
 }
 
-/// A value as a person reads it in a status line.
 pub(crate) fn visible_value(value: &SettingValue) -> String {
     match value {
         SettingValue::Text(value) => value.clone(),

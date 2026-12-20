@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use std::{
     cell::{Cell, RefCell},
@@ -52,8 +46,6 @@ fn checked_refusal_invalidates_slot_without_retiring_bound_source() {
     let entry = registry.entries.get_mut(&7).unwrap();
     entry.active = true;
     entry.logical_size = (12.0, 9.0);
-    // This CPU control exercises real slot invalidation and source binding;
-    // only the separate GPU gate can populate a hardware texture/view.
     refuse_render_entry(entry);
     assert!(!entry.active);
     assert!(entry.image.is_none());

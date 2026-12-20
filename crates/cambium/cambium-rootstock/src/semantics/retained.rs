@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The composed semantic tree Rootstock last published, patched from Genet's
-//! accessibility session (table plan D59, D62, D64). A batch the session or
-//! this host cannot prove local composes the whole tree again.
 use super::relative::{origin, place, translation};
 use super::{SemanticProjection, compose_from};
 use crate::document_projection::{HOST_ATTRIBUTES, PaintedFacts, host_projection};
@@ -20,26 +11,20 @@ use genet_render::{A11ySession, A11yStyleQueries, A11yUpdate};
 use layout_dom_api::{DomMutation, LayoutDom};
 use std::collections::{HashMap, HashSet};
 
-/// What one publication changed, in semantic source ids.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SemanticChanges {
     pub added: Vec<A11yNodeId>,
-    /// Kept nodes whose data or placement differ.
     pub changed: Vec<A11yNodeId>,
     pub removed: Vec<A11yNodeId>,
-    /// Kept nodes whose DOM action route appeared or went.
     pub routes: Vec<A11yNodeId>,
 }
 
-/// The tree Rootstock composed, with what changed since publication `base`.
-/// `changes` is `None` when the whole tree was composed again.
 #[derive(Clone, Copy)]
 pub struct ComposedSemantics<'a> {
     pub projection: &'a SemanticProjection,
     pub changes: Option<&'a SemanticChanges>,
     pub base: u64,
     pub sequence: u64,
-    /// The contributors the tree was composed with, for envelope capture.
     pub leaves: &'a LeafRegistry<u64>,
     pub producers: &'a ProducerRegistry,
 }
@@ -63,7 +48,6 @@ struct Inputs<'a, D> {
     producers: &'a ProducerRegistry,
 }
 
-/// Build the session's style queries from one walk's facts.
 macro_rules! style_queries {
     ($style:ident, $inputs:expr) => {
         let inputs = $inputs;
@@ -124,8 +108,6 @@ impl RetainedSemantics {
         }
     }
 
-    /// Bring the tree up to date. `journal` is what the layout recorded since
-    /// the last update; `None` or a full layout composes everything again.
     pub(crate) fn update<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -180,8 +162,6 @@ impl RetainedSemantics {
         }
     }
 
-    /// The host's own refusals: a write to an attribute only this host reads,
-    /// and any change near a committed textbox, which owns its subtree.
     fn admits<D: LayoutDom<NodeId = NodeId>>(
         &self,
         inputs: &Inputs<'_, D>,
@@ -267,8 +247,6 @@ impl RetainedSemantics {
         let touched = self.lower(inputs.facts, added.iter().chain(changed));
         self.place_all(inputs.facts);
         let added: HashSet<_> = added.iter().map(|id| A11yNodeId(id.get())).collect();
-        // D74: one pass over every node. A kept node changes only when its
-        // placement relative to its parent moved.
         let mut pending = vec![(A11yNodeId(self.session.root().get()), (0.0, 0.0))];
         while let Some((id, parent)) = pending.pop() {
             let Some(&i) = self.index.get(&id) else {
@@ -288,14 +266,12 @@ impl RetainedSemantics {
             pending.extend(node.children().iter().map(|child| (*child, here)));
         }
         if changes.added.len() != added.len() {
-            // A new node the walk from the root never reached.
             return None;
         }
         self.refresh_targets(inputs, &mut changes);
         Some(changes)
     }
 
-    /// Lower the session's new and changed nodes with the host's own data.
     fn lower<'i>(
         &mut self,
         facts: &PaintedFacts<'_>,
@@ -337,8 +313,6 @@ impl RetainedSemantics {
         touched
     }
 
-    /// Every node's absolute box this publication: the painted border box
-    /// where Genet places the node, else Genet's own bounds.
     fn place_all(&mut self, facts: &PaintedFacts<'_>) {
         self.absolute.clear();
         for (id, _) in &self.projection.tree.nodes {
@@ -350,8 +324,6 @@ impl RetainedSemantics {
         }
     }
 
-    /// Recompute focus and DOM action routes over the patched tree, as a
-    /// full composition does, and report routes that appeared or went.
     fn refresh_targets<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         inputs: &Inputs<'_, D>,
@@ -403,7 +375,6 @@ impl RetainedSemantics {
     }
 }
 
-/// The whole tree from the session's projection, as `project_semantics`.
 fn compose<D: LayoutDom<NodeId = NodeId>>(
     session: &A11ySession<NodeId>,
     inputs: &Inputs<'_, D>,

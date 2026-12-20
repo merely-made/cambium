@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Per-call wall/CPU attribution. A non-CPU residual is not driver/GPU time.
-
 use crate::{Duration, Instant};
 use serde::Serialize;
 
@@ -61,7 +53,6 @@ pub(crate) struct WorkTimer {
 }
 impl WorkTimer {
     pub(crate) fn start() -> Self {
-        // Bracket CPU sampling overhead within the wall observation.
         let wall = Instant::now();
         Self {
             wall,
@@ -160,11 +151,8 @@ pub struct NativeWorkerWork {
     pub gpu_readback: Option<NativeWorkSpan>,
     pub yielded: Option<NativeWorkSpan>,
     pub other: Option<NativeWorkSpan>,
-    /// Overlaps poll/map; this is not another partition component.
     pub quality_total: Option<NativeWorkSpan>,
-    /// Overlaps wait; this is not another partition component.
     pub scope_wait: Option<NativeWorkSpan>,
-    /// Request to callback wall readiness, not a cross-thread CPU observation.
     pub map_readiness_ns: Option<u64>,
     pub poll_calls: u64,
     pub wait_calls: u64,
@@ -185,7 +173,6 @@ pub struct NativeWorkerWork {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct NativeWorkAttribution {
     pub packet: Option<NativeWorkPacket>,
-    /// Only this callback's UI work; never a CPU delta across worker latency.
     pub current_call: Option<NativeWorkCall>,
     pub submission_call: Option<NativeWorkSpan>,
     pub preparation: Option<NativePreparationWork>,

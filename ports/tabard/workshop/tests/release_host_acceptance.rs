@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Production native hooks, retained host input and accessibility on the
-//! adopted render stack. These controls create no GPU, window or user library.
-//! Windowless routing cannot supply a presented-frame or device-reset receipt.
-
 #![cfg(all(feature = "native-host", not(target_arch = "wasm32")))]
 
 use accesskit::Role;
@@ -21,8 +11,6 @@ use taproot::Selector;
 type WorkshopHarness = Harness<WorkshopState, WorkshopLogic, WorkshopView>;
 
 fn host() -> WorkshopHarness {
-    // The command queue is the one the production caption closures receive.
-    // The actual native hooks register previews and synchronize controlled text.
     let mut host = Harness::with_command_init(
         |commands| native_init(WorkshopState::in_memory(), commands),
         native_hooks(|_| panic!("acceptance controls must not request an export chooser")),
@@ -79,8 +67,6 @@ fn release_native_text_selection_and_dirty_close_preserve_application_authority(
     let draft = host.state().draft_theme().clone();
     let focus = host.focus();
 
-    // A renderer-facing frame preparation, zoom and resize must not become
-    // editor commands, replace the application draft, or apply a saved theme.
     for (width, height, zoom) in [(960.0, 900.0, 1.25), (1280.0, 1100.0, 1.0)] {
         host.set_ui_zoom(zoom);
         host.layout_at(width, height);

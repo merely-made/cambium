@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The long-lived-host seam: worker wake and negotiated close.
-
 use std::thread;
 
 use cambium::{AnyView, GenetCtx, GenetElement, el, text};
@@ -51,7 +43,6 @@ fn armillary_shaped_wake_coalesces_and_drains_without_frames() {
         });
     });
 
-    // This is exactly the `Arc<dyn Fn() + Send + Sync>` shape Armillary takes.
     let wake = host.wake().callback();
     let second = wake.clone();
     thread::spawn(move || wake()).join().expect("wake thread");

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn relationship_snapshot(
@@ -146,8 +140,6 @@ pub(super) fn relationship_snapshot(
         &requested,
         snapshot.selected_relationship.as_deref(),
     )?;
-    // This row is an explicit layout constant, not a claimed domain facet or
-    // computed comparison result. Reuse the portable field compiler internally.
     bound.encoding.y = Channel::Field("__recipe_layout_row".into());
     let mut execution_dataset = dataset.clone();
     execution_dataset
@@ -158,8 +150,6 @@ pub(super) fn relationship_snapshot(
             .values
             .insert("__recipe_layout_row".into(), ProjectionValue::Number(0.0));
     }
-    // Opt-in ranked-grid layout. The legacy grid keeps its constant row.
-    // These cells are compiler-owned layout values, never source assertions.
     if definition.arrangement.kind == "grid.ordered" {
         let columns = definition
             .arrangement
@@ -224,11 +214,6 @@ pub(super) fn relationship_snapshot(
     })
 }
 
-/// The checks every disclosed relationship meets against its dataset: a
-/// unique identity, two distinct disclosed endpoints, stated meaning, and
-/// method provenance at the dataset's exact source and public revision. The
-/// relationship compiler and the host dataset boundary
-/// ([`crate::host_dataset`]) share this one validator.
 pub(crate) fn relationship_disclosure_issues(
     dataset: &ProjectionDataset,
     relationships: &[DisclosedRelationship],
@@ -301,8 +286,6 @@ pub(crate) fn relationship_disclosure_issues(
     issues
 }
 
-/// Count a value's text against the limits and refuse a non-finite number,
-/// inside lists too.
 fn bound_value(
     value: &ProjectionValue,
     check: &mut impl FnMut(&str) -> Result<(), Vec<CompileIssue>>,

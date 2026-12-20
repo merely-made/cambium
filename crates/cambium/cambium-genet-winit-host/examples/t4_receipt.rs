@@ -1,53 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Netrender roadmap T4 receipt, from a Cambium host.
-//!
-//! `crates/cambium/cambium-rootstock/src/frame.rs`'s `sync_leaf_fragments`
-//! registers every fragmentable custom leaf (Path-A, no `DrawExternalTexture`
-//! / `DrawShadow` in its splice) as a netrender retained fragment, placed
-//! per frame. netrender T4 changed what happens when that placement lands
-//! inside an open `PushLayer` scope (clip, opacity, filter) — see
-//! `C:\Users\mark_\Code\repos\netrender\netrender-notes\2026-09-04_wgpu_execution_graph_plan.md`,
-//! "Retained placements inside layer scopes" and "Filter texture slots".
-//! Genet's own hosts never place retained fragments; this is Cambium's own
-//! exercise of that path, headless-GPU, self-driven, no window interaction.
-//!
-//! Run:
-//! ```text
-//! cargo run -p cambium-genet-winit-host --example t4_receipt --offline
-//! ```
-//! Writes PNGs and a results log under `T4_RECEIPT_DIR` (default
-//! `C:\Users\mark_\Code\testing\mere\cambium_t4_receipt_20260916`).
-//!
-//! Each correctness fixture lays out three side-by-side panels under one
-//! window: the custom leaf under the ancestor layer (the retained path under
-//! test), a plain `<div>` under the *same* ancestor layer (the independent,
-//! non-fragment expansion — `PaintCx::fill_rect` is documented to produce a
-//! `DrawRect` byte-identical to a native background fill, so this reference
-//! never touches the fragment machinery), and the same plain `<div>` with no
-//! ancestor layer at all (the non-vacuity control: if this equals the
-//! reference, the layer changed nothing and the comparison would be
-//! meaningless). A control fixture registers a Path-B (`cx.scene()`) leaf,
-//! whose splice is a `DrawExternalTexture` — the exclusion `sync_leaf_fragments`
-//! states in its doc comment — and checks the renderer's monotonic
-//! `fragment_lower_count()` does not move when it is added.
-//!
-//! One important gap found while building this: genet has no CSS `filter` /
-//! `backdrop-filter` property (grep across
-//! `C:\Users\mark_\Code\repos\genet` for `FilterOp` — the only type
-//! `paint_list_api::LayerSpec::filters` accepts — returns zero hits outside
-//! `paint_list_api` itself). `sprigging::PaintCx` has no layer/filter push
-//! either. So there is no way, today, for a Cambium document to place a
-//! `LayerSpec` with a non-empty `filters` vec, and the netrender
-//! "element-filter layer" and "filter texture slot" receipts cannot be
-//! exercised from this host at all. This file therefore only covers the
-//! `overflow:hidden` (clip) and `opacity` layer kinds; the filter kind is a
-//! documented open item, not a silent omission.
-
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -61,11 +11,6 @@ use sprigging::{Leaf, PaintCx, Size, SizeHint};
 
 type Child = Box<dyn AnyView<St, (), GenetCtx, GenetElement>>;
 type Logic = fn(&St) -> Child;
-
-// ── colors: the same u8/255.0 expression on both the leaf's fill and the
-// CSS string, so the two paths feed the rasterizer the identical f32 —
-// `PaintCx::fill_rect`'s doc comment promises byte-identical output for a
-// matching color, and this is what makes that promise checkable. ───────────
 
 fn colorf(r: u8, g: u8, b: u8) -> ColorF {
     ColorF {
@@ -84,13 +29,6 @@ const LEAF_RGB: (u8, u8, u8) = (51, 102, 204);
 const LEAF_W: u32 = 64;
 const LEAF_H: u32 = 48;
 
-// ── the two leaves under test ───────────────────────────────────────────
-
-/// Path-A: paints one solid fill, then reports itself clean. A single leaf
-/// instance is registered once per key and never repaints again, so any
-/// pixel movement across frames comes only from the DOM changing where the
-/// custom-leaf box sits — the "placement-only" frames the done-conditions
-/// ask for.
 struct SolidLeaf {
     color: ColorF,
     size: Size,
@@ -111,11 +49,6 @@ impl Leaf for SolidLeaf {
     }
 }
 
-/// Path-B: encodes an (empty is enough) vello scene, which
-/// `sprigging::LeafRegistry::render_into` turns into a splice of exactly one
-/// `PaintCmd::DrawExternalTexture` — the shape `sync_leaf_fragments` names in
-/// its doc comment as the thing that must keep the inline path. This is the
-/// control for done-condition 2.
 struct SceneLeaf {
     started: bool,
 }
@@ -136,8 +69,6 @@ impl Leaf for SceneLeaf {
     }
 }
 
-// ── the step table ──────────────────────────────────────────────────────
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum LayerKind {
     Clip,
@@ -146,19 +77,14 @@ enum LayerKind {
 
 #[derive(Clone, Debug)]
 enum StepKind {
-    /// A moving placement of the fragmentable leaf, its independent
-    /// expansion, and the no-layer non-vacuity control, under `kind`.
     Pair {
         kind: LayerKind,
         key: u64,
         dx: f32,
         dy: f32,
     },
-    /// The Path-B exclusion control.
     Control,
-    /// Timing: the leaf under a clip layer, steady position.
     TimingClip,
-    /// Timing: the same leaf with no ancestor layer at all.
     TimingBare,
 }
 
@@ -205,8 +131,6 @@ fn build_steps() -> Vec<Step> {
     }
     steps
 }
-
-// ── application state and view ──────────────────────────────────────────
 
 struct St {
     steps: Rc<Vec<Step>>,
@@ -313,8 +237,6 @@ fn view(state: &St) -> Child {
     }
 }
 
-// ── PNG (no dependency; stored deflate blocks only) ─────────────────────
-
 fn adler32(data: &[u8]) -> u32 {
     const MODULO: u32 = 65521;
     let mut a: u32 = 1;
@@ -398,8 +320,6 @@ fn crop(frame: &Frame, x0: u32, x1: u32) -> Vec<u8> {
     }
     out
 }
-
-// ── results ──────────────────────────────────────────────────────────────
 
 struct PairResult {
     label: String,
@@ -588,8 +508,6 @@ fn main() {
                     _ => {},
                 }
             }
-            // The control step's "before" reading is the previous (opacity)
-            // fixture's last recorded lower_count.
             if matches!(step.kind, StepKind::Control) {
                 let mut r = results.borrow_mut();
                 if r.control_lower_before.is_none() {
@@ -623,7 +541,6 @@ fn main() {
     )
     .expect("event loop");
 
-    // ── write results.md ────────────────────────────────────────────────
     let r = results.borrow();
     let mut out = String::new();
     out.push_str("# Cambium T4 receipt — raw results\n\n");

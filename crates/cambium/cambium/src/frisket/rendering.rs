@@ -1,10 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
-/// What a host adds to each tab beyond its tile: a live mark and a face.
 pub(crate) struct TabDecor<'a> {
     pub(crate) marks: &'a dyn Fn(TileId) -> Option<TabMark>,
     pub(crate) faces: &'a dyn Fn(TileId) -> Option<String>,
@@ -32,9 +27,6 @@ where
                 SplitAxis::Column => "column",
             };
             let path_attr = encode_pane_path(path);
-            // A draggable divider between adjacent children, each carrying its
-            // split's path and boundary index so a host can resolve a drag to a
-            // `DividerMoved` without keeping its own map.
             let mut items: Vec<PaneView<State, AppAction>> = Vec::new();
             for (index, branch) in children.iter().enumerate() {
                 let mut child_path = path.to_vec();
@@ -63,8 +55,6 @@ where
                     items.push(Box::new(
                         el::<_, State, AppAction>("div", ())
                             .attr("class", "frisket-divider")
-                            // An ARIA separator so the divider is reachable and
-                            // announced, not just draggable.
                             .attr("role", "separator")
                             .attr(
                                 "aria-orientation",
@@ -130,9 +120,6 @@ where
     Ev: Fn(&mut State, TileEvent) + Clone + 'static,
     Fill: Fn(&Tile) -> Slot<State, AppAction> + Clone + 'static,
 {
-    // The stack's tabs as the crate's tab items: the tile's id is the tab's
-    // stable key, and a host accent is the item's accent, so a product can tint
-    // a tab to match its content without forking the component's CSS.
     let items: Vec<TabItem> = stack
         .tabs
         .iter()
@@ -154,10 +141,7 @@ where
     let close_ids = ids.clone();
     let activate_event = on_event.clone();
     let close_event = on_event.clone();
-    // The bar carries its stack's path, so a tab dropped on it resolves to
-    // `DropTarget::Stack` (merge into this stack) rather than an edge split.
     let bar_attrs = [(ATTR_STACK, encode_pane_path(path))];
-    // The host's current tile marks the stack it sits in, active tab or not.
     let is_current = current.is_some_and(|id| stack.tabs.iter().any(|tile| tile.id == id));
     let bar = policy.visible(stack.tabs.len()).then(|| {
         tab_bar_view(
@@ -170,7 +154,6 @@ where
                     activate_event(state, TileEvent::Activated(*id));
                 }
             },
-            // The × stops propagation, so a close never also activates.
             Some(move |state: &mut State, index: usize| {
                 if let Some(id) = close_ids.get(index) {
                     close_event(state, TileEvent::Closed(*id));
@@ -179,12 +162,6 @@ where
         )
     });
 
-    // The content element: marked with the active tile's id and with which of
-    // the three slots it carries. A `View` slot nests the host's child through
-    // a `PortableKeyed` keyed by the tile, so the child survives the tile being
-    // dragged to another stack; `Surface` and `Hole` stay empty, and what fills
-    // their rect is the host's business — which is what lets one frame serve a
-    // document, an external texture, or an app's own surface.
     let active_tile = stack.tabs.get(stack.active);
     let kind = match active_tile.map(fill) {
         Some(Slot::View(_)) => SlotKind::View,
@@ -200,8 +177,6 @@ where
     let mut content = el::<_, State, AppAction>("div", children)
         .attr("class", "frisket-content")
         .attr(ATTR_SLOT, kind.attr_value());
-    // An empty stack is an inert hole, not an appearance of tile zero.
-    // Only the actual active tile can publish content/input custody.
     if let Some(tile) = active_tile {
         content = content.attr(FRISKET_TILE_ATTR, tile.id.0.to_string());
     }

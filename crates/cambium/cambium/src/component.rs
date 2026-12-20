@@ -1,18 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A state-owning boundary for reusable Cambium controls.
-//!
-//! A component receives ordinary parent-owned props, retains its own local
-//! state, and emits a typed event which the parent translates into its action
-//! vocabulary. The erasure is deliberately narrow: [`AnyView`] hides the
-//! concrete child tree while `Local` and `Event` stay statically typed.
-//!
-//! This belongs in Cambium rather than Meristem. It fixes the backend to
-//! [`GenetCtx`] and [`GenetElement`], and its optional probe identity is a DOM
-//! attribute. Meristem remains the renderer-neutral diff and message core.
-
 use std::{marker::PhantomData, sync::OnceLock};
 
 use layout_dom_api::{LayoutDom, LayoutDomMut};
@@ -39,22 +24,10 @@ fn trace_component(kind: DiagnosticKind, reason: DiagnosticReason, path_depth: u
     }
 }
 
-/// The DOM attribute stamped by [`Component::probe_id`].
-///
-/// It is automation metadata only. Keyed sequence identity and Meristem message
-/// routing continue to use their existing typed identities.
 pub const COMPONENT_PROBE_ATTR: &str = "data-cambium-component";
 
-/// The erased child tree retained inside a [`Component`].
 pub type ComponentView<Local, Event> = Box<dyn AnyView<Local, Event, GenetCtx, GenetElement>>;
 
-/// A reusable control boundary with props in, retained local state, and typed
-/// events out.
-///
-/// `reconcile` runs on every parent rebuild and receives both the previous and
-/// current props. It should update only parent-controlled axes of `Local`.
-/// Component-owned interaction state should remain untouched when its props did
-/// not change.
 #[must_use = "View values do nothing unless provided to a Cambium runner"]
 pub struct Component<Props, Local, Event, State, Action, Output, Init, Reconcile, Body, OnEvent> {
     props: Props,
@@ -63,19 +36,10 @@ pub struct Component<Props, Local, Event, State, Action, Output, Init, Reconcile
     body: Body,
     on_event: OnEvent,
     probe_id: Option<String>,
-    // A stored fn pointer rather than a `Props: PartialEq` bound on the View
-    // impl: only `memo()` requires equality, so un-memoized components keep
-    // working with non-comparable props (closures, trait objects).
     props_unchanged: Option<fn(&Props, &Props) -> bool>,
     phantom: PhantomData<fn(Local, Event, State) -> (Action, Output)>,
 }
 
-/// Construct a state-owning Cambium component.
-///
-/// `body` receives the current props and local state and returns one erased
-/// child view. `on_event` is the sole point where the child's event vocabulary
-/// meets the parent's state and action vocabulary. Like Cambium's native event
-/// handlers, it may return `()`, an `Action`, or an `Option<Action>`.
 pub fn component<Props, Local, Event, State, Action, Output, Init, Reconcile, Body, OnEvent>(
     props: Props,
     init: Init,
@@ -109,22 +73,12 @@ where
 impl<Props, Local, Event, State, Action, Output, Init, Reconcile, Body, OnEvent>
     Component<Props, Local, Event, State, Action, Output, Init, Reconcile, Body, OnEvent>
 {
-    /// Stamp a caller-owned, DOM-visible identity on the component root for
-    /// `taproot` attribute selectors.
     #[must_use]
     pub fn probe_id(mut self, id: impl Into<String>) -> Self {
         self.probe_id = Some(id.into());
         self
     }
 
-    /// Skip `reconcile`, `body`, and the child rebuild when the props are
-    /// unchanged and no message has touched the local state since the last
-    /// rebuild.
-    ///
-    /// This is the memo boundary: correct only because a component's child
-    /// tree depends on nothing but its props and its local state. A message
-    /// delivered to the subtree marks the local state dirty, so an
-    /// interaction always renders even under equal props.
     #[must_use]
     pub fn memo(mut self) -> Self
     where
@@ -135,17 +89,12 @@ impl<Props, Local, Event, State, Action, Output, Init, Reconcile, Body, OnEvent>
     }
 }
 
-/// Retained state for [`Component`]. Public only because it is a `View`
-/// associated type.
 #[doc(hidden)]
 pub struct ComponentState<Local: 'static, Event: 'static> {
     local: Local,
     child: ComponentView<Local, Event>,
     child_state: <ComponentView<Local, Event> as View<Local, Event, GenetCtx>>::ViewState,
-    /// Set when a message reaches this subtree (it may have mutated `local`),
-    /// cleared when a rebuild has run `body`. Gates the `memo()` skip.
     local_dirty: bool,
-    /// The placement path at which the retained child last registered routes.
     route_path: Vec<meristem::ViewId>,
 }
 
@@ -216,9 +165,6 @@ where
             ctx.current_view_path().len(),
         );
         if ctx.route_refresh_requested() {
-            // A host placement walk is routing-only even for components that
-            // are not memoized. Preserve the retained factory result and local
-            // state, and let each nested component make the same decision.
             state.child.rebuild(
                 &state.child,
                 &mut state.child_state,
@@ -240,8 +186,6 @@ where
                 && !state.local_dirty
                 && state.route_path == ctx.current_view_path()
             {
-                // The probe stamp is cheap and idempotent, and `probe_id` is
-                // not covered by the props comparison, so keep it honest.
                 apply_probe_id(&element.dom, *element.node, self.probe_id.as_deref());
                 trace_component(
                     DiagnosticKind::ComponentMemoSkipped,
@@ -254,9 +198,6 @@ where
                 && !state.local_dirty
                 && state.route_path != ctx.current_view_path()
             {
-                // Route-only traversal: re-enter the retained child at its
-                // current path. In particular, do not call reconcile/body or
-                // mutate local state because placement changed.
                 state.child.rebuild(
                     &state.child,
                     &mut state.child_state,
@@ -325,8 +266,6 @@ where
             DiagnosticReason::None,
             message.current_path().len(),
         );
-        // Any delivered message may have mutated `local` through a handler, so
-        // the next rebuild must run `body` even under `memo()` with equal props.
         state.local_dirty = true;
         match state
             .child
@@ -346,9 +285,6 @@ where
 fn apply_probe_id(dom: &crate::DomHandle, node: genet_scripted_dom::NodeId, id: Option<&str>) {
     let mut dom = dom.borrow_mut();
     let qual = attr_qual(COMPONENT_PROBE_ATTR);
-    // This runs on every rebuild, and `set_attribute` records a mutation even
-    // for an unchanged value (faithful MutationObserver semantics), which
-    // would feed a spurious restyle per rebuild. Skip when already stamped.
     if dom.attribute(node, &qual.ns, &qual.local) == id {
         return;
     }

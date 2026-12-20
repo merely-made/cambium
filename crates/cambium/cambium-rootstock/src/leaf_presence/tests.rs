@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use layout_dom_api::LayoutDomMut;
 
 use crate::ScriptedDom;
@@ -45,7 +39,6 @@ fn warm_leafless_row_shifts_visit_only_the_entering_subtree() {
         let mut rows: Vec<_> = (0..window).map(|_| row(&mut dom, strip)).collect();
         let mut cache = LeafPresence::default();
 
-        // Each row has two element children and two text descendants.
         assert_eq!(
             refresh(&mut cache, &mut dom, mount),
             (false, 2 + 5 * window)

@@ -1,37 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The versioned envelope in which a host page supplies a dataset.
-//!
-//! A page hands a viewer a [`ProjectionDataset`] it did not produce, so the
-//! boundary is strict where stored formats are not (mer3ly site canvas plan,
-//! Rulings 124 and 125): the envelope names its schema, and an unknown key at
-//! any depth, a stale or disordered revision sequence, or a relationship whose
-//! endpoints or provenance disagree with the dataset is refused. Saved
-//! projections and [`ProjectionDataset`]'s own serde are unchanged; the key
-//! check reads the JSON before it is typed, so the scenograph types gain no
-//! `deny_unknown_fields`.
-//!
-//! Relationships are the relationship recipe's [`DisclosedRelationship`], and
-//! they are checked by the same validator the relationship compiler runs.
-//! They are routed onto whatever projection the dataset compiles to (site
-//! canvas plan, Ruling 128): [`HostDatasetV1::compile`] compiles the host's
-//! own definition as usual and then draws each relationship between its two
-//! occurrences where that arrangement placed them. No semantic facet and no
-//! layout is required of the dataset, and a dataset without relationships
-//! compiles exactly as it would without the envelope. The relationship
-//! recipe's compiler, which does require them, is untouched.
-//!
-//! [`HostDatasetV2`] (`scenomise.host-dataset/v2`, site canvas plan, Ruling
-//! 144) carries a dataset and its relationships per revision, so one file
-//! holds the history that [`crate::history`] classifies. It is checked with
-//! the same strictness, revision by revision, and [`parse_host_history`]
-//! reads a v1 envelope as the one-revision case. [`parse_host_dataset`] and
-//! [`HostDatasetV1`] are unchanged.
-
 pub mod folds;
 
 use std::collections::HashSet;
@@ -46,88 +12,51 @@ use crate::projection::{
 };
 use scenograph::{ProjectionDefinition, PublicSourceRevision};
 
-/// The schema tag of the first host dataset envelope.
 pub const HOST_DATASET_SCHEMA_V1: &str = "scenomise.host-dataset/v1";
 
-/// The schema tag of the envelope that carries a dataset per revision.
 pub const HOST_DATASET_SCHEMA_V2: &str = "scenomise.host-dataset/v2";
 
-/// Input larger than this is refused before it is parsed.
 pub const MAX_HOST_DATASET_BYTES: usize = 1024 * 1024;
 
-/// A v2 history larger than this is refused before it is parsed. A history
-/// carries a dataset per revision, so it gets more room than one dataset: at
-/// mer3ly's size (about 65 KB a revision pretty-printed) that is about 60
-/// revisions (mer3ly site Ruling 148). A v1 envelope read as a history keeps
-/// [`MAX_HOST_DATASET_BYTES`].
 pub const MAX_HOST_HISTORY_BYTES: usize = 4 * 1024 * 1024;
 
-/// A host-supplied dataset: the dataset, the relationships its source
-/// discloses, and the public revisions it has published, oldest first.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HostDatasetV1 {
-    /// Always [`HOST_DATASET_SCHEMA_V1`].
     pub schema: String,
     pub dataset: ProjectionDataset,
     pub relationships: Vec<DisclosedRelationship>,
-    /// The source's published revisions in order. The last is the dataset's.
     pub revisions: Vec<HostDatasetRevision>,
 }
 
-/// One published revision in a host dataset's sequence.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HostDatasetRevision {
-    /// Strictly increasing along the sequence; it orders revisions whose
-    /// identities are opaque.
     pub sequence: u64,
     pub revision: PublicSourceRevision,
 }
 
-/// Why a host dataset was refused.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum HostDatasetError {
-    /// The input exceeds [`MAX_HOST_DATASET_BYTES`].
     TooLarge { bytes: usize, limit: usize },
-    /// The input is not JSON, or a value has the wrong shape.
     Malformed(String),
-    /// The envelope names no schema, or one this reader does not know.
     UnknownSchema(Option<String>),
-    /// A key the schema does not define, at `path`.
     UnknownKey { path: String, key: String },
-    /// The revision sequence is empty.
     NoRevisions,
-    /// A revision in the sequence is blank.
     BlankRevision { index: usize },
-    /// A revision's sequence number does not exceed its predecessor's.
     RevisionOutOfOrder { index: usize },
-    /// A revision appears twice in the sequence.
     DuplicateRevision { revision: String },
-    /// The dataset is not at the sequence's latest revision.
     StaleRevision { dataset: String, latest: String },
-    /// Relationships that disagree with the dataset: endpoints, identity,
-    /// meaning, or provenance at another source or revision.
     Relationships(Vec<CompileIssue>),
-    /// Occurrence ids that are blank or repeated within a dataset.
     OccurrenceIdentities(Vec<CompileIssue>),
-    /// A history envelope names no schema, or one the history reader does not
-    /// know.
     UnknownHistorySchema(Option<String>),
-    /// A history revision's dataset is at another revision than the one the
-    /// entry claims: a stale dataset filed under a newer revision.
     RevisionMismatch {
         index: usize,
         revision: String,
         dataset: String,
     },
-    /// A history revision's dataset binds another source than the first's.
     SourceChanged { index: usize },
-    /// The declared compared fields are empty, repeat a field, or name a
-    /// field no revision declares.
     ComparedFields(String),
-    /// The declared compared relationship fields are empty, repeat a part,
-    /// or name a part outside [`crate::history::RELATIONSHIP_FIELDS`].
     ComparedRelationshipFields(String),
 }
 
@@ -211,7 +140,6 @@ impl fmt::Display for HostDatasetError {
 
 impl std::error::Error for HostDatasetError {}
 
-/// Parse and check one host-supplied dataset.
 pub fn parse_host_dataset(json: &str) -> Result<HostDatasetV1, HostDatasetError> {
     if json.len() > MAX_HOST_DATASET_BYTES {
         return Err(HostDatasetError::TooLarge {
@@ -221,7 +149,6 @@ pub fn parse_host_dataset(json: &str) -> Result<HostDatasetV1, HostDatasetError>
     }
     let value: Value = serde_json::from_str(json)
         .map_err(|error| HostDatasetError::Malformed(error.to_string()))?;
-    // The tag first, so a later schema's new keys read as a later schema.
     match value.get("schema") {
         Some(Value::String(schema)) if schema == HOST_DATASET_SCHEMA_V1 => {},
         Some(Value::String(schema)) => {
@@ -244,19 +171,13 @@ pub fn parse_host_dataset(json: &str) -> Result<HostDatasetV1, HostDatasetError>
     Ok(envelope)
 }
 
-/// A host dataset compiled through a host's definition, its disclosed
-/// relationships routed onto the arrangement that definition chose.
 #[derive(Debug)]
 pub struct HostProjection {
-    /// The projection; its `scene.relations` holds one routed relation per
-    /// disclosed relationship, in relationship id order.
     pub projection: CompiledProjection,
-    /// Each relationship with the instances it joins, in the same order.
     pub relationships: Vec<CompiledRelationship>,
 }
 
 impl HostDatasetV1 {
-    /// Compile `definition` against the dataset and route its relationships.
     pub fn compile(
         &self,
         compiler: &ProjectionCompiler,
@@ -266,8 +187,6 @@ impl HostDatasetV1 {
         self.routed(compiler.compile(definition, &self.dataset)?)
     }
 
-    /// As [`ProjectionCompiler::refresh`], reusing `previous`'s placement when
-    /// its solver inputs are unchanged, then routing the relationships afresh.
     pub fn refresh(
         &self,
         compiler: &ProjectionCompiler,
@@ -291,13 +210,6 @@ impl HostDatasetV1 {
     }
 }
 
-/// Route disclosed relationships onto a projection compiled from `dataset`,
-/// replacing its `scene.relations`.
-///
-/// Each relation runs between the placed positions of its two occurrences, so
-/// it follows whichever arrangement the projection's definition chose. The
-/// relationships are checked by the validator the relationship compiler runs,
-/// and a projection compiled from any other dataset or revision is refused.
 pub fn route_relationships(
     projection: &mut CompiledProjection,
     dataset: &ProjectionDataset,
@@ -306,49 +218,33 @@ pub fn route_relationships(
     crate::projection::relations::route(projection, dataset, relationships, None)
 }
 
-/// A host-supplied history: the source's published revisions, oldest first,
-/// each with its own dataset and relationships. The last is current.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HostDatasetV2 {
-    /// Always [`HOST_DATASET_SCHEMA_V2`].
     pub schema: String,
     pub revisions: Vec<HostDatasetRevisionV2>,
-    /// The fields whose values decide whether an occurrence was updated
-    /// between revisions (site canvas plan, Ruling 145). Absent means every
-    /// disclosed field; a host narrows it to the fields its readers treat as
-    /// change. Incident relationships count either way.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compared_fields: Option<Vec<String>>,
-    /// The parts of a relationship whose change counts, from
-    /// [`crate::history::RELATIONSHIP_FIELDS`] (Ruling 146). Absent means
-    /// everything a relationship discloses except its source and revision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub compared_relationship_fields: Option<Vec<String>>,
 }
 
-/// One revision in a host history, with what the source disclosed at it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HostDatasetRevisionV2 {
-    /// Strictly increasing along the history.
     pub sequence: u64,
-    /// The revision; the dataset must be at it.
     pub revision: PublicSourceRevision,
     pub dataset: ProjectionDataset,
     pub relationships: Vec<DisclosedRelationship>,
 }
 
 impl HostDatasetV2 {
-    /// The current revision: the last.
     pub fn current(&self) -> &HostDatasetRevisionV2 {
         self.revisions
             .last()
             .expect("a parsed history has at least one revision")
     }
 
-    /// The current revision as a v1 envelope, so a reader of one dataset
-    /// reads a history's present unchanged.
     pub fn current_v1(&self) -> HostDatasetV1 {
         let current = self.current();
         HostDatasetV1 {
@@ -368,9 +264,6 @@ impl HostDatasetV2 {
 }
 
 impl From<HostDatasetV1> for HostDatasetV2 {
-    /// A v1 envelope is the one-revision history: its dataset at its latest
-    /// revision. Earlier v1 revisions name no dataset, so they do not become
-    /// revisions here.
     fn from(envelope: HostDatasetV1) -> Self {
         let sequence = envelope
             .revisions
@@ -390,9 +283,6 @@ impl From<HostDatasetV1> for HostDatasetV2 {
     }
 }
 
-// The keys each object may carry, as serialized. A test checks every list
-// against a serialized sample, so a field added to a scenograph or sceno type
-// fails here until the list follows it.
 const ENVELOPE_KEYS: &[&str] = &["schema", "dataset", "relationships", "revisions"];
 const DATASET_KEYS: &[&str] = &["source", "revision", "fields", "occurrences"];
 const BINDING_KEYS: &[&str] = &["authority", "domain", "resource"];
@@ -425,8 +315,6 @@ const HISTORY_KEYS: &[&str] = &[
 ];
 const HISTORY_REVISION_KEYS: &[&str] = &["sequence", "revision", "dataset", "relationships"];
 
-/// Refuse a key the envelope does not define at any depth. A value of the
-/// wrong shape is left to the typed parse, which reports it as malformed.
 fn known_keys(root: &Value) -> Result<(), HostDatasetError> {
     object(root, "", ENVELOPE_KEYS)?;
     if let Some(dataset) = root.get("dataset") {

@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Explicit authored theme styles over the shared typography family/role contract.
-//! Application family preferences stay on ThemeChoice; hosts choose whether to
-//! consume an authored size/leading or preserve explicit writer metrics.
-//! Hosts supply installed-family discovery and
-//! semantic selectors; their existing text engine still resolves and measures
-//! faces. An absent preference leaves the host's existing pattern untouched.
-
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -24,9 +11,6 @@ fn fallback(role: FontRole) -> &'static str {
     }
 }
 
-/// A requested family retains its spelling even on a host where it is absent.
-/// The generic fallback is explicit in emitted CSS. Font bytes are not embedded
-/// or fetched by this model. Sizes are CSS pixels; line height is unitless.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ThemeFontStyle {
@@ -102,7 +86,6 @@ impl Typography {
         }
         Ok(())
     }
-    /// Custom-property declarations for an isolated specimen or host boundary.
     pub fn css_property_declarations(&self) -> String {
         let mut css = String::new();
         for (role, preferences) in &self.0 {
@@ -129,8 +112,6 @@ impl Typography {
             format!(":root {{\n{declarations}}}\n")
         }
     }
-    /// Only authored properties are projected. Missing size/family/leading
-    /// preserves the consumer's existing hierarchy and control geometry.
     pub fn role_declarations(&self, role: FontRole) -> String {
         let Some(p) = self.0.get(&role) else {
             return String::new();
@@ -150,7 +131,6 @@ impl Typography {
         }
         declarations
     }
-    /// Project the same optional declarations into an ordinary selector rule.
     pub fn role_css(&self, role: FontRole, selector: &str) -> String {
         let declarations = self.role_declarations(role);
         if declarations.is_empty() {
@@ -159,8 +139,6 @@ impl Typography {
             format!("{selector}{{{declarations}}}\n")
         }
     }
-    /// Read-only diagnostics retain the authored family rather than rewriting
-    /// a theme when a portable definition travels to a different machine.
     pub fn missing_families(&self, installed: &[String]) -> Vec<String> {
         self.0
             .iter()

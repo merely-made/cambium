@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -341,9 +335,6 @@ fn prevented_native_commit_still_ends_tracked_preedit() {
     )));
     drain(&dom);
 
-    // This is a native Commit: the custom handler prevents default but has
-    // consumed the event. It must not be treated like a refused synthetic
-    // move-preparation commit.
     runner.dispatch_key(crate::KeyEvent::new(Key::Composition(
         CompositionEvent::Commit("漢".into()),
     )));

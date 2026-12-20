@@ -1,48 +1,24 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A compiled table read back (table projection plan, T3): its columns from
-//! the recipe's fields list, a point picked to the row and field under it, and
-//! a saved selection placed on the current rows.
-//!
-//! Rows are the scene's instances, so a row is found where the scene put it,
-//! holds included. Columns are the fields in list order (table D14); a recipe
-//! with no fields list has one column, its label.
-
 use sceno::{Frame, InstanceId, Rect, Size2, Table, Vec2};
 use scenograph::ProjectionDefinition;
 use scenograph::table::{TableSelection, TableTarget};
 
 use crate::projection::CompiledProjection;
 
-/// One column: the field it shows and where it sits in a row.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TableColumn {
-    /// The field's path, the dataset key.
     pub field: String,
-    /// The field's name, for a header.
     pub name: String,
-    /// The left edge, from the row's left edge.
     pub x: f32,
     pub width: f32,
 }
 
-/// What lies under a point.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TableHit {
-    /// A column's header.
     Header { field: String },
-    /// A cell: a row and the field under the point.
     Cell(TableTarget),
-    /// A group heading, by its index in the table's headings. A heading is
-    /// not an instance, so it selects nothing (table D25).
     Heading(usize),
 }
 
-/// A compiled table's geometry, with the frame applied.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TableLayout {
     pub table: Table,
@@ -50,7 +26,6 @@ pub struct TableLayout {
 }
 
 impl TableLayout {
-    /// The layout of a compiled table; `None` for any other arrangement.
     pub fn of(compiled: &CompiledProjection, definition: &ProjectionDefinition) -> Option<Self> {
         let sceno::Arrangement::Table(config) = &compiled.score.arrangement else {
             return None;
@@ -88,9 +63,6 @@ impl TableLayout {
         Some(Self { table, columns })
     }
 
-    /// The row and field under `world`, the group heading there, or the
-    /// header of the column there. Rows outrank headings and the header
-    /// band; a miss is `None`, never the nearest.
     pub fn pick(&self, compiled: &CompiledProjection, world: Vec2) -> Option<TableHit> {
         let hit_row = compiled
             .scene
@@ -136,7 +108,6 @@ impl TableLayout {
         }
     }
 
-    /// Where a target's row, or its cell, is in the world now.
     pub fn target_rect(&self, compiled: &CompiledProjection, target: &TableTarget) -> Option<Rect> {
         let instance = compiled.instance_by_occurrence.get(&target.row)?;
         let item = compiled.scene.items.get(instance.0 as usize)?;
@@ -168,13 +139,10 @@ impl TableLayout {
         Some(Rect::new(min, Size2::new(max.x - min.x, max.y - min.y)))
     }
 
-    /// Where group heading `index` is in the world.
     pub fn heading_rect(&self, index: usize) -> Option<Rect> {
         self.table.heading_rect(index)
     }
 
-    /// Keep the targets whose row this compile still reads and whose field
-    /// is still a column, returning the rest.
     pub fn restore(
         &self,
         compiled: &CompiledProjection,

@@ -36,8 +36,6 @@ fn stations(ws: &Workspace, id: TileId) -> (bool, bool) {
     (ws.tiled().find(id).is_some(), ws.is_floating(id))
 }
 
-/// One tile id walks tiled → float → nested split → float → another
-/// workspace → back → tab, and is at exactly one station throughout.
 #[test]
 fn host_title_updates_preserve_tiles_at_both_stations() {
     let mut workspace=two_up();

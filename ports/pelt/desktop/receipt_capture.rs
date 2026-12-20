@@ -1,20 +1,9 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! In-process capture for bounded Pelt product receipts.
-//!
-//! Swapchain textures are presentation-only. Receipt runs therefore compose
-//! the final Pelt frame into an owned same-device target, read that target back,
-//! write it as PNG, then present the very same target to the window.
-
 use std::path::{Path, PathBuf};
 
 use genet_winit_host::SurfaceHost;
 use netrender::ExternalTexturePlacement;
 
 pub(crate) struct CapturedComposition {
-    // Keep the texture alive while its view is presented.
     pub _texture: wgpu::Texture,
     pub view: wgpu::TextureView,
     pub path: PathBuf,

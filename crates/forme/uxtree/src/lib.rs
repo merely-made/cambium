@@ -1,37 +1,4 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! # UxTree
-//!
-//! Portable a11y / automation tree for the
-//! [`mere`](https://crates.io/crates/mere) browser.
-//!
-//! Projects mere's portable structural elements ([`inker::EngineDocument`]
-//! and `platen` workbenches) into
-//! a tree of [AccessKit](https://accesskit.dev) `Node`s with stable,
-//! deterministic [`NodeId`]s. The same projection feeds screen-reader
-//! a11y, automation tooling, and inspector overlays.
-//!
-//! ## Stable identifiers
-//!
-//! Every projected node gets an [`accesskit::NodeId`] derived from a domain
-//! path. The same document always projects to the same IDs — automation
-//! and tests can pin to a specific node without relying on bounds or
-//! render order. See [`node_id_for_path`].
-//!
-//! ## What this crate does NOT own
-//!
-//! - **Bounds**: gpui (or whichever host) fills `Node::set_bounds` after
-//!   layout; the projection here is structural only.
-//! - **Event synthesis**: the host owns input. Automation tools build
-//!   on top of this tree but route events through host-specific paths.
-//! - **Host coupling**: the node vocabulary is AccessKit and the portable
-//!   document input is `inker`. [`envelope`] preserves caller-owned metadata
-//!   without importing host types.
-
+#![cfg_attr(doctest, doc = include_str!("../tests/doctests.md"))]
 #![doc(html_root_url = "https://docs.rs/uxtree/0.0.2")]
 
 use std::collections::HashMap;
@@ -52,29 +19,16 @@ pub use graft::{
     tree_id_for_path,
 };
 
-/// Crate version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Lifecycle stage marker.
 pub const STAGE: &str = "pre-alpha";
 
-/// A built tree of AccessKit nodes — the result of projecting a portable
-/// mere structural element into AccessKit's data model.
-///
-/// `nodes` is the flat list of `(id, node)` pairs in insertion order;
-/// `root` is the entry point. Order is deterministic: the root is always
-/// pushed last, after all its descendants, so consumers can build an
-/// `accesskit::TreeUpdate` by zipping `nodes` directly.
 pub struct UxTree {
     pub root: NodeId,
     pub nodes: Vec<(NodeId, Node)>,
 }
 
 impl UxTree {
-    /// Emit metadata for a path-derived projection such as a document,
-    /// frozen projection, Gloss or Platen tree. The producer supplies its
-    /// instance. These observations acquire an action generation only when
-    /// their owner publishes an admission.
     pub fn derived_envelopes<'tree, I: Clone + 'tree>(
         &'tree self,
         instance: I,
@@ -84,21 +38,6 @@ impl UxTree {
         })
     }
 
-    /// Convert this tree into an [`accesskit::TreeUpdate`] suitable for
-    /// pushing to AccessKit's platform adapters
-    /// (`accesskit_windows::Adapter`, `accesskit_unix::Adapter`,
-    /// `accesskit_macos::Adapter`) — the same shape accesskit_winit
-    /// would emit if the host were winit-based.
-    ///
-    /// The host provides `focus` (the currently-focused node) so OS a11y
-    /// APIs can announce the active element. `None` means no focused
-    /// node — useful for inspector dumps and tests.
-    ///
-    /// Note on OS integration: gpui doesn't currently expose window
-    /// handles publicly, so `accesskit_windows::Adapter::with_hwnd`
-    /// and equivalents on other platforms can't be constructed without
-    /// a gpui patch. Producing the [`TreeUpdate`] is the foundation;
-    /// pushing it to the OS is a separate piece of work.
     pub fn to_tree_update(&self, focus: Option<NodeId>) -> TreeUpdate {
         TreeUpdate {
             nodes: self.nodes.iter().map(|(id, n)| (*id, n.clone())).collect(),
@@ -109,24 +48,12 @@ impl UxTree {
     }
 }
 
-/// Hash a domain path to a stable [`NodeId`]. The same path always
-/// produces the same id — automation and snapshot tests can pin against
-/// it across runs.
 pub fn node_id_for_path(path: &str) -> NodeId {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     path.hash(&mut hasher);
     NodeId(hasher.finish())
 }
 
-/// Stitch a set of subtrees under a new root. The host typically calls
-/// this once per frame to merge mere-domain projections (workbench,
-/// orrery, gloss, apparatus, …) into a single application-root tree
-/// for accesskit consumption.
-///
-/// `root_path` produces the stable id for the new root via
-/// [`node_id_for_path`]. `root` is the AccessKit node to install at the
-/// root (caller chooses role + label + any other properties); its
-/// `children` are overwritten with the subtree roots.
 pub fn stitch(root_path: &str, root: Node, subtrees: Vec<UxTree>) -> UxTree {
     let root_id = node_id_for_path(root_path);
     let mut nodes = Vec::new();
@@ -158,20 +85,10 @@ fn child_ids_len(nodes: &[(NodeId, Node)], root_id: NodeId) -> usize {
         .unwrap_or(0)
 }
 
-/// Project an [`EngineDocument`] into an [`UxTree`] rooted at a
-/// `Role::Document` node. Children come from the document's blocks; inline
-/// spans are flattened into the parent block's accessible name today
-/// (with `Role::Link` children as the one exception, since links are
-/// interactive and need addressable identity). Collapsible sections take
-/// their authored state; see [`project_document_with_folds`].
 pub fn project_document(doc: &EngineDocument) -> UxTree {
     project_document_with_folds(doc, &FoldState::default())
 }
 
-/// Project under a reader's fold state (plan decision 13). A collapsible
-/// heading reports expanded or collapsed and offers the opposite action;
-/// blocks inside a closed extent are omitted. Paths keep original block
-/// indices, so node ids do not move when a fold toggles.
 pub fn project_document_with_folds(doc: &EngineDocument, folds: &FoldState) -> UxTree {
     let mut nodes = Vec::new();
     let root_path = engine_root_path(&doc.address);
@@ -246,14 +163,11 @@ fn project_block(block: &Block, path: &str, nodes: &mut Vec<(NodeId, Node)>) -> 
         Block::Heading { level, spans } => {
             let mut n = Node::new(Role::Heading);
             n.set_label(inline_text(spans));
-            // AccessKit levels are zero-based: an h1 is level 0.
             n.set_level((*level as usize).saturating_sub(1));
             attach_link_children(spans, path, "heading-link", nodes, &mut n);
             n
         },
         Block::Table { header, rows, .. } => {
-            // A flat accessible label until row / cell child projection lands;
-            // tables are unreachable until the parsers emit them.
             let mut n = Node::new(Role::Table);
             let cells: Vec<String> = header
                 .iter()
@@ -270,14 +184,9 @@ fn project_block(block: &Block, path: &str, nodes: &mut Vec<(NodeId, Node)>) -> 
             n
         },
         Block::CodeBlock { language, text } => {
-            // AccessKit 0.24 uses one Role::Code for both inline and block
-            // code; block context is implicit from the parent.
             let mut n = Node::new(Role::Code);
             n.set_value(text.clone());
             if let Some(lang) = language {
-                // Programming-language hint, not natural-language. Stored
-                // as an annotation; AccessKit has no dedicated role
-                // property for this, so we use the description.
                 n.set_description(format!("language: {lang}"));
             }
             n
@@ -321,9 +230,6 @@ fn project_block(block: &Block, path: &str, nodes: &mut Vec<(NodeId, Node)>) -> 
             n
         },
         Block::Preformatted { text } => {
-            // No dedicated Role::Pre in AccessKit 0.24; reuse Role::Code
-            // since the semantic ("verbatim text, preserve whitespace") is
-            // the same for screen readers.
             let mut n = Node::new(Role::Code);
             n.set_value(text.clone());
             n
@@ -337,9 +243,6 @@ fn project_block(block: &Block, path: &str, nodes: &mut Vec<(NodeId, Node)>) -> 
         } => {
             let mut n = Node::new(Role::Section);
             n.set_label(title.clone());
-            // Concatenate the optional fields into the description so the
-            // a11y projection has a reasonable accessible description even
-            // without consuming sub-nodes.
             let mut bits: Vec<String> = Vec::new();
             if let Some(s) = subtitle {
                 bits.push(s.clone());
@@ -366,7 +269,6 @@ fn project_block(block: &Block, path: &str, nodes: &mut Vec<(NodeId, Node)>) -> 
         } => {
             let mut n = Node::new(Role::Article);
             n.set_label(title.clone());
-            // The entry's own document is somewhere to go, so it is a link.
             if let Some(address) = content_address {
                 let link_id = node_id_for_path(&format!("{path}/read"));
                 let mut link = Node::new(Role::Link);
@@ -394,9 +296,6 @@ fn project_block(block: &Block, path: &str, nodes: &mut Vec<(NodeId, Node)>) -> 
             n
         },
         Block::MetadataRow { label, value } => {
-            // No definition-list role pair in AccessKit 0.24's stable
-            // surface; project as a Group whose label is the term and
-            // value is the value, so screen readers can announce both.
             let mut n = Node::new(Role::Group);
             n.set_label(label.clone());
             n.set_value(value.clone());
@@ -408,8 +307,6 @@ fn project_block(block: &Block, path: &str, nodes: &mut Vec<(NodeId, Node)>) -> 
             n
         },
         Block::Menu { rows } => project_menu(rows, path, nodes),
-        // A kind this projection does not know yet stays visible as a note
-        // naming it, rather than vanishing from the tree.
         other => {
             let mut n = Node::new(Role::Note);
             n.set_label(format!("unsupported block: {}", other.kind_name()));
@@ -420,9 +317,6 @@ fn project_block(block: &Block, path: &str, nodes: &mut Vec<(NodeId, Node)>) -> 
     id
 }
 
-/// A menu as a list whose items name their kind in the description. A row
-/// with a target holds one link; a search row holds a button for its
-/// submission endpoint; other rows keep any inline links of their label.
 fn project_menu(rows: &[MenuRow], path: &str, nodes: &mut Vec<(NodeId, Node)>) -> Node {
     let mut list = Node::new(Role::List);
     list.set_description("menu");
@@ -458,7 +352,6 @@ fn project_menu(rows: &[MenuRow], path: &str, nodes: &mut Vec<(NodeId, Node)>) -
     list
 }
 
-/// The first submission endpoint in a span list.
 fn submit_target(spans: &[InlineSpan]) -> Option<&str> {
     spans.iter().find_map(|span| match span {
         InlineSpan::Submit { target, .. } => Some(target.as_str()),
@@ -469,10 +362,6 @@ fn submit_target(spans: &[InlineSpan]) -> Option<&str> {
     })
 }
 
-/// Walk inline spans for network and in-page links and project each as a
-/// `Role::Link` child of the enclosing block. Other inline styling
-/// (Code/Emphasis/Strong) stays as text in the parent's accessible name;
-/// links are interactive so they need their own addressable identity.
 fn attach_link_children(
     spans: &[InlineSpan],
     parent_path: &str,
@@ -486,8 +375,6 @@ fn attach_link_children(
         let link_path = format!("{parent_path}/{tag}/{counter}");
         let link_id = node_id_for_path(&link_path);
         let mut link_node = Node::new(Role::Link);
-        // A mention's face is decoration, so a link never takes its name from
-        // one: the label, else the title, else the address (iconography T4).
         let label = inline_text(link_spans);
         let name = if label.trim().is_empty() {
             [link_title.map(String::as_str), link_url]
@@ -505,7 +392,6 @@ fn attach_link_children(
         if let Some(t) = link_title {
             link_node.set_description(t.clone());
         }
-        // An in-page link has no URL, so no host can treat it as navigation.
         if let Some(url) = link_url {
             link_node.set_value(url.to_string());
         }

@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host-neutral authoring state for presentation rule sets.
-//!
-//! This module owns private drafts and saved undo/redo transitions. Hosts own
-//! serialization, storage, graph identity, and acknowledgement delivery.
 use super::{
     Condition, Context, Effect, Issue, PRESENTATION_RULE_VERSION, PrimitiveKind, Resolution, Rule,
     RuleSet, Target,
@@ -24,7 +14,6 @@ fn json(value: &impl Serialize) -> String {
     serde_json::to_string(value).expect("validated presentation data serializes")
 }
 
-/// Refuse unknown JSON properties instead of silently discarding authored input.
 fn unknown(input: &Value, known: &Value, path: &str, issues: &mut Vec<Issue>) {
     match (input, known) {
         (Value::Object(input), Value::Object(known)) => {
@@ -75,7 +64,6 @@ pub fn parse<T: DeserializeOwned + Serialize>(text: &str, path: &str) -> Result<
     }
 }
 
-/// Raw fields stay editable and undoable while malformed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuleDraft {
     pub id: String,
@@ -197,7 +185,6 @@ impl RuleSetDraft {
     }
 }
 
-/// Durable state needed by an adapter to serialize an acknowledged save.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SavedState {
     pub generation: u64,
@@ -454,8 +441,6 @@ impl RuleWorkspace {
         self.pending = Some(operation.clone());
         Ok(operation)
     }
-    /// A completion promotes its prepared snapshot only when its operation id
-    /// still matches. Failure or a stale id leaves committed state and draft intact.
     pub fn finish(&mut self, id: OperationId, result: Result<(), String>) -> Result<bool, String> {
         let Some(pending) = self.pending.as_ref() else {
             return Ok(false);
@@ -469,8 +454,6 @@ impl RuleWorkspace {
         self.draft = None;
         Ok(true)
     }
-    /// Replace the committed baseline from a freshly loaded record while
-    /// retaining the private draft for explicit review and re-application.
     pub fn reconcile(&mut self, saved: SavedState) -> Result<(), String> {
         self.idle()?;
         saved.validate()?;

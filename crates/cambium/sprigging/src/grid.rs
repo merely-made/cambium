@@ -1,18 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Data-grid math (the catalog's flagship arrangement-leaf widget): a column
-//! model over [`VirtualWindow`](crate::VirtualWindow) row virtualization.
-//! Pure, engine-free; the view half (`cambium::data_grid`) turns it into
-//! a sticky header + virtualized, absolutely-placed rows.
-
 use crate::arrange::VirtualWindow;
 
-/// One column: a header title and a fixed width (device px). Variable /
-/// weighted widths are a later refinement.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GridColumn {
     pub title: String,
@@ -28,19 +15,15 @@ impl GridColumn {
     }
 }
 
-/// The grid's shape: columns plus row/header pitch. Row *content* stays with
-/// the caller (a cell-view function); this is geometry only.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GridSpec {
     pub columns: Vec<GridColumn>,
     pub row_height: f32,
     pub header_height: f32,
-    /// Rows materialized beyond the viewport on each side.
     pub overscan: usize,
 }
 
 impl GridSpec {
-    /// Column `i`'s x offset (prefix sum of widths).
     pub fn col_x(&self, i: usize) -> f32 {
         self.columns.iter().take(i).map(|c| c.width).sum()
     }
@@ -49,8 +32,6 @@ impl GridSpec {
         self.col_x(self.columns.len())
     }
 
-    /// The virtualization window for `total_rows` at `scroll` in a
-    /// `viewport_height` body (header excluded; the header never scrolls).
     pub fn window(&self, total_rows: usize, viewport_height: f32, scroll: f32) -> VirtualWindow {
         VirtualWindow {
             total_rows,
@@ -61,8 +42,6 @@ impl GridSpec {
         }
     }
 
-    /// The largest scroll that still shows a full viewport (clamp target for
-    /// wheel handlers); `0` when everything fits.
     pub fn max_scroll(&self, total_rows: usize, viewport_height: f32) -> f32 {
         (total_rows as f32 * self.row_height - viewport_height).max(0.0)
     }

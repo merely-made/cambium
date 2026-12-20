@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Reusable application font preferences. Applying persists through the host;
-//! editing does not alter the theme library or implicitly change the app.
 use cambium::{
     AnyView, GenetCtx, GenetElement, PointerClick, TextInput, button, el, lens, text,
     text_field_typed,
@@ -44,7 +37,6 @@ impl FontRoleEditor {
             search: TextInput::new(""),
         }
     }
-    /// Host-local inventory is never serialized into preferences.
     pub fn set_available_families(&mut self, families: Vec<String>) {
         self.available_families = families;
     }
@@ -71,7 +63,6 @@ impl FontRoleEditor {
                 .get(&role)
                 .and_then(|stack| stack.first())
                 .map_or("", FontFamily::name);
-            // Preserve ordered fallback stacks for fields that were not edited.
             if value == previous {
                 continue;
             }
@@ -92,7 +83,6 @@ impl FontRoleEditor {
         self.requested = Some(preferences);
     }
 }
-/// Controlled text slots for family entry and local inventory search.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FontRoleField {
     Family(FontRole),
@@ -112,8 +102,6 @@ impl FontRoleEditor {
         }
     }
 }
-/// Native hosts project these slots into their own state; the editor keeps
-/// ordinary caret, keyboard and IME ownership through shared text controls.
 pub fn focused_font_field(
     dom: &cambium::DomHandle,
     node: genet_scripted_dom::NodeId,
@@ -140,8 +128,6 @@ pub fn focused_font_field(
 }
 
 pub type FontRoleView = Box<dyn AnyView<FontRoleEditor, (), GenetCtx, GenetElement>>;
-/// Family entry accepts installed names, bundled names and CSS generics. The
-/// host supplies availability and fallback diagnostics outside this draft.
 pub fn font_role_view(state: &FontRoleEditor) -> FontRoleView {
     let mut children: Vec<FontRoleView> = vec![
         Box::new(el("h3", text("Font roles"))),
@@ -251,7 +237,6 @@ pub fn font_role_view(state: &FontRoleEditor) -> FontRoleView {
             .attr("aria-label", "Font roles"),
     )
 }
-/// The font-role editor sheet. Its sizes are control tokens (`--workshop-*`).
 pub const FONT_ROLE_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/font_role.css"));
 
 #[cfg(test)]

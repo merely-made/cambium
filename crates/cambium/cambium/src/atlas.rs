@@ -1,20 +1,8 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Fixed-world atlas geometry for graph-canvas consumers.
-//!
-//! An atlas is only a projection: callers produce terrain paint and keep the
-//! source scene, geographic truth, selection policy and motion policy. This
-//! module makes paint, routes and footprint picking use one aspect-preserving
-//! transform so a view cannot draw a field somewhere it does not pick it.
-
 use std::sync::Arc;
 
 use sceno::{Footprint, Rect, Vec2};
 use sprigging::{ColorF, GraphViewport};
 
-/// Caller-produced terrain or overlay paint in atlas-world coordinates.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphCanvasAtlasPaint {
     pub anchor: Vec2,
@@ -24,20 +12,15 @@ pub struct GraphCanvasAtlasPaint {
     pub stroke_width: f32,
 }
 
-/// A clickable geographic area associated with an existing graph node.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphCanvasAtlasField<Id> {
     pub id: Id,
     pub anchor: Vec2,
     pub footprint: Footprint,
-    /// Higher values win. Equal priorities retain source order, giving a
-    /// stable answer for overlapping parent and child areas.
     pub priority: i16,
     pub label: String,
 }
 
-/// A caller-produced fixed-world route. Endpoints travel through the same
-/// projection as terrain and fields.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphCanvasAtlasRoute {
     pub points: Vec<Vec2>,
@@ -45,10 +28,6 @@ pub struct GraphCanvasAtlasRoute {
     pub width: f32,
 }
 
-/// A caller-shaped retained callout glyph. Points are leaf-local pixels around
-/// the owning graph node's normalized position. This intentionally carries
-/// outlines rather than text: the host that owns a font resource shapes text
-/// once, then the atlas leaf only translates the resulting paths per frame.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphCanvasAtlasCallout<Id> {
     pub id: Id,
@@ -65,11 +44,9 @@ pub struct GraphCanvasAtlasCompoundOutline {
     pub stroke_width: f32,
 }
 
-/// Immutable atlas data suitable for caching beside a swatch.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphCanvasAtlas<Id> {
     pub bounds: Rect,
-    /// Shared paint data makes a terrain cache cheap to clone into a view.
     pub paint: Arc<[GraphCanvasAtlasPaint]>,
     pub fields: Vec<GraphCanvasAtlasField<Id>>,
     pub routes: Arc<[GraphCanvasAtlasRoute]>,
@@ -105,20 +82,16 @@ impl<Id> GraphCanvasAtlas<Id> {
         self
     }
 
-    /// Supply retained label/callout outlines keyed to graph nodes.
     #[must_use]
     pub fn with_callouts(mut self, callouts: Vec<GraphCanvasAtlasCallout<Id>>) -> Self {
         self.callouts = callouts;
         self
     }
 
-    /// Build the one transform used for every atlas layer in this view.
     pub fn view(&self, viewport: GraphViewport, width: f32, height: f32) -> GraphCanvasAtlasView {
         GraphCanvasAtlasView::new(self.bounds, viewport, width, height)
     }
 
-    /// Convert source-world coordinates to the normalized graph coordinates
-    /// retained by `GraphCanvasNode` and drag/home-motion state.
     pub fn normalize_world(&self, world: Vec2) -> (f32, f32) {
         (
             (world.x - self.bounds.origin.x) / self.bounds.size.w.abs().max(f32::EPSILON),
@@ -126,7 +99,6 @@ impl<Id> GraphCanvasAtlas<Id> {
         )
     }
 
-    /// Convert retained normalized graph coordinates back to source-world.
     pub fn denormalize(&self, point: (f32, f32)) -> Vec2 {
         Vec2::new(
             self.bounds.origin.x + point.0 * self.bounds.size.w,
@@ -134,8 +106,6 @@ impl<Id> GraphCanvasAtlas<Id> {
         )
     }
 
-    /// Pick the topmost geographic area at a local canvas point. This checks
-    /// the actual footprint, never its rectangular DOM region.
     pub fn pick(
         &self,
         view: GraphCanvasAtlasView,
@@ -155,14 +125,12 @@ impl<Id> GraphCanvasAtlas<Id> {
             .map(|(_, field)| field)
     }
 
-    /// Keyboard focus follows the same explicit overlap order as pointer pick.
     pub fn focus_order(&self) -> Vec<&GraphCanvasAtlasField<Id>> {
         let mut fields: Vec<_> = self.fields.iter().enumerate().collect();
         fields.sort_by_key(|(index, field)| (std::cmp::Reverse(field.priority), *index));
         fields.into_iter().map(|(_, field)| field).collect()
     }
 
-    /// Route ribbons use geographic coordinates, independently of callouts.
     pub fn projected_routes(
         &self,
         view: GraphCanvasAtlasView,
@@ -197,7 +165,6 @@ impl<Id> GraphCanvasAtlas<Id> {
             .collect()
     }
 
-    /// Convert caller paint into projected polygon points for a leaf painter.
     pub fn projected_paint(
         &self,
         view: GraphCanvasAtlasView,
@@ -221,9 +188,6 @@ impl<Id> GraphCanvasAtlas<Id> {
 }
 
 impl<Id: PartialEq> GraphCanvasAtlas<Id> {
-    /// Project visible field feedback. The geometry remains fixed-world while
-    /// selection and hover are only a paint overlay, which keeps accessibility
-    /// and pointer picking independent from transient callout motion.
     pub fn projected_field_feedback(
         &self,
         view: GraphCanvasAtlasView,
@@ -266,9 +230,6 @@ impl<Id: PartialEq> GraphCanvasAtlas<Id> {
             .collect()
     }
 
-    /// Translate caller-shaped callout outlines to moving normalized graph
-    /// nodes. No DOM rebuild is needed when a retained leaf receives new node
-    /// positions from an animation tick.
     pub fn projected_callouts<Kind>(
         &self,
         view: GraphCanvasAtlasView,
@@ -339,7 +300,6 @@ impl<Id: PartialEq> GraphCanvasAtlas<Id> {
     }
 }
 
-/// A leaf-local, aspect-preserving world projection.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GraphCanvasAtlasView {
     bounds: Rect,
@@ -375,7 +335,6 @@ impl GraphCanvasAtlasView {
         )
     }
 
-    /// Project an existing normalized graph/home point through this atlas.
     pub fn project_normalized(self, point: (f32, f32)) -> (f32, f32) {
         self.project(Vec2::new(
             self.bounds.origin.x + point.0 * self.bounds.size.w,
@@ -397,7 +356,6 @@ impl GraphCanvasAtlasView {
         ))
     }
 
-    /// Inverse pointer mapping for the existing normalized graph drag API.
     pub fn unproject_normalized(self, local: (f32, f32)) -> Option<(f32, f32)> {
         let world = self.unproject(local)?;
         Some((
@@ -407,8 +365,6 @@ impl GraphCanvasAtlasView {
     }
 }
 
-/// A painter-ready closed shape. The module deliberately does not choose a
-/// terrain renderer; a GraphCanvas host may cache this in its own paint leaf.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphCanvasAtlasProjectedShape {
     pub points: Vec<(f32, f32)>,

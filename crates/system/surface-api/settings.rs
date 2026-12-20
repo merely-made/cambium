@@ -1,14 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Product-neutral settings projection contracts.
-//!
-//! This module describes settings for a host surface. It deliberately owns
-//! neither persistence nor a registry of all settings. The configured product
-//! owns the typed value and storage; a provider adapts that owner to the
-//! projection surface.
-
 use workbench::SettingsRef;
 
 mod revisioned;
@@ -21,7 +10,6 @@ pub use revisioned::{
     SettingsRevisionGuard, SettingsStorageFailure, SettingsUnavailable, SettingsValidationFailure,
 };
 
-/// The thing whose behavior the setting configures.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SettingScope {
     Process,
@@ -33,7 +21,6 @@ pub enum SettingScope {
     GovernedPlace,
 }
 
-/// How a setting may move beyond its current owner.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SettingMovement {
     LocalOnly,
@@ -42,7 +29,6 @@ pub enum SettingMovement {
     GovernedReplication,
 }
 
-/// When a changed setting takes effect.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SettingMutability {
     StartupOnly,
@@ -50,7 +36,6 @@ pub enum SettingMutability {
     RestartRequired,
 }
 
-/// What kind of value may cross the projection boundary.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SettingSecurity {
     Ordinary,
@@ -58,7 +43,6 @@ pub enum SettingSecurity {
     SecretReference,
 }
 
-/// A typed value shown by a setting control.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SettingValue {
     Boolean(bool),
@@ -67,20 +51,15 @@ pub enum SettingValue {
     Text(String),
     Color(SettingColor),
     Length(SettingLength),
-    /// The setting holds no value of its own and follows whatever sits
-    /// beneath it, such as the theme. As a write it clears the setting. A
-    /// provider that cannot clear a setting refuses it as an invalid value.
     Unset,
 }
 
-/// One selectable value for a [`SettingControl::Choice`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SettingOption {
     pub value: String,
     pub label: String,
 }
 
-/// The control vocabulary a renderer may use for an editable setting.
 #[derive(Clone, Debug, PartialEq)]
 pub enum SettingControl {
     Toggle,
@@ -93,13 +72,7 @@ pub enum SettingControl {
         step: Option<f64>,
     },
     Text,
-    /// Edits a [`SettingValue::Color`]; the row may also be
-    /// [`SettingValue::Unset`].
     Color,
-    /// Edits a [`SettingValue::Length`]; the row may also be
-    /// [`SettingValue::Unset`]. `min`, `max` and `step` are numbers in the
-    /// value's own unit. An empty `units` list allows every unit; otherwise
-    /// the first one is the unit a bare number takes.
     Length {
         min: Option<f64>,
         max: Option<f64>,
@@ -109,11 +82,6 @@ pub enum SettingControl {
 }
 
 impl SettingControl {
-    /// Whether `value` is one this control can show and write.
-    ///
-    /// A number must be finite, a length must be finite, inside the range and
-    /// in an allowed unit, and a choice must name one of its options. Only
-    /// colour and length controls take [`SettingValue::Unset`].
     #[must_use]
     pub fn admits(&self, value: &SettingValue) -> bool {
         match (self, value) {
@@ -141,7 +109,6 @@ impl SettingControl {
     }
 }
 
-/// A provider-described setting row.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SettingSpec {
     pub id: String,
@@ -154,12 +121,6 @@ pub struct SettingSpec {
     pub value: SettingValue,
 }
 
-/// The shared provider-to-view-model step.
-///
-/// Products still render controls with their own retained state, but they use
-/// this same resolution boundary before doing so. Keeping the projection
-/// model here avoids a second provider lookup convention without turning the
-/// host contract into a widget crate.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SettingsProjection {
     pub reference: SettingsRef,
@@ -178,7 +139,6 @@ impl SettingsProjection {
     }
 }
 
-/// Failure while resolving a settings page or applying one of its writes.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SettingsError {
     UnsupportedReference(SettingsRef),
@@ -187,17 +147,9 @@ pub enum SettingsError {
     Storage(String),
 }
 
-/// A host-side adapter for one or more settings namespaces.
-///
-/// The trait is intentionally object-safe and synchronous. A host can keep
-/// asynchronous persistence, restart scheduling, and permission checks behind
-/// its implementation without making the projection contract a store or a
-/// runtime-wide registry.
 pub trait SettingsProvider {
-    /// Describe the settings addressed by `reference`.
     fn describe(&self, reference: &SettingsRef) -> Result<Vec<SettingSpec>, SettingsError>;
 
-    /// Apply one typed user write to the owner of the setting.
     fn apply(
         &mut self,
         reference: &SettingsRef,

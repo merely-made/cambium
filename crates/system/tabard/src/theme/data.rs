@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The theme a lens carries: a background, an accent, a font scale and a
-//! stroke width. Built-in ids resolve to the built-in token sets' derived
-//! `theme_data`, so a lens and the chrome come from the same seeds.
-
 use std::sync::LazyLock;
 
 use serde::Deserialize;
@@ -35,7 +25,6 @@ pub struct ThemeResolution {
     pub theme: ThemeData,
 }
 
-/// The built-in token sets' lens theme data, derived once from their seeds.
 static BUILTINS: LazyLock<Vec<(String, ThemeData)>> = LazyLock::new(|| {
     crate::theme::seed::builtin_token_sets()
         .into_iter()

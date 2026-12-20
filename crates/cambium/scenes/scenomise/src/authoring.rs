@@ -1,22 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host-neutral projection authoring state.
-//!
-//! The editor owns a draft and the validation needed to turn it into a
-//! definition. Its panels are ordinary [`workbench::Tile`]s, so a host can
-//! split, stack, and tear them out through the same reusable workspace contract
-//! as any other Genet host. It deliberately has no graph, endpoint, or authority
-//! handle. A host supplies [`ProjectionDefinitionSink`] when it elects to
-//! persist a valid definition.
-//!
-//! Behind the `authoring` feature: the editor carries state between calls
-//! (a draft, an undo history, a workbench), which the closed-form solvers do
-//! not, so a consumer that only places scenes does not take it.
-
 use std::mem::{Discriminant, discriminant};
 
 use backstep::History;
@@ -30,7 +11,6 @@ use workbench::{ContentSource, Tile, TileEvent, TileId, TileTree, Workbench, Wor
 use crate::arrangement::with_kind;
 use crate::registry::SolverRegistry;
 
-/// The plain panels a host may expose for projection authoring.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ProjectionPanel {
@@ -67,7 +47,6 @@ impl ProjectionPanel {
         }
     }
 
-    /// Stable Workbench identity for this editor tool.
     pub const fn tile_id(self) -> TileId {
         TileId(match self {
             Self::Source => 1,
@@ -80,7 +59,6 @@ impl ProjectionPanel {
         })
     }
 
-    /// Open content-lane id the host resolves to the panel's contents.
     pub const fn content_id(self) -> &'static str {
         match self {
             Self::Source => "source",
@@ -93,7 +71,6 @@ impl ProjectionPanel {
         }
     }
 
-    /// Recover the editor tool represented by a Workbench tile.
     pub const fn from_tile_id(id: TileId) -> Option<Self> {
         match id.0 {
             1 => Some(Self::Source),
@@ -108,8 +85,6 @@ impl ProjectionPanel {
     }
 }
 
-/// The `ContentSource::Open` kind every editor panel tile carries; the host
-/// resolves it with [`ProjectionPanel::content_id`].
 pub const PROJECTION_EDITOR_PANEL_KIND: &str = "scenomise.projection-editor.panel";
 
 fn projection_editor_workbench() -> Workbench {
@@ -128,7 +103,6 @@ fn projection_editor_workbench() -> Workbench {
     Workbench::new(TileTree::stack(tabs, 0))
 }
 
-/// Typed messages understood by the reducer. Hosts can map these to any UI.
 #[derive(Clone, Debug, PartialEq)]
 pub enum EditorAction {
     SelectPanel(ProjectionPanel),
@@ -136,12 +110,8 @@ pub enum EditorAction {
     SetLabel(String),
     SetSource(SourceBinding),
     SetReading(Reading),
-    /// Replace the reading's sort. Each one is its own undo step.
     SetSort(Vec<scenograph::SortKey>),
-    /// Replace the reading's filter: conditions that all hold. Its own step.
     SetFilter(Vec<scenograph::filter::Condition>),
-    /// Replace the reading's grouping, one heading level per key. Its own
-    /// step.
     SetGroup(Vec<scenograph::SortKey>),
     SetEncoding(Encoding),
     SetMarks(scenograph::MarkSlots),
@@ -159,22 +129,16 @@ pub enum EditorAction {
     SetProvenance(Provenance),
 }
 
-/// The result of reducing one editor action.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReduceResult {
     Changed,
     PanelChanged,
 }
 
-/// How long edits to one field keep coalescing into one undo step, between
-/// records, by the host's clock.
 pub const COALESCE_WINDOW_MS: u64 = 400;
 
-/// One undo step: the draft and the panel it was edited in. The workbench
-/// layout is workspace, not document, and is never recorded.
 type EditorStep = (ProjectionDraft, ProjectionPanel);
 
-/// Stateful editor boundary, independent of a widget toolkit or host.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProjectionEditor {
     draft: ProjectionDraft,
@@ -201,15 +165,10 @@ impl ProjectionEditor {
         self.panel
     }
 
-    /// The reusable split/tab arrangement for the editor's tool panels.
     pub fn workspace(&self) -> &Workbench {
         &self.workspace
     }
 
-    /// Apply a Workbench gesture without granting graph or persistence authority.
-    ///
-    /// A valid outside drop is returned as a typed host effect and retains the
-    /// panel until the host accepts tearout custody.
     pub fn apply_workspace(&mut self, event: &TileEvent) -> WorkbenchOutcome {
         let outcome = self.workspace.apply(event);
         if outcome.changed() {
@@ -227,17 +186,12 @@ impl ProjectionEditor {
         outcome
     }
 
-    /// Apply one action. A draft edit that changes the draft records an undo
-    /// step first, coalescing with the run in progress when it sets the same
-    /// field within [`COALESCE_WINDOW_MS`] of `now_ms`, the host's clock.
     pub fn reduce(&mut self, action: EditorAction, now_ms: u64) -> ReduceResult {
         if let EditorAction::SelectPanel(panel) = action {
             self.show_panel(panel);
             return ReduceResult::PanelChanged;
         }
         let before = (self.draft.clone(), self.panel);
-        // A sort, filter or grouping is a single gesture: no key, so it never
-        // joins a run.
         let single = matches!(
             action,
             EditorAction::SetSort(_) | EditorAction::SetFilter(_) | EditorAction::SetGroup(_)
@@ -250,8 +204,6 @@ impl ProjectionEditor {
         result
     }
 
-    /// Restore the draft before the last undo step and return to the panel it
-    /// was edited in. `false` when there is nothing to undo.
     pub fn undo(&mut self) -> bool {
         let current = (self.draft.clone(), self.panel);
         self.history
@@ -260,7 +212,6 @@ impl ProjectionEditor {
             .is_some()
     }
 
-    /// Re-apply the last undone step. `false` when there is nothing to redo.
     pub fn redo(&mut self) -> bool {
         let current = (self.draft.clone(), self.panel);
         self.history
@@ -277,13 +228,10 @@ impl ProjectionEditor {
         self.history.can_redo()
     }
 
-    /// Whether the draft differs from its last save (or from where it opened).
     pub fn is_dirty(&self) -> bool {
         self.history.is_dirty()
     }
 
-    /// End the coalescing run, so the next edit is its own undo step (the end
-    /// of a drag, focus leaving a field).
     pub fn break_run(&mut self) {
         self.history.break_run();
     }
@@ -387,8 +335,6 @@ impl ProjectionEditor {
         self.draft.validate()
     }
 
-    /// Persist only a validated, immutable definition through host policy.
-    /// A successful save marks the draft clean.
     pub fn save<S: ProjectionDefinitionSink>(
         &mut self,
         sink: &mut S,
@@ -399,9 +345,6 @@ impl ProjectionEditor {
         Ok(())
     }
 
-    /// Take `draft`, read back from the store after an undo or redo of a save,
-    /// as one undo step on the draft's own history, and read clean against
-    /// the store (SE20).
     pub fn load_stored(&mut self, draft: ProjectionDraft) {
         if draft != self.draft {
             self.history
@@ -411,12 +354,10 @@ impl ProjectionEditor {
         self.history.mark_saved();
     }
 
-    /// The store no longer holds this draft's definition: it reads unsaved.
     pub fn forget_saved(&mut self) {
         self.history.forget_saved();
     }
 
-    /// Mark the draft clean after the host persisted it by another path.
     pub fn mark_saved(&mut self) {
         self.history.mark_saved();
     }
@@ -434,7 +375,6 @@ fn first_active_panel(tree: &TileTree) -> Option<ProjectionPanel> {
     }
 }
 
-/// Host persistence is the only effect exposed by the editor.
 pub trait ProjectionDefinitionSink {
     type Error;
 
@@ -448,11 +388,6 @@ pub enum SaveError<E> {
 }
 
 impl ProjectionEditor {
-    /// Host-neutral conversion of a field edit to a reducer action.
-    /// Set one draft field by its dotted name, as a form's text box does.
-    /// `registry` is the host's, so switching `arrangement.kind` keeps only the
-    /// options the new arrangement declares, custom solvers included. An unknown
-    /// field changes nothing.
     pub fn edit_field(
         &mut self,
         field: &str,

@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Partition: shares of a measured whole, subdividing the viewport.
-//!
-//! Top-level shares are the groups (an item's categorical axis), ungrouped
-//! items, and the remainder of the whole the items do not account for. Tiles
-//! lays them out as a squarified treemap and each group's members again
-//! inside it; Rings gives each share an angle, groups on the inner ring and
-//! their members outside them. An item's weight is its measured size; one
-//! without a usable weight counts as one. Focusing a group reallocates the
-//! accounted share while preserving the measured remainder.
-
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use sceno::{Footprint, Partition, PartitionForm, Rect, ScoreItem, Size2, Vec2};
@@ -21,7 +5,6 @@ use sceno::{Footprint, Partition, PartitionForm, Rect, ScoreItem, Size2, Vec2};
 use super::{Shape, ShapedRegion, categorical_axis};
 use crate::math::sin_cos;
 
-/// The label on the region for what the items leave of the whole.
 pub(crate) const REMAINDER_LABEL: &str = "remainder";
 
 enum Share {
@@ -36,7 +19,6 @@ fn size_of(item: &ScoreItem) -> f32 {
         .unwrap_or(1.0)
 }
 
-/// The top-level shares in first-appearance order, each with its size.
 fn shares(config: &Partition, items: &[&ScoreItem]) -> Vec<(Share, f32)> {
     let mut shares: Vec<(Share, f32)> = Vec::new();
     for (index, item) in items.iter().enumerate() {
@@ -83,7 +65,6 @@ pub(super) fn shape(config: &Partition, items: &[&ScoreItem], focus: Option<&str
     shape
 }
 
-/// Transfer half of each other measured share to the focused group.
 fn focus_group(shares: &mut [(Share, f32)], group: &str) {
     let Some(focused) = shares
         .iter()
@@ -114,7 +95,6 @@ fn tiles(config: &Partition, items: &[&ScoreItem], shares: &[(Share, f32)], shap
                 members: Vec::new(),
             }),
             Share::Group { name, members } => {
-                // A band along the top leaves room for the group's label.
                 let inner = inset(rect, config.gap);
                 let inner = Rect::new(
                     Vec2::new(inner.origin.x, inner.origin.y + config.gap),
@@ -196,7 +176,6 @@ fn rings(config: &Partition, items: &[&ScoreItem], shares: &[(Share, f32)], shap
     }
 }
 
-/// Place an item at its sector's middle, its footprint the sector itself.
 fn place_sector(
     shape: &mut Shape,
     index: usize,
@@ -215,7 +194,6 @@ fn place_sector(
     shape.footprints[index] = Some(Footprint::Polygon { points });
 }
 
-/// An annular sector as a polygon: the outer arc, then the inner arc back.
 fn sector(center: Vec2, (inner, outer): (f32, f32), (start, span): (f32, f32)) -> Vec<Vec2> {
     let steps = ((span / (TAU / 96.0)).ceil() as usize).max(2);
     let arc = |r: f32, k: usize| {
@@ -245,14 +223,10 @@ fn rect_points(rect: Rect) -> Vec<Vec2> {
     ]
 }
 
-/// Squarified treemap (Bruls, Huizing and van Wijk): one rectangle per size,
-/// returned in the input's order, areas in proportion, aspect ratios kept near
-/// one by laying the largest first in rows along the shorter side.
 pub(crate) fn squarify(sizes: &[f32], rect: Rect) -> Vec<Rect> {
     let mut out = vec![Rect::new(rect.origin, Size2::new(0.0, 0.0)); sizes.len()];
     let total: f32 = sizes.iter().sum();
     let area = rect.size.w * rect.size.h;
-    // Written so a NaN total or area also lands here.
     let positive = |value: f32| value > 0.0;
     if sizes.is_empty() || !positive(total) || !positive(area) {
         return out;
@@ -285,7 +259,6 @@ fn worst(row: &[usize], areas: &[f32], side: f32) -> f32 {
         .fold(0.0, f32::max)
 }
 
-/// Lay `row` along the shorter side of `free`, returning what is left.
 fn lay_row(row: &[usize], areas: &[f32], free: Rect, out: &mut [Rect]) -> Rect {
     let sum: f32 = row.iter().map(|i| areas[*i]).sum();
     let (x, y, w, h) = (free.origin.x, free.origin.y, free.size.w, free.size.h);

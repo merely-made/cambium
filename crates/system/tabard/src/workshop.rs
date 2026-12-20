@@ -1,20 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host-independent theme editing. A draft never changes the registry or the
-//! host's active appearance until explicitly committed. Hosts own disk writes,
-//! preview rendering and applying a theme to their own surfaces.
-
 use crate::Theme;
 use crate::library::{validate_definition, validate_user_theme};
 use crate::theme::registry::{Harmony, Mode, ThemeRegistry, ThemeSource, ThemeTokenSet};
 use crate::theme::seed::derive_from_def_for_mode;
 use tinct::Seeds;
 
-/// Authoring actions deliberately cannot change identity or provenance.
 #[derive(Clone, Debug)]
 pub enum Edit {
     Name(String),
@@ -22,18 +11,13 @@ pub enum Edit {
     Seeds(Seeds),
     Harmony(Harmony),
     HighContrast(bool),
-    /// Set the authored canonical default as one undoable edit. Preview mode
-    /// remains local to the host; custom modes cannot be encoded by these flags.
     DefaultMode(Mode),
-    /// Empty rules remove the override and restore derived appearance.
     ModeSheet {
         mode: Mode,
         rules: Vec<String>,
     },
 }
 
-/// Preview evidence. An authored sheet must be rendered by the host; it is
-/// never reported as if the canonical token derivation incorporated its CSS.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Preview {
     Tokens(ThemeTokenSet),
@@ -71,12 +55,10 @@ impl std::fmt::Display for WorkshopError {
 
 impl std::error::Error for WorkshopError {}
 
-/// A single authored theme transaction, with a save point and edit history.
 #[derive(Clone, Debug)]
 pub struct ThemeDraft {
     draft: Theme,
     baseline: Theme,
-    /// None means this is a new fork, not yet registered.
     registered: Option<Theme>,
     undo: Vec<Theme>,
     redo: Vec<Theme>,
@@ -91,8 +73,6 @@ impl ThemeDraft {
         Ok(Self::new(theme.clone(), Some(theme.clone())))
     }
 
-    /// Fork without inserting anything into the registry. Dropping or
-    /// discarding this draft therefore leaves the source untouched.
     pub fn fork(
         registry: &ThemeRegistry,
         source_id: &str,
@@ -106,9 +86,6 @@ impl ThemeDraft {
         Self::fork_theme(registry, &theme, id, name)
     }
 
-    /// Create a new, unregistered draft from a user definition. A colliding
-    /// built-in identity or built-in provenance must be forked explicitly.
-    /// Commit still checks the destination registry for any user-ID collision.
     pub fn from_theme(mut theme: Theme) -> Result<Self, WorkshopError> {
         theme.id = theme.id.trim().to_ascii_lowercase();
         if theme.id.is_empty() || theme.name.trim().is_empty() {
@@ -124,8 +101,6 @@ impl ThemeDraft {
         Ok(Self::new(theme, None))
     }
 
-    /// Copy any validated definition into a fresh user identity, preserving
-    /// seeds, harmony, contrast and mode sheets without inserting the source.
     pub fn fork_theme(
         registry: &ThemeRegistry,
         source: &Theme,
@@ -161,7 +136,6 @@ impl ThemeDraft {
         &self.draft
     }
 
-    /// A new fork needs saving even before its first edit.
     pub fn is_dirty(&self) -> bool {
         self.registered.is_none() || self.draft != self.baseline
     }
@@ -213,8 +187,6 @@ impl ThemeDraft {
         true
     }
 
-    /// Restore the last save point (or the initial fork). Drop a new fork
-    /// entirely to abandon creating it.
     pub fn discard(&mut self) {
         self.draft = self.baseline.clone();
         self.undo.clear();
@@ -244,8 +216,6 @@ impl ThemeDraft {
         Ok(Preview::Tokens(derive_from_def_for_mode(&self.draft, mode)))
     }
 
-    /// Commit to the in-memory registry without activating or persisting it.
-    /// Compare against the opening/save-point definition to reject lost edits.
     pub fn commit(&mut self, registry: &mut ThemeRegistry) -> Result<(), WorkshopError> {
         if self.draft.name.trim().is_empty() {
             return Err(WorkshopError::InvalidIdentity);

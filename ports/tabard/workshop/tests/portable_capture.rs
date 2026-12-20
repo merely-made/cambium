@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 #![cfg(all(feature = "native-host", not(target_arch = "wasm32")))]
 
 use cambium_genet_winit_host::{Harness, WindowCommands};
@@ -190,8 +184,6 @@ fn production_workshop_portable_capture_tracks_authored_lifecycle_at_wide_and_na
                 )
         );
 
-        // Replace the actual application value under retained PreviewBindings:
-        // matching revision counters cannot retain an old source identity.
         host.update(|state| *state = WorkshopState::in_memory());
         let rebound = capture_case(&mut host, width, "rebound");
         assert_complete(&rebound);

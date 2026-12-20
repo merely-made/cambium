@@ -1,10 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-/// Outcome of [`run_windows_dxgi_present_smoke`]. Captures observable
-/// state from the headed Windows-DXGI present path so callers can
-/// assert on it without actually inspecting the on-screen pixels.
 #[cfg(feature = "windows-present")]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WindowsDxgiPresentSmokeOutcome {
@@ -15,10 +8,6 @@ pub struct WindowsDxgiPresentSmokeOutcome {
     pub declared_subsurface: bool,
 }
 
-/// Configuration for [`run_windows_dxgi_present_smoke`]. `frames` is
-/// the number of redraw-presents to fire before exiting the loop;
-/// `1` is enough to validate the construction + present path.
-/// `frames == 0` keeps the window open until close.
 #[cfg(feature = "windows-present")]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WindowsDxgiPresentSmokeConfig {
@@ -42,36 +31,6 @@ impl Default for WindowsDxgiPresentSmokeConfig {
     }
 }
 
-/// Headed presentation smoke test — opens a winit window, extracts
-/// the HWND, constructs a [`paint::WindowsDxgiBackend`] over
-/// netrender's wgpu device, and renders + presents `frames` frames
-/// of a synthetic red-on-transparent scene through the DCOMP
-/// composition swapchain. With `declare_subsurface`, the scene also
-/// declares a top-left compositor surface so the per-`SurfaceKey`
-/// DCOMP child visual path is exercised.
-///
-/// On non-Windows targets this returns
-/// `Err("windows-present requires target_os = \"windows\"")` without
-/// touching winit so the feature still type-checks portably.
-///
-/// Runtime path on Windows:
-///   1. winit `EventLoop::new` + window create
-///   2. raw-window-handle pulls the `HWND` from the window
-///   3. `netrender::boot()` returns wgpu instance/adapter/device/queue
-///   4. `paint::HostWgpuContext::new(device, queue)` bundles those for
-///      the backend
-///   5. `paint::WindowsDxgiBackend::new(&host, hwnd)` builds the DCOMP
-///      visual tree + composition swapchain
-///   6. `paint::ServoCompositor::new(host, backend)` wraps the
-///      backend into the netrender `Compositor` shape
-///   7. Per RedrawRequested:
-///        a. translate-equivalent: build a `netrender::Scene` directly
-///           (a single coloured rect for now)
-///        b. `renderer.render_with_compositor(scene, format, &mut
-///           servo_compositor, base)` — netrender renders the master,
-///           the backend copies it into the swapchain backbuffer +
-///           presents + commits DCOMP
-///   8. Loop exits after `config.frames` redraws or window close.
 #[cfg(feature = "windows-present")]
 pub fn run_windows_dxgi_present_smoke(
     config: WindowsDxgiPresentSmokeConfig,
@@ -115,13 +74,6 @@ struct PresentState {
     compositor: paint::ServoCompositor<paint::WindowsDxgiBackend>,
 }
 
-/// Build a D3D12-forced [`netrender::WgpuHandles`].
-///
-/// `netrender::boot()` uses `wgpu::Instance::default()` which lets
-/// wgpu pick a backend; on Windows machines with both DX12 and
-/// Vulkan drivers wgpu often picks Vulkan, but
-/// [`paint::WindowsDxgiBackend`] requires Dx12. Force the choice
-/// here by constructing the wgpu pieces explicitly.
 #[cfg(all(feature = "windows-present", target_os = "windows"))]
 fn build_dx12_handles() -> Result<netrender::WgpuHandles, String> {
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
@@ -192,7 +144,6 @@ impl winit::application::ApplicationHandler for WindowsDxgiPresentApp {
             return;
         }
 
-        // 1. winit window
         let attributes = winit::window::WindowAttributes::default()
             .with_title(self.config.title.clone())
             .with_surface_size(winit::dpi::PhysicalSize::new(
@@ -205,7 +156,6 @@ impl winit::application::ApplicationHandler for WindowsDxgiPresentApp {
         };
         self.window_id = Some(window.id());
 
-        // 2. HWND from raw-window-handle
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         let handle = match window.window_handle() {
             Ok(h) => h.as_raw(),
@@ -219,12 +169,6 @@ impl winit::application::ApplicationHandler for WindowsDxgiPresentApp {
         };
         let hwnd = windows::Win32::Foundation::HWND(win32.hwnd.get() as *mut _);
 
-        // 3. wgpu instance/adapter/device/queue, **forced to D3D12**.
-        // We can't use `netrender::boot()` here because it lets wgpu
-        // pick the backend (frequently Vulkan on Windows machines
-        // with Vulkan drivers), but `WindowsDxgiBackend` requires
-        // D3D12. Construct the handles manually, then hand them to
-        // `create_netrender_instance` directly.
         let handles = match build_dx12_handles() {
             Ok(h) => h,
             Err(err) => return self.fail(event_loop, format!("wgpu D3D12 boot: {err}")),
@@ -245,14 +189,12 @@ impl winit::application::ApplicationHandler for WindowsDxgiPresentApp {
             },
         };
 
-        // 4-5. host context + WindowsDxgiBackend
         let host = paint::HostWgpuContext::new(device, queue);
         let backend = match paint::WindowsDxgiBackend::new(&host, hwnd) {
             Ok(b) => b,
             Err(err) => return self.fail(event_loop, format!("WindowsDxgiBackend::new: {err}")),
         };
 
-        // 6. ServoCompositor over the backend
         let compositor = paint::ServoCompositor::new(host, backend);
 
         self.state = Some(PresentState {
@@ -294,11 +236,6 @@ impl winit::application::ApplicationHandler for WindowsDxgiPresentApp {
                     return;
                 }
 
-                // 7a. synthetic scene at current backing-pixel
-                // resolution. The basic smoke is a red viewport; the
-                // surfaces smoke adds a green top-left compositor
-                // surface at 50% opacity so the child DCOMP visual is
-                // visibly composited above the master.
                 let backing_w = self.config.width.max(1);
                 let backing_h = self.config.height.max(1);
                 let mut scene = netrender::Scene::new(backing_w, backing_h);
@@ -321,7 +258,6 @@ impl winit::application::ApplicationHandler for WindowsDxgiPresentApp {
                     scene.declare_compositor_surface(surface);
                 }
 
-                // 7b. render through the DCOMP composition swapchain
                 let _ = paint::PaintCompositor::take_presentation_outcome(&mut state.compositor);
                 state.renderer.render_with_compositor(
                     &scene,

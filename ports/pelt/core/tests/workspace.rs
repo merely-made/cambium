@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -199,9 +193,6 @@ fn recursive_workspace_retains_each_tile_across_activation_drag_and_resize() {
     assert_eq!(first.tiles.len(), 3);
     assert_eq!(first.tiles[2].frame, "d/index.html@400x251+75");
 
-    // The pointer is translated through tile 3's content-hole origin, so an
-    // x=405 workspace press reaches the session at local x=5 and follows its
-    // relative link. Tile 4's navigation remains independent.
     assert!(workspace.input(press(405.0, 50.0)).navigated);
     assert_eq!(
         workspace.controller(TileId(3)).unwrap().address(),
@@ -236,8 +227,6 @@ fn recursive_workspace_retains_each_tile_across_activation_drag_and_resize() {
     ]);
     assert!(workspace.scroll_at(410.0, 360.0, 0.0, 75.0));
 
-    // Divider resize and tab drag only change arrangement. All four retained
-    // controllers and the hidden tile's history survive.
     assert!(workspace.apply(&TileEvent::DividerMoved {
         split: TilePath(Vec::new()),
         fractions: vec![0.65, 0.35],
@@ -256,7 +245,6 @@ fn recursive_workspace_retains_each_tile_across_activation_drag_and_resize() {
         "d/other.html"
     );
 
-    // Reactivating tile 4 proves its live session retained the pre-tab scroll.
     assert!(workspace.apply(&TileEvent::Activated(TileId(4))));
     workspace.set_content_rects([
         (TileId(1), WorkspaceRect::new(0.0, 44.0, 300.0, 556.0)),
@@ -302,11 +290,6 @@ fn outside_tearout_waits_for_host_acceptance_and_retains_pelt_custody() {
     assert_eq!(workspace.focused_tile(), focused_before);
     assert_eq!(probe.lock().unwrap().spawns.len(), 1);
 
-    // A host may render a source-owned preflight frame, then discover that
-    // surface configuration or presentation failed. Until it calls the
-    // acceptance transfer, source tree membership, controller custody, and
-    // model focus remain unchanged. Framing may transiently update viewport
-    // geometry, which the native host restores from its source content hole.
     let preflight = workspace
         .frame_tile(TileId(1), WorkspaceRect::new(0.0, 0.0, 960.0, 640.0))
         .expect("live tile produces a destination preflight frame");
@@ -317,8 +300,6 @@ fn outside_tearout_waits_for_host_acceptance_and_retains_pelt_custody() {
     assert!(workspace.controller(TileId(1)).is_some());
     assert_eq!(workspace.focused_tile(), focused_before);
 
-    // A cancelled native-window request also never calls the acceptance
-    // transfer, so the source tree and its live controller remain intact.
     let native_window: Result<(), &str> = Err("window creation cancelled");
     if native_window.is_ok() {
         let _ = workspace.accept_tearout(TileId(1));
@@ -327,9 +308,6 @@ fn outside_tearout_waits_for_host_acceptance_and_retains_pelt_custody() {
     assert!(workspace.controller(TileId(1)).is_some());
     assert_eq!(workspace.focused_tile(), focused_before);
 
-    // Once the host has accepted the request, the controller moves rather
-    // than being recreated. The destination keeps the original stable tile
-    // identity and becomes its focused workspace.
     let detached = workspace
         .accept_tearout(TileId(1))
         .expect("known live tile transfers after host acceptance");
@@ -368,8 +346,6 @@ fn hidden_sessions_are_pumped_to_complete_async_work() {
     );
 }
 
-// These probes enter the public routed workspace API. Receiver serials and
-// destruction order distinguish a retained placement from its live receiver.
 #[derive(Clone, Debug, PartialEq)]
 enum CaptureCall {
     Session(usize, SessionInput),
@@ -967,8 +943,6 @@ fn review_workspace_capture_nonzero_pointer_chord_keeps_focus_receiver_and_masks
             CaptureCall::Pointer(1, event)
         })
     );
-    // A real appearance retirement cancels the next captured gesture once;
-    // its old Up cannot be borrowed by B, which then accepts a fresh gesture.
     send(
         &mut workspace,
         capture_pointer(37, Down, 35.0, Some(Left), 1),

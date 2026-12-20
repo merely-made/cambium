@@ -1,20 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A reading's filter (table projection plan, T5): conditions that all hold
-//! (table D23).
-//!
-//! Each condition is a field, an operator and a value. Every kind takes is,
-//! is not, is empty and is not empty; numbers, dates and date-times take the
-//! ordered operators, by the dataset's own order; text takes contains and
-//! starts with, ignoring case by simple lowercasing, while is compares exact
-//! bytes (table D31); a list takes contains an item. The saved filter is a
-//! list of conditions, so an `any` block can join it later as another kind
-//! of entry without changing what is saved now.
-
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
@@ -24,15 +7,11 @@ use serde::{Deserialize, Serialize};
 use crate::dataset::{ProjectionFieldType, ProjectionValue, compare_values, value_words};
 use crate::temporal;
 
-/// One condition: a dataset field, an operator and, for most operators, a
-/// value.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Condition {
-    /// The field's path, the dataset key.
     pub field: String,
     pub op: FilterOp,
-    /// Absent for is empty and is not empty; two values for between.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<FilterValue>,
 }
@@ -46,7 +25,6 @@ impl Condition {
         }
     }
 
-    /// The condition in words, with the field called `name`.
     pub fn words(&self, name: &str) -> String {
         let value = self
             .value
@@ -68,7 +46,6 @@ impl Condition {
     }
 }
 
-/// What a condition tests.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FilterOp {
@@ -87,7 +64,6 @@ pub enum FilterOp {
 }
 
 impl FilterOp {
-    /// Whether a field disclosed as `kind` takes this operator.
     pub fn takes(self, kind: ProjectionFieldType) -> bool {
         use FilterOp as Op;
         use ProjectionFieldType as T;
@@ -119,22 +95,16 @@ impl FilterOp {
     }
 }
 
-/// A condition's value as written. Its meaning comes from the field's
-/// disclosed kind: text names a date for a date field, a table with an
-/// adapter and an id names a reference, and a list holds a list's items or a
-/// range's two ends.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum FilterValue {
     Boolean(bool),
     Number(f64),
     Text(String),
-    // Before the reference: a struct also reads from a two-item list.
     Many(Vec<FilterValue>),
     Reference(SourceRef),
 }
 
-// Numbers compare by their bits, so a saved NaN equals itself and `Eq` holds.
 impl PartialEq for FilterValue {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
@@ -162,7 +132,6 @@ impl FilterValue {
         }
     }
 
-    /// This value as a value of `kind`, or why it cannot be one.
     fn literal(&self, kind: ProjectionFieldType) -> Result<ProjectionValue, String> {
         use ProjectionFieldType as T;
         let value = match (self, kind) {
@@ -203,39 +172,28 @@ fn kind_words(kind: ProjectionFieldType) -> String {
     }
 }
 
-/// One condition made ready to test rows.
 #[derive(Clone, Debug)]
 enum Test {
     Is(ProjectionValue),
     IsNot(ProjectionValue),
     IsEmpty,
     IsNotEmpty,
-    /// Holds when the row's value orders as one of `accept` against `value`.
     Order {
         value: ProjectionValue,
         accept: [Option<Ordering>; 2],
     },
     Between(ProjectionValue, ProjectionValue),
-    /// Lowercased once.
     Contains(String),
     StartsWith(String),
     ContainsItem(ProjectionValue),
 }
 
-/// A filter checked against a dataset's fields and ready to test rows.
 #[derive(Clone, Debug, Default)]
 pub struct Matcher {
     tests: Vec<(String, Test)>,
 }
 
 impl Matcher {
-    /// Check `conditions` against the disclosed `fields`.
-    ///
-    /// # Errors
-    ///
-    /// Each refused condition's index and why, naming the field: a field
-    /// not disclosed, an operator its kind does not take, or a value of the
-    /// wrong kind.
     pub fn new(
         conditions: &[Condition],
         fields: &BTreeMap<String, ProjectionFieldType>,
@@ -259,7 +217,6 @@ impl Matcher {
         self.tests.is_empty()
     }
 
-    /// Whether every condition holds for a row's values.
     pub fn matches(&self, values: &BTreeMap<String, ProjectionValue>) -> bool {
         self.tests
             .iter()
@@ -344,7 +301,6 @@ fn test(
     })
 }
 
-/// A missing value, an empty text or an empty list.
 fn empty(value: Option<&ProjectionValue>) -> bool {
     match value {
         None => true,
@@ -362,7 +318,6 @@ fn holds(test: &Test, value: Option<&ProjectionValue>) -> bool {
     match test {
         Test::IsEmpty => empty(value),
         Test::IsNotEmpty => !empty(value),
-        // A row with no value is not the value, so it passes is not.
         Test::IsNot(want) => value.is_none_or(|have| !same(have, want)),
         Test::Is(want) => value.is_some_and(|have| same(have, want)),
         Test::Order {

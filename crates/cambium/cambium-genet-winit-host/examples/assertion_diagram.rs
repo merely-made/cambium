@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Two native views of the same sample sources. Open a quotation or inspect a source's share of the passage records.
-//!
-//! `cargo run -p cambium-desktop --example assertion_diagram -- --font 24`
-//!
-//! Append `--paired-replay <new.png>` to exercise both views and capture the final
-//! presented frame. `--replay <new.png>` still runs the original wire-only control.
-
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -344,7 +331,6 @@ fn verify_rect<const N: usize>(
 }
 
 fn queue_wire_click(ctx: &mut Context<'_>, frame: Rect, step: usize) {
-    // Alternate assertions, first on exposed wire, then directly on the captions.
     let edges = &ctx.runner.state().diagram.edges;
     let edge = &edges[step % edges.len()];
     let (part, (x, y)) = if step < edges.len() {

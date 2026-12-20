@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Authored context scenes and command presentation choices.
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
@@ -41,7 +34,6 @@ pub enum ContextPlacement {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CommandChoice {
-    /// Stable identifier in the host's command disclosure.
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -55,12 +47,9 @@ pub struct ContextScene {
     pub id: String,
     pub trigger: ContextTrigger,
     pub subject: SubjectKind,
-    /// The host's registered contextual dataset binding.
     pub input: String,
     pub placement: ContextPlacement,
-    /// The child definition's source and source revision bind to the live input.
     pub recipe: Box<ProjectionDefinition>,
-    /// Present means a curated list, in order. An empty list shows no commands.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commands: Option<Vec<CommandChoice>>,
 }
@@ -97,7 +86,6 @@ pub fn context_issues(scenes: &[ContextScene]) -> Vec<ValidationIssue> {
     errors
 }
 
-/// Subject kinds that have a hover context and lack a touch-accessible trigger.
 pub fn hover_only_subjects(scenes: &[ContextScene]) -> Vec<SubjectKind> {
     [
         SubjectKind::Node,

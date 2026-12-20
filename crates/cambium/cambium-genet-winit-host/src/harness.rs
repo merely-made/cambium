@@ -1,33 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! [`Harness`]: the host with no window and no GPU.
-//!
-//! Every receipt this host owes — "a click on the element labelled *Install*
-//! advances the page", "Tab reaches the controls in this order", "a screen
-//! reader's Focus request does not activate the control" — is about routing,
-//! not about pixels. Routing needs a real retained DOM and a real laid-out
-//! tree, and needs neither a window nor a swapchain.
-//!
-//! So the harness is the same [`Host`], constructed with `window: None`, driven
-//! through the same `click` / `key` / `wheel` / `relayout` methods the winit
-//! event loop calls. A test that passes here exercised production routing; it
-//! did not re-implement it. That is deliberately the opposite of the usual
-//! "mock the host" arrangement, where the tested path is the one nobody ships.
-//!
-//! ```ignore
-//! let mut h = Harness::new(sheet, state, logic);
-//! h.layout_at(800.0, 600.0);
-//! assert!(h.click_on(&Selector::role("button").containing("Install")));
-//! assert_eq!(h.state().stage, Stage::Install);
-//! ```
-//!
-//! Applications get it too: it is how `signalman-desktop` proves its page
-//! states and its keyboard order without a display.
-
 use cambium_winit_a11y::{A11yAction, A11yRequest};
 use genet_scripted_dom::NodeId;
 use taproot::{ProbeSurface, Selector};
@@ -41,22 +11,15 @@ use cambium_rootstock::meristem_bounds::RootView;
 
 mod cover;
 
-/// A windowless host for deterministic tests. See the module docs.
 pub struct Harness<State: 'static, Logic, V>
 where
     Logic: FnMut(&State) -> V,
     V: RootView<State>,
 {
     host: WinitHost<State, Logic, V>,
-    /// The surface size the harness stands in for a window with, in
-    /// device-logical pixels — what `layout_at` was last given. Kept here
-    /// rather than read back off `layout_size`, which is the *post-zoom*
-    /// size and so cannot say what the window was.
     window: (f32, f32),
 }
 
-/// Hooks that do nothing — the starting point for a test that only cares about
-/// routing. Override the fields you need.
 pub fn inert_hooks<State: 'static, Logic, V>() -> HostHooks<State, Logic, V>
 where
     Logic: FnMut(&State) -> V + 'static,
@@ -71,8 +34,6 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Build a harness over an application's real state, view logic, and sheet,
-    /// with inert hooks.
     pub fn new(sheet: impl Into<String>, state: State, logic: Logic) -> Self {
         Self::with_hooks(
             Init {
@@ -86,13 +47,6 @@ where
         )
     }
 
-    /// Build a harness whose state receives the window-verb handle, mirroring
-    /// what [`run`](crate::run) hands `init`.
-    ///
-    /// Without this an application that stores a [`WindowCommands`] in its
-    /// state would construct its own under test, orphaned from the host's —
-    /// so every window verb it queued would vanish and the test would prove
-    /// the opposite of the truth.
     pub fn with_commands(
         sheet: impl Into<String>,
         logic: Logic,
@@ -114,20 +68,14 @@ where
         harness
     }
 
-    /// The host's end of the window-verb seam.
     pub fn commands(&self) -> WindowCommands {
         self.host.s.commands.clone()
     }
 
-    /// The thread-safe wake handle an actor or worker would receive from the
-    /// headed host. Call [`process_wake`](Self::process_wake) to give the
-    /// windowless event loop its turn.
     pub fn wake(&self) -> HostWake {
         self.host.wake.clone()
     }
 
-    /// Process one queued application wake, then relayout as the headed host's
-    /// redraw would. Returns whether a wake was pending.
     pub fn process_wake(&mut self) -> bool {
         let woke = self.host.process_wake();
         self.host.run_window_commands();
@@ -137,41 +85,24 @@ where
         woke
     }
 
-    /// Deliver a native or application-requested close through the same policy
-    /// hook the headed host uses.
     pub fn request_close(&mut self, request: CloseRequest) {
         self.host.request_close(request);
         self.host.run_window_commands();
     }
 
-    /// Whether the close policy hid the window while retaining the host state.
     pub fn hidden(&self) -> bool {
         self.host.s.hidden
     }
 
-    /// Run the ordinary post-dispatch path, including any queued window
-    /// commands. This is useful when a test needs to prove an app-command
-    /// close shares the native close policy.
     pub fn after_dispatch(&mut self) {
         self.host.after_dispatch();
-        // The dispatch's own turn boundary: verbs queued during it run now,
-        // exactly as the event loop drains at the end of each turn.
         self.host.run_window_commands();
     }
 
-    /// Build a harness with the application's own hooks — the form a consumer
-    /// uses when the behavior under test includes its `after_dispatch` sync or
-    /// its `focused_text` seam.
-    ///
-    /// `AppCtx::window` is `None` throughout, so a hook that asks for window
-    /// chrome simply finds no window; nothing else differs from a real run.
     pub fn with_hooks(init: Init<State, Logic>, hooks: HostHooks<State, Logic, V>) -> Self {
         Self::with_hooks_and_options(init, hooks, HostOptions::default())
     }
 
-    /// Initialize view closures and state with the host's window command queue.
-    /// This mirrors native initialization when commands belong to a caption
-    /// adapter rather than to the application's portable state.
     pub fn with_command_init(
         init: impl FnOnce(&WindowCommands) -> Init<State, Logic>,
         hooks: HostHooks<State, Logic, V>,
@@ -183,8 +114,6 @@ where
         harness
     }
 
-    /// [`with_hooks`](Self::with_hooks) with the host options spelled out — for
-    /// behaviour a test needs to configure, such as `spatial_focus`.
     pub fn with_hooks_and_options(
         init: Init<State, Logic>,
         hooks: HostHooks<State, Logic, V>,
@@ -211,15 +140,6 @@ where
         }
     }
 
-    /// Lay out for a surface this big, in device-logical pixels — the window,
-    /// not the document. Call after any state change that should be visible to
-    /// hit testing; the winit host does this once per frame, so a test does it
-    /// once per step.
-    ///
-    /// At zoom 1 this is the size laid out at, which is what it has always
-    /// meant. Under a zoom the layout runs at `size / zoom`, exactly as a real
-    /// window's does, so a test states the window it is standing in for and the
-    /// host does the same arithmetic it does headed.
     pub fn layout_at(&mut self, width: f32, height: f32) {
         self.window = (width, height);
         self.host.set_surface_size(width, height);
@@ -228,7 +148,6 @@ where
         self.host.relayout(width / zoom, height / zoom);
     }
 
-    /// Re-lay out for the surface already in use.
     pub fn relayout(&mut self) {
         let (w, h) = self.window;
         if w > 0.0 && h > 0.0 {
@@ -236,15 +155,10 @@ where
         }
     }
 
-    /// Run the application's frame preparation without a GPU or window.
-    /// Returns whether its animations request another frame. Call `relayout`
-    /// afterwards when asserting painted geometry or updated leaf contents.
     pub fn prepare_frame(&mut self) -> bool {
         self.host.prepare_frame()
     }
 
-    /// Prepare, lay out, and capture the real host frame with portable producer
-    /// resources. No window, adapter, or secondary application DOM is created.
     pub fn capture_portable(
         &mut self,
     ) -> Result<cambium_rootstock::PortablePaintCapture, cambium_rootstock::PortableCaptureError>
@@ -254,73 +168,50 @@ where
         self.host.capture_portable()
     }
 
-    /// The effective interface zoom: the fit factor times the user's own.
     pub fn ui_zoom(&self) -> f32 {
         self.host.ui_zoom()
     }
 
-    /// The one scale a frame would be composed at. Windowless, the device
-    /// scale is 1.0, so this is the zoom.
     pub fn layout_scale(&self) -> f64 {
         self.host.layout_scale()
     }
 
-    /// The post-zoom logical size the layout is running at — what an
-    /// application reads as [`AppCtx::logical_size`](crate::AppCtx).
     pub fn logical_size(&self) -> (f32, f32) {
         self.host.s.layout_size
     }
 
-    /// CPU timings from the most recent retained relayout. This is distinct
-    /// from a presented frame profile because the harness has no surface.
     pub fn relayout_profile(&self) -> crate::RelayoutProfile {
         self.host.relayout_profile()
     }
 
-    /// Set the user's zoom and re-lay out, as the runtime setter does.
     pub fn set_ui_zoom(&mut self, zoom: f32) {
         self.host.set_ui_zoom(zoom);
         self.relayout();
     }
 
-    /// Step the user's zoom one rung of the ladder, as `Ctrl+plus` does.
     pub fn step_ui_zoom(&mut self, up: bool) {
         self.host.step_ui_zoom(up);
         self.relayout();
     }
 
-    /// A point the platform would report in physical window pixels, in the
-    /// layout's own coordinates — the conversion the winit `CursorMoved` arm
-    /// runs, driven here rather than copied.
     pub fn layout_point(&self, x: f64, y: f64) -> (f32, f32) {
         self.host.layout_point(x, y)
     }
 
-    /// Move the cursor to a point in **window** coordinates, through the same
-    /// conversion the event source performs.
     pub fn move_to_window(&mut self, x: f64, y: f64) {
         let (x, y) = self.host.layout_point(x, y);
         self.move_to(x, y);
     }
 
-    /// Click at a point in **window** coordinates.
-    ///
-    /// [`click_at`](Self::click_at) states a point the layout already
-    /// understands, so it cannot show what zoom does to one. This can: at zoom
-    /// 1.5 a control drawn at window x=150 is hit by clicking 150, and the
-    /// host divides.
     pub fn click_at_window(&mut self, x: f64, y: f64) {
         let (x, y) = self.host.layout_point(x, y);
         self.click_at(x, y);
     }
 
-    /// The application state the runner owns.
     pub fn state(&self) -> &State {
         self.runner().state()
     }
 
-    /// Mutate the state through the runner (rebuilding the view) and re-lay
-    /// out — the test-side equivalent of an action a handler would take.
     pub fn update(&mut self, f: impl FnOnce(&mut State)) {
         if let Some(runner) = self.host.s.runner.as_mut() {
             runner.update(f);
@@ -328,9 +219,6 @@ where
         self.relayout();
     }
 
-    /// How far every nested scroll container is scrolled, summed. A blunt
-    /// single number on purpose: a scrolling assertion wants "did the host's
-    /// default run", not which container absorbed it.
     pub fn element_scroll_total(&self) -> f32 {
         let Some(layout) = self.host.s.layout.as_ref() else {
             return 0.0;
@@ -344,8 +232,6 @@ where
         element + vx.abs() + vy.abs()
     }
 
-    /// How far one element's own content is scrolled, `(x, y)`: `(0, 0)` for
-    /// an element that has not scrolled or does not scroll.
     pub fn element_scroll(&self, node: NodeId) -> (f32, f32) {
         self.host
             .s
@@ -355,21 +241,14 @@ where
             .unwrap_or_default()
     }
 
-    /// Where the focused text field's caret paints, `(x, y, w, h)`, in the
-    /// coordinates [`painted_rect`](Self::painted_rect) uses. `None` with no
-    /// focused field, or while the caret is scrolled out of its field.
     pub fn caret_rect(&self) -> Option<(f32, f32, f32, f32)> {
         self.host.focused_caret_rect()
     }
 
-    /// Where the focused text field's selection paints, one `(x, y, w, h)`
-    /// per line run, clipped to its field. Empty with no selection.
     pub fn selection_rects(&self) -> Vec<(f32, f32, f32, f32)> {
         self.host.focused_selection_rects()
     }
 
-    /// The window viewport's own scroll offset, `(x, y)`, apart from any nested
-    /// container's. `(0, 0)` before the first layout.
     pub fn viewport_scroll(&self) -> (f32, f32) {
         self.host
             .s
@@ -378,29 +257,22 @@ where
             .map_or((0.0, 0.0), |layout| layout.viewport_scroll())
     }
 
-    /// The runner, for assertions the state alone cannot make (focus, capture).
     pub fn runner(&self) -> &Runner<State, Logic, V> {
         self.host.s.runner.as_ref().expect("harness has a runner")
     }
 
-    /// The focused DOM node, if any.
     pub fn focus(&self) -> Option<NodeId> {
         self.runner().focus()
     }
 
-    /// The element currently capturing a pointer drag, if any.
     pub fn pointer_capture(&self) -> Option<NodeId> {
         self.runner().pointer_capture()
     }
 
-    /// The node the cursor is currently over.
     pub fn hit(&self) -> Option<NodeId> {
         self.host.hit_at_cursor()
     }
 
-    /// Where a node actually paints, in the coordinates the cursor uses:
-    /// `(x, y, w, h)`. The same rect the host measures pointer-local
-    /// coordinates against.
     pub fn painted_rect(&self, node: NodeId) -> Option<(f32, f32, f32, f32)> {
         let layout = self.host.s.layout.as_ref()?;
         let dom = self.runner().dom();
@@ -408,27 +280,20 @@ where
         layout.painted_rect(&*dom_ref, node)
     }
 
-    /// Read a resolved CSS property from the host's live layout, for assertions
-    /// that distinguish style resolution from the resulting painted geometry.
     pub fn computed_value(&self, node: NodeId, property: &str) -> Option<String> {
         self.host.s.layout.as_ref()?.computed_value(node, property)
     }
 
-    /// The cursor position the harness last delivered.
     pub fn cursor(&self) -> (f32, f32) {
         self.host.s.cursor
     }
 
-    /// Run `f` over the retained DOM — for assertions about text, roles, and
-    /// attributes that the state does not carry.
     pub fn with_dom<R>(&self, f: impl FnOnce(&genet_scripted_dom::ScriptedDom) -> R) -> R {
         let dom = self.runner().dom();
         let dom_ref = dom.borrow();
         f(&dom_ref)
     }
 
-    /// Present the retained DOM to a `taproot` visitor as this app's single
-    /// surface, so `resolve` / `text_present` work against it unchanged.
     pub fn with_surfaces<R>(&self, f: impl FnOnce(&[ProbeSurface<'_>]) -> R) -> R {
         let dom = self.runner().dom();
         let dom_ref = dom.borrow();
@@ -441,12 +306,6 @@ where
         }])
     }
 
-    /// Resolve a DOM semantic target to its physical centre. Generated action
-    /// buttons use `click_on`'s explicit route and have no invented pointer point.
-    /// using the host's own live layout. The probe's independent re-layout is
-    /// deliberately not used for coordinates: its font resolution can disagree
-    /// with the shipping layout's, and a receipt must click where the real
-    /// window actually painted the control.
     pub fn resolve(&self, selector: &Selector) -> Option<(f32, f32)> {
         match self.resolve_target(selector)? {
             taproot::SemanticTarget::Dom(node) => self
@@ -474,44 +333,27 @@ where
             })
     }
 
-    /// Move the cursor: hover restyle, Enter/Leave, captured-drag tracking.
     pub fn move_to(&mut self, x: f32, y: f32) {
         self.host.pointer_moved(x, y);
     }
 
-    /// Press the left button at a point, through the host's real routing.
     pub fn press_at(&mut self, x: f32, y: f32) {
         self.host.s.cursor = (x, y);
-        // The frame-aware path, not bare `click`: a press on a title bar has
-        // to reach the same drag/maximize logic the winit host runs, or a
-        // receipt proves something the shipping build does not do.
         self.host.press_left();
         self.host.run_window_commands();
     }
 
-    /// Press the right button at a point, through the host's real routing: a
-    /// `Secondary` `Down` into the view layer, then the window frame's
-    /// system-menu default.
     pub fn right_press_at(&mut self, x: f32, y: f32) {
         self.host.s.cursor = (x, y);
         self.host.press_right();
         self.host.run_window_commands();
     }
 
-    /// Right-click at a point: the press, then a relayout, so an assertion
-    /// reads the tree the menu the press opened actually produced.
-    ///
-    /// There is no release half. A secondary press begins no capture, and the
-    /// winit host routes no right release, so the press *is* the gesture.
     pub fn right_click_at(&mut self, x: f32, y: f32) {
         self.right_press_at(x, y);
         self.relayout();
     }
 
-    /// Resolve a selector and right-click it. `false` when nothing matched, so
-    /// a test fails on the miss rather than on its consequence. The
-    /// [`click_on`](Self::click_on) of the secondary button, and like it
-    /// panics when the centre it would press is covered by another element.
     pub fn right_click_on(&mut self, selector: &Selector) -> bool {
         let Some(taproot::SemanticTarget::Dom(node)) = self.resolve_target(selector) else {
             return false;
@@ -525,47 +367,25 @@ where
         true
     }
 
-    /// What the window frame makes of a point: whether pressing there drags
-    /// the window.
     pub fn app_region_at(&self, x: f32, y: f32) -> crate::AppRegion {
         self.host.app_region_at(x, y)
     }
 
-    /// The window verbs the host has performed, oldest first.
-    ///
-    /// A windowless harness has no window to minimize, so the verbs are
-    /// recorded rather than enacted — which is exactly what a test wants to
-    /// assert against.
     pub fn performed(&self) -> &[crate::WindowCommand] {
         &self.host.performed
     }
 
-    /// Release the left button at a point.
     pub fn release_at(&mut self, x: f32, y: f32) {
         self.host.s.cursor = (x, y);
         self.host.release();
         self.host.run_window_commands();
     }
 
-    /// Press and release at a point — an ordinary click.
     pub fn click_at(&mut self, x: f32, y: f32) {
         self.press_at(x, y);
         self.release_at(x, y);
     }
 
-    /// Resolve a selector, bring the element into view as a reader scrolls to
-    /// it, and click the centre of the part that shows. `false` when nothing
-    /// matched or none of it shows, so a test fails on the miss rather than on
-    /// its consequence. Without the scroll, a click on an element a scrolling
-    /// pane clips lands on whatever paints there; an element taller than its
-    /// pane is clicked where it shows, not at its hidden centre.
-    ///
-    /// # Panics
-    ///
-    /// When the element shows but something else is topmost at its centre,
-    /// through the hit test the click routes by. A covered target is present,
-    /// so it is not a `false` miss: `assert!(!h.click_on(..))` would then pass
-    /// on a control that exists. The message names both elements and the point.
     pub fn click_on(&mut self, selector: &Selector) -> bool {
         let Some(target) = self.resolve_target(selector) else {
             return false;
@@ -605,7 +425,6 @@ where
         true
     }
 
-    /// Panic unless the topmost hit at `(x, y)` is `target` or inside it.
     fn assert_uncovered(&self, verb: &str, selector: &Selector, target: NodeId, x: f32, y: f32) {
         let hit = self.host.hit_at(x, y);
         let dom = self.runner().dom();
@@ -615,8 +434,6 @@ where
         }
     }
 
-    /// The part of `node` a reader can see: its painted rect cut by every
-    /// ancestor that clips it and by the window. `None` when none of it shows.
     pub fn visible_rect(&self, node: NodeId) -> Option<(f32, f32, f32, f32)> {
         let layout = self.host.s.layout.as_ref()?;
         let dom = self.runner().dom();
@@ -624,49 +441,26 @@ where
         layout.visible_rect(&*dom_ref, node)
     }
 
-    /// Scroll the wheel at the current cursor: view handlers first, then the
-    /// host's layout-scrolling default.
-    ///
-    /// `(dx, dy)` is the **scroll** delta, in the direction the content moves —
-    /// a positive `dy` advances toward the end of the document, which is what a
-    /// wheel handler and `scroll_at_target` both see. (The host takes logical
-    /// deltas now, so a test states the delta it means and no sign flip is
-    /// needed: winit's opposite convention is normalized by its event source.)
     pub fn wheel(&mut self, dx: f32, dy: f32) {
         self.host.wheel(dx, dy);
         self.relayout();
     }
 
-    /// Scroll the wheel with a *raw winit* delta at a chosen scale factor,
-    /// through the same conversion `WindowEvent::MouseWheel` runs.
-    ///
-    /// [`wheel`](Self::wheel) states a delta the host already understands, so
-    /// it cannot show what the event source does to one. This can: a windowless
-    /// host reports `scale_factor() == 1.0`, so the factor is passed in rather
-    /// than read, and the conversion under test is the production helper, not a
-    /// copy of it.
     pub fn wheel_from_winit(&mut self, delta: winit::event::MouseScrollDelta, scale_factor: f64) {
         let (dx, dy) = genet_winit_host::wheel_delta_from_winit_logical(delta, scale_factor);
         self.host.wheel(dx, dy);
         self.relayout();
     }
 
-    /// Set the modifier state subsequent keys are delivered with.
     pub fn set_modifiers(&mut self, modifiers: crate::Modifiers) {
         self.host.s.modifiers = modifiers;
     }
 
-    /// Deliver a key press through the host's real key path, with whatever
-    /// modifiers [`set_modifiers`](Self::set_modifiers) last set.
     pub fn key(&mut self, key: WinitKey) {
         let modifiers = self.host.s.modifiers;
         self.press_key(&KeyPress::new(crate::key_from_winit(&key)).with_modifiers(modifiers));
     }
 
-    /// Deliver text the way an on-screen keyboard or a remapper does: the
-    /// platform could not name the key, but reported what it produces. On
-    /// Windows this is `VK_PACKET`, which every `SendInput`-based assistive
-    /// tool uses.
     pub fn key_injected(&mut self, text: &str) {
         let modifiers = self.host.s.modifiers;
         self.press_key(&KeyPress {
@@ -677,33 +471,25 @@ where
         });
     }
 
-    /// Deliver a fully specified key press.
     pub fn press_key(&mut self, press: &KeyPress) {
         self.host.key(press);
         self.host.run_window_commands();
         self.relayout();
     }
 
-    /// Deliver a named key (Tab, Enter, ArrowLeft, …).
     pub fn key_named(&mut self, named: NamedKey) {
         self.key(WinitKey::Named(named));
     }
 
-    /// Type a single character.
     pub fn key_char(&mut self, c: &str) {
         self.key(WinitKey::Character(c.into()));
     }
 
-    /// Tap Tab — press and release. Forward, or backward with `Shift`. Routed
-    /// through `dispatch_key`, so a view that handles Tab still gets it first.
     pub fn tab(&mut self, forward: bool) {
         self.hold_tab(forward);
         self.release_tab();
     }
 
-    /// Press Tab and keep it down: arrow keys now steer focus spatially, until
-    /// [`release_tab`](Self::release_tab). The press itself traverses once,
-    /// exactly as a tap does.
     pub fn hold_tab(&mut self, forward: bool) {
         self.press_key(
             &KeyPress::named(crate::NamedKey::Tab).with_modifiers(crate::Modifiers {
@@ -713,21 +499,15 @@ where
         );
     }
 
-    /// Let go of Tab, leaving spatial focus navigation.
     pub fn release_tab(&mut self) {
         self.host
             .key_released(&crate::Key::Named(crate::NamedKey::Tab));
     }
 
-    /// Whether spatial focus navigation is currently engaged.
     pub fn tab_held(&self) -> bool {
         self.host.s.tab_held
     }
 
-    /// Project this frame's layout into an AccessKit tree, exactly as the
-    /// accessibility host does, and return it with the id map a drained action
-    /// resolves through. No adapter, so no screen reader is required to assert
-    /// what one would be told.
     pub fn a11y_tree(
         &self,
     ) -> (
@@ -749,8 +529,6 @@ where
         )
     }
 
-    /// Read the current DOM seed. Contributed publication is exposed by
-    /// `semantic_projection`; this narrower observation does not call providers.
     pub fn a11y_projection(&self) -> cambium_rootstock::DocumentA11yProjection {
         let core = &self.host.core;
         let (Some(runner), Some(layout)) = (core.s.runner.as_ref(), core.s.layout.as_ref()) else {
@@ -765,8 +543,6 @@ where
         )
     }
 
-    /// Current contributed semantics through shared provider borrows, with the
-    /// same owner maps and refusal report as native/browser publication.
     pub fn semantic_projection(&self) -> cambium_rootstock::SemanticProjection {
         let core = &self.host.core;
         let (Some(runner), Some(layout)) = (core.s.runner.as_ref(), core.s.layout.as_ref()) else {
@@ -783,22 +559,16 @@ where
         )
     }
 
-    /// Answer the application's file requests with `files`, a test's own
-    /// chooser. Without one, a request is answered with nothing chosen.
     pub fn set_file_chooser(&mut self, files: Box<dyn cambium_rootstock::FileChooser>) {
         self.host.core.s.files = Some(files);
     }
 
-    /// Deliver the answers a chooser has given, as a frame would, and lay out.
-    /// Returns whether there were any.
     pub fn deliver_files(&mut self) -> bool {
         let delivered = self.host.deliver_files();
         self.relayout();
         delivered
     }
 
-    /// Dispatch `event` to `node` as a chooser's answer would arrive, with no
-    /// chooser: how a test or scenario supplies a file.
     pub fn supply_files(&mut self, node: NodeId, event: cambium::FileEvent) {
         if let Some(runner) = self.host.core.s.runner.as_mut() {
             runner.dispatch_file(node, event);
@@ -807,15 +577,11 @@ where
         self.relayout();
     }
 
-    /// The DOM node a projected AccessKit node came from.
     pub fn a11y_dom_node(&mut self, id: accesskit::NodeId) -> Option<NodeId> {
         let (_, map) = self.a11y_tree();
         map.get(&id).copied()
     }
 
-    /// Route a screen-reader request through the host's accessibility path —
-    /// the same routing [`Host::sync_a11y`] performs on a drained request,
-    /// minus the OS adapter no test can supply.
     pub fn a11y_request(
         &mut self,
         action: A11yAction,
@@ -829,8 +595,6 @@ where
         result
     }
 
-    /// The drawn nodes' action buttons in this frame's projected tree: each
-    /// button's AccessKit id and the action a reader's click on it names.
     pub fn a11y_produced_actions(
         &mut self,
     ) -> std::collections::HashMap<accesskit::NodeId, cambium_rootstock::ProducedAction> {
@@ -850,8 +614,6 @@ where
         produced
     }
 
-    /// Route a reader's request on a drawn node's action button through the
-    /// host's accessibility path, as a drained one would be.
     pub fn a11y_produced_request(
         &mut self,
         action: A11yAction,
@@ -865,17 +627,10 @@ where
         result
     }
 
-    /// Route a finite AccessKit numeric value request through the host seam.
     pub fn a11y_set_value(&mut self, node: NodeId, value: f64) -> cambium_rootstock::A11yDispatch {
         self.a11y_request(A11yAction::SetValue(value), node)
     }
 
-    /// The AccessKit tree as the accessibility host would publish it: projected
-    /// from this frame's layout, then stamped with the host's layout scale.
-    ///
-    /// [`a11y_tree`](Self::a11y_tree) is the pure projection, in layout
-    /// coordinates. This is what a screen reader is actually told, and the root
-    /// transform is the only thing that carries zoom into its coordinates.
     pub fn scaled_a11y_tree(&mut self) -> accesskit::TreeUpdate {
         let layout_scale = self.host.layout_scale();
         let (mut tree, _) = self.a11y_tree();
@@ -886,37 +641,26 @@ where
         tree
     }
 
-    /// Fire the exact wake callback the host hands the AccessKit adapter — the
-    /// signal a screen reader raises when it acts on an idle app.
     pub fn signal_a11y_wake(&self) {
         (self.host.a11y_waker())();
     }
 
-    /// What the event loop would do on its next idle turn. Pairs with
-    /// [`signal_a11y_wake`](Self::signal_a11y_wake) to prove the wake reaches
-    /// a redraw rather than being swallowed.
     pub fn idle_policy(&mut self) -> crate::IdlePolicy {
         self.host.idle_policy(cambium_rootstock::Instant::now())
     }
 
-    /// Whether the application asked to close (a hook setting `ctx.close`).
     pub fn close_requested(&self) -> bool {
         self.host.s.close_requested
     }
 
-    /// Drain any pointer events an application hook queued, delivering them
-    /// through the real input path.
     pub fn drain_pointer(&mut self) {
         self.host.drain_pointer();
     }
 
-    /// Exercise the production state-sealing seam with a synthetic presentation.
-    /// This supplies no pixels and is not evidence of GPU presentation.
     pub fn observe_presentation(&mut self, frame: cambium_rootstock::PresentedFrame) {
         self.host.observe_presentation(frame);
     }
 
-    /// Run the application's `after_frame` hook, as a presented frame would.
     pub fn after_frame(&mut self) {
         self.host.deliver_files();
         self.host.with_ctx(crate::Hook::AfterFrame);

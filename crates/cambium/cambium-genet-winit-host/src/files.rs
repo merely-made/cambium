@@ -1,19 +1,8 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! The desktop's file choosers: platform open and save-path dialogs, through
-//! `light-file-dialog`, the dialog crate Graphshell's desktop already uses.
-//!
-//! The dialog is modal and answers before [`FileChooser::open`] returns. A
-//! machine with no graphical dialog backend answers with nothing chosen.
-
 use std::path::PathBuf;
 
 use cambium::{FileEvent, FileRequest, OpenedFile};
 use cambium_rootstock::{FileAnswer, FileChooser};
 
-/// Opens files through the platform's modal open dialog.
 #[derive(Default)]
 pub struct DialogFileChooser;
 
@@ -42,7 +31,6 @@ fn choose(request: &FileRequest) -> Vec<OpenedFile> {
     if request.filter.multiple {
         dialog = dialog.multiple();
     }
-    // Several chosen paths come back joined by `|`.
     dialog
         .show()
         .map(|chosen| {
@@ -55,12 +43,6 @@ fn choose(request: &FileRequest) -> Vec<OpenedFile> {
         .unwrap_or_default()
 }
 
-/// Choose an output path through the platform's modal save dialog.
-///
-/// `extensions` contains suffixes without a leading dot, as in `&["json"]`.
-/// Cancellation or an unavailable graphical backend returns `None`. This
-/// chooses only a path: validation, replacement policy and writing remain the
-/// caller's responsibility.
 pub fn choose_save_path(title: &str, suggested_name: &str, extensions: &[&str]) -> Option<PathBuf> {
     use light_file_dialog::dialog::{Dialog, SaveFileDialog};
 
@@ -89,7 +71,6 @@ fn graphical_dialog_available() -> bool {
     DialogBackend::query().graphic
 }
 
-/// A file on disk as an [`OpenedFile`], or `None` when it cannot be read.
 pub fn read_file(path: &std::path::Path) -> Option<OpenedFile> {
     let bytes = std::fs::read(path).ok()?;
     let last_modified_ms = std::fs::metadata(path)

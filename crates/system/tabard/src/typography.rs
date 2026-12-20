@@ -1,14 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Portable family requests, separate from host-local availability and metrics.
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// Semantic roles. Hosts decide which surfaces use a role; explicit writer
-/// preferences, point sizes, line heights and measures remain host-owned.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FontRole {
@@ -46,8 +38,6 @@ impl FontRole {
     }
 }
 
-/// One family name or CSS generic. Constructed and deserialized through the
-/// same validation; CSS quoting is applied only on output, never to saved intent.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct FontFamily(String);
@@ -96,8 +86,6 @@ impl From<FontFamily> for String {
     }
 }
 
-/// Ordered family requests. An empty map inherits the host/theme defaults.
-/// Empty role stacks also inherit, permitting older preference writers.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct FontPreferences(pub BTreeMap<FontRole, Vec<FontFamily>>);
@@ -105,8 +93,6 @@ impl FontPreferences {
     pub fn is_empty(&self) -> bool {
         self.0.values().all(Vec::is_empty)
     }
-    /// Does not mutate requests. Generics delegate realization to the engine;
-    /// named-family availability does not prove glyph coverage or face identity.
     pub fn resolve(
         &self,
         available: &[String],
@@ -131,9 +117,6 @@ impl FontPreferences {
             })
             .collect()
     }
-    /// Emits only requested roles, after availability resolution. Ordinary
-    /// cascade specificity still applies; explicit authored font-family wins
-    /// over a host declaration that consumes these custom properties.
     pub fn css_custom_properties(
         &self,
         available: &[String],

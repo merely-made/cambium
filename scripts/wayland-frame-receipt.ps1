@@ -1,20 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-<#
-.SYNOPSIS
-Run the paired W3b host-frame and app-frame receipts on a remote Wayland screen.
-
-.DESCRIPTION
-Uses the existing remote receipt lane twice against one checkout. Each run
-pairs app-authored frame captures with winit's post-configure decoration answer,
-then this wrapper requires the exact complementary results: Host is decorated,
-App is undecorated, and both runs identify the Wayland backend.
-#>
-
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)] [string] $Target,

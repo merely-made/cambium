@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use tabard::theme::registry::{Harmony, Mode};
 use tabard::theme::seed::harmonized_seeds;
 use tabard::{DtcgDocument, DtcgModeDocument, ModeExportError, TABARD_EXTENSION_KEY, Theme};
@@ -45,7 +39,6 @@ fn base_roles(p: Palette) -> [(&'static str, Srgb); 18] {
         ("on-secondary", p.on_secondary),
         ("tertiary", p.tertiary),
         ("on-tertiary", p.on_tertiary),
-        // Published gated to 4.5:1 (tinct::derive_gated_roles).
         ("success", tinct::derive_gated_roles(&p).success),
         ("danger", tinct::derive_gated_roles(&p).danger),
     ]
@@ -99,8 +92,6 @@ fn assert_tokens_equivalent(actual: &tabard::DtcgColorToken, expected: &tabard::
     assert_eq!(actual.value.color_space, expected.value.color_space);
     assert_eq!(actual.value.hex, expected.value.hex);
     assert_eq!(actual.value.alpha, expected.value.alpha);
-    // Normalized sRGB components can round-trip through this serde_json parser
-    // one ULP apart. Their canonical 8-bit hex value remains exact above.
     for (actual, expected) in actual
         .value
         .components
@@ -121,7 +112,6 @@ fn canonical_artifacts_export_the_exact_harmonized_mode_and_all_roles() {
         secondary_deg: 120.0,
         tertiary_deg: 240.0,
     };
-    // Both authored preference flags differ from at least one tested profile.
     theme.high_contrast = true;
     let effective = harmonized_seeds(&theme);
     assert_ne!(effective.secondary, theme.seeds.secondary);
@@ -336,7 +326,6 @@ fn explicit_artifacts_reject_invalid_authored_definitions_before_exporting() {
             theme.design_tokens_json_for_mode(&Mode::Light).unwrap_err(),
             error
         );
-        // Legacy callers retain their existing permissive artifact behavior.
         assert!(theme.css_custom_properties().starts_with(":root {"));
     }
 }

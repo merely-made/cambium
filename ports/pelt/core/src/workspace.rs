@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -23,7 +17,6 @@ use workbench::{
 use crate::content::{PeltContent, PeltLane, PeltLayer};
 use crate::{PeltClock, PeltController, PeltHostEffect};
 
-/// Host-long-lived engine factories and routing policy shared by every tile.
 pub struct PeltRegistries<F> {
     sessions: Arc<SessionRegistry<F>>,
     surfaces: Arc<SurfaceEngineRegistry>,
@@ -71,8 +64,6 @@ impl<F> PeltRegistries<F> {
         }
     }
 
-    /// Every document controller opened through these registries lets the
-    /// host's transport fetch (see [`crate::PeltLoadMode::Host`]).
     pub fn with_host_loading(mut self) -> Self {
         self.host_loading = true;
         self
@@ -82,8 +73,6 @@ impl<F> PeltRegistries<F> {
         self.host_loading
     }
 
-    /// Every document controller opened through these registries leaves
-    /// history to the host (see [`crate::PeltHistoryMode::Host`]).
     pub fn with_host_history(mut self) -> Self {
         self.host_history = true;
         self
@@ -113,10 +102,6 @@ impl<F> PeltRegistries<F> {
         Arc::clone(&self.surfaces)
     }
 
-    /// Route one load. A pinned engine is kept visible even when unavailable,
-    /// so the host can explain the active fallback; automatic routing filters
-    /// unavailable lanes. `documents_only` restricts the choice to document
-    /// engines, for a body whose address already chose the document lane.
     pub(crate) fn choose(
         &self,
         address: &str,
@@ -191,8 +176,6 @@ impl<F> PeltRegistries<F> {
     }
 }
 
-/// One load's lane. A document choice without a route is an unrouted
-/// controller keeping its own engine.
 pub(crate) enum LoadRoute {
     Document {
         engine_id: String,
@@ -201,15 +184,10 @@ pub(crate) enum LoadRoute {
     Surface(PeltRoute),
 }
 
-/// Inputs that select one tile's lane. A source-capable document session can
-/// refresh the held body after navigation, so routing never needs to refetch
-/// merely to switch engines.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeltTileRequest {
     pub request: SessionSpawnRequest,
     pub engine_override: Option<String>,
-    /// The profile a surface lane opens with, when it is not the registries'
-    /// shared one (Turnstone keeps one web profile per node).
     pub surface_profile: Option<EngineProfileBinding>,
 }
 
@@ -253,7 +231,6 @@ pub enum PeltRouteState {
     },
 }
 
-/// Selected route plus the lane that is actually active.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeltRoute {
     pub decision: EngineRouteDecision,
@@ -283,7 +260,6 @@ impl PeltRoute {
     }
 }
 
-/// Selected route plus the lane that is actually active for the tile.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeltTileRoute {
     pub tile: TileId,
@@ -305,16 +281,12 @@ impl PeltTileRoute {
     }
 }
 
-/// The active tile's declared semantic capability and any structural report
-/// its engine provides. Surface lanes retain their declared capability even
-/// when they cannot expose a report, so hosts never guess from route kind.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PeltTileInspection {
     pub capability: A11yCapability,
     pub report: Option<ContentReport>,
 }
 
-/// One Frisket content hole in workspace coordinates.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct WorkspaceRect {
     pub x: f32,
@@ -352,15 +324,12 @@ impl WorkspaceRect {
     }
 }
 
-/// One active document layer returned by [`PeltWorkspace::frame`].
 pub struct PeltTileFrame<F> {
     pub tile: TileId,
     pub rect: WorkspaceRect,
     pub frame: F,
 }
 
-/// One surface-engine layer. A native frame remains an Inker handle until the
-/// embedding host imports it on its own wgpu device.
 pub struct PeltSurfaceLayer {
     pub tile: TileId,
     pub rect: WorkspaceRect,
@@ -368,18 +337,11 @@ pub struct PeltSurfaceLayer {
     pub frame: Result<Option<SurfaceFrame>, String>,
 }
 
-/// The document layers for one workspace frame. Frisket's frame scene remains
-/// host-owned because the reusable core is generic over the document frame.
 pub struct PeltWorkspaceFrame<F> {
     pub tiles: Vec<PeltTileFrame<F>>,
     pub surfaces: Vec<PeltSurfaceLayer>,
 }
 
-/// Pelt's result for a workspace command.
-///
-/// The embedded [`WorkbenchOutcome`] reports the shared arrangement result or
-/// a host request. `focus_changed` covers Pelt's retained-controller focus,
-/// which can change even when an already-active tab leaves the tree intact.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PeltWorkspaceOutcome {
     workbench: WorkbenchOutcome,
@@ -406,18 +368,10 @@ struct RoutedWorkspace<F> {
     clock_for: Arc<dyn Fn() -> Box<dyn PeltClock>>,
 }
 
-/// Pelt's window-neutral recursive workspace.
-///
-/// `Workbench` wraps the arrangement authority. Every document tile owns one
-/// live [`PeltContent`], including inactive tabs; Frisket content-hole
-/// rectangles arrive from the embedding host and are the only geometry used
-/// for routing and frame sizing.
 pub struct PeltWorkspace<F> {
     workbench: Workbench,
     contents: crate::PeltControllerPool<TileId, TileId, F>,
     closed_tiles: HashMap<TileId, Tile>,
-    /// Each tile's route, refreshed whenever its content may have changed lane
-    /// or engine, so hosts can borrow it.
     routes: HashMap<TileId, PeltTileRoute>,
     content_rects: HashMap<TileId, WorkspaceRect>,
     focused: Option<TileId>,
@@ -430,8 +384,6 @@ pub struct PeltWorkspace<F> {
 }
 
 impl<F: 'static> PeltWorkspace<F> {
-    /// Compatibility constructor for callers that already select and build
-    /// one document controller per tile. New hosts use [`Self::try_routed`].
     pub fn try_new(
         tree: TileTree,
         mut controller_for: impl FnMut(&Tile) -> Result<PeltController<F>, String>,
@@ -465,10 +417,6 @@ impl<F: 'static> PeltWorkspace<F> {
         Self::assemble(tree, contents, None)
     }
 
-    /// Route every document tile through one pair of shared registries. A
-    /// registered surface engine becomes a retained producer; an unavailable
-    /// or unattached surface contract stays selected and visibly falls back to
-    /// the configured document engine.
     pub fn try_routed(
         tree: TileTree,
         registries: PeltRegistries<F>,
@@ -544,7 +492,6 @@ impl<F: 'static> PeltWorkspace<F> {
         &mut self.contents
     }
 
-    /// Explicitly retire content, unlike closing its last appearance.
     pub fn remove_content(&mut self, tile: TileId) -> Option<PeltContent<F>> {
         self.workbench.apply(&TileEvent::Closed(tile));
         self.closed_tiles.remove(&tile);
@@ -561,7 +508,6 @@ impl<F: 'static> PeltWorkspace<F> {
         content
     }
 
-    /// Restore a closed appearance without respawning or resetting its session.
     pub fn reopen_tile(&mut self, tile: TileId) -> bool {
         if self.tree().find(tile).is_some() || !self.contents.contains_key(&tile) {
             return false;
@@ -581,7 +527,6 @@ impl<F: 'static> PeltWorkspace<F> {
         true
     }
 
-    /// Route the shared input envelope from workspace coordinates.
     pub fn input_event(&mut self, input: crate::PeltInput) -> PeltHostEffect {
         if let crate::PeltInput::Session(input) = input {
             return self.input(input);
@@ -608,26 +553,18 @@ impl<F: 'static> PeltWorkspace<F> {
         self.focused
     }
 
-    /// Whether an ordinary physical pointer gesture still owns workspace
-    /// routing. Synthetic semantic activation must wait for that gesture to
-    /// finish rather than borrowing its capture target.
     pub fn has_active_pointer_capture(&self) -> bool {
         self.contents.has_pointer_capture()
     }
 
-    /// One tile's routed content, whichever lane is live.
     pub fn content(&self, tile: TileId) -> Option<&PeltContent<F>> {
         self.contents.get(&tile)
     }
 
-    /// Mutate one tile's content directly. Call [`Self::sync_tile`] after a
-    /// change that can move its route or address.
     pub fn content_mut(&mut self, tile: TileId) -> Option<&mut PeltContent<F>> {
         self.contents.get_mut(&tile)
     }
 
-    /// Refresh one tile's route, title and address after a direct content
-    /// change.
     pub fn sync_tile(&mut self, tile: TileId) {
         self.sync_one_tile_metadata(tile);
         self.sync_visibility();
@@ -645,14 +582,6 @@ impl<F: 'static> PeltWorkspace<F> {
             .and_then(PeltContent::document_mut)
     }
 
-    /// Move a live composited surface producer to another native host while
-    /// retaining its session and producer identity. Ordinary producer failures
-    /// leave the prior host in place. `HostMigrationIndeterminate` is terminal:
-    /// the host must transfer custody to the destination and keep its visual
-    /// shell alive rather than resuming source presentation.
-    ///
-    /// # Safety
-    /// `host` must name a live native host the producer may attach to.
     pub unsafe fn rehost_surface(
         &mut self,
         tile: TileId,
@@ -671,22 +600,12 @@ impl<F: 'static> PeltWorkspace<F> {
         unsafe { content.rehost_surface(host) }
     }
 
-    /// Identity generation of a tile's current successfully opened document
-    /// session. Surface-only tiles return `None`.
-    ///
-    /// Hosts retaining engine-specific observations can pair this with the
-    /// tile id and clear that state when a successful navigation, reload, or
-    /// history traversal replaces the session.
     pub fn document_session_generation(&self, tile: TileId) -> Option<u64> {
         self.contents
             .get(&tile)
             .and_then(PeltContent::session_generation)
     }
 
-    /// Process-unique controller identity plus its retained-session
-    /// generation. Consumers that namespace externally visible nodes must use
-    /// this rather than generation alone because route reconstruction creates
-    /// a fresh controller at generation one.
     pub fn document_session_identity(&self, tile: TileId) -> Option<super::PeltSessionIdentity> {
         self.contents
             .get(&tile)
@@ -701,17 +620,10 @@ impl<F: 'static> PeltWorkspace<F> {
         self.routes.values()
     }
 
-    /// Inspect the provider actually active for `tile`. A selected surface may
-    /// have fallen back to a document controller, in which case the document's
-    /// capability and report are authoritative. A live surface instead exposes
-    /// only the capability declared by its registered surface engine.
     pub fn inspection(&self, tile: TileId) -> Option<PeltTileInspection> {
         self.contents.get(&tile)?.inspection()
     }
 
-    /// Drain the next ordered web event from one routed surface. Document
-    /// tiles return `Ok(None)` so hosts can probe a mixed workspace without
-    /// duplicating route-state checks.
     pub fn poll_surface_web_event(
         &mut self,
         tile: TileId,
@@ -724,8 +636,6 @@ impl<F: 'static> PeltWorkspace<F> {
         }
     }
 
-    /// Configure polling pressure without changing activation, visibility, or
-    /// focus routing. Deferred polls retain the producer's last composed image.
     pub fn set_surface_resource_policy(&mut self, policy: crate::SurfaceResourcePolicy) {
         self.surface_resource_policy = policy.normalized();
     }
@@ -734,9 +644,6 @@ impl<F: 'static> PeltWorkspace<F> {
         self.surface_resource_policy
     }
 
-    /// Replace or clear the user engine choice for one live tile. The selected
-    /// address/body stay held while the tile is reconstructed through the same
-    /// shared registry pair.
     pub fn set_route_override(
         &mut self,
         tile: TileId,
@@ -760,8 +667,6 @@ impl<F: 'static> PeltWorkspace<F> {
         self.content_rects.get(&tile).copied()
     }
 
-    /// Physical pixels per workspace unit for native surface producers.
-    /// Document sessions continue to receive logical content-hole extents.
     pub fn set_surface_scale_factor(&mut self, scale_factor: f32) {
         self.surface_scale_factor = if scale_factor.is_finite() && scale_factor > 0.0 {
             scale_factor
@@ -771,22 +676,15 @@ impl<F: 'static> PeltWorkspace<F> {
         self.sync_visibility();
     }
 
-    /// Replace the content-hole geometry read from the latest Frisket layout.
-    /// Rectangles for inactive or closed tiles are deliberately discarded.
     pub fn set_content_rects(&mut self, rects: impl IntoIterator<Item = (TileId, WorkspaceRect)>) {
         self.content_rects = rects.into_iter().collect();
         self.sync_visibility();
     }
 
-    /// Apply a standalone Pelt arrangement gesture through the shared
-    /// Workbench reducer, preserving Pelt's controller and focus custody.
     pub fn apply(&mut self, event: &TileEvent) -> bool {
         self.apply_outcome(event).changed()
     }
 
-    /// Apply a workspace gesture and expose any request that needs a desktop
-    /// host decision. A tearout leaves the tree and Pelt controller custody
-    /// unchanged until that host accepts it.
     pub fn apply_outcome(&mut self, event: &TileEvent) -> PeltWorkspaceOutcome {
         let closing = match event {
             TileEvent::Closed(id) => self.tree().find(*id).cloned(),
@@ -820,7 +718,7 @@ impl<F: 'static> PeltWorkspace<F> {
         self.routes.retain(|id, _| retained.contains(id));
         self.content_rects.retain(|id, _| retained.contains(id));
         if let Some(routed) = &mut self.routed {
-            let _ = routed; // Titles belong to retained content, including closed placements.
+            let _ = routed;
         }
         if self
             .pointer_capture
@@ -851,25 +749,12 @@ impl<F: 'static> PeltWorkspace<F> {
         }
     }
 
-    /// Transfer one live tile into a host-accepted destination workspace.
-    ///
-    /// This is deliberately separate from [`Self::apply_outcome`]: an outside
-    /// drop only requests a tearout, while the native host decides whether it
-    /// can create a destination window. Call this only after that acceptance
-    /// succeeds. The returned workspace keeps the original [`TileId`], route,
-    /// controller or surface producer, and focused-session identity.
-    ///
-    /// `None` means `tile` was not a live Pelt tile. In that case the source
-    /// workspace is left untouched.
     pub fn accept_tearout(&mut self, tile: TileId) -> Option<Self> {
         let tile_record = self.workbench.tree().find(tile)?.clone();
         if !self.has_content(tile) {
             return None;
         }
 
-        // This mutation occurs only after the embedding host has accepted the
-        // effect. It cannot fail after the live tile check above, and keeping
-        // it here makes content custody a single synchronous transfer.
         let removed = self.workbench.apply(&TileEvent::Closed(tile));
         debug_assert!(matches!(removed, WorkbenchOutcome::Applied));
         let content = self.contents.remove(&tile);
@@ -945,7 +830,6 @@ impl<F: 'static> PeltWorkspace<F> {
             .is_some_and(|content| content.lane() == PeltLane::Surface)
     }
 
-    /// Produce one frame for every active document hole, sized to that hole.
     pub fn frame(&mut self) -> PeltWorkspaceFrame<F> {
         self.try_frame().unwrap_or_else(|_| PeltWorkspaceFrame {
             tiles: Vec::new(),
@@ -957,14 +841,6 @@ impl<F: 'static> PeltWorkspace<F> {
         self.frame_with_surface_polling(true)
     }
 
-    /// Produce document frames and the active surface layers without polling
-    /// their producers.
-    ///
-    /// A host can use this for a bounded compositor capture after it has
-    /// already imported a native surface frame. The returned surface layers
-    /// preserve their routes and geometry, while their `frame` is `Ok(None)`
-    /// so the host reuses its cached imported view instead of advancing an
-    /// external producer.
     pub fn frame_with_cached_surfaces(&mut self) -> PeltWorkspaceFrame<F> {
         self.try_frame_with_cached_surfaces()
             .unwrap_or_else(|_| PeltWorkspaceFrame {
@@ -977,10 +853,6 @@ impl<F: 'static> PeltWorkspace<F> {
         self.frame_with_surface_polling(false)
     }
 
-    /// Produce one tile's current frame at host-provided geometry without
-    /// changing the workspace's active arrangement. A native host uses this
-    /// to preflight a tearout destination while the source still owns the
-    /// controller or surface producer.
     pub fn frame_tile(
         &mut self,
         tile: TileId,
@@ -1087,7 +959,6 @@ impl<F: 'static> PeltWorkspace<F> {
         Ok(PeltWorkspaceFrame { tiles, surfaces })
     }
 
-    /// Advance retained sessions, including engine-aware hidden work.
     pub fn pump(&mut self) -> bool {
         self.contents.pump()
     }
@@ -1096,10 +967,6 @@ impl<F: 'static> PeltWorkspace<F> {
         self.contents.pump_at(epoch_ms)
     }
 
-    /// Mark every visible document session as composed by the embedding host.
-    ///
-    /// The host calls this after its presentation boundary. Hidden tabs retain
-    /// their loading state until their own first visible composition.
     pub fn mark_visible_documents_presented(&mut self) {
         for id in active_tiles(self.workbench.tree()) {
             if let Some(content) = self.contents.get_mut(&id) {
@@ -1108,9 +975,6 @@ impl<F: 'static> PeltWorkspace<F> {
         }
     }
 
-    /// Route neutral input. Pointer coordinates are workspace coordinates and
-    /// are translated into the selected Frisket content hole; keyboard, text,
-    /// IME, and focus route to the focused tile.
     pub fn input(&mut self, input: SessionInput) -> PeltHostEffect {
         if matches!(input, SessionInput::Focus(false)) {
             self.pointer_capture = None;

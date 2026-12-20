@@ -1,7 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Summon the owner's window without receiving a roster or opening a store.
 use cambium::{TitleBarSlot, icon_button};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -12,7 +8,6 @@ pub fn mere_button<State: 'static>(
     mere_button_action(move |state| open_mere_panel(focus(state)))
 }
 
-/// Event-loop hosts resolve the original window and its active surface on dispatch.
 pub fn mere_button_action<State: 'static>(
     activate: impl Fn(&mut State) + 'static,
 ) -> TitleBarSlot<State> {

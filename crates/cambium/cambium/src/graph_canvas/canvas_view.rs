@@ -1,28 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
-/// A graph-canvas Swatch that owns its own emphasis.
-///
-/// Selection stays application truth and arrives on the `swatch` props (a node
-/// is selected because the graph says so). Hover, keyboard focus emphasis, and
-/// relation hover are pointer-and-focus presentation state, so they live in the
-/// component: an application no longer stores a hover field purely to route it
-/// back into the view on the next rebuild. The `hovered` and `focus` fields of
-/// the passed `swatch` are ignored for that reason.
-///
-/// The parent receives only [`GraphCanvasEvent`]s. For the callback-per-axis
-/// form (an application that genuinely wants to own emphasis, e.g. to mirror it
-/// across two views), the `graph_canvas_swatch*` family remains. Woodshed's
-/// Related panel is that case: its hover is shared with a neighbor list, and
-/// the two cross-highlight.
-///
-/// This is a state-ownership boundary, not a compile-time one. Measured with
-/// `cargo llvm-lines`, the swatch costs the same either way (~1.6k lines, 11
-/// instantiations); the boundary moves that instantiation from the app's state
-/// type onto `GraphCanvasLocal<Id>` rather than removing it.
 pub fn graph_canvas<State, A, Output, Id, Kind, F>(
     swatch: &GraphCanvasSwatch<Id, Kind>,
     on_event: F,
@@ -39,9 +16,6 @@ where
         swatch,
         |event| event,
         |event: WheelEvent| {
-            // A notch toward the top zooms in, matching every map surface; the
-            // host's own scroll default is suppressed so the page does not
-            // scroll under the zoom.
             if event.delta.1 == 0.0 {
                 return None;
             }
@@ -54,12 +28,6 @@ where
     )
 }
 
-/// [`graph_canvas`] with the wheel passed through whole, for a consumer that
-/// applies its own wheel policy (a wheel-mode choice, pointer-anchored zoom, a
-/// modifier that always zooms) instead of taking a fixed zoom factor.
-///
-/// Every other event is the same [`GraphCanvasEvent`] [`graph_canvas`] reports,
-/// wrapped in [`GraphCanvasInput::Event`].
 pub fn graph_canvas_with_wheel<State, A, Output, Id, Kind, F>(
     swatch: &GraphCanvasSwatch<Id, Kind>,
     on_event: F,
@@ -80,9 +48,6 @@ where
     )
 }
 
-/// The graph canvas, generic over the event a child reports to its own
-/// component boundary: `lift` wraps each [`GraphCanvasEvent`] and `wheel` turns
-/// a wheel notch into one (or none).
 pub(super) fn graph_canvas_core<State, A, Output, Id, Kind, E, Lift, Wheel, F>(
     swatch: &GraphCanvasSwatch<Id, Kind>,
     lift: Lift,
@@ -109,8 +74,6 @@ where
             focus: None,
             hovered_relation: None,
         },
-        // Emphasis is never parent-controlled: a props change (new graph data,
-        // a new selection) leaves the pointer where it is.
         |_prev: &GraphCanvasSwatch<Id, Kind>,
          _next: &GraphCanvasSwatch<Id, Kind>,
          _local: &mut GraphCanvasLocal<Id>| {},
@@ -190,13 +153,6 @@ where
     .memo()
 }
 
-/// An atlas-specific swatch interaction surface.
-///
-/// Geographic field buttons exist solely for keyboard focus and activation.
-/// They deliberately have `pointer-events:none`: the full-size surface below
-/// is the only pointer route, so a field's rectangular semantic box can never
-/// turn an empty polygon corner into a hit. Pointer capture preserves the
-/// selected field across a drag even after the cursor leaves its footprint.
 pub fn graph_atlas_swatch<State, A, Output, Id, Kind, F>(
     swatch: &GraphCanvasSwatch<Id, Kind>,
     on_event: F,

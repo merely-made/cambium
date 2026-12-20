@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl RetainedTree {
@@ -68,8 +65,6 @@ impl RetainedTree {
                 "foreign update contains unreachable changed nodes".into(),
             ));
         }
-        // Nodes omitted after their parent's child-list change are retired,
-        // including their action masks. They are never retained as targets.
         std::sync::Arc::make_mut(&mut retained.nodes).retain(|id, _| live.contains(id));
         if retained.lives.len() != live.len()
             || live.iter().any(|id| !retained.lives.contains_key(id))

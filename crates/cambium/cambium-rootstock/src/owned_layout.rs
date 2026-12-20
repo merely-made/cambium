@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Rootstock-owned retained Livery session over Cambium's externally owned DOM.
-
 use std::{collections::HashMap, rc::Rc};
 
 use genet_livery::{
@@ -41,8 +33,6 @@ mod tests;
 #[cfg(test)]
 mod text_paint_tests;
 
-/// Host-owned focus inputs. Paint emission resolves their geometry in layout
-/// coordinates; viewport-space caret APIs remain separate for IME and input.
 pub(crate) type FocusedTextPaint = (NodeId, VisualCaret, Option<(usize, usize)>);
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -51,28 +41,19 @@ pub enum ScrollTarget {
     Element(NodeId),
 }
 
-/// Where a scroll request places its element in the scroll area. No animation:
-/// the offset moves in one step.
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
 pub enum ScrollAlign {
-    /// The element's top edge at the top of the scroll area.
     #[default]
     Start,
-    /// Move only if the element is not fully visible, and only as far as it
-    /// needs: its top edge to the area's top when it sits above, its bottom
-    /// edge to the area's bottom when below. An element taller than the area
-    /// aligns its top.
     Nearest,
 }
 
-/// An application's vector image source at one layout scale.
 #[derive(Clone)]
 pub struct HostVectors {
     pub source: crate::VectorImageSource,
     pub scale: f32,
 }
 
-/// The host's image bytes and vector images as one lookup for Livery.
 pub(crate) struct HostImageLookup<'a> {
     pub(crate) bytes: &'a HashMap<String, Vec<u8>>,
     pub(crate) vectors: Option<&'a HostVectors>,
@@ -96,8 +77,6 @@ pub struct OwnedLayout {
     interactions: InteractionStates<NodeId>,
     hovered: Option<NodeId>,
     focused: Option<NodeId>,
-    // The cascade result, kept across frames and updated from the drained DOM
-    // mutations. Layout adjusts a copy of it into `styles`.
     style: IncrementalStyle<NodeId>,
     styles: Rc<StylePlane<NodeId>>,
     fragments: Rc<LiveryLayout<NodeId>>,
@@ -108,17 +87,13 @@ pub struct OwnedLayout {
     viewport_scroll: (f32, f32),
     element_scroll: Rc<HashMap<NodeId, (f32, f32)>>,
     content_extent: (f32, f32),
-    /// Host-supplied image bytes by URL. Layout resolves intrinsic sizes and
-    /// paint decodes textures out of the same ledger, so it is retained here.
     images: HashMap<String, Vec<u8>>,
-    /// The application's vector images and the scale they draw at.
     vectors: Option<HostVectors>,
     style_resolve_us: u64,
     layout_with_text_us: u64,
     content_extent_us: u64,
     pub(crate) borrowed_work: genet_livery::BorrowedLayoutWork,
     paint_cache: genet_livery::RetainedTextPaint,
-    /// A text source from the most recent rebuild, consumed by its first paint.
     pending_paint_text: Option<NodeId>,
     generation: u64,
     input_lifetime: std::sync::Arc<()>,
@@ -180,12 +155,6 @@ impl OwnedLayout {
         ))
     }
 
-    /// Visit translated semantic border geometry and retained style facts in
-    /// this DOM's flat-tree order. Genet owns ancestor placement; this host
-    /// subtracts its viewport scroll once. No per-read cache survives this call.
-    ///
-    /// This follows the shared translation-only host convention. Full affine
-    /// transforms and clipping remain the `element_geometry` contract.
     pub(crate) fn walk_painted_geometry<'a, D: LayoutDom<NodeId = NodeId>>(
         &'a self,
         dom: &D,
@@ -210,9 +179,6 @@ impl OwnedLayout {
         );
     }
 
-    /// The part of `node` a reader can see: its painted rect cut by every
-    /// ancestor that clips its content, and by the viewport. `None` when no
-    /// part of it shows.
     pub fn visible_rect<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
@@ -229,8 +195,6 @@ impl OwnedLayout {
         intersect(rect, (0.0, 0.0, self.viewport.0, self.viewport.1))
     }
 
-    /// Every scroll that moves `node`'s own content: the viewport's, each
-    /// enclosing container's, and `node`'s own when it scrolls.
     fn content_scroll<D: LayoutDom<NodeId = NodeId>>(&self, dom: &D, node: NodeId) -> (f32, f32) {
         let (nested_x, nested_y) = ancestor_scroll(dom, node, &self.element_scroll);
         let (own_x, own_y) = self.element_scroll.get(&node).copied().unwrap_or_default();
@@ -240,8 +204,6 @@ impl OwnedLayout {
         )
     }
 
-    /// Where `node` shows its content when it clips overflow: its padding box,
-    /// painted. `None` when it lets content show outside it.
     fn content_clip<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
@@ -262,8 +224,6 @@ impl OwnedLayout {
         ))
     }
 
-    /// The nearest box that scrolls horizontally and has room to, `node`
-    /// itself first, with its range.
     fn horizontal_scroll_container<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
@@ -295,7 +255,6 @@ impl OwnedLayout {
     }
 }
 
-/// Whether the node clips content, using the existing paint policy on either axis.
 fn clips_content(styles: &StylePlane<NodeId>, node: NodeId) -> bool {
     let clips = |property| {
         styles
@@ -305,7 +264,6 @@ fn clips_content(styles: &StylePlane<NodeId>, node: NodeId) -> bool {
     clips("overflow-x") || clips("overflow-y")
 }
 
-/// Whether the node's computed overflow scrolls, per axis.
 fn scroll_axes(styles: &StylePlane<NodeId>, node: NodeId) -> (bool, bool) {
     let scrolls = |property| {
         styles
@@ -315,7 +273,6 @@ fn scroll_axes(styles: &StylePlane<NodeId>, node: NodeId) -> (bool, bool) {
     (scrolls("overflow-x"), scrolls("overflow-y"))
 }
 
-/// A computed length in pixels, `0` for anything else.
 fn computed_px(styles: &StylePlane<NodeId>, node: NodeId, property: &str) -> f32 {
     styles
         .computed_style(node, property)
@@ -323,8 +280,6 @@ fn computed_px(styles: &StylePlane<NodeId>, node: NodeId, property: &str) -> f32
         .unwrap_or(0.0)
 }
 
-/// `rect` cut to `clip`, or `None` when nothing of it is left.
-/// The overlap of two `(x, y, w, h)` rects; `None` when they do not overlap.
 fn intersect(
     (x, y, width, height): (f32, f32, f32, f32),
     (clip_x, clip_y, clip_width, clip_height): (f32, f32, f32, f32),
@@ -354,9 +309,6 @@ fn clip_text_rect(
     Some(rect)
 }
 
-/// Register the host's faces into a freshly built text system. Every
-/// construction site calls this, so a face survives any relayout that rebuilds
-/// the session.
 fn register_fonts(
     text: &mut TextSystem,
     fonts: &[crate::HostFont],
@@ -367,17 +319,12 @@ fn register_fonts(
             Some(generic @ ("sans-serif" | "serif" | "monospace" | "system-ui")) => {
                 match text.register_generic_font_bytes(font.bytes.clone(), generic) {
                     Ok(_) => {
-                        // Preserve the prior quoted named-family alias as well.
                         let normal = "normal".parse().expect("`normal` font-feature-settings");
                         text.register_font_face_bytes(font.bytes.clone(), generic, &normal);
                     },
                     Err(error) => errors.push(error),
                 }
             },
-            // `@font-face` semantics: the sheet's family name wins over the one
-            // the face's own name table declares. The feature-settings value
-            // comes through its parser because its CSS type lives in `livery`,
-            // which rootstock reaches only through genet-livery.
             Some(family) => {
                 let normal = "normal".parse().expect("`normal` font-feature-settings");
                 text.register_font_face_bytes(font.bytes.clone(), family, &normal)
@@ -398,9 +345,6 @@ fn text_rect_command(rect: genet_livery::TextRect, color: ColorF) -> PaintCmd {
     })
 }
 
-/// Only overflow visible outside nested clip/scroll boundaries can enlarge
-/// the document. A boundary's own border box still contributes, so an outer
-/// scrollport positioned beyond the viewport remains document-scrollable.
 fn content_extent<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     styles: &StylePlane<NodeId>,
@@ -423,9 +367,6 @@ fn elapsed_us(elapsed: crate::Duration) -> u64 {
     elapsed.as_micros().min(u64::MAX as u128) as u64
 }
 
-/// Genet owns flat-tree child selection. Preserve its order while sharing the
-/// traversal between producer discovery and semantic routing. Light-DOM text
-/// offsets below retain their separate DOM-text contract.
 pub(crate) fn flat_nodes<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
 ) -> impl Iterator<Item = NodeId> + '_ {
@@ -479,13 +420,6 @@ fn ancestor_scroll<D: LayoutDom<NodeId = NodeId>>(
     total
 }
 
-/// The text nodes that can hold byte `offset` of `node`'s text, each with the
-/// offset inside it, best first: the node the offset starts or falls inside,
-/// then the node it ends. A field counts its bytes across all its text, as
-/// [`node_text`] reads it, and the text frame per text node; on a boundary the
-/// later node comes first, since a caret after a line break sits on the next
-/// line. Empty nodes hold nothing, and an offset past the end lands at the end
-/// of the last node.
 fn text_positions<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     node: NodeId,
@@ -513,9 +447,6 @@ fn text_positions<D: LayoutDom<NodeId = NodeId>>(
     }
 }
 
-/// [`text_positions`] read backwards: byte `offset` of the text node
-/// `text_node`, counted across all of `node`'s text. `None` when `text_node`
-/// is not `node`'s.
 fn element_offset<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     node: NodeId,

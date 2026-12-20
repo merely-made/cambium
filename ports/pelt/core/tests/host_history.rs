@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A host-history controller: the host keeps history, the controller keeps
-//! only its current entry, hands its document's navigations up, and opens
-//! whatever entry the host chooses.
-
 use std::any::Any;
 use std::sync::{Arc, Mutex};
 
@@ -61,8 +51,6 @@ impl DocumentSession<String> for Page {
         false
     }
 
-    /// Left of x=10 is a link; right of it submits a form: a GET form, or on
-    /// an `upload` page a mutation endpoint the host completes (a POST).
     fn click_at(&mut self, x: f32, _y: f32) -> SessionClick {
         if x < 10.0 {
             SessionClick::Navigate("next.html".to_owned())
@@ -174,8 +162,6 @@ fn back_and_forward_belong_to_the_host_and_open_replaces_in_place() {
     assert_eq!(controller.session_generation(), 2);
     assert!(!controller.can_go_back() && !controller.can_go_forward());
 
-    // The host's own Address request opens in place too, resolved against
-    // the current document.
     controller.command(SessionNavigationCommand::Address("third.html".to_owned()));
     assert_eq!(controller.address(), "docs/third.html");
     assert!(!controller.can_go_back());
@@ -232,7 +218,6 @@ fn linear_history_is_unchanged() {
     assert_eq!(controller.address(), "docs/next.html");
     assert!(controller.can_go_back());
 
-    // open() replaces the current entry even in linear mode.
     controller.open(SessionSpawnRequest::new("docs/replaced.html"));
     assert_eq!(controller.address(), "docs/replaced.html");
     assert!(controller.command(SessionNavigationCommand::Back).navigated);
@@ -245,8 +230,6 @@ fn linear_history_is_unchanged() {
     assert_eq!(controller.address(), "docs/replaced.html");
 }
 
-/// A POST (a smolweb mutation endpoint) is handed to a host-history host to
-/// collect, confirm and send, resolved against the document; nothing loads.
 #[test]
 fn a_post_submission_is_handed_to_the_host() {
     let spawns = Spawns::default();
@@ -267,8 +250,6 @@ fn a_post_submission_is_handed_to_the_host() {
     assert_eq!(spawns.lock().unwrap().len(), spawned, "nothing loads");
 }
 
-/// A linear-history controller still refuses a POST: it has no host to
-/// collect the body.
 #[test]
 fn a_linear_controller_still_refuses_a_post() {
     let spawns = Spawns::default();

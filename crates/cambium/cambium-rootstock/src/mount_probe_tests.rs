@@ -1,26 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Ruling AC7's windowless mount probe (app composition brief, section 12).
-//!
-//! A forest mount's boundary is a shadow root: a `RetainedMount` owner sits
-//! inside an open shadow root, and the guest's sheet is a `<style>` element in
-//! that root. This module asks whether Genet's cascade, hit testing and
-//! accessibility projection hold that boundary over a real Cambium runner,
-//! with no window.
-//!
-//! The probe runs its own style pipeline, not `OwnedLayout::new`. `OwnedLayout`
-//! builds its `StyleSet` with `StyleSet::cambium(sheets)`, which gives every
-//! sheet `owner_node: None`, so every sheet is document-scope and the `<style>`
-//! elements a DOM carries are never read. Genet's tree-scope boundary keys on
-//! the owner node, so the production host path cannot scope a guest sheet yet.
-//! Here the sheets come from `ResolvedDocumentResources::discover` and
-//! `StyleSet::cambium_resources`, as Genet's own shadow tests build them.
-//! Layout, hit test and projection then follow `OwnedLayout`'s calls.
-
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -47,13 +24,10 @@ const HEIGHT: f32 = 300.0;
 const GREEN: &str = "rgb(0, 128, 0)";
 const BLUE: &str = "rgb(0, 0, 255)";
 
-/// The document's sheet. `#host` sets the colour the guest must inherit.
-/// `button, .note` is the rule that must not cross into the guest.
 const DOCUMENT_SHEET: &str = "#host { display:block; width:300px; height:100px; \
      color: rgb(0, 0, 255); } \
      button, .note { font-style: italic; }";
 
-/// The guest's sheet. It must style the guest and nothing outside it.
 const GUEST_SHEET: &str = "button { display:block; width:120px; height:30px; \
      color: rgb(0, 128, 0); font-weight: bold; }";
 
@@ -70,31 +44,21 @@ fn guest_view(_: &()) -> Child {
     ))
 }
 
-/// Where the mount sits.
 #[derive(Clone, Copy, Debug)]
 enum Boundary {
-    /// The brief's probe shape: the owner is a child of a separate host's
-    /// shadow root, and the runner mounts at the owner.
     ShadowRoot,
-    /// AC7(a)'s wording: the owner is the shadow host, in the host's light
-    /// DOM, and the runner mounts at its shadow root.
     OwnerIsHost,
-    /// Control: the owner is the host's child, as `RetainedMount` is today.
     PlainDiv,
 }
 
-/// Where the guest's `<style>` element goes.
 #[derive(Clone, Copy, Debug)]
 enum GuestSheet {
-    /// Beside the owner, in the same tree as the mount.
     WithMount,
-    /// Control: in the document, outside the shadow root.
     InDocument,
 }
 
 struct World {
     dom: Rc<RefCell<ScriptedDom>>,
-    // Held so the owner container and the runner outlive the analysis.
     mount: RetainedMount,
     host: NodeId,
     _runner: GenetAppRunner<(), Logic, Child>,
@@ -148,8 +112,6 @@ fn build(boundary: Boundary, guest_sheet: GuestSheet) -> World {
             )
             .expect("an open shadow root attaches to a div")
     };
-    // `container` holds the guest's `<style>`; `mount_at` is where the runner
-    // builds. `host_child` is the light-DOM child of `#host`, when there is one.
     let (container, mount_at) = match boundary {
         Boundary::ShadowRoot => {
             let root = attach(&dom, host);
@@ -170,7 +132,6 @@ fn build(boundary: Boundary, guest_sheet: GuestSheet) -> World {
         let mut document = dom.borrow_mut();
         let style = style_element(&mut document, GUEST_SHEET);
         match guest_sheet {
-            // Before the guest's content, as a `<style>` precedes it in a page.
             GuestSheet::WithMount => {
                 let first = document.dom_children(container).next();
                 document.insert_before(container, style, first);
@@ -208,20 +169,13 @@ fn build(boundary: Boundary, guest_sheet: GuestSheet) -> World {
     }
 }
 
-/// What each done-condition found, with the values behind it.
 #[derive(Debug)]
 struct Report {
-    /// The guest's rule applies inside.
     inside: bool,
-    /// The document's rule does not cross in.
     no_cross_in: bool,
-    /// Inheritance still crosses in.
     inheritance: bool,
-    /// The guest's rule does not leak out.
     no_leak_out: bool,
-    /// A hit test inside the guest's rectangle returns the guest's node.
     hit: bool,
-    /// The guest's button is in the AccessKit-bound projection.
     a11y: bool,
     values: String,
 }
@@ -295,8 +249,6 @@ fn analyse(world: &World) -> Report {
             .collect::<Vec<_>>(),
     );
 
-    // The document's own rule must demonstrably work, or "does not cross in"
-    // proves nothing.
     assert_eq!(
         style(world.outside_note, "font-style"),
         "italic",
@@ -350,8 +302,6 @@ fn assert_scoped(world: &World, label: &str) {
     );
 }
 
-/// The brief's probe shape: a host element with an open shadow root holding the
-/// `<style>` and the `RetainedMount` owner.
 #[test]
 fn a_shadow_root_mount_scopes_the_guest_and_stays_hittable_and_accessible() {
     assert_scoped(
@@ -360,8 +310,6 @@ fn a_shadow_root_mount_scopes_the_guest_and_stays_hittable_and_accessible() {
     );
 }
 
-/// AC7(a)'s wording: the owner itself is the shadow host and the runner mounts
-/// at its shadow root.
 #[test]
 fn an_owner_that_is_the_shadow_host_scopes_the_guest_the_same_way() {
     assert_scoped(
@@ -370,10 +318,6 @@ fn an_owner_that_is_the_shadow_host_scopes_the_guest_the_same_way() {
     );
 }
 
-/// `RetainedMount::withdraw_from` finds its source by walking `parent()`. A
-/// shadow root has no parent, so the walk from inside a shadow tree stops at
-/// the root and never reaches the host. The shape where the owner is the host
-/// keeps the owner in the light DOM, where the walk still works.
 #[test]
 fn withdrawal_walks_parents_so_it_needs_the_owner_outside_the_shadow_root() {
     let inside = build(Boundary::ShadowRoot, GuestSheet::WithMount);
@@ -393,8 +337,6 @@ fn withdrawal_walks_parents_so_it_needs_the_owner_outside_the_shadow_root() {
     );
 }
 
-/// Control: with a plain `div` as the boundary, the host's rule reaches the
-/// guest. The guest's sheet is document-scope there too, so it also leaks out.
 #[test]
 fn control_a_plain_div_mount_lets_the_document_rule_in() {
     let world = build(Boundary::PlainDiv, GuestSheet::WithMount);
@@ -412,8 +354,6 @@ fn control_a_plain_div_mount_lets_the_document_rule_in() {
     );
 }
 
-/// Control: the guest's `<style>` placed outside the shadow root belongs to
-/// the document scope. It leaks out, and cannot reach in.
 #[test]
 fn control_a_guest_style_outside_the_shadow_root_leaks_out() {
     let world = build(Boundary::ShadowRoot, GuestSheet::InDocument);

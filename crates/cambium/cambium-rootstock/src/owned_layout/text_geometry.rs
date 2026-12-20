@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl OwnedLayout {
@@ -24,10 +18,6 @@ impl OwnedLayout {
         })
     }
 
-    /// The caret at byte `offset` of `node`'s text, in document coordinates
-    /// before any scroll, from the first of [`text_positions`] the text frame
-    /// can place. A node with no measurable text shows it at the start of its
-    /// content box, a line tall.
     pub(super) fn caret_rect_at<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
@@ -54,9 +44,6 @@ impl OwnedLayout {
         })
     }
 
-    /// The caret's painted rect in `node`, moved with every scroll that moves
-    /// the node's text and clipped to the node's own box when it clips. `None`
-    /// when the caret is scrolled out of that box.
     pub(crate) fn caret_rect_for_position<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
@@ -75,9 +62,6 @@ impl OwnedLayout {
         }
     }
 
-    /// Keep a caret that moved in view on both axes: across its field, and
-    /// down the planes that scroll vertically. The planes that moved, the
-    /// horizontal one first.
     pub(crate) fn caret_into_view<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -92,10 +76,6 @@ impl OwnedLayout {
         moved
     }
 
-    /// Scroll the nearest box that scrolls horizontally, `node` itself first,
-    /// just far enough to show the caret inside its content box: what a
-    /// single-line field does as its caret moves past an edge. `None` when
-    /// nothing moved, which includes a field whose text fits.
     pub(super) fn caret_across_into_view<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -111,8 +91,6 @@ impl OwnedLayout {
         let right = fragment.x + fragment.width
             - computed_px(&self.styles, container, "border-right-width")
             - computed_px(&self.styles, container, "padding-right");
-        // Where the scrolls between the caret and the container, the
-        // container's own included, leave the caret.
         let mut shown = rect.x;
         let mut current = Some(node);
         while let Some(box_node) = current {
@@ -139,12 +117,6 @@ impl OwnedLayout {
         Some(ScrollTarget::Element(container))
     }
 
-    /// Scroll just far enough to show the caret's line: `node` itself when it
-    /// scrolls vertically, else the nearest ancestor that scrolls and has
-    /// room to, else the document viewport, and then the planes outside it
-    /// (see [`follow_out`](Self::follow_out)). This keeps typing in view in a
-    /// field that grows with its text inside a scrolling pane, as well as in
-    /// one that scrolls its own text.
     pub(super) fn caret_down_into_view<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -168,10 +140,6 @@ impl OwnedLayout {
         })
     }
 
-    /// Reveal a byte position in retained text without changing an editor's
-    /// selection. Unlike `caret_rect_at` callers, this accepts only a real
-    /// UTF-8 boundary in text that has a laid-out caret rectangle; it does not
-    /// use the empty-field fallback rectangle.
     pub(crate) fn scroll_text_position<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -234,8 +202,6 @@ impl OwnedLayout {
             .collect()
     }
 
-    /// Unscrolled layout geometry for insertion inside the field's CSS paint
-    /// context. That context applies every ancestor clip, scroll and transform.
     pub(super) fn selection_rects_at<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
@@ -243,8 +209,6 @@ impl OwnedLayout {
         start: usize,
         end: usize,
     ) -> Vec<genet_livery::TextRect> {
-        // The selection starts where a caret at `start` would, and ends at
-        // the close of the text before `end`.
         let (Some((anchor_node, anchor_offset)), Some((focus_node, focus_offset))) = (
             text_positions(dom, node, start).into_iter().next(),
             text_positions(dom, node, end).into_iter().last(),
@@ -300,8 +264,6 @@ impl OwnedLayout {
         None
     }
 
-    /// The caret paints in its field's text colour, as `caret-color: auto`
-    /// does, so it shows on a light field as well as a dark one.
     pub(crate) fn caret_color<D: LayoutDom<NodeId = NodeId>>(
         &self,
         _dom: &D,

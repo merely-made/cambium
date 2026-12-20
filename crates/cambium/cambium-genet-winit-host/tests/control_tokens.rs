@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Control tokens through the real retained host's layout: Tabard's density
-//! seed moves the shell, the title bar and the workspace controls; with no
-//! theme sheet they keep their earlier sizes; an override wins over both.
-
 use cambium::{
     INSTRUMENT_CSS, SHELL_CSS, TITLE_BAR_CSS, TitleBarSlot, control_token_overrides, el, title_bar,
 };
@@ -77,7 +67,6 @@ fn height(host: &TestHost, attribute: &str, value: &str) -> f32 {
     host.painted_rect(node).unwrap().3
 }
 
-/// Title bar, shell control and workspace button heights.
 fn heights(theme_css: &str) -> [f32; 3] {
     let host = harness(theme_css);
     [
@@ -98,8 +87,6 @@ fn measures(density: Density) -> String {
 #[test]
 fn the_density_seed_moves_sizes_on_the_scale_and_leaves_written_ones() {
     let [compact, regular, roomy] = Density::ALL.map(|density| heights(&measures(density)));
-    // The workspace button's 30px is on no control step, so it is a written
-    // size: see "Sizes and the scale" in control-tokens.md.
     for measured in [compact, regular, roomy] {
         assert!((measured[2] - 30.0).abs() < 0.6, "{measured:?}");
     }
@@ -109,7 +96,6 @@ fn the_density_seed_moves_sizes_on_the_scale_and_leaves_written_ones() {
             "family {family}: {compact:?} {regular:?} {roomy:?}"
         );
     }
-    // The title bar is a bar (control step 3), a shell control a row (step 2).
     for (density, measured) in Density::ALL.into_iter().zip([compact, regular, roomy]) {
         let control = Measures {
             density,

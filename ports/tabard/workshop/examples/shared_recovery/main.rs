@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Finite two-mount Workshop recovery and explicit mount cleanup. Current-frame
-//! asynchronous WebGPU error scopes and shader-counter qualification remain open.
 #![cfg(target_arch = "wasm32")]
 
 use cambium_genet_web_host::{
@@ -232,9 +224,6 @@ fn valid(frame: &Frame) -> Result<(), String> {
     Ok(())
 }
 fn generic_fonts() -> Vec<(String, Vec<u8>)> {
-    // Fixture-owned explicit bindings, never a global/system fallback. The
-    // bundled face is intentionally selected for all four requested roles;
-    // this gate does not claim serif or fixed-width typography fidelity.
     let bytes = include_bytes!(
         "../../../../../testing/assets/fonts/Roboto-Regular.ttf"
     );
@@ -310,14 +299,10 @@ fn focus_attribute(host: &mut Application, attribute: &str, value: &str) -> Resu
         "production focus target {attribute}={value} not reached"
     ))
 }
-/// Synthetic DOM adapter control: actual owned canvas/mirror listeners receive
-/// keyup, with no claim to physical OS keyboard or assistive-technology input.
 fn tab_release_controls(
     mount: &Mounted<WorkshopState, Logic, WorkshopView>,
 ) -> Result<Value, String> {
     let canvas = mount.window().canvas();
-    // The mirror belongs to this canvas: never use a page-global first match
-    // when two independent hosts have otherwise identical mirror attributes.
     let mut sibling = canvas.next_sibling();
     let mut mirror = None;
     while let Some(node) = sibling {
@@ -399,7 +384,6 @@ fn tab_release_controls(
                     "owned {name} keyup failed to release Tab or changed focus/application authority"
                 ));
             }
-            // Return through real reverse traversal, without setting focus.
             let reverse =
                 KeyPress::named(NamedKey::Tab).with_modifiers(cambium_rootstock::Modifiers {
                     shift: true,
@@ -535,7 +519,6 @@ async fn capture(mount: &BrowserMount) -> Result<Capture, String> {
             })
         }));
         let out = copied.clone();
-        // The host starts an owned, stamped readback of the presented frame.
         host.s.pending_stamped_capture = Some(Box::new(move |result| {
             *out.borrow_mut() = Some(
                 result
@@ -668,9 +651,6 @@ async fn sources(mount: &BrowserMount, index: usize) -> Result<Vec<Capture>, Str
     Ok(captures)
 }
 fn adapter_identity(core: &RenderCore) -> Value {
-    // One checked operation on the renderer: the browser frame gate must be
-    // idle and the device live, or the proof records the refusal instead of
-    // an adapter it never read.
     let renderer = match try_renderer(core) {
         Ok(renderer) => renderer,
         Err(failure) => {
@@ -684,8 +664,6 @@ fn adapter_identity(core: &RenderCore) -> Value {
         "driver":info.driver,"driver_info":info.driver_info,
         "source":"actual fixture RenderCore adapter; browser fields may be redacted"})
 }
-/// The renderer's curve-quality status for the proof, or the refusal when the
-/// renderer cannot be reached for one operation; never an invented status.
 fn curve_quality_status(core: &RenderCore) -> String {
     match try_renderer(core) {
         Ok(renderer) => format!("{:?}", renderer.vello_curve_quality_status()),
@@ -856,8 +834,6 @@ async fn cancellation_controls(canvas: HtmlCanvasElement) -> Result<Value, Strin
     let candidate = Arc::new(RenderCore::boot_async((HostOptions::default().netrender)()).await?);
     let generation = candidate.generation();
     let weak = Arc::downgrade(&candidate);
-    // Caller observation authority only; generic caller-provided acquisition
-    // correctly refuses activation without destroying a potentially shared core.
     let observer = candidate.clone();
     let late = MountLifetime::new();
     let release = Rc::new(Cell::new(false));
@@ -894,8 +870,6 @@ async fn cancellation_controls(canvas: HtmlCanvasElement) -> Result<Value, Strin
     }
     wait(|| Ok(late.status().phase == MountPhase::Disposed)).await?;
     clean(late.status())?;
-    // This candidate was privately booted by the fixture, so only the fixture
-    // has authority to close its device after cancellation completes.
     observer.device().destroy();
     let mut control_notice = None;
     wait(|| {
@@ -990,8 +964,6 @@ async fn execute(first_id: &str, second_id: &str, run: &str) -> Result<Value, St
     let first_before = capture(&mounts[0]).await?;
     let second_before = capture(&mounts[1]).await?;
     phase(run, "complete_producer_baselines");
-    // Account for all twelve retained copies before collecting the first full
-    // producer baseline. Rehydration must preserve every accepted extent.
     let mut retained_bytes = frame_bytes(first_before.frame.width, first_before.frame.height)?
         .checked_add(frame_bytes(
             second_before.frame.width,
@@ -1035,8 +1007,6 @@ async fn execute(first_id: &str, second_id: &str, run: &str) -> Result<Value, St
     if digest(&first_before.frame) == digest(&second_before.frame) {
         return Err("independent authored Workshop captures are indistinguishable".into());
     }
-    // The second mount is genuinely skipped by the browser raster scheduler.
-    // Its real shared-owner wake must still detach/acknowledge without RAF.
     mounts[1].host().borrow_mut().set_hidden(true);
     let failures = Rc::new(RefCell::new(Vec::<CaptureRefusal>::new()));
     let unexpected_capture = Rc::new(Cell::new(false));
@@ -1270,9 +1240,6 @@ async fn execute(first_id: &str, second_id: &str, run: &str) -> Result<Value, St
             return Err("disposed mount retained host GPU bindings".into());
         }
     }
-    // Both independent mounts have retired their surfaces/subscriptions, and
-    // all caller-owned readbacks are collected or dropped. This fixture owns
-    // the whole group: generic mount disposal must never destroy shared devices.
     let closed_generation = replacement.generation();
     let closed_core = Arc::downgrade(&replacement);
     replacement.device().destroy();

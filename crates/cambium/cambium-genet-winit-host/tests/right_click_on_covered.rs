@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! `right_click_on` refuses a covered target the way `click_on` does (see
-//! `click_on_covered.rs`): it hit-tests the centre it is about to press and
-//! panics when the topmost node there is neither the target nor inside it.
-//!
-//! The overlay is a state switch, so one target is pressed uncovered and then
-//! refused covered.
-
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use cambium::{AnyView, GenetCtx, GenetElement, PointerButton, PointerEvent, el, on_pointer};
@@ -70,7 +57,6 @@ fn harness() -> Harness<App, Logic, Child> {
     host
 }
 
-/// The panic message `right_click_on` raised, or `None` when it returned.
 fn refusal(host: &mut Harness<App, Logic, Child>, selector: &Selector) -> Option<String> {
     let payload = catch_unwind(AssertUnwindSafe(|| host.right_click_on(selector))).err()?;
     Some(
@@ -92,7 +78,6 @@ fn an_uncovered_target_still_right_clicks() {
 #[test]
 fn a_covered_target_is_refused_naming_both_elements_and_the_point() {
     let mut host = harness();
-    // Positive control: the same target takes the press while the overlay is off.
     assert!(host.right_click_on(&Selector::class("plain")));
     assert_eq!(host.state().presses.len(), 1);
 

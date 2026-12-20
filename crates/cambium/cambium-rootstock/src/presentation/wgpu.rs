@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The existing same-device raster/acquire/submit path, behind frame preparation.
 use super::{
     NativePresentationFailure, PreparedFrame, PreparedPaint, PresentationBackend,
     PresentationFailure,
@@ -89,8 +82,6 @@ impl<'a> WgpuPresentation<'a> {
         )
     }
 
-    /// Produce a qualified complete image before any surface acquisition.
-    /// Kept separate so output lifetime can be checked on a real offscreen GPU.
     fn rasterize_scene(
         &self,
         packet: &PreparedFrame,
@@ -102,8 +93,6 @@ impl<'a> WgpuPresentation<'a> {
         trace: Option<&crate::frame::FrameTrace>,
     ) -> Result<WgpuOutput, PresentationFailure> {
         macro_rules! trace { ($phase:expr, $($args:tt)*) => { if let Some(trace) = trace { trace.mark($phase,format_args!($($args)*)); } }; }
-        // A retained image performs none of these stages. Do not report the
-        // renderer's previous frame timings as work done by this request.
         reset_raster_profile(profile);
         let frame = packet;
         let surface = self.surface;
@@ -130,14 +119,9 @@ impl<'a> WgpuPresentation<'a> {
             trace!("raster-reused", "qualified output retained");
             return Ok(output);
         }
-        // Blurred shadows lower to image ops backed by per-frame GPU masks.
-        // Keeping only `translated.scene` drops those masks and leaves the
-        // image keys unresolved, which makes every blurred CSS box-shadow
-        // disappear in this host even though the paint list is correct.
         let phase = crate::Instant::now();
         trace!("shadows-begin", "");
         if !box_shadow_masks.is_empty() {
-            // One renderer access for the masks, released before rasterizing.
             let renderer = surface
                 .try_renderer()
                 .map_err(|failure| self.failure(packet, refused(failure)))?;
@@ -161,8 +145,6 @@ impl<'a> WgpuPresentation<'a> {
             a: f64::from(frame.clear[3]),
         };
         let phase = crate::Instant::now();
-        // Keyed by this host: several windows rasterize through one core, and
-        // an unkeyed raster diffs against whichever surface drew last (F17).
         trace!("raster-begin", "");
         let raster = surface.core().try_rasterize_scaled_for(
             frame.host,
@@ -181,7 +163,6 @@ impl<'a> WgpuPresentation<'a> {
         };
         trace!("raster-end", "");
         profile.raster_us = elapsed_us(phase.elapsed());
-        // Timing is observation only; a refused access leaves it unrecorded.
         if let Ok(renderer) = surface.try_renderer() {
             if let Some(timings) = renderer.last_frame_timings() {
                 let span = |name: &str| timings.span(name).map(elapsed_us).unwrap_or_default();
@@ -203,7 +184,6 @@ impl<'a> WgpuPresentation<'a> {
         Ok(output)
     }
 
-    /// Rasterize one complete scene and present it through the shared surface path.
     pub fn present_scene(
         &self,
         packet: &PreparedFrame,
@@ -232,8 +212,6 @@ impl<'a> WgpuPresentation<'a> {
         }
     }
 
-    /// Acquire, compose and present an already qualified output. This method
-    /// performs no scene rasterization and never accepts a cache candidate.
     pub fn present_output(
         &self,
         packet: &PreparedFrame,
@@ -283,8 +261,6 @@ impl<'a> WgpuPresentation<'a> {
             genet_render_host::SurfaceAcquire::Frame(frame) => frame,
             genet_render_host::SurfaceAcquire::DeviceLost(loss) => {
                 trace!("acquire-device-lost", "");
-                // The caller drops its candidate before acknowledging
-                // detachment and opening the replacement factory.
                 return Err(self.failure(packet, NativePresentationFailure::DeviceLost(loss)));
             },
             genet_render_host::SurfaceAcquire::SurfaceLost => {
@@ -309,9 +285,6 @@ impl<'a> WgpuPresentation<'a> {
         let target = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
-        // The composition pass blends and therefore loads its target. Clear a
-        // fresh swapchain texture first so transparent app-frame margins do
-        // not preserve undefined pixels from the compositor-owned image.
         let phase = crate::Instant::now();
         let clear_work = profile.native_work.packet.is_some().then(WorkTimer::start);
         let mut encoder =
@@ -368,7 +341,6 @@ impl<'a> WgpuPresentation<'a> {
             drop(target);
             return Err(self.failure(packet, NativePresentationFailure::DeviceLost(loss)));
         }
-        // wgpu 30 moved presentation from SurfaceTexture to Queue.
         let phase = crate::Instant::now();
         trace!("present-begin", "");
         let present_work = profile.native_work.packet.is_some().then(WorkTimer::start);
@@ -380,7 +352,6 @@ impl<'a> WgpuPresentation<'a> {
     }
 }
 
-/// A refused renderer access keeps device loss distinct from other refusals.
 fn refused(failure: genet_render_host::RasterizeFailure) -> NativePresentationFailure {
     match failure {
         genet_render_host::RasterizeFailure::DeviceLost(loss) => {

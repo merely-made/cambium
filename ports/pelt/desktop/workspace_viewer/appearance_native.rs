@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native acceptance follows the ordinary Theme → Edit themes → saved choice
-//! controls. Mandrake drives the actual shared editor; the existing workspace
-//! compositor captures the application after explicit activation.
-
 use super::*;
 use tabard::theme::choice::ThemeChoice;
 
@@ -222,8 +212,6 @@ impl WorkspaceApp {
                     self.appearance.store().choice(),
                 )
                 .map_err(|error| error.to_string())?;
-                // These are production chrome computed values, independent of
-                // the editor's specimen and of loaded document/session content.
                 for (role, class) in [
                     (tabard::FontRole::Interface, "pelt-address"),
                     (tabard::FontRole::Heading, "pelt-title"),

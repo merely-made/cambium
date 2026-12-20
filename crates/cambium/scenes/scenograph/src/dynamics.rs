@@ -1,20 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The opaque dynamics carrier (F192). Only the binding host interprets the
-//! specification. Scenograph checks the JSON envelope, without depending on a
-//! physics engine or deciding which terms a host can run.
-
 use serde::{Deserialize, Serialize};
 
 pub const DYNAMICS_SLOT_VERSION: u16 = 1;
 
-/// Canonical JSON text, with a version belonging to the carrier rather than
-/// the physics specification inside it. Ordered JSON maps and compact encoding
-/// give equivalent input objects the same authoring identity.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "SlotWire")]
 pub struct DynamicsSlot {
@@ -48,8 +35,6 @@ impl DynamicsSlot {
         })
     }
 
-    /// Checks only the carrier. Unknown terms, channels and spec versions are
-    /// preserved here and refused by the physics binding host.
     pub fn validate(&self) -> Result<(), String> {
         let canonical = Self::from_json(self.version, &self.spec)?;
         if canonical.spec != self.spec {
@@ -70,8 +55,6 @@ impl TryFrom<SlotWire> for DynamicsSlot {
     }
 }
 
-/// A variant replaces dynamics by one preset or one complete specification
-/// (F194). A tagged choice prevents ambiguous precedence between the two.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum DynamicsVariant {

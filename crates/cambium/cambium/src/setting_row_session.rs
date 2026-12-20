@@ -1,18 +1,7 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Ephemeral admission metadata for one managed settings-row instance.
-//!
-//! This session stores value snapshots and generations, not a control's local
-//! editor state. TextInput, Slider, Toggle, and RadioGroup remain owned by the
-//! retained component. A product supplies snapshots and adjudicates requests.
-
 use std::{cell::RefCell, fmt, rc::Rc};
 
 use surface_api::settings::{SettingControl, SettingSpec, SettingValue};
 
-/// Presentation/admission phase for one row session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingRowPhase {
     Clean,
@@ -24,7 +13,6 @@ pub enum SettingRowPhase {
     Unavailable,
 }
 
-/// Why an attempted Apply did not commit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingRowFailureKind {
     Conflict,
@@ -33,14 +21,12 @@ pub enum SettingRowFailureKind {
     Unavailable,
 }
 
-/// Result when an acknowledged edit is admitted into the current session.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingRowAckDisposition {
     Clean,
     KeepNewerDraft,
 }
 
-/// Result of observing a new provider snapshot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingRowObservation {
     AdoptedClean,
@@ -48,8 +34,6 @@ pub enum SettingRowObservation {
     IncompatibleDraft,
 }
 
-/// Read-only copy of session metadata. Debug output redacts both setting
-/// values; clients that need them must access the explicit fields directly.
 #[derive(Clone, PartialEq)]
 pub struct SettingRowSnapshot {
     pub baseline_spec: SettingSpec,
@@ -65,7 +49,6 @@ pub struct SettingRowSnapshot {
 }
 
 impl SettingRowSnapshot {
-    /// True while the row has an unsaved edit or a request awaiting acknowledgement.
     pub fn is_unsettled(&self) -> bool {
         self.dirty || self.pending_generation.is_some()
     }
@@ -131,7 +114,6 @@ impl PartialEq for SettingRowSession {
 }
 
 impl SettingRowSession {
-    /// Create a distinct ephemeral session for one live component instance.
     pub fn new(spec: SettingSpec) -> Self {
         Self(Rc::new(RefCell::new(SessionState {
             baseline_spec: spec.clone(),
@@ -146,7 +128,6 @@ impl SettingRowSession {
         })))
     }
 
-    /// Current session metadata. Control-specific editor state is not stored here.
     pub fn snapshot(&self) -> SettingRowSnapshot {
         let state = self.0.borrow();
         SettingRowSnapshot {
@@ -163,9 +144,6 @@ impl SettingRowSession {
         }
     }
 
-    /// Observe a coherent provider snapshot. Clean sessions adopt it; dirty
-    /// sessions retain their original editor and write baseline. A changed
-    /// id/control disables Apply until an explicit reset.
     pub fn observe(&self, spec: SettingSpec) -> SettingRowObservation {
         let mut state = self.0.borrow_mut();
         state.observed_spec = spec.clone();
@@ -239,7 +217,6 @@ impl SettingRowSession {
         }
     }
 
-    /// Explicitly discard local work and adopt `spec`, invalidating pending acks.
     pub fn reset(&self, spec: SettingSpec) {
         let mut state = self.0.borrow_mut();
         state.baseline_spec = spec.clone();
@@ -253,14 +230,11 @@ impl SettingRowSession {
         state.failure = None;
     }
 
-    /// Explicitly choose the latest observed provider value.
     pub fn reset_to_observed(&self) {
         let spec = self.0.borrow().observed_spec.clone();
         self.reset(spec);
     }
 
-    /// Record a real value change. Equal-value navigation is ignored; editing
-    /// back to baseline makes the session clean without a provider write.
     pub fn record_edit(&self, value: SettingValue) -> Option<u64> {
         let mut state = self.0.borrow_mut();
         if !value_matches_control(&state.baseline_spec.control, &value)
@@ -287,8 +261,6 @@ impl SettingRowSession {
         Some(state.edit_generation)
     }
 
-    /// Start a single Apply generation. The product still owns request id and
-    /// revision guard validation; this is only local presentation admission.
     pub fn begin_apply(&self, edit_generation: u64) -> bool {
         let mut state = self.0.borrow_mut();
         if !state.apply_compatible
@@ -310,8 +282,6 @@ impl SettingRowSession {
         true
     }
 
-    /// Accept a provider-confirmed canonical value only for the pending edit.
-    /// A newer local edit stays dirty while the acknowledged baseline advances.
     pub fn acknowledge(
         &self,
         edit_generation: u64,
@@ -351,7 +321,6 @@ impl SettingRowSession {
         }
     }
 
-    /// Record a failed request without changing the draft or baseline.
     pub fn fail(&self, kind: SettingRowFailureKind, message: impl Into<String>) {
         let mut state = self.0.borrow_mut();
         state.pending_generation = None;
@@ -365,15 +334,12 @@ impl SettingRowSession {
         };
     }
 
-    /// Mark the row unavailable while preserving any current draft.
     pub fn set_unavailable(&self, reason: impl Into<String>) {
         let mut state = self.0.borrow_mut();
         state.phase = SettingRowPhase::Unavailable;
         state.failure = Some(reason.into());
     }
 
-    /// Resume after the product has confirmed the same owner incarnation is
-    /// available again. This does not adopt a snapshot or change the baseline.
     pub fn resume_available(&self) -> bool {
         let mut state = self.0.borrow_mut();
         if state.phase != SettingRowPhase::Unavailable
@@ -391,7 +357,6 @@ impl SettingRowSession {
         true
     }
 
-    /// Move from a conflict prompt to explicit review of the retained draft.
     pub fn review_mine(&self) -> bool {
         let mut state = self.0.borrow_mut();
         if state.phase != SettingRowPhase::Conflict || !state.apply_compatible {
@@ -428,8 +393,6 @@ fn session_is_dirty(draft: &SettingValue, baseline: &SettingValue, phase: Settin
         )
 }
 
-/// Choice labels are presentation metadata; ordered values define selection
-/// identity. All other controls retain their full current compatibility rule.
 fn controls_compatible(left: &SettingControl, right: &SettingControl) -> bool {
     match (left, right) {
         (SettingControl::Choice { options: a }, SettingControl::Choice { options: b }) => {

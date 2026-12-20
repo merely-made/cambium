@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The shipped workshop consumes the shared lexer, reader and graph surfaces.
-//! These receipts verify retained DOM and real native input routing; they do
-//! not stand in for headed pixels or the reader's scene/glyph tests.
-
 use std::{rc::Rc, sync::Arc};
 
 use cambium_genet_winit_host::Harness;
@@ -128,7 +118,6 @@ fn workshop_code_is_actual_readonly_rust_with_illume_runs() {
         }
         nodes
     });
-    // Native traversal must never turn the visual code sample into an editor.
     for _ in 0..90 {
         host.tab(true);
         assert!(!host.focus().is_some_and(|node| subtree.contains(&node)));

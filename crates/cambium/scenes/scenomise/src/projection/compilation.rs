@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn compile_inner(
@@ -101,7 +95,6 @@ pub(super) fn compile_inner(
     let mut score = Score::new(arrangement);
     score.generation = stable_generation(dataset);
     score.frame = definition.frame.clone();
-    // Marks are resolved before measurement and placement.
     for (ordinal, occurrence) in occurrences.iter().enumerate() {
         let representation = node_marks[&InstanceId(ordinal as u32)]
             .marks
@@ -144,8 +137,6 @@ pub(super) fn compile_inner(
             && score.items.iter().any(in_group)
             && score.items.iter().any(|item| !in_group(item))
     });
-    // Subdivision solvers own their footprint. A detail change can update
-    // the placed item without resetting settled or authored geometry.
     let subdivision = matches!(
         score.arrangement,
         ScenoArrangement::Mosaic(_)
@@ -153,9 +144,6 @@ pub(super) fn compile_inner(
             | ScenoArrangement::Crystal(_)
             | ScenoArrangement::Table(_)
     );
-    // Compare exact solver inputs, not revision hashes: source revisions can
-    // change without affecting placement, and unchanged revisions cannot excuse
-    // changed data. Ordered occurrence identity also protects repeated sources.
     let reusable = previous.filter(|old| {
         old.score.version == score.version
             && old.score.arrangement == score.arrangement
@@ -246,7 +234,6 @@ pub(super) fn compile_inner(
     })
 }
 
-/// Give an item what its family reads from x and y.
 pub(super) fn disclose(
     item: &mut ScoreItem,
     channels: Option<ChannelUse>,
@@ -272,8 +259,6 @@ pub(super) fn disclose(
         Some(ChannelUse::Cells) => {
             let (x, y) = xy();
             let (x_ranks, y_ranks) = grid_ranks.expect("grid ranks for a cell family");
-            // Dense numeric ranks preserve the two declared encodings without
-            // allocating ninety-six empty rows for a 96 bpm card.
             item.placement = Placement::Cell {
                 column: x_ranks[&dense_rank_key(x)],
                 row: y_ranks[&dense_rank_key(y)],
@@ -295,10 +280,7 @@ pub(super) fn disclose(
                 x_text.expect("validated x value").to_owned(),
             ));
         },
-        // The ordinal carries the order.
         Some(ChannelUse::Order) => {},
-        // A custom solver reads whatever x and y can disclose; its declared
-        // requirements are checked when it solves.
         None => {
             item.axis = x_number
                 .map(AxisValue::Numeric)
@@ -311,7 +293,6 @@ pub(super) fn disclose(
     }
 }
 
-/// Dataset indices in occurrence id order.
 fn by_id(dataset: &ProjectionDataset) -> Vec<usize> {
     let mut indices: Vec<usize> = (0..dataset.occurrences.len()).collect();
     indices.sort_by(|&l, &r| {
@@ -322,19 +303,12 @@ fn by_id(dataset: &ProjectionDataset) -> Vec<usize> {
     indices
 }
 
-/// A reading as an order-placing family places it (table projection plan,
-/// T5): the rows it reads, as dataset indices in placed order, and its
-/// group bands, outer before inner.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TableReading {
     pub rows: Vec<usize>,
     pub groups: Vec<scenograph::group::GroupBand>,
 }
 
-/// The rows the filter keeps, ordered by the group keys and then the sort
-/// (by x when there is none), occurrence id breaking ties, with a band
-/// wherever a group starts. The table realization reads through this same
-/// function, so its rows agree with a compile.
 pub(super) fn table_reading(
     definition: &ProjectionDefinition,
     dataset: &ProjectionDataset,
@@ -367,7 +341,6 @@ pub(super) fn table_reading(
     TableReading { rows, groups }
 }
 
-/// The table's headings for `groups`, each named by its field's name.
 pub(super) fn headings(
     definition: &ProjectionDefinition,
     groups: &[scenograph::group::GroupBand],
@@ -391,7 +364,6 @@ pub(super) fn headings(
         .collect()
 }
 
-/// The smallest and largest disclosed coordinate, in the source's units.
 pub(super) fn coordinate_extent(
     occurrences: &[&ProjectionOccurrence],
     x_field: &str,
@@ -423,9 +395,6 @@ pub(super) fn option_issues(issues: Vec<OptionIssue>) -> Vec<CompileIssue> {
         .collect()
 }
 
-/// Builds the same dense ranks as the former per-occurrence closure, once for
-/// each grid channel. Finite values have one `==` equivalence class per bit
-/// pattern except signed zero, which deliberately shares a rank.
 pub(super) fn dense_ranks(
     occurrences: &[&ProjectionOccurrence],
     field: &str,

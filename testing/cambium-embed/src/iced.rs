@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Iced wgpu30 Primitive adapter. Released Iced 0.14 uses wgpu27 and cannot
-//! share this stack's GPU handles. This adapter targets the exact wgpu30 supplier
-//! pinned by the feature manifest. Iced keeps its encoder and submission.
 pub use super::iced_input::Input;
 use super::{Frame, Gpu, TargetConfig};
 pub use iced_wgpu as backend;
@@ -126,7 +118,6 @@ impl primitive::Primitive for Primitive {
             self.prepared.store(true, Ordering::Release);
         }
     }
-    // Sparse scene work needs the caller encoder, absent from prepare/draw.
     fn render(
         &self,
         pipeline: &Pipeline,

@@ -1,18 +1,8 @@
-// Copyright 2024 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use core::fmt::Debug;
 use core::marker::PhantomData;
 
 use crate::{MessageCtx, MessageResult, Mut, View, ViewMarker, ViewPathTracker};
 
-/// View type for [`map_message_result`] and [`map_action`]. Most users will want to use `map_action` (the latter).
-///
-/// This view maps a child [`View<State,ChildAction,_>`] to [`View<State,ParentAction,_>`], whilst allowing the kind of [`MessageResult`] to be changed.
 #[must_use = "View values do nothing unless provided to Xilem."]
 pub struct MapMessage<
     V,
@@ -20,7 +10,6 @@ pub struct MapMessage<
     ParentAction,
     ChildAction,
     Context,
-    // This default only exists for documentation purposes.
     F = fn(&mut State, ChildAction) -> ParentAction,
 > {
     map_fn: F,
@@ -40,35 +29,6 @@ where
     }
 }
 
-/// A view that maps a child [`View<State,ChildAction,_>`] to [`View<State,ParentAction,_>`] while providing mutable access to `State` in the map function.
-///
-/// This is very similar to the Elm architecture, where the parent view can update state based on the action message from the child view.
-///
-/// # Examples
-///
-/// (From the Xilem implementation)
-///
-/// ```ignore
-/// enum CountMessage {
-///     Increment,
-///     Decrement,
-/// }
-///
-/// fn count_view<T>(count: i32) -> impl WidgetView<T, CountMessage> {
-///     flex((
-///         label(format!("count: {}", count)),
-///         button("+", |_| CountMessage::Increment),
-///         button("-", |_| CountMessage::Decrement),
-///     ))
-/// }
-///
-/// fn app_logic(count: &mut i32) -> impl WidgetView<i32> {
-///     map_action(count_view(*count), |count, message| match message {
-///         CountMessage::Increment => *count += 1,
-///         CountMessage::Decrement => *count -= 1,
-///     })
-/// }
-/// ```
 pub fn map_action<State, ParentAction, ChildAction, Context: ViewPathTracker, V, F>(
     view: V,
     map_fn: F,
@@ -96,12 +56,6 @@ where
     }
 }
 
-/// A view which maps a child [`View<State,ChildAction,_>`] to [`View<State,ParentAction,_>`], whilst allowing the kind of [`MessageResult`] to be changed.
-///
-/// Changing the [`MessageResult`] kind is mainly useful to intercept child messages.
-///
-/// This is the more general form of [`map_action`].
-/// In most cases, you probably want to use that function.
 pub fn map_message_result<State, ParentAction, ChildAction, Context: ViewPathTracker, V, F>(
     view: V,
     map_fn: F,

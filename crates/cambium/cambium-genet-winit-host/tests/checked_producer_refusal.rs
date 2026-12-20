@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Actual SceneProducer/registry refusal gates. Headless GPU resources qualify
-//! invalidation and typed host refusal, not native surface presentation.
 #![cfg(not(target_arch = "wasm32"))]
 
 use cambium::{AnyView, GenetCtx, GenetElement, custom_leaf};
@@ -120,8 +112,6 @@ impl TextureProducer for RejectNext {
         cx: &ProducerContext<'_>,
     ) -> Result<Option<ProducedTexture>, RasterizeFailure> {
         if self.reject.replace(false) {
-            // Explicit controlled error injection at the actual producer ABI:
-            // this qualifies refusal handling, not provider limit detection.
             Err(RasterizeFailure::ProviderError(Arc::new(
                 VelloError::CurveQualityReadbackFailed,
             )))

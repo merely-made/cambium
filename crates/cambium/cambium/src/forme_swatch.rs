@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A small projection of an existing arrangement. Hosts resolve stable tile
-//! identities and retained passages; this component owns no layout or reading.
 use crate::{OptionalAction, ShellControl, ShellSlot, el, shell_control};
 use std::rc::Rc;
 use workbench::{SplitAxis, Tile, TileTree};
@@ -19,7 +11,6 @@ pub struct FormeSwatchTile<Id> {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct FormeSwatchCell<Id> {
-    /// Normalized left, top, right, bottom in this projection's aperture.
     pub bounds: [f32; 4],
     pub tabs: Vec<FormeSwatchTile<Id>>,
     pub active: usize,
@@ -102,8 +93,6 @@ impl<Id> FormeSwatch<Id> {
     }
 }
 
-/// Every tab remains reachable through a semantic button. A miniature does not
-/// start guest sessions, resize the real tiles, or expose arrangement gestures.
 pub fn forme_swatch<
     State: 'static,
     Action: 'static,

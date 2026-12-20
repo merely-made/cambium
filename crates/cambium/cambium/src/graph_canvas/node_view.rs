@@ -1,11 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
-/// The full graph-canvas interaction surface, including independently
-/// targetable relation cells.
 pub fn graph_canvas_swatch_with_focus_and_drag_and_relations<
     State,
     AppAction,
@@ -42,10 +36,6 @@ where
     State: 'static,
     AppAction: 'static,
     Id: Clone + PartialEq + 'static,
-    // The activating handlers may emit an action (returning `()` keeps them
-    // silent, which is what every state-mutating consumer does). The hover and
-    // focus handlers stay silent by construction: emphasis is presentation
-    // state, never an app-facing event.
     ClickOut: OptionalAction<AppAction>,
     Click: Fn(&mut State, Id) -> ClickOut + Clone + 'static,
     Hover: Fn(&mut State, Option<Id>) + Clone + 'static,
@@ -57,10 +47,6 @@ where
     RelationHover: Fn(&mut State, Option<String>) + Clone + 'static,
     ExpandOut: OptionalAction<AppAction>,
     Expand: Fn(&mut State) -> ExpandOut + Clone + 'static,
-    // The background pointer and wheel handlers receive the raw events: pan
-    // anchoring and zoom stepping are caller policy ([`graph_canvas`] turns
-    // them into [`GraphCanvasEvent::Pan`] / [`GraphCanvasEvent::Zoom`]).
-    // Returning `()` keeps a caller that has no viewport events silent.
     PanOut: OptionalAction<AppAction>,
     Pan: Fn(&mut State, PointerEvent) -> PanOut + Clone + 'static,
     ZoomOut: OptionalAction<AppAction>,
@@ -75,9 +61,6 @@ where
     let inset = swatch.node_radius + swatch.edge_width;
     let viewport = swatch.viewport;
     let defer_drag_rebuild = swatch.defer_drag_rebuild;
-    // Visible node labels (opt-in): plain positioned text beside each node,
-    // aria-hidden (the button already carries the accessible name) and
-    // pointer-transparent (they must not steal the node's clicks).
     let labels: Vec<_> = if swatch.show_labels {
         let labels = swatch.resolved_labels();
         swatch
@@ -88,11 +71,6 @@ where
             .enumerate()
             .filter(|(index, _)| labels[*index].is_some())
             .map(|(index, (node, _))| {
-                // Same state modifiers the node buttons carry. A label layer
-                // that cannot say which node is selected forces a consumer to
-                // keep hand-rolling the whole layer for the sake of one
-                // emphasis, which is what Isometry's pointcrawl was doing: the
-                // party's location is the first thing that layer has to say.
                 let mut class = String::from("graph-canvas-swatch-label");
                 if swatch.selected.as_ref() == Some(&node.id) {
                     class.push_str(" selected");
@@ -150,8 +128,6 @@ where
                 .attr("data-relation-id", relation.id.clone())
                 .attr("data-link-direction", match (relation.marks.forward,relation.marks.reverse) {(true,true)=>"both",(true,false)=>"forward",(false,true)=>"reverse",_=>"none"})
                 .attr("data-link-opposed", if relation.marks.opposed {"true"} else {"false"})
-                // For the host's sheet: a line style per kind, so kinds differ
-                // by more than colour.
                 .attr("data-kind", relation.kind.clone())
                 .attr(
                     "style",
@@ -335,10 +311,6 @@ where
     .attr("class", "graph-canvas-swatch")
     .attr("role", "group")
     .attr("aria-label", swatch.label.clone())
-    // `overflow:hidden` crops the native node, label, and relation targets a
-    // panned or zoomed viewport projects outside this box; the swatch is their
-    // `position:relative` containing block, so the clip applies to them. The
-    // painted leaf clips itself (see sprigging's GraphCanvas paint).
     .attr(
         "style",
         format!(
@@ -346,8 +318,5 @@ where
             swatch.width, swatch.height
         ),
     );
-    // Background drags and wheel notches reach these root handlers only when
-    // no inner target claims the event: a node's own pointer handler is the
-    // innermost element under a node drag, so panning never fights dragging.
     on_wheel(on_pointer(root, on_background_pointer), on_wheel_event)
 }

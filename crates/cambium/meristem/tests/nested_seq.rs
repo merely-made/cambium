@@ -1,12 +1,3 @@
-// Copyright 2024 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Tests for [`SequenceView`] with vectors.
-
 mod common;
 use common::*;
 use meristem::View;
@@ -24,26 +15,21 @@ fn vec_in_tuple() {
     assert_eq!(element.operations, &[Operation::Build(3)]);
     assert_eq!(element.view_path, &[]);
 
-    // Children after build have expected shape
     let seq_children = element.children.as_ref().unwrap();
     assert!(seq_children.deleted.is_empty());
     assert_eq!(seq_children.active.len(), 3);
 
-    // The tuple child
     let child = &seq_children.active[0];
     assert_eq!(child.operations, &[Operation::Build(0)]);
     assert_eq!(child.view_path.len(), 1);
 
-    // The Vec children
     let child = &seq_children.active[1];
     assert_eq!(child.operations, &[Operation::Build(1)]);
-    // (Tuple then vec)
     assert_eq!(child.view_path.len(), 2);
     let child = &seq_children.active[2];
     assert_eq!(child.operations, &[Operation::Build(2)]);
     assert_eq!(child.view_path.len(), 2);
 
-    // Rebuild
     let view2 = sequence(5, (record_ops(4), vec![]));
     view2.rebuild(&view, &mut state, &mut ctx, &mut element, &mut ());
     ctx.assert_empty();
@@ -54,7 +40,6 @@ fn vec_in_tuple() {
     );
 
     let seq_children = element.children.as_ref().unwrap();
-    // Teardowns from deleted elements in Vec
     assert_eq!(seq_children.deleted.len(), 2);
 
     let (child_idx, child) = &seq_children.deleted[0];
@@ -65,7 +50,6 @@ fn vec_in_tuple() {
         &[Operation::Build(1), Operation::Teardown(1)]
     );
     let (child_idx, child) = &seq_children.deleted[1];
-    // N.B. we delete the item with the index we see it with (i.e. after the previous item has been deleted)
     assert_eq!(*child_idx, 1);
     assert_eq!(child.view_path.len(), 2);
     assert_eq!(

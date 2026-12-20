@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -190,17 +186,12 @@ fn keyed_reorder_moves_the_element_without_teardown() {
         dom.dom_children(runner.root()).collect()
     };
     {
-        // Clear the build-phase mutation noise so the reorder's records
-        // stand alone.
         let mut drained = Vec::new();
         dom_handle.borrow_mut().drain_mutations(&mut drained);
     }
 
     runner.update(|demo| demo.ids = vec!["b", "a"]);
 
-    // Both children keep their DOM nodes (same NodeIds, swapped order):
-    // a keyed reorder over single-element children is a move, never a
-    // teardown + rebuild. (moveBefore plan S5.)
     let dom = runner.dom();
     let dom = dom.borrow();
     assert_eq!(child_texts(&dom, runner.root()), vec!["b", "a"]);
@@ -208,7 +199,6 @@ fn keyed_reorder_moves_the_element_without_teardown() {
     assert_eq!(after, vec![before[1], before[0]], "same nodes, swapped");
     drop(dom);
 
-    // The DOM observed exactly one atomic Moved — no Removed, no Inserted.
     let mut muts = Vec::new();
     dom_handle.borrow_mut().drain_mutations(&mut muts);
     let root = runner.root();

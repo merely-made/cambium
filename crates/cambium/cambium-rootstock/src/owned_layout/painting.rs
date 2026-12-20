@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl OwnedLayout {
@@ -103,22 +97,13 @@ impl OwnedLayout {
                 vectors: self.vectors.as_ref(),
             },
         );
-        // Slots were recorded against the un-translated list. Fill them before
-        // the document viewport transform is added so their indices and their
-        // CSS paint context stay aligned.
         list.splice_host_leaf_slots(&mut commands, &mut fragment);
-        // These commands belong to the field, not to a window-wide overlay.
-        // The recorded slots retain its CSS clipping, opacity and transforms;
-        // raw coordinates avoid subtracting any scroll a second time.
         list.splice_text_paint_slots(|owner, phase| {
             let (focused_owner, selection, caret) = &text_paint;
             if owner != *focused_owner {
                 return None;
             }
             Some(match phase {
-                // Keep the existing translucent selection over the field's
-                // glyphs and syntax backgrounds, followed by its caret. Both
-                // stay below DOM surfaces painted after the field.
                 TextPaintPhase::BeforeContent => Vec::new(),
                 TextPaintPhase::AfterContent => selection
                     .iter()

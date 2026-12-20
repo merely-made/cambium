@@ -1,10 +1,3 @@
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-/// Winit synthesizes held-key snapshots on native focus transitions. Those
-/// presses must not enter editing, button activation or application shortcuts.
 pub(crate) fn fresh_key_press(is_synthetic: bool) -> bool {
     !is_synthetic
 }

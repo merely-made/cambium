@@ -1,24 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The built-in arrangement catalog: sceno's named families, by id.
-//!
-//! An authored recipe names its arrangement by id. An id found here resolves to
-//! the family's typed [`sceno::Arrangement`] variant; any other id falls through
-//! to the [`SolverRegistry`](crate::SolverRegistry) as `Arrangement::Custom`.
-//! Each entry also declares how its family reads a recipe's x and y encoding,
-//! so every family is authorable through the same grammar.
-//!
-//! Parameters a recipe leaves unset are measured from the items rather than
-//! written in: a grid cell fits the largest item, gaps are that item plus the
-//! authored spacing, and extents grow with the item count. Parameters nothing
-//! can measure (a spiral's curve, a tiling's variant, a grammar, a rotation)
-//! take sceno's own defaults. A named option overrides either; an option the
-//! family does not read is refused rather than ignored.
-
 use std::collections::BTreeMap;
 
 use sceno::{
@@ -35,7 +14,6 @@ use scenograph::presentation::Extent;
 use crate::projection::{GRID_ARRANGEMENT_ID, SCATTER_ARRANGEMENT_ID};
 use crate::registry::{Disclosure, SolverCapability};
 
-/// One of sceno's named arrangement families.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Family {
     Spiral,
@@ -56,7 +34,6 @@ pub enum Family {
     Table,
 }
 
-/// Every family in the catalog, in a stable order.
 pub const FAMILIES: [Family; 16] = [
     Family::Spiral,
     Family::Grid,
@@ -76,27 +53,18 @@ pub const FAMILIES: [Family; 16] = [
     Family::Table,
 ];
 
-/// How a family reads a recipe's x and y encoding.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChannelUse {
-    /// Numeric x and y rank into explicit grid cells.
     Cells,
-    /// Numeric (x, y) is a disclosed coordinate.
     Coordinate,
-    /// Numeric (x, y) is a 2D embedding.
     Embedding,
-    /// Numeric x is the item's axis position.
     NumericAxis,
-    /// Integral x is the item's layer, carried on the axis.
     IntegerAxis,
-    /// Text x is the item's axis bucket.
     CategoricalAxis,
-    /// Items are ordered by x, text or number.
     Order,
 }
 
 impl ChannelUse {
-    /// The field types x may have.
     pub fn x_types(self) -> &'static [ProjectionFieldType] {
         match self {
             Self::Cells
@@ -109,24 +77,17 @@ impl ChannelUse {
         }
     }
 
-    /// Whether y is read. One-dimensional families ignore it.
     pub fn reads_y(self) -> bool {
         matches!(self, Self::Cells | Self::Coordinate | Self::Embedding)
     }
 }
 
-/// What the items measured, for parameters a recipe leaves unset.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Measure {
-    /// The largest item footprint, as the host measured it.
     pub largest: Size2,
     pub count: usize,
-    /// The recipe's spacing, in scene units.
     pub spacing: f32,
-    /// The smallest and largest disclosed (x, y), in the source's units, for
-    /// families that read coordinates.
     pub coordinates: Option<(Vec2, Vec2)>,
-    /// The recipe's field count, at least one: a table's columns.
     pub columns: usize,
 }
 
@@ -139,18 +100,15 @@ impl Measure {
         self.largest.h + self.spacing
     }
 
-    /// The spacing an item needs in every direction.
     fn pitch(&self) -> f32 {
         self.largest.w.max(self.largest.h) + self.spacing
     }
 
-    /// Items per side of the square that holds them all.
     fn side(&self) -> f32 {
         (self.count.max(1) as f32).sqrt().ceil()
     }
 }
 
-/// An option the catalog refused, keyed by its authored field.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OptionIssue {
     pub field: String,
@@ -204,11 +162,8 @@ const PARTITION_FORMS: &[(&str, PartitionForm)] = &[
     ("rings", PartitionForm::Rings),
 ];
 
-/// What a bounded family's area defaults to when the host gives no viewport.
 const AREA: &str = "room for every item at its pitch, twice over";
 
-/// A bounded family's area, centred on the origin. A host passes its
-/// viewport as `width` and `height`; Partition subdivides exactly that.
 fn area(read: &mut Options, measure: &Measure) -> Rect {
     let side = measure.side() * 2.0;
     let w = read.positive("width", side * measure.pitch_w());
@@ -222,8 +177,6 @@ const RADIAL_UNREACHABLE_POLICIES: &[(&str, RadialUnreachablePolicy)] = &[
     ("leave_in_place", RadialUnreachablePolicy::LeaveInPlace),
 ];
 
-/// The region Hulls tiles: the disclosed coordinates in scene units, with room
-/// for an item beyond the outermost ones.
 fn hull_bounds(measure: &Measure, units: f32, invert_y: bool) -> Rect {
     let margin = measure.pitch();
     let Some((min, max)) = measure.coordinates else {
@@ -245,13 +198,10 @@ fn hull_bounds(measure: &Measure, units: f32, invert_y: bool) -> Rect {
     )
 }
 
-/// Reads named options against the family's declaration, recording what it
-/// refused, what it read, and each default it used.
 struct Options<'a> {
     raw: &'a BTreeMap<String, String>,
     declared: Vec<OptionSpec>,
     read: Vec<&'static str>,
-    /// The defaults used for options left out, in the option's own spelling.
     resolved: Vec<(&'static str, String)>,
     issues: Vec<OptionIssue>,
 }
@@ -418,8 +368,6 @@ mod option_tests {
         }
     }
 
-    /// One declaration for refusal and for an editor's rows only holds if each
-    /// family reads exactly what it declares (ruling B).
     #[test]
     fn every_family_reads_exactly_what_it_declares() {
         for family in FAMILIES {
@@ -465,7 +413,6 @@ mod option_tests {
         );
     }
 
-    /// A family imposes an assigned extent exactly when it writes footprints.
     #[test]
     fn every_family_imposes_the_extent_its_solver_uses() {
         let owned: Vec<_> = (0..4).map(crate::families::tests::card).collect();

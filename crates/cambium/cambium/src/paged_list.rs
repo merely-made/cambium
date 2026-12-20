@@ -1,19 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A paged list for shell menus and popups: one page of caller-rendered rows,
-//! a range line, and Previous / More controls named for what is listed.
-//! The host owns the items, row content, row actions and the page offset;
-//! this module owns the paging arithmetic and the wording around it.
-
 use crate::shell::{ShellControl, ShellSlot, shell_control};
 use crate::{OptionalAction, PointerClick, el};
 
-/// The visible slice of a list: `start..end` of `total`, with `start`
-/// clamped to a page boundary so a stale offset never shows an empty page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PagedWindow {
     pub start: usize,
@@ -47,9 +34,6 @@ impl PagedWindow {
     }
 }
 
-/// One page of `items` as shell slots: `empty` as a status line when there are
-/// none; otherwise the rows, and, past one page, `a–b of n` with `Previous
-/// {noun}` and `More {noun}`. `set_start` receives the new item offset.
 pub fn shell_paged_list<State, Action, OA, T>(
     noun: &str,
     empty: &str,

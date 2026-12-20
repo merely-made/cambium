@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Platform readback, leaving capture scheduling and completion in the lane.
 use cambium_rootstock::{CaptureFn, CaptureFrame, Frame, PresentedFrame, StampedCaptureFn};
 use std::{
     cell::RefCell,
@@ -12,7 +5,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Polled once per presented frame until pixels or an error arrive.
 pub type Readback = Box<dyn FnMut() -> Option<Result<Frame, String>>>;
 
 pub struct StampedFrame {
@@ -22,11 +14,8 @@ pub struct StampedFrame {
 }
 pub type StampedReadback = Box<dyn FnMut() -> Option<Result<StampedFrame, String>>>;
 
-/// A host's readback mechanism. Event-loop implementations must not block.
 pub trait CaptureBackend {
     fn arm(&mut self, capture: &mut Option<CaptureFn>) -> Readback;
-    /// Pairing is opt-in. An older backend must refuse it rather than invent
-    /// the identity of pixels obtained through its unstamped path.
     fn arm_stamped(
         &mut self,
         _capture: &mut Option<StampedCaptureFn>,
@@ -34,12 +23,9 @@ pub trait CaptureBackend {
     ) -> Result<StampedReadback, String> {
         Err("capture backend does not support presented-state pairing".into())
     }
-    /// Whether named scenario captures receive filesystem paths. Browser
-    /// products publish pixels through `Product::inspect` instead.
     fn writes_files(&self) -> bool {
         true
     }
-    /// Maximum presented frames to wait for an asynchronous readback.
     fn patience(&self) -> u64 {
         8
     }
@@ -121,7 +107,6 @@ fn native_readback(mut pending: CaptureFrame, armed: Instant) -> Readback {
     })
 }
 
-// The job returns its original presentation beside the original queued pixels.
 fn stamp_readback(
     mut pending: CaptureFrame,
     identity: crate::CaptureRequest,
@@ -142,9 +127,6 @@ fn stamp_readback(
     })
 }
 
-// A deadline applies to GPU completion, independently of presentation counts.
-// Check it before servicing the device so a timed-out capture is cancelled and
-// can never produce late pixels attributed to a newer presentation.
 fn poll_native<T>(
     started: Instant,
     now: Instant,
@@ -226,7 +208,6 @@ mod tests {
             stamped().is_none(),
             "a pending copy must not invent a stamp"
         );
-        // A different window/frame can present before the original map lands.
         let later_presentation = PresentedFrame {
             context_generation: cambium_rootstock::ContextGeneration(1),
             host: 9,

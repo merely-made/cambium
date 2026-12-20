@@ -1,15 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Pointer-hover events routed through Cambium's retained message cycle.
-//!
-//! [`on_hover`] records its view path against the child element. A host calls
-//! [`GenetAppRunner::dispatch_hover`](crate::GenetAppRunner::dispatch_hover)
-//! when its hit target enters, leaves, or moves within that element. The host
-//! owns transition detection; Cambium owns ancestor resolution, message
-//! routing, action bubbling, cancellation, and rebuilding.
-
 use core::marker::PhantomData;
 
 use genet_scripted_dom::NodeId;
@@ -18,37 +6,25 @@ use meristem::{MessageCtx, MessageResult, Mut, View, ViewId, ViewMarker, ViewPat
 use crate::pod::GenetElement;
 use crate::{ElementView, GenetCtx, OptionalAction, Propagation};
 
-// Distinctive marker id ("HOVE") so a message on the wrong path is stale.
 const ON_HOVER_ID: ViewId = ViewId::new(0x484F_5645);
 
-/// Which transition a [`HoverEvent`] represents.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HoverPhase {
-    /// The pointer entered the resolved hover target.
     Enter,
-    /// The pointer left the resolved hover target.
     Leave,
-    /// The pointer moved while remaining inside the resolved hover target.
     Move,
 }
 
-/// A platform-neutral hover event.
-///
-/// `local` and `size` use the handling element's coordinate space. They let a
-/// component react to position without depending on a windowing crate. Hosts
-/// that only need transition state may pass zeroes.
 #[derive(Clone, Debug)]
 pub struct HoverEvent {
     pub phase: HoverPhase,
     pub local: (f32, f32),
     pub size: (f32, f32),
-    /// Shared cancellation state for host defaults and propagation policy.
     pub prop: Propagation,
     rebuild_deferred: std::rc::Rc<std::cell::Cell<bool>>,
 }
 
 impl HoverEvent {
-    /// Build a hover event with fresh propagation state.
     pub fn new(phase: HoverPhase, local: (f32, f32), size: (f32, f32)) -> Self {
         Self {
             phase,
@@ -59,12 +35,10 @@ impl HoverEvent {
         }
     }
 
-    /// Cancel the host's default for this hover pass.
     pub fn prevent_default(&self) {
         self.prop.prevent_default();
     }
 
-    /// Defer DOM reconciliation when a host refreshes retained paint directly.
     pub fn defer_rebuild(&self) {
         self.rebuild_deferred.set(true);
     }
@@ -74,18 +48,12 @@ impl HoverEvent {
     }
 }
 
-/// A view wrapper that registers one hover handler on its child element.
 pub struct OnHover<V, State, Action, F> {
     child: V,
     handler: F,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
 
-/// Attach a hover handler to `child`.
-///
-/// The handler receives Enter, Leave, and Move events routed by
-/// [`GenetAppRunner::dispatch_hover`](crate::GenetAppRunner::dispatch_hover).
-/// It may mutate state and return an [`OptionalAction`].
 pub fn on_hover<V, State, Action, OA, F>(child: V, handler: F) -> OnHover<V, State, Action, F>
 where
     State: 'static,
@@ -101,7 +69,6 @@ where
     }
 }
 
-/// Retained state for an [`OnHover`].
 pub struct OnHoverState<S> {
     child_state: S,
     node: NodeId,

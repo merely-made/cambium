@@ -1,14 +1,7 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Read-only questions over an authored placement tree.
-
 use std::collections::BTreeSet;
 
 use super::{ComponentKey, ContainerKey, ContainerKind, PlacementNode, container};
 
-/// The container and children of a placement node, or `None` for a component.
 fn as_container(node: &PlacementNode) -> Option<(ContainerKey, &[PlacementNode])> {
     match node {
         PlacementNode::Component { .. } => None,
@@ -21,7 +14,6 @@ fn as_container(node: &PlacementNode) -> Option<(ContainerKey, &[PlacementNode])
     }
 }
 
-/// Every group and drawer in the tree, at any depth.
 pub fn container_keys(nodes: &[PlacementNode]) -> BTreeSet<ContainerKey> {
     let mut keys = BTreeSet::new();
     for (key, children) in nodes.iter().filter_map(as_container) {
@@ -31,8 +23,6 @@ pub fn container_keys(nodes: &[PlacementNode]) -> BTreeSet<ContainerKey> {
     keys
 }
 
-/// Every component inside `container`, nested containers included. Empty when
-/// the tree has no such container.
 pub fn keys_in_container(
     nodes: &[PlacementNode],
     container: &ContainerKey,
@@ -60,7 +50,6 @@ pub fn keys_in_container(
     result
 }
 
-/// Every component with a collapsed container among its ancestors.
 pub fn hidden_keys(
     nodes: &[PlacementNode],
     collapsed: &BTreeSet<ContainerKey>,
@@ -127,7 +116,6 @@ mod tests {
         names.iter().map(|name| (*name).into()).collect()
     }
 
-    /// root: a, group outer { b, drawer inner { c, group deep { d } }, e }, group side { f }
     fn tree() -> Vec<PlacementNode> {
         vec![
             comp("a"),

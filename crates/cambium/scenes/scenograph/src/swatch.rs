@@ -1,63 +1,34 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Swatches and facets (Scenograph editor plan, SE53 to SE70).
-//!
-//! A [`Swatch`] is a mere seen at a [`Scope`], small enough to embed. A
-//! projection swatch names a recipe and variant, which compiles to a scene; a
-//! reflection swatch follows another view, or a sibling cell, live. A
-//! [`Facet`] lays swatches out as cells along one or two [`Axis`] values, each
-//! axis declaring whether its cells share a scale. A facet compiles to one
-//! scene with a space per cell. Only the view is portable here; editing
-//! inside a swatch waits for an interaction intent (SE65).
-
 use curation::SubgraphSpec;
 use serde::{Deserialize, Serialize};
 
 use crate::{ValidationIssue, link::LinkKey};
 
-/// What part of a mere a swatch shows (SE63). Ids are the host's spellings.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "value")]
 pub enum Scope {
     Node(String),
     Subgraph(SubgraphSpec),
-    /// The derived link identified by its stratum and unordered endpoints.
-    /// Its source, revision, coverage, and members come from a link reading;
-    /// the scope itself does not mint or persist a pair entity.
     Link(LinkKey),
-    /// The graph nested within this node.
     NestedGraph(String),
     Mere(String),
-    /// An explicit set of ids, as a person picked them (SE83).
     Selection(Vec<String>),
 }
 
-/// How a swatch gets its recipe (SE58).
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum SwatchMode {
-    /// Owns a recipe: an authored definition and, optionally, one of its
-    /// variants.
     Projection {
         definition_id: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         variant_id: Option<String>,
     },
-    /// Follows another view's recipe and camera live (SE66).
     Reflection { of: Followed },
 }
 
-/// What a reflection follows (SE66).
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
 pub enum Followed {
-    /// A stored view, as pandect names one: `views/<app>/<view>`.
     View { app: String, view: String },
-    /// Another swatch in the same facet.
     Cell { swatch_id: String },
 }
 
@@ -68,8 +39,6 @@ pub struct Swatch {
     pub mode: SwatchMode,
 }
 
-/// What an axis varies (SE54, SE59). Dynamics joins when the recipe has a
-/// dynamics slot (SE69).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AxisKind {
@@ -82,7 +51,6 @@ pub enum AxisKind {
     Frame,
 }
 
-/// A single authored choice carried by a comparison cell.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "slot", content = "value", rename_all = "snake_case")]
 pub enum SwatchChoice {
@@ -101,7 +69,6 @@ impl SwatchChoice {
             Self::Frame(frame) => {
                 draft.frame.clone_from(frame);
                 if matches!(frame, Some(sceno::Frame::Bounded { .. })) {
-                    // An explicit rectangle replaces the legacy size options.
                     draft.arrangement.options.remove("width");
                     draft.arrangement.options.remove("height");
                 }
@@ -110,27 +77,22 @@ impl SwatchChoice {
     }
 }
 
-/// Whether an axis's cells are drawn at one scale (SE56).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AxisScale {
-    /// Sizes and distances compare across the axis.
     #[default]
     Shared,
-    /// Each cell fits its own content.
     Independent,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Axis {
     pub kind: AxisKind,
-    /// One label per position along the axis.
     pub labels: Vec<String>,
     #[serde(default)]
     pub scale: AxisScale,
 }
 
-/// One cell: a swatch at a column and, when the facet has rows, a row.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct FacetCell {
     pub column: usize,
@@ -139,7 +101,6 @@ pub struct FacetCell {
     pub swatch: Swatch,
 }
 
-/// Swatches laid out along one or two axes (SE64).
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct Facet {
     pub id: String,
@@ -150,8 +111,6 @@ pub struct Facet {
 }
 
 impl Facet {
-    /// Every position is on an axis, held by one cell at most, swatch ids are
-    /// unique, and a reflection follows a cell that exists and is not itself.
     pub fn validate(&self) -> Result<(), Vec<ValidationIssue>> {
         let mut issues = Vec::new();
         let rows = self.rows.as_ref().map_or(1, |axis| axis.labels.len());

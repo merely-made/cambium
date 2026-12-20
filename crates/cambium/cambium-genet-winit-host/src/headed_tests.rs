@@ -1,22 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Headed receipts for the host's one render core (stack seams P2). They open
-//! a real window on a real device, so they are ignored by default; winit allows
-//! one event loop per process, so run them one at a time:
-//!
-//! ```text
-//! cargo test -p cambium-genet-winit-host --lib headed_tests::one_core -- --ignored --exact
-//! cargo test -p cambium-genet-winit-host --lib headed_tests::control -- --ignored --exact
-//! ```
-//!
-//! A desktop event loop never suspends, so the driver calls the host's own
-//! `suspended` and `resumed` handlers, which is the code a mobile platform
-//! would reach.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -34,7 +15,6 @@ fn root(_: &()) -> Child {
     Box::new(el("div", text("one render core")))
 }
 
-/// What the driver read around one forced suspend and resume.
 #[derive(Debug, Default)]
 struct Readings {
     boots_before: u32,
@@ -48,10 +28,7 @@ struct Readings {
 
 struct Driver {
     host: WinitHost<(), Logic, Child>,
-    /// The core as a tenant saw it through `AppCtx`, before the suspend.
     tenant: Rc<RefCell<Option<Arc<RenderCore>>>>,
-    /// The control: forget the core between suspend and resume, as the host
-    /// did before S2, so the instrument has to read a second boot.
     drop_core: bool,
     readings: Rc<RefCell<Option<Readings>>>,
 }
@@ -74,8 +51,6 @@ impl ApplicationHandler for Driver {
         if self.readings.borrow().is_some() {
             return;
         }
-        // The first resume drew the first frame synchronously, so by the first
-        // idle turn the core, a surface and the tenant's handle all exist.
         let before = self
             .host
             .s
@@ -104,9 +79,6 @@ impl ApplicationHandler for Driver {
         readings.boots_after = self.host.core_boots;
         readings.presents_after = self.host.s.presentation_sequence;
         readings.core_kept = Arc::ptr_eq(&before, &after);
-        // Identity, not `==`: wgpu compares devices by a per-instance id, and
-        // every core boot makes its own instance, so two devices from two
-        // boots can compare equal. The control caught exactly that.
         readings.tenant_device_is_surface_device = self
             .tenant
             .borrow()
@@ -181,9 +153,6 @@ fn drive(drop_core: bool) -> Readings {
     readings
 }
 
-/// One device for the host's life: a suspend drops the surface, the resume
-/// makes a new one from the same core and presents through it, and a tenant
-/// handed the core before the suspend shares the new surface's device.
 #[test]
 #[ignore = "headed: opens a window on a GPU"]
 #[cfg(not(target_os = "macos"))]
@@ -203,9 +172,6 @@ fn one_core() {
     );
 }
 
-/// The control: a host that forgets its core across the suspend must read a
-/// second boot and a tenant left on the old device, or the receipt above
-/// proves nothing.
 #[test]
 #[ignore = "headed: opens a window on a GPU"]
 #[cfg(not(target_os = "macos"))]
@@ -219,11 +185,6 @@ fn control() {
     );
     assert!(r.presents_after > r.presents_before);
 }
-
-// ------------------------------------------------- stage 4: many windows
-//
-// cargo test -p cambium-genet-winit-host --lib headed_tests::windows -- --ignored --exact
-// cargo test -p cambium-genet-winit-host --lib headed_tests::windows_control -- --ignored --exact
 
 use std::cell::Cell;
 
@@ -285,7 +246,6 @@ fn text_under(dom: &ScriptedDom, root: NodeId) -> String {
     out
 }
 
-/// What the driver read across the run.
 #[derive(Debug, Default)]
 struct WindowsReadings {
     windows: usize,
@@ -293,7 +253,6 @@ struct WindowsReadings {
     one_device: bool,
     sizes: Vec<(f32, f32)>,
     other_saw_click: bool,
-    /// Frames A presented for the click, once both windows settled.
     click_frames: u64,
     boots_after_resume: u32,
     animated_frames: u64,
@@ -307,19 +266,14 @@ struct WindowsReadings {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum AfterSettle {
-    /// The windows have shown themselves (the platform's first paints are
-    /// in): click in A.
     ClickNow,
-    /// Count A's frames for the click, then suspend and resume.
     Click { a_before: u64 },
-    /// Start A animating.
     Animate,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Step {
     Launched,
-    /// Waiting for both windows to present what they owe and then hold still.
     Settling {
         stable: u32,
         last: (u64, u64),
@@ -336,16 +290,11 @@ struct WindowsDriver {
     windows: WinitWindows<Shared, WLogic, WChild>,
     animate_a: Rc<Cell<bool>>,
     tenant: Rc<RefCell<Option<Arc<RenderCore>>>>,
-    /// The control: a third window opened after the core was forgotten must
-    /// read a second boot on a device of its own.
     control: bool,
     step: Step,
     turns: u32,
     readings: WindowsReadings,
-    /// RedrawRequested events seen per native window, for a stalled run.
     redraws: std::collections::HashMap<WindowId, u32>,
-    /// Where the driver leaves its last step and readings when the event loop
-    /// drops it: `run_app` takes the driver by value.
     out: Rc<RefCell<Option<(Step, WindowsReadings)>>>,
 }
 
@@ -405,7 +354,6 @@ impl WindowsDriver {
     }
 
     fn click(&mut self, event_loop: &dyn ActiveEventLoop) {
-        // A click in A, through A's host.
         let a_before = self.presents(A);
         let multi = self.windows.multi.as_mut().unwrap();
         multi.with_window(A, |w| {
@@ -444,8 +392,6 @@ impl WindowsDriver {
         last: (u64, u64),
         next: AfterSettle,
     ) {
-        // Keep the loop turning while nothing animates, so the counts can be
-        // seen to hold.
         event_loop.set_control_flow(ControlFlow::wait_duration(
             std::time::Duration::from_millis(16),
         ));
@@ -465,7 +411,6 @@ impl WindowsDriver {
         }
         if let AfterSettle::Click { a_before } = next {
             self.readings.click_frames = now.0 - a_before;
-            // Suspend and resume every window.
             self.windows.destroy_surfaces(event_loop);
             self.windows.can_create_surfaces(event_loop);
             self.readings.boots_after_resume = self.boots();
@@ -477,7 +422,6 @@ impl WindowsDriver {
             return;
         }
         let b = now.1;
-        // B has held still for twenty turns: A animates, B is left alone.
         self.animate_a.set(true);
         let multi = self.windows.multi.as_ref().unwrap();
         let kicked: &[ProjectionId] = if self.control { &[A, B] } else { &[A] };
@@ -521,7 +465,6 @@ impl WindowsDriver {
             self.readings.third_on_its_own_device =
                 self.device_of(third).is_some() && self.device_of(third) != self.device_of(B);
         }
-        // Close A as the platform would.
         let multi = self.windows.multi.as_mut().unwrap();
         multi.with_window(A, |w| w.request_close(crate::CloseRequest::Native));
         self.windows.after_turn(event_loop, &[A]);
@@ -603,7 +546,6 @@ fn drive_windows(control: bool) -> WindowsReadings {
             if tenant.borrow().is_none() {
                 *tenant.borrow_mut() = ctx.render_core.cloned();
             }
-            // The control animates B too, so the idle count has frames to see.
             animate_a.get() && (control || ctx.runner.window() == A)
         }
     });
@@ -647,9 +589,6 @@ fn drive_windows(control: bool) -> WindowsReadings {
     readings
 }
 
-/// Two windows over one state: one device for both, a click in one changes
-/// the other, a suspend and resume boots nothing, an idle window presents
-/// nothing while the other animates, and closing one leaves the other.
 #[test]
 #[ignore = "headed: opens two windows on a GPU"]
 #[cfg(not(target_os = "macos"))]
@@ -674,9 +613,6 @@ fn windows() {
     assert!(r.other_still_shown, "B is still up");
 }
 
-/// The control: a window opened after the core was forgotten boots a second
-/// core and sits on its own device, and a B that animates too presents frames,
-/// so the receipt above can see both.
 #[test]
 #[ignore = "headed: opens three windows on a GPU"]
 #[cfg(not(target_os = "macos"))]

@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The `wheel` scenario verb, end to end and headless: a scenario line becomes a
-//! queued [`HostPointer::Wheel`], the host's own wheel path hit-tests it and
-//! dispatches it, and a [`graph_canvas_with_wheel`] consumer receives a genuine
-//! [`WheelEvent`] (both axes, cursor-local position, modifiers). Nothing here
-//! calls `Host::wheel` or builds a `WheelEvent` by hand.
-
 use std::cell::Cell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -25,7 +13,6 @@ use cambium_genet_winit_host::{
 use mandrake::{Lane, Product};
 use taproot::{ProbeSnapshot, Scenario};
 
-/// What the consumer was handed for one notch.
 #[derive(Clone, Debug, PartialEq)]
 struct Notch {
     delta: (f32, f32),
@@ -88,8 +75,6 @@ fn root(_state: &App) -> Child {
                         alt: event.modifiers.alt,
                         meta: event.modifiers.meta,
                     });
-                    // The consumer takes the notch, so the host's scroll and
-                    // Ctrl-zoom defaults stay out of the way.
                     event.prevent_default();
                 },
                 GraphCanvasInput::Event(_) => state.other_events += 1,
@@ -142,8 +127,6 @@ impl Product for Lane0 {
     }
 }
 
-/// Run `scenario` to its receipt headless, as the headed host would: lay out,
-/// tick the lane, deliver the pointer it queued, repeat.
 fn run(scenario: &str) -> (String, Harness<App, Logic, Child>) {
     let receipt = std::env::temp_dir().join(format!(
         "cambium-wheel-scenario-{}-{:x}.done",
@@ -187,21 +170,18 @@ fn run(scenario: &str) -> (String, Harness<App, Logic, Child>) {
     (text, h)
 }
 
-/// The receipt's own verdict: `ok` and no errors.
 fn ok(receipt: &str) {
     let json: serde_json::Value = serde_json::from_str(receipt).expect("receipt is JSON");
     assert_eq!(json["ok"], true, "{receipt}");
     assert_eq!(json["errors"], serde_json::json!([]), "{receipt}");
 }
 
-/// The receipt failed, and the scenario log says why.
 fn failed(receipt: &str, why: &str) {
     let json: serde_json::Value = serde_json::from_str(receipt).expect("receipt is JSON");
     assert_eq!(json["ok"], false, "{receipt}");
     assert!(json["scenario_log"].to_string().contains(why), "{receipt}");
 }
 
-/// The host's pixel-and-line conversion and this crate's restatement agree.
 #[test]
 fn a_wheel_line_is_worth_the_desktop_hosts_line_pixels() {
     assert_eq!(HOST_WHEEL_LINE_PX, genet_winit_host::WHEEL_LINE_PX);
@@ -222,7 +202,6 @@ assert snap ctrl == false
     ok(&receipt);
     let notch = &h.state().notches[0];
     assert_eq!(notch.delta, (0.0, 3.0));
-    // The swatch is 240 by 120 inside a one-pixel border.
     assert!((notch.size.0 - 242.0).abs() < 0.5 && (notch.size.1 - 122.0).abs() < 0.5);
 }
 
@@ -287,7 +266,6 @@ wheel 0 1 on .nothing-like-it
     failed(&receipt, "unknown wheel word");
 }
 
-/// The queued input is plain data a host or demo can build without a scenario.
 #[test]
 fn the_wheel_input_is_plain_copyable_data() {
     let notch = HostPointer::Wheel {

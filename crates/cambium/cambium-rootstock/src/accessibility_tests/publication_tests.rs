@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::{A11yDispatch as D, A11yRejection as R, ProducerChildLifetime, TextureProducer};
 use std::cell::Cell;
@@ -88,7 +82,6 @@ fn producer_child_reuse_refuses_published_and_queued_actions_even_with_live_old_
     host.drain_pointer();
     assert_eq!(queued.result(), Some(D::Rejected(R::StaleTarget)));
     assert_eq!(calls.get(), 0);
-    // Re-enqueueing an old publication must never recapture current authority.
     let queued = defer_lifetime_request(&mut host, stale);
     host.drain_pointer();
     assert_eq!(queued.result(), Some(D::Rejected(R::StaleTarget)));
@@ -191,8 +184,6 @@ fn publication_owner_cannot_follow_identical_document_and_mount_to_another_host(
     let raw = A11yRequest::node(crate::A11yAction::Click, node);
     let old = published(&first, raw.clone());
     let mut second = counter_host();
-    // Transfer the actual runner/document/mount and layout, so only host owner
-    // changes. Contributor or document rejection cannot mask the owner check.
     second.s.runner = first.s.runner.take();
     second.s.layout = first.s.layout.take();
     assert!(first.s.a11y_owner.get(), "old owner still lives");

@@ -1,20 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-<#
-.SYNOPSIS
-Prove that the real Cambium CSD window stays inside the Windows work area when maximized.
-
-.DESCRIPTION
-Runs the host smoke's Windows-only maximize scenario, observes that exact HWND
-with Win32, and pairs the native geometry result with the app-authored receipt
-and in-process frames. The app waits on a fresh release file while maximized,
-so native inspection does not race a guessed frame count.
-#>
-
 [CmdletBinding()]
 param(
     [string] $Out,

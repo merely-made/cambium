@@ -1,37 +1,18 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! ARIA lowering of Rootstock's fully composed host semantics. Leaf callbacks,
-//! producer children, IDs and action maps are composed by the shared host.
 use accesskit::{Action, HasPopup, Live, Node, NodeId, Orientation, Role, Toggled};
 use cambium_rootstock::SemanticProjection;
 use std::collections::HashMap;
 
-/// One mirror element: what the DOM element for one projected node carries.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MirrorNode {
-    /// The composed ID: a DOM opaque ID or a generated producer/action ID.
     pub id: u64,
-    /// ARIA attributes, `role` first when there is one.
     pub attrs: Vec<(&'static str, String)>,
-    /// The element's own text, ahead of its children.
     pub text: Option<String>,
-    /// `[x, y, width, height]` in CSS pixels, relative to the nearest mirrored
-    /// ancestor's box, or to the canvas at the top.
     pub rect: Option<[f32; 4]>,
-    /// Whether a reader may move focus to it.
     pub focusable: bool,
-    /// For a drawn node's action button, the action a reader's click on it
-    /// names (dynamics grammar plan, F65 and F66).
     pub action: Option<cambium_rootstock::ProducedAction>,
     pub children: Vec<MirrorNode>,
 }
 
-/// Lower a copied host observation. Geometry stays in layout pixels until this
-/// platform scale is applied; producer action targets come from the same read.
 pub fn plan(projection: &SemanticProjection, scale: f32) -> Vec<MirrorNode> {
     let nodes: HashMap<_, _> = projection
         .tree
@@ -54,9 +35,6 @@ pub fn plan(projection: &SemanticProjection, scale: f32) -> Vec<MirrorNode> {
     lower_children(&nodes, root, place, scale, &projection.produced_targets)
 }
 
-/// Where a parent puts its children: `space` is the parent's coordinate
-/// origin, summed from the parent-relative translates (table plan D71);
-/// `origin` is the nearest mirrored box's corner, which rects are relative to.
 #[derive(Clone, Copy)]
 struct Place {
     space: [f64; 2],
@@ -147,8 +125,6 @@ fn lower(
     }
 }
 
-/// Every drawn node's action button in `nodes` and their descendants: its
-/// mirror id and the action a click on it names.
 pub fn produced_actions(nodes: &[MirrorNode]) -> Vec<(u64, cambium_rootstock::ProducedAction)> {
     let mut out = Vec::new();
     let mut stack: Vec<&MirrorNode> = nodes.iter().collect();
@@ -211,7 +187,6 @@ fn states(node: &Node) -> Vec<(&'static str, String)> {
     };
     let flag = |value: bool| value.then(|| "true".to_owned());
     if node.role() == Role::Heading {
-        // AccessKit levels are zero-based; aria-level is one-based.
         push("aria-level", node.level().map(|v| (v + 1).to_string()));
     }
     push("aria-disabled", flag(node.is_disabled()));

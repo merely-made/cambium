@@ -1,25 +1,4 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Cambium is a Genet-native reactive GUI toolkit. It diffs a [`meristem`] view
-//! tree into Genet's mutable [`ScriptedDom`].
-//! Cambium owns views, controls, message routing, and application state;
-//! Genet owns the DOM, style, layout, paint, input, and accessibility passes.
-//!
-//! # Backend model
-//!
-//! Genet exposes one DOM node type, [`NodeId`](genet_scripted_dom::NodeId), so
-//! Cambium uses a uniform element without browser-style node erasure or
-//! downcasts. Mutations are applied eagerly to the `ScriptedDom`; Genet batches
-//! them at its relayout boundary.
-//!
-//! [`GenetAppRunner`] retains application state and the view tree. Pointer,
-//! hover, keyboard, and wheel events route through [`GenetCtx`] using Meristem's
-//! message cycle. Focus, composition, standard form controls, keyed movement,
-//! overlays, grids, menus, and searchable action lists are provided here while
-//! platform event translation and presentation remain host responsibilities.
-
+#![cfg_attr(doctest, doc = include_str!("../tests/doctests.md"))]
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -132,7 +111,6 @@ pub use atlas::{
     GraphCanvasAtlasProjectedShape, GraphCanvasAtlasRoute, GraphCanvasAtlasView,
 };
 pub use opened_link::{LinkMemberAction, LinkMemberTarget, OpenedLinkEvent, opened_link_swatch};
-// The command set lives in its own crate so hosts without Cambium share it (SE45 to SE48).
 pub use command_menu_bar::{COMMAND_MENU_BAR_CSS, CommandMenuBarState, command_menu_bar, command_menu_bar_with_icons};
 pub use command_surface::{
     CommandEvent, CommandItem, CommandState, CommandSurfaceKind, command_menu, command_palette,
@@ -173,9 +151,6 @@ pub use setting_row_session::{
     SettingRowAckDisposition, SettingRowFailureKind, SettingRowObservation, SettingRowPhase,
     SettingRowSession, SettingRowSnapshot,
 };
-// Re-export the grid's spec types from Sprigging so a host building a `data_grid`
-// needs no second direct `sprigging` dependency. The grid widget's home
-// is here; its column model rides along.
 pub use controls::{
     CaretAffinity, CaretMove, CaretPosition, CaretSelection, CheckElement, Checkbox,
     ClipboardCommand, Composition, SINGLE_LINE_FIELD_STYLE, TextCommand, TextField, TextFieldMode,
@@ -183,7 +158,6 @@ pub use controls::{
     clipboard_command_from_key, text_command_from_key, text_field, text_field_typed, textarea,
     textarea_typed, toggle,
 };
-// The host-implemented clipboard the text fields code against.
 pub use backstep::{Clipboard, ClipboardError, NoClipboard};
 pub use element::{El, Element, ElementView, el};
 pub use event::{OnClick, OnClickState, PointerClick, clickable, on_click};
@@ -245,9 +219,6 @@ pub use styled_field::{
     caret_text_field, styled_text_children, styled_text_field, styled_textarea,
 };
 pub use summary_body::{SummaryBody, summary_body};
-// Per-tag element-view helpers: `div`, `span`, `p`, `input`, `label`, `a`,
-// `h1`/`h2`/`h3`, `ul`/`ol`/`li`. (No `button` here — `controls::button` is the
-// button view, with a handler.)
 pub use face::{FACE_CLASS, face};
 pub use file::{
     FileEvent, FileFilter, FileRequest, OpenFile, OpenFileState, OpenedFile, open_file,
@@ -297,8 +268,6 @@ pub use workspace::{
     workspace_view_with_marks,
 };
 
-// Compatibility aliases for consumers that still use the pre-extraction
-// backend names. New code should use the canonical `Genet*` names above.
 #[deprecated(note = "renamed to GenetCtx")]
 pub use context::GenetCtx as ServalCtx;
 #[deprecated(note = "renamed to GenetMultiRunner")]
@@ -312,34 +281,18 @@ pub use runner::GenetAppRunner as ServalAppRunner;
 #[deprecated(note = "renamed to GenetChildrenSplice")]
 pub use splice::GenetChildrenSplice as ServalChildrenSplice;
 
-// The generic, backend-agnostic composition vocabulary from `meristem`. These
-// views are parametric over any `Context: ViewPathTracker`, so they work over
-// `GenetCtx` without backend-specific adapters; re-exported here so chrome authors can
-// reach the whole vocabulary from `cambium` without a second `use`. The
-// `View`/`MessageResult` core traits come along so `impl View<…, GenetCtx, …>`
-// return types and the action path can be named from this crate alone.
 pub use meristem::{
     AnyView, Lens, MessageResult, View, lens, map_action, map_message_result, map_state, memoize,
 };
 
-/// The HTML namespace. Cambium views build elements in this namespace, matching
-/// `xilem_web`'s `HTML_NS`.
 pub const HTML_NS: &str = "http://www.w3.org/1999/xhtml";
 
-/// A shared, mutable handle to the document every view in a tree mutates.
-///
-/// [`GenetAppRunner`] owns scheduling around this shared handle.
 pub type DomHandle = Rc<RefCell<ScriptedDom>>;
 
-/// Build an HTML-namespaced [`QualName`] for `local` (no prefix).
 pub fn html_qual(local: &str) -> QualName {
     QualName::new(None, Namespace::from(HTML_NS), LocalName::from(local))
 }
 
-/// Build an unnamespaced [`QualName`] for an attribute named `local`.
-///
-/// HTML attributes are in the null namespace (mirroring how `set_attribute`
-/// works in the browser), distinct from the element's HTML namespace.
 pub fn attr_qual(local: &str) -> QualName {
     QualName::new(None, Namespace::from(""), LocalName::from(local))
 }

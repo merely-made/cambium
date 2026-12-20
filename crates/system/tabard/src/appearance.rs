@@ -1,24 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shared appearance resolution. Hosts retain their own settings, product
-//! roles and stylesheet cascade; authored CSS is never interpreted as seed
-//! colors by this boundary.
-
 use crate::library::validate_definition;
 use crate::theme::choice::ThemeChoice;
 use crate::theme::registry::{Mode, ThemeRegistry};
 use crate::theme::seed::default_mode_for_def;
 use crate::{ModeExportError, ModePalette, Theme};
 
-/// The authoritative presentation for a selected definition and mode.
-/// An authored stylesheet must be rendered by the host's existing cascade.
-/// It carries no claimed palette for those arbitrary rules.
-// Derived is the common case and is read in place; boxing it would add an
-// allocation per resolution for no gain.
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum ThemePresentation {
@@ -61,31 +46,21 @@ impl std::fmt::Display for ThemeChoiceDiagnostic {
     }
 }
 
-/// Resolution is read-only. `requested` remains byte-for-byte equivalent to
-/// the caller's choice so missing libraries or modes can recover later.
-/// `resolved.theme_mode` is always `Some`, including the authored default.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedThemeChoice {
     pub requested: ThemeChoice,
     pub resolved: ThemeChoice,
     pub theme: Theme,
-    /// The measures in effect: the theme's, with the choice's seeds over them.
     pub measures: crate::Measures,
     pub presentation: ThemePresentation,
     pub diagnostics: Vec<ThemeChoiceDiagnostic>,
 }
 
 impl Theme {
-    /// Resolve this exact mode without falling back or mutating the definition.
-    /// Attached CSS takes authority even for canonical modes. Custom modes
-    /// without a sheet remain explicit errors; no calculator is invented.
     pub fn presentation_for_mode(&self, mode: &Mode) -> Result<ThemePresentation, ModeExportError> {
         self.presentation_with_measures(mode, self.measures)
     }
 
-    /// [`Theme::presentation_for_mode`] with `measures` in place of the
-    /// theme's own, for a person's choice. An authored stylesheet gets them as
-    /// a leading sheet when they differ from regular; its own rules still win.
     pub fn presentation_with_measures(
         &self,
         mode: &Mode,
@@ -112,10 +87,6 @@ impl Theme {
     }
 }
 
-/// Resolve a requested appearance through the existing registry. Missing
-/// identities use its existing fallback; missing custom modes use the chosen
-/// definition's default, each with a diagnostic. Invalid definitions remain
-/// errors instead of silently being replaced. The registry is never activated.
 pub fn resolve_theme_choice(
     registry: &ThemeRegistry,
     choice: &ThemeChoice,
@@ -164,10 +135,6 @@ pub fn resolve_theme_choice(
     })
 }
 
-/// The palette a presentation stands for in `mode`. An authored stylesheet
-/// carries none of its own, so it borrows the built-in `fallback_theme_id`
-/// in the same mode (a custom mode borrows its dark form); both hosts defaulted
-/// differently before this was one function.
 pub fn presentation_palette(
     presentation: &ThemePresentation,
     mode: &Mode,
@@ -192,9 +159,6 @@ pub fn presentation_palette(
     }
 }
 
-/// `presentation` as a stylesheet in `mode`: the palette's custom properties
-/// (the fallback's, under authored rules), then `roles` (the host's role
-/// rules), then the exact authored rules, which stay authoritative.
 pub fn presentation_stylesheet(
     presentation: &ThemePresentation,
     mode: &Mode,

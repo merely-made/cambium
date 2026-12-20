@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Versioned, value-free observations for shared reactive decisions.
-//!
-//! Events are sent through `tracing` and do not affect view execution. A
-//! product subscriber chooses whether to retain them and owns correlation to
-//! its observation store.
-
 use std::sync::{
     Arc,
     atomic::{AtomicU64, AtomicUsize, Ordering},
@@ -18,9 +6,7 @@ use std::sync::{
 use serde::{Deserialize, Serialize};
 
 pub const REACTIVE_DIAGNOSTIC_SCHEMA_VERSION: u16 = 1;
-/// Cause edges one decision records unless its producer is set otherwise.
 pub const DEFAULT_CAUSE_LIMIT: usize = 8;
-/// The most cause edges a producer can be set to record per decision.
 pub const MAX_CAUSE_LIMIT: usize = 256;
 
 static NEXT_PRODUCER_ID: AtomicU64 = AtomicU64::new(1);
@@ -41,8 +27,6 @@ pub struct Subject {
     pub placement_generation: u64,
 }
 
-/// Start a value-free span for one retained component operation. Product
-/// tracing layers can join these allowlisted numeric fields to event records.
 pub fn diagnostic_span(
     subject: Subject,
     update_id: Option<u64>,
@@ -70,7 +54,6 @@ pub fn diagnostic_span(
     span
 }
 
-/// Fixed event vocabulary shared by Cambium producers and product collectors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DiagnosticKind {
@@ -236,13 +219,10 @@ struct ProducerState {
     cause_limit: AtomicUsize,
 }
 
-/// Cloneable event producer. Clones share a checked, process-local sequence.
 #[derive(Clone)]
 pub struct Producer(Arc<ProducerState>);
 
 impl Producer {
-    /// Allocate a process-unique id. IDs start at one; zero is reserved for
-    /// Meristem's core-only tracing producer.
     pub fn new() -> Result<Self, ProducerError> {
         let producer_id = NEXT_PRODUCER_ID
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
@@ -262,15 +242,10 @@ impl Producer {
         })))
     }
 
-    /// Cause edges one decision records before the rest are counted in a
-    /// `CausesOmitted` event.
     pub fn cause_limit(&self) -> usize {
         self.0.cause_limit.load(Ordering::Relaxed)
     }
 
-    /// Set the cause limit for this producer and its clones, held between
-    /// one and [`MAX_CAUSE_LIMIT`]. A host sets it to cover the widest
-    /// decision it wants fully explained.
     pub fn set_cause_limit(&self, limit: usize) {
         self.0
             .cause_limit
@@ -281,8 +256,6 @@ impl Producer {
         self.0.producer_id
     }
 
-    /// Events that could not be serialized/emitted or whose sequence could
-    /// not be allocated. This never changes the caller's decision.
     pub fn dropped_events(&self) -> u64 {
         self.0.dropped_events.load(Ordering::Relaxed)
     }
@@ -304,8 +277,6 @@ impl Producer {
         Ok(reference)
     }
 
-    /// Emit one bounded edge record per admitted cause. Further edges are
-    /// represented by one explicit CausesOmitted event, never silently lost.
     pub fn emit_with_causes(
         &self,
         kind: DiagnosticKind,
@@ -338,9 +309,6 @@ impl Producer {
         Ok(child)
     }
 
-    /// Emit one causal edge after both referenced decisions exist. The edge
-    /// preserves event timing when the completed operation is only known after
-    /// synchronous work returns.
     pub(crate) fn emit_cause_edge(
         &self,
         child: ProducerRef,
@@ -394,7 +362,6 @@ fn emit_typed_event(event: &ReactiveDiagnosticEvent, dropped: &AtomicU64) {
         increment_dropped(dropped);
         return;
     };
-    // The payload contains only the fixed enum and numeric fields above.
     tracing::info!(target: "cambium::reactive", payload = payload.as_str(), "shared reactive decision");
 }
 
@@ -445,7 +412,6 @@ mod tests {
 
         assert_eq!(child.producer_id, producer.producer_id());
         assert_eq!(child.sequence, 1);
-        // One decision, eight edges, one explicit omitted-causes record.
         let next = producer
             .emit(
                 DiagnosticKind::CompositionFlushCompleted,
@@ -455,7 +421,6 @@ mod tests {
             .expect("sequence available");
         assert_eq!(next.sequence, 11);
 
-        // A raised limit records every edge and no omitted-causes record.
         producer.set_cause_limit(causes.len());
         producer
             .emit_with_causes(

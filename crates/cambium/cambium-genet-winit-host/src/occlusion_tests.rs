@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native event routing without a window, surface, adapter or device.
-
 use super::*;
 use cambium::{AnyView, GenetCtx, GenetElement};
 use std::cell::Cell;
@@ -43,10 +35,8 @@ fn unocclusion_requests_a_frame_without_booting_or_claiming_presentation() {
     );
     let mut host = WinitHost::new(core);
 
-    // An occluded attempt must not create an immediate redraw loop.
     host.handle_window_event(WindowEvent::Occluded(true));
     assert_eq!(requests.get(), 0);
-    // The OS visibility transition supplies the next presentation opportunity.
     host.handle_window_event(WindowEvent::Occluded(false));
     assert_eq!(requests.get(), 1);
     assert!(host.s.last_redraw_presentation.is_none());
@@ -55,7 +45,6 @@ fn unocclusion_requests_a_frame_without_booting_or_claiming_presentation() {
     assert!(host.s.shared.render_core.is_none());
     assert!(host.s.surface.is_none());
 
-    // A deliberately application-hidden window remains asleep.
     host.s.hidden = true;
     host.handle_window_event(WindowEvent::Occluded(false));
     assert_eq!(requests.get(), 1);

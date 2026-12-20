@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Real Rootstock hosts and application-owned reader producers across one
-//! shared recovery owner. Distinct leaf keys respect the renderer-global image
-//! namespace. The ignored gate proves actual Device::destroy notification and
-//! producer-image rehydration; its headless targets do not prove presentation.
-
 #![cfg(all(feature = "native-host", not(target_arch = "wasm32")))]
 
 use cambium::{AnyView, GenetCtx, GenetElement, custom_leaf};
@@ -87,10 +76,6 @@ fn host(key: u64, primary_hex: &str, wakes: Arc<AtomicUsize>) -> WindowHost {
     let mut authored = workshop.draft_theme().clone();
     authored.name = format!("Shared recovery authored source {key}");
     authored.seeds.primary.a = 73;
-    // The first 120px of the real article contains neutral paper/text, before
-    // any accent-bearing links. Distinct primary seeds alone do not make this
-    // visible band distinct. Select real application modes so its background
-    // and foreground are observably different without altering reader content.
     let mode = if key == FIRST_KEY {
         Mode::Light
     } else {
@@ -203,9 +188,6 @@ fn install_surface(host: &mut WindowHost, core: Arc<RenderCore>, drops: Arc<Atom
 }
 
 fn producer_readback(host: &mut WindowHost, key: u64) -> PendingRgbaReadback {
-    // Actual Rootstock redraw stages the bound production SceneProducer output.
-    // It has no swapchain to acquire. Read that registered external image into
-    // an owned target, rather than constructing another preview/document.
     host.redraw();
     let core = host.s.shared.render_core.as_ref().unwrap();
     let mut scene = Scene::new(WIDTH, HEIGHT);
@@ -233,8 +215,6 @@ fn producer_readback(host: &mut WindowHost, key: u64) -> PendingRgbaReadback {
         ColorLoad::Clear(wgpu::Color::TRANSPARENT),
         1.0,
     );
-    // The queued copy owns its cancellable staging state. No local texture or
-    // view survives this helper; the loss monitor cancels the staging handles.
     core.start_rgba8_readback(&texture, WIDTH, HEIGHT).unwrap()
 }
 
@@ -423,7 +403,6 @@ fn actual_shared_device_destroy_replaces_once_rehydrates_producers_then_bounds_l
     let old_core_at_factory = old_core.clone();
     let attempts = Arc::new(AtomicUsize::new(0));
     let count = attempts.clone();
-    // Install the recipe before either host's default-owner association.
     let owner = SharedRenderCore::with_factory(
         initial.clone(),
         Arc::new(move || {
@@ -569,8 +548,6 @@ fn actual_shared_device_destroy_replaces_once_rehydrates_producers_then_bounds_l
     );
     assert_authority(&first, &first_state);
     assert_authority(&second, &second_state);
-    // A later actual loss takes the same two-host barrier but the factory
-    // intentionally fails. Repeated redraw polls cannot trigger more boots.
     let later_loss = actual_destroy_notice(&new_first);
     assert_eq!(later_loss.generation, next_generation);
     assert!(matches!(

@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Independent arithmetic for a product's authored viewport and the decoded
-//! PNG checks over it. This deliberately does not call Genet's
-//! transform/content-box implementation: a check that reuses the implementation
-//! it is checking proves nothing.
-
 use std::{
     collections::BTreeMap,
     fs::File,
@@ -21,24 +10,13 @@ use serde::Serialize;
 
 use crate::lane::Capture;
 
-/// The CSS transform a product authored on its viewport element, restated here
-/// so the mask can be inverted without asking the engine.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewportTransform {
-    /// Rotation in degrees, as authored.
     pub rotate_deg: f32,
-    /// Uniform scale, as authored.
     pub scale: f32,
-    /// Transform origin as a fraction of the border box, `[x, y]`.
     pub origin: [f32; 2],
 }
 
-/// A product's rendered viewport as a pixel mask: where it sits, how device
-/// pixels map onto it, an optional overlay rectangle to exclude, and the
-/// transform (if any) to invert.
-///
-/// Serializes as `border`, `transformed`, `pixel_scale` and `overlay` — the
-/// transform detail and the inset are mask arithmetic, not receipt facts.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Viewport {
     border: [f32; 4],
@@ -52,9 +30,6 @@ pub struct Viewport {
 }
 
 impl Viewport {
-    /// A mask over the logical `border` box `[x, y, w, h]`, at `pixel_scale`
-    /// device pixels per logical unit, discarding `inset` logical units at
-    /// every edge (a product's own border, padding and antialiased rim).
     pub fn new(border: [f32; 4], pixel_scale: f32, inset: f32) -> Self {
         Self {
             border,
@@ -66,15 +41,12 @@ impl Viewport {
         }
     }
 
-    /// Exclude a rectangle painted over the viewport (a floating control).
     #[must_use]
     pub fn with_overlay(mut self, overlay: Option<[f32; 4]>) -> Self {
         self.overlay = overlay;
         self
     }
 
-    /// Declare the CSS transform on the viewport element, so mask tests and
-    /// click targeting can map through it.
     #[must_use]
     pub fn with_transform(mut self, transform: Option<ViewportTransform>) -> Self {
         self.transformed = transform.is_some();
@@ -82,7 +54,6 @@ impl Viewport {
         self
     }
 
-    /// Map a logical point through the declared transform, or its inverse.
     pub fn map(&self, point: (f32, f32), inverse: bool) -> (f32, f32) {
         let Some(transform) = self.transform else {
             return point;
@@ -106,7 +77,6 @@ impl Viewport {
         )
     }
 
-    /// Whether a device pixel is inside the masked viewport interior.
     pub fn contains(&self, x: u32, y: u32) -> bool {
         let point = (
             (x as f32 + 0.5) / self.pixel_scale,
@@ -130,7 +100,6 @@ impl Viewport {
     }
 }
 
-/// One recorded pixel comparison between two completed captures.
 #[derive(Debug, Serialize)]
 pub struct PixelCheck {
     operation: String,
@@ -143,12 +112,6 @@ pub struct PixelCheck {
     changed_background_pixels: usize,
 }
 
-/// Compare two captures inside the viewport mask they share.
-///
-/// `body-pixels-change` demands a substantial change that leaves the modal
-/// background colour untouched (the subject moved, the scene did not);
-/// `viewport-pixels-change` demands any substantial change;
-/// `viewport-pixels-same` demands none.
 pub fn compare(
     captures: &[Capture],
     operation: &str,
@@ -237,7 +200,6 @@ pub fn compare(
     Ok(check)
 }
 
-/// Create a path's parent directory chain, if it has one.
 pub fn create_parent(path: &Path) -> Result<(), String> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -245,7 +207,6 @@ pub fn create_parent(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Write a read-back frame as RGBA8 PNG, creating its parent directory.
 pub fn write_png(path: &Path, frame: &Frame) -> Result<(), String> {
     create_parent(path)?;
     let file = BufWriter::new(File::create(path).map_err(|e| e.to_string())?);

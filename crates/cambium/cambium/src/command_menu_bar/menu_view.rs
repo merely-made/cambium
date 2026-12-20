@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
 pub(super) fn menu_view(
@@ -21,8 +17,6 @@ pub(super) fn menu_view(
         .unwrap_or(0)
         .min(menu.len().saturating_sub(1));
     let mut rows: Vec<BarView> = Vec::new();
-    // Compact menus navigate one level at the same anchor. Sideways flyouts
-    // would escape a narrow viewport after the first disclosure.
     if compact && !path.is_empty() {
         rows.push(Box::new(on_click(
             el::<_, CommandMenuBarState, CommandEvent>("div", "‹ Back")

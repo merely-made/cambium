@@ -1,41 +1,17 @@
-// Copyright 2024 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Text views: bare strings (and numbers) become text nodes.
-//!
-//! `meristem` provides blanket `View` impls for `&'static str`, `String`,
-//! `Cow<'static, str>`, and the integer/float primitives, *if* the context
-//! implements [`OrphanView`] for that type. This mirrors `xilem_web`'s
-//! `text.rs`: a string view creates a `ScriptedDom` text node and, on rebuild,
-//! resets its character data when the value changes.
-
 use crate::pod::{GenetElement, GenetElementMut};
 use crate::{DomHandle, GenetCtx};
 use layout_dom_api::LayoutDomMut;
 use meristem::{MessageCtx, MessageResult, Mut, OrphanView};
 
-/// Create a text view holding `s` — the text half of the Element/Text split.
-///
-/// Symmetric with [`el`](crate::el) for readability. The returned `String` is a
-/// text view via `meristem`'s `OrphanView` (bare `&str`/`String` work as text
-/// views too). Text views are deliberately *not*
-/// [`ElementView`](crate::ElementView), so element-only operations
-/// (`on_click` / `on_key` / `El::attr`) reject them at compile time.
 pub fn text(s: impl Into<String>) -> String {
     s.into()
 }
 
-/// Create a text node holding `data` and wrap it as a [`GenetElement`].
 fn build_text(dom: &DomHandle, data: &str) -> GenetElement {
     let node = dom.borrow_mut().create_text(data);
     GenetElement::new(node, dom.clone())
 }
 
-/// Reset a text node's character data if it changed.
 fn rebuild_text(element: &GenetElementMut<'_>, prev: &str, next: &str) {
     if prev != next {
         element.dom.borrow_mut().set_text(*element.node, next);

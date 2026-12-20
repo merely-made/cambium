@@ -1,20 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl OwnedLayout {
-    /// A retained session over the host's resource ledger: font faces to
-    /// register into its text system, and image bytes to resolve `url()`
-    /// against. The session is rebuilt whenever the ledger changes, so
-    /// registration cannot outlive a face the host withdrew.
-    ///
-    /// Public so a host that is not rootstock can lay out a composed
-    /// session's own document and project it for accessibility
-    /// (`cambium_winit_a11y::project_tree`), as experiment E1a does.
     pub fn new<D: LayoutDom<NodeId = NodeId>>(
         dom: &D,
         sheets: &[&str],
@@ -26,8 +12,6 @@ impl OwnedLayout {
         Self::with_vectors(dom, sheets, width, height, fonts, images, None)
     }
 
-    /// [`new`](Self::new) with the application's vector images, resolved
-    /// beside the image bytes.
     pub fn with_vectors<D: LayoutDom<NodeId = NodeId>>(
         dom: &D,
         sheets: &[&str],
@@ -96,11 +80,6 @@ impl OwnedLayout {
         }
     }
 
-    /// Bring the session current with `dom`. `mutations` is every change made
-    /// since the last `new` or `rebuild`: the cascade re-resolves only what
-    /// they and the device could have touched. A stylesheet change is not a
-    /// mutation; the host builds a fresh session for it. Return whether the
-    /// retained fragments admitted this mutation batch.
     pub(crate) fn rebuild<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -231,7 +210,6 @@ impl OwnedLayout {
         &self.fragments
     }
 
-    /// Inline generated name text resolved by this retained layout's style owner.
     pub fn generated_text<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
@@ -240,19 +218,14 @@ impl OwnedLayout {
         genet_livery::rendered_generated_text(dom, &self.styles, node)
     }
 
-    /// Whether `node` is rendered and visible under this layout's styles: no
-    /// `display: none` above it and computed `visibility: visible`.
     pub fn rendered_visible<D: LayoutDom<NodeId = NodeId>>(&self, dom: &D, node: NodeId) -> bool {
         genet_livery::rendered_visible(dom, &self.styles, node)
     }
 
-    /// Font instances this session's text system has materialised. The
-    /// observable end of the host font seam.
     pub fn retained_font_count(&self) -> usize {
         self.text.retained_font_count()
     }
 
-    /// Typed refusals from explicit generic resource registration.
     pub fn font_registration_errors(&self) -> &[genet_livery::GenericFontError] {
         &self.font_registration_errors
     }
@@ -269,8 +242,6 @@ impl OwnedLayout {
         false
     }
 
-    /// Draw the application's vector images at a new layout scale. Layout is
-    /// unchanged: an image's box comes from its CSS, not its detail.
     pub(crate) fn set_vector_scale(&mut self, scale: f32) {
         if let Some(vectors) = self.vectors.as_mut()
             && vectors.scale != scale

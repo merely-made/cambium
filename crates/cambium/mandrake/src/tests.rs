@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! GPU-free receipts for the parts of the lane that are pure arithmetic: where
-//! a named capture lands, what the receipt JSON carries, the viewport mask, and
-//! the deferred-close half of the frame-limit logic.
-
 use std::{
     cell::Cell,
     collections::BTreeMap,
@@ -19,9 +9,6 @@ use taproot::Scenario;
 
 use super::*;
 
-/// A product that needs no host: only the three required hooks, and they are
-/// never called by the tests below (which stay off `after_frame`, the one
-/// entry point that needs a live `AppCtx`).
 pub(super) struct Headless;
 
 impl Product for Headless {
@@ -58,7 +45,6 @@ fn lane(scenario: Option<Scenario>, receipt: Option<PathBuf>) -> Lane<Headless> 
 fn a_named_capture_hangs_off_the_run_s_own_artifact_stem() {
     let default = Path::new("out/scenario-run.png");
     let receipt = Path::new("/runs/p3a/acceptance.json");
-    // The final capture wins over the receipt, and the receipt over the default.
     assert_eq!(
         capture_path(
             "opened",
@@ -85,8 +71,6 @@ fn a_capture_name_with_a_separator_is_taken_literally_and_others_are_sanitized()
         capture_path("sub/dir/shot.png", None, None, default),
         PathBuf::from("sub/dir/shot.png")
     );
-    // Everything outside [A-Za-z0-9-] lowers to `_`, so a name can never
-    // escape the artifact directory or collide with a shell metacharacter.
     assert_eq!(
         capture_path("after volley!", None, None, default),
         PathBuf::from("out/scenario-run-after_volley_.png")
@@ -150,7 +134,6 @@ fn the_receipt_carries_every_named_section_and_its_kind() {
         value["errors"][0],
         "window closed before the scenario completed"
     );
-    // The cost block always declares its schema, even with no phases.
     assert_eq!(value["cost"]["schema"], 1);
 }
 
@@ -298,7 +281,6 @@ fn lane_with_no_limit() -> Lane<Headless> {
 
 #[test]
 fn the_viewport_mask_insets_its_border_and_drops_an_overlay() {
-    // A 100x100 box at the origin, 1 device pixel per logical unit, 10 inset.
     let viewport = Viewport::new([0.0, 0.0, 100.0, 100.0], 1.0, 10.0);
     assert!(!viewport.contains(5, 50), "inside the inset is masked out");
     assert!(viewport.contains(50, 50));

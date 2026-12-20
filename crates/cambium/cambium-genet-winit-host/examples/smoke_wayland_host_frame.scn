@@ -1,6 +1,3 @@
-# W3b Wayland host-frame receipt. `CAMBIUM_HOST_FRAME_TRACE=1` records winit's
-# post-configure decoration answer beside these app-authored pixels.
-
 log W3b host frame: app content opened without an app title bar
 assert snap window_frame == host
 assert text cambium-genet-winit-host smoke

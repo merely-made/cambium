@@ -1,7 +1,5 @@
 [package]
 name = "pelt-core"
-# Landed in mere 2026-09-03; see ports/pelt/Cargo.toml for why the keys genet's
-# workspace supplied are stated inline here.
 version = "0.2.0"
 authors.workspace = true
 license.workspace = true

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Presentation/export clocks, ownership and accepted source metadata.
 use super::*;
 
 #[test]
@@ -197,7 +190,6 @@ fn portable_presentation_suspends_once_per_visibility_transition() {
     registry.suspend_except(&|_, _| false, None);
     registry.suspend_except(&|_, _| false, None);
     assert_eq!(suspends.get(), 1);
-    // Reading the suspended source must not reactivate its dynamics clock.
     let plan = registry
         .plan_portable(&layout, &dom, 1.0, &|_, _| false)
         .unwrap();

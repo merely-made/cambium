@@ -1,17 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Selector clicks shared by Cambium's scenario runners.
-
 use cambium_rootstock::{AppCtx, HostPointer, NodeId, ScrollAlign, meristem_bounds::RootView};
 use taproot::{Selector, SemanticTarget};
 
-/// Holds a clipped target until the host has laid out its scroll request.
-/// Pump [`after_frame`](Self::after_frame) before ticking the scenario. A
-/// handled frame must not tick: queued input is dispatched after this hook.
 #[derive(Default)]
 pub struct Clicks {
     pending: Option<(NodeId, Selector)>,
@@ -47,11 +36,6 @@ impl Clicks {
         true
     }
 
-    /// Match roles/names against the host's semantic projection; explicit
-    /// class/text selectors keep their DOM meaning. Click a visible target or
-    /// substantial visible part of a tall textbox. Otherwise reveal it and
-    /// retain its identity for the next frame.
-    /// `point` preserves the product's coordinate transform, if it has one.
     pub fn click<State, Logic, V>(
         &mut self,
         ctx: &mut AppCtx<'_, State, Logic, V>,
@@ -83,8 +67,6 @@ impl Clicks {
         if matches!(selector.matcher, taproot::Match::Key(_)) && nodes.len() != 1 {
             return false;
         }
-        // A virtual action button has no physical pointer target. Queue its
-        // explicit route and require the host's acknowledgement next frame.
         if let Some(SemanticTarget::Contributed(id)) = nodes.first() {
             let Some(action) = projection.produced_action(*id) else {
                 return false;
@@ -115,8 +97,6 @@ impl Clicks {
             &lookup,
         )
         .contains(&SemanticTarget::Dom(node));
-        // A tall editor already has enough visible space to focus without
-        // scrolling its toolbar away. Other controls retain reveal behavior.
         const USABLE_HEIGHT: f32 = 44.0;
         if let Some(visible) = visible.filter(|visible| {
             *visible == rect
@@ -135,9 +115,6 @@ impl Clicks {
         true
     }
 
-    /// Land the held click at the visible part of the target after layout.
-    /// `Ok(true)` and `Err` both consume this frame; `Ok(false)` allows the
-    /// scenario to advance. An unrevealable or removed target fails once.
     pub fn after_frame<State, Logic, V>(
         &mut self,
         ctx: &mut AppCtx<'_, State, Logic, V>,
@@ -153,7 +130,6 @@ impl Clicks {
                 Some(cambium_rootstock::A11yDispatch::Dispatched) => Ok(true),
                 Some(result) => Err(format!("{command}: semantic routing {result:?}")),
                 None => {
-                    // One host drain is required before the next presented frame.
                     Err(format!(
                         "{command}: host did not acknowledge semantic routing"
                     ))

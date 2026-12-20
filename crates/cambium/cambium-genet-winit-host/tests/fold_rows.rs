@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A fold projection laid out by line: each row's gutter cell sits beside
-//! its line, every line's text starts at the same x, an empty line still
-//! takes a line's height, and a long line wraps within its own column.
-
 use cambium::{
     AnyView, FOLD_ROWS_CSS, FieldChild, FoldProjectionLine, GenetCtx, GenetElement, el,
     fold_projection,
@@ -49,7 +39,6 @@ fn nodes_with_class(dom: &ScriptedDom, node: NodeId, class: &str, found: &mut Ve
     }
 }
 
-/// The painted rect of every row and of every row's line cell, in order.
 fn rects() -> (Vec<Rect>, Vec<Rect>) {
     let mut host = Harness::with_hooks(
         Init {

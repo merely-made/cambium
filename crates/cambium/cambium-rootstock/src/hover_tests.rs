@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Hover arriving between a DOM change and the frame that drains it.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -21,8 +13,6 @@ use crate::{
 type Child = Box<dyn AnyView<bool, (), GenetCtx, GenetElement>>;
 type Logic = fn(&bool) -> Child;
 
-/// Two controls share a section; the panel opens outside it. Moving the
-/// pointer from one control to the other restyles that section only.
 fn view(open: &bool) -> Child {
     let panel = open.then(|| {
         let tools = button("Graph tools", |_: &mut bool, _| {});
@@ -54,7 +44,6 @@ fn rect(host: &Host<bool, Logic, Child>, name: &str) -> Option<(f32, f32, f32, f
 }
 
 fn point_at(host: &mut Host<bool, Logic, Child>, name: &str) {
-    // The containers span the viewport; their 100px buttons sit at the left.
     let (x, y, _, height) = rect(host, name).expect("the control is laid out");
     host.s.cursor = (x + 10.0, y + height / 2.0);
     host.hover();
@@ -64,11 +53,6 @@ fn height(host: &Host<bool, Logic, Child>, name: &str) -> f32 {
     rect(host, name).expect("the control is laid out").3
 }
 
-/// Opening a panel changes the DOM at once, but the retained style sees the
-/// new nodes only when the next relayout drains the mutations. A pointer move
-/// in between used to cascade without them and lay the panel out on initial
-/// values; in Graphshell's Graph controls that text then failed Genet's
-/// used-colour assertion (`color: CanvasText` reached text shaping).
 #[test]
 fn hover_over_undrained_mutations_waits_for_the_next_relayout() {
     let mut state: HostState<bool, Logic, Child> = HostState::new();

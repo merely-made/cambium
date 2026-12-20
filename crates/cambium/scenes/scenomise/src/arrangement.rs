@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Arrangement options as an editor shows them: the rows an arrangement id
-//! declares, what a row shows when it is left out, and the edits that set or
-//! clear one. Any host that edits an authored arrangement (a recipe editor, a
-//! projection editor) reads the same declarations rather than keeping copies.
-
 use std::collections::BTreeMap;
 
 use scenograph::Arrangement;
@@ -17,8 +6,6 @@ use scenograph::options::{OptionDefault, OptionSpec};
 use crate::catalog::{Family, Measure};
 use crate::registry::SolverRegistry;
 
-/// Placement constraints an arrangement declares for the current options.
-/// Closed-form families and registered solvers use the same editor vocabulary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArrangementCapabilities {
     pub extent: scenograph::presentation::Extent,
@@ -39,15 +26,12 @@ pub fn arrangement_capabilities(
     }
     let registered = registry.resolve(&arrangement.kind)?.capability();
     Some(ArrangementCapabilities {
-        // A registered solver supplies positions for already measured items.
         extent: scenograph::presentation::Extent::Measured,
         placed_forms: registered.placed_forms,
         frames: registered.frames,
     })
 }
 
-/// The options an arrangement id declares: a built-in family's, else a
-/// registered solver's; `None` when the id names neither (track E5).
 pub fn arrangement_options(kind: &str, registry: &SolverRegistry) -> Option<Vec<OptionSpec>> {
     Family::resolve(kind).map(Family::options).or_else(|| {
         registry
@@ -56,8 +40,6 @@ pub fn arrangement_options(kind: &str, registry: &SolverRegistry) -> Option<Vec<
     })
 }
 
-/// A built-in family's defaults resolved for these items, by option key;
-/// empty for anything else (SE43).
 pub fn arrangement_defaults(
     kind: &str,
     card: sceno::Size2,
@@ -77,27 +59,17 @@ pub fn arrangement_defaults(
         .unwrap_or_default()
 }
 
-/// What leaving an option out means, as values. A host words it for its own
-/// rows: this carries the facts a label is made from, never the label.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OptionFallback {
-    /// A fixed default value.
     Value(String),
-    /// Measured from the items. `resolved` is what it came to for them, when
-    /// the host knows the items; `words` says what is measured.
     Measured {
         resolved: Option<String>,
         words: String,
     },
-    /// Chosen by the arrangement from the items' shape. `resolved` is what it
-    /// chose for them, when the host knows the items.
     Auto { resolved: Option<String> },
-    /// No default: leaving the option out leaves it unset.
     Empty,
 }
 
-/// What `spec` falls back to when left out, given the number or name the items
-/// resolved it to (from [`arrangement_defaults`]) when the host has them.
 pub fn option_fallback(spec: &OptionSpec, resolved: Option<&str>) -> OptionFallback {
     let resolved = resolved.map(str::to_owned);
     match &spec.default {
@@ -111,8 +83,6 @@ pub fn option_fallback(spec: &OptionSpec, resolved: Option<&str>) -> OptionFallb
     }
 }
 
-/// `arrangement` with `key` set to `value`, or left out when `value` is
-/// blank, so clearing a row returns the option to its default.
 pub fn with_option(arrangement: &Arrangement, key: &str, value: &str) -> Arrangement {
     let mut next = arrangement.clone();
     if value.trim().is_empty() {
@@ -124,9 +94,6 @@ pub fn with_option(arrangement: &Arrangement, key: &str, value: &str) -> Arrange
     next
 }
 
-/// `arrangement` switched to `kind`, keeping only the options `kind`
-/// declares (SE44); the editor's history can undo the switch. While `kind`
-/// names nothing known (an id being typed), every option is kept.
 pub fn with_kind(arrangement: &Arrangement, kind: &str, registry: &SolverRegistry) -> Arrangement {
     let mut next = arrangement.clone();
     next.kind = kind.to_string();

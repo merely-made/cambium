@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A theme's own category colours replace Tinct's derived ones, still gated.
-
 use tabard::{CategoryOverrides, Theme};
 use tinct::{Seeds, Srgb, color_to_hex, contrast};
 
@@ -33,7 +25,6 @@ fn value(css: &str, name: &str) -> String {
 fn an_override_replaces_the_derived_category() {
     let mut theme = Theme::new("user:test", "Test", seeds(false));
     let derived = value(&theme.css_custom_properties(), "category-2");
-    // A mid teal that already holds 3:1 on the light grounds.
     theme.categories =
         CategoryOverrides([None, Some(Srgb::rgb(0x1F, 0x6F, 0x6A)), None, None, None]);
     let css = theme.css_custom_properties();

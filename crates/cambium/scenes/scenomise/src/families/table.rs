@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The table family: each item in reading order takes the next row, and the
-//! row's rectangle is its assigned footprint. Rows move down past the
-//! headings of a grouped reading (table D25).
-
 use sceno::{Footprint, ScoreItem, Table, Vec2};
 
 use super::Shape;
@@ -16,7 +6,6 @@ pub(crate) fn shape(config: &Table, items: &[&ScoreItem]) -> Shape {
     let mut shape = Shape::unplaced(items.len());
     for rank in 0..items.len() {
         let row = config.row_rect(rank);
-        // Footprints are centred on the item's position.
         shape.positions[rank] = Vec2::new(
             row.origin.x + row.size.w / 2.0,
             row.origin.y + row.size.h / 2.0,

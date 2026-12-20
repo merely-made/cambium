@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::{cell::RefCell, rc::Rc};
 
 use genet_scripted_dom::{NodeId, ScriptedDom};
@@ -342,7 +338,6 @@ fn conflict_requires_review_then_explicit_apply_or_use_current() {
     );
     assert!(!session.snapshot().apply_compatible);
 
-    // A conflict from a changed id cannot be retried through the old row.
     let use_current = dom
         .borrow()
         .all_with_class(runner.root(), "setting-use-current")[0];
@@ -437,8 +432,6 @@ fn same_owner_resume_preserves_dirty_baseline_and_generation() {
         session.observe(text_spec("external")),
         SettingRowObservation::PreservedDraft
     );
-    // The product calls resume only after confirming this is the same owner
-    // incarnation. The helper itself does not adopt the observed value.
     let before = session.snapshot();
     assert_eq!(before.phase, SettingRowPhase::Unavailable);
     assert!(session.resume_available());
@@ -471,7 +464,6 @@ fn source_unavailable_observation_does_not_settle_pending_apply() {
     assert_eq!(unavailable.pending_generation, Some(generation));
     assert!(!session.begin_apply(generation));
 
-    // A completed provider outcome, unlike a source observation, settles it.
     session.fail(SettingRowFailureKind::Unavailable, "request failed");
     assert_eq!(session.snapshot().pending_generation, None);
 }

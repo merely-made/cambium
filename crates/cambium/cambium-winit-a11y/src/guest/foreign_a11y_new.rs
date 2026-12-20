@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
@@ -8,8 +5,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
         Self::default()
     }
 
-    /// Share validated producer state while each native window keeps its own
-    /// publication history. Supplier TreeIds and local NodeIds stay intact.
     pub fn sync_retained_from(&mut self, source: &Self) {
         let previous = std::mem::take(&mut self.surfaces);
         self.surfaces = source.surfaces.clone();
@@ -50,7 +45,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
             if current.root == root {
                 return Ok(());
             }
-            // A root cannot be promoted from its own old nested namespace.
             if current.declared.contains(&root) {
                 return Err("replacement root is already an old nested tree".into());
             }
@@ -95,7 +89,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
             .surfaces
             .get(&surface)
             .ok_or("foreign surface is not admitted")?;
-        // Unknown or stale callbacks cannot damage a current valid forest.
         if !forest.declared.contains(&update.tree_id) {
             return Err("foreign update names an unreferenced or stale tree".into());
         }
@@ -106,12 +99,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
             Err(error @ MaterializationError::Incomplete(_))
                 if !candidate.trees.contains_key(&update_id) =>
             {
-                // A late delta may be re-grafted under an upstream wrapper
-                // after reactivation. None or Some(tree) does not prove a
-                // complete initial graph. Wait without retaining those nodes
-                // or admitting publication/actions until a valid full update.
-                // This cannot distinguish a stale full callback from a fresh
-                // one when the supplier reuses its document TreeId.
                 return Err(error.to_string());
             },
             Err(error) => {
@@ -137,8 +124,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
             Ok(())
         })();
         if let Err(error) = result {
-            // Malformed known-tree updates withdraw actions and publication.
-            // The caller can explicitly resync once using a fresh root.
             self.retire(surface);
             return Err(error);
         }
@@ -195,9 +180,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
         self.dirty = true;
     }
 
-    /// An inactive platform has not accepted the composition yet. Rebuild
-    /// the next ordered batch while retaining the exact in-process witness
-    /// used by scenario observations; this grants no action admission.
     pub fn retry_publication(&mut self) {
         self.publication = Grafts::new();
         self.mounted.clear();
@@ -318,7 +300,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
         Ok(updates)
     }
 
-    /// Compose a fresh, validated frame without advancing native publication.
     pub fn tooling_forest(
         &self,
         host: TreeUpdate,
@@ -332,12 +313,10 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
         )))
     }
 
-    /// Full source-side forest from the last successful composition.
     pub fn published_forest(&self) -> &[TreeUpdate] {
         &self.published_forest
     }
 
-    /// Mounted suppliers with a current composed frame, in owner order.
     pub fn published_surfaces(&self) -> Vec<(K, &PublishedSurface)> {
         let mut surfaces: Vec<_> = self
             .published
@@ -370,7 +349,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
     }
 }
 
-/// Reconstruct the whole forest from the ordered batch, including final focus.
 fn composed_forest(updates: &[TreeUpdate]) -> Vec<TreeUpdate> {
     let mut forest: BTreeMap<TreeId, TreeUpdate> = BTreeMap::new();
     for update in updates {

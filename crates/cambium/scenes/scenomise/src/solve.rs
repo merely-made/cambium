@@ -1,44 +1,15 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Product-free analytic score realization.
-
 use crate::families;
 use sceno::{
     Arrangement, Footprint, Geographic, Grid, Hold, HonoredHold, Hulls, InstanceId, Placement,
     ProjectedItem, Rect, Region, Scene, Score, ScoreItem, Spiral, SpiralCurve, Transform2, Vec2,
 };
 
-/// The golden-angle spiral's nearest neighbours are roughly 0.9 of the scale
-/// constant apart. `sqrt(2) / 0.9` clears equal axis-aligned squares at every
-/// angle; a little headroom keeps the receipt legible.
 const SPACING_PER_EXTENT: f32 = 1.6;
 
-/// Realize a persisted score into a scene. The solver only sees the score's
-/// opaque refs, footprints, placements, and selected representations.
-///
-/// An [`Arrangement::Custom`] score realizes nothing here; use
-/// [`solve_with`] with a planner that can resolve it.
 pub fn solve(score: &Score) -> Scene {
     solve_with(score, |_| None)
 }
 
-/// [`solve`], with a planner consulted for [`Arrangement::Custom`].
-///
-/// The planner receives the items in arrangement order and returns one position
-/// per item, in that same order. It exists so a registry living above this crate
-/// — `scenograph`'s — can supply a solver without this crate learning what a
-/// registry is, and without anyone re-implementing scene construction: interning,
-/// bounds, the hold report and the Hulls partition all stay here, where the
-/// built-in families already exercise them.
-///
-/// A planner that returns the wrong number of positions is refused rather than
-/// indexed into. Placing three items from a five-item plan would be an arbitrary
-/// mismatch resolved silently, and a solver that miscounts is a solver whose
-/// positions should not be trusted anyway.
 pub fn solve_with(
     score: &Score,
     plan_custom: impl FnOnce(&[&ScoreItem]) -> Option<Vec<Vec2>>,
@@ -76,12 +47,7 @@ pub(crate) fn solve_configured(
         _ => 0.0,
     };
 
-    // Families that need to see the whole score at once — a ring has to know
-    // who else is on it, a column has to know the column exists, a tiling has to
-    // be grown large enough — plan every position up front. The per-item
-    // families keep their original closed form below.
     let ordered: Vec<&ScoreItem> = order.iter().map(|(_, item)| *item).collect();
-    // Bounded families (Partition, Sets) also size items and draw regions.
     let shaped = families::shape(&score.arrangement, &ordered, partition_focus);
     let arranged = match &shaped {
         Some(shape) => Some(shape.positions.clone()),
@@ -89,28 +55,16 @@ pub(crate) fn solve_configured(
     };
     let planned = match arranged {
         Some(planned) => Some(planned),
-        // The four closed-form per-item families keep their original path below.
         None if families::is_per_item(&score.arrangement) => None,
-        // `Arrangement::Custom`. Without a planner that resolves it, inventing
-        // positions for an arrangement this crate cannot name would place every
-        // item somewhere wrong without saying so. The holds still report, so the
-        // caller learns what was asked for even though nothing was placed.
         None => match plan_custom(&ordered) {
             Some(planned) if planned.len() == ordered.len() => Some(planned),
             _ => return report_holds(score, scene),
         },
     };
 
-    // Sources interned through an index: a linear search per item made a
-    // 10,000-row table spend most of a second here (table plan, T4).
     let mut interner = sceno::SourceInterner::for_scene(&scene);
     let mut bounds: Option<Rect> = None;
     for (rank, (_, item)) in order.into_iter().enumerate() {
-        // An authored hold outranks the arrangement, in every family. Without
-        // this, a Coordinate placement was honored by Geographic and Hulls and
-        // silently discarded by Spiral and Grid, which is the same bug as
-        // moving a pin: the person said where, and the layout answered
-        // somewhere else without saying so.
         let position = match score.hold_for(&item.source) {
             Some(held) => held.at,
             None => match &planned {
@@ -120,11 +74,6 @@ pub(crate) fn solve_configured(
                     Arrangement::Grid(grid) => grid_position(grid, item, rank),
                     Arrangement::Geographic(geographic) => geographic_position(geographic, item),
                     Arrangement::Hulls(hulls) => hulls_position(hulls, item),
-                    // Unreachable: `arrange` returns `Some` for every family
-                    // that is not one of the four above, and `Custom` returned
-                    // early. Spelled out rather than caught by a wildcard so a
-                    // twelfth family fails to compile here instead of silently
-                    // landing at the origin.
                     other => unreachable!("{other:?} has no per-item placement"),
                 },
             },
@@ -153,9 +102,6 @@ pub(crate) fn solve_configured(
         scene.items.push(instance);
     }
 
-    // Hulls emits the partition after every site is placed, because a cell is
-    // defined against all the others: the part of the bounds nearer this site
-    // than any of them.
     if let Arrangement::Hulls(hulls) = &score.arrangement {
         partition(hulls, &mut scene);
         bounds = Some(match bounds {
@@ -164,7 +110,6 @@ pub(crate) fn solve_configured(
         });
     }
 
-    // Items were pushed in rank order, so a rank is its instance.
     if let Some(shape) = shaped {
         for region in shape.regions {
             scene.regions.push(Region {
@@ -196,16 +141,7 @@ pub(crate) fn solve_configured(
     crate::frames::finish(scene, score.frame.as_ref())
 }
 
-/// Record both halves of the hold story on a scene.
-///
-/// Shared by the placed path and the early return, so an arrangement this crate
-/// cannot solve still tells the caller which pins were asked for. A scene that
-/// placed nothing *and* reported nothing would be indistinguishable from an
-/// empty score.
 fn report_holds(score: &Score, mut scene: Scene) -> Scene {
-    // The positive half, bound to instances. Recorded for every instance a
-    // held source reached, because a source may be placed more than once and
-    // each placement is equally held.
     scene.honored_holds = scene
         .items
         .iter()
@@ -220,10 +156,6 @@ fn report_holds(score: &Score, mut scene: Scene) -> Scene {
         })
         .collect();
 
-    // A hold naming a source this score never placed is an unmet pin. Before
-    // this it was dropped in silence, which is the same failure as moving a pin
-    // and saying nothing. Seeded and anchored holds are excluded on purpose:
-    // neither must be honored, so one that goes unplaced is not a violation.
     scene.unmet_holds = score
         .holds
         .iter()
@@ -235,10 +167,6 @@ fn report_holds(score: &Score, mut scene: Scene) -> Scene {
     scene
 }
 
-/// The instances a score pins, ready to hand to [`crate::relax_holding`].
-///
-/// Resolves through the scene's interned sources, so it stays correct when a
-/// source appears more than once: every instance of a pinned source is pinned.
 pub fn pinned_instances(score: &Score, scene: &Scene) -> Vec<InstanceId> {
     scene
         .items
@@ -251,10 +179,6 @@ pub fn pinned_instances(score: &Score, scene: &Scene) -> Vec<InstanceId> {
         .collect()
 }
 
-/// One scene [`Region`] per placed site: the bounds clipped by the
-/// perpendicular-bisector half-plane against every other site. Exact rather
-/// than sampled, and quadratic in sites, which place-graph counts never
-/// stress.
 fn partition(hulls: &Hulls, scene: &mut Scene) {
     let sites: Vec<(sceno::InstanceId, Vec2)> = scene
         .items
@@ -281,8 +205,6 @@ fn partition(hulls: &Hulls, scene: &mut Scene) {
             }
         }
         if cell.len() < 3 {
-            // Coincident sites can starve a cell to nothing. An empty region
-            // would be a lie about coverage, so it is simply not emitted.
             continue;
         }
         scene.regions.push(Region {
@@ -306,12 +228,9 @@ fn rect_polygon(rect: Rect) -> Vec<Vec2> {
     ]
 }
 
-/// Sutherland-Hodgman against the half-plane of points nearer `site` than
-/// `other`: keep everything on `site`'s side of their perpendicular bisector.
 fn clip_nearer(polygon: Vec<Vec2>, site: Vec2, other: Vec2) -> Vec<Vec2> {
     let mid = Vec2::new((site.x + other.x) / 2.0, (site.y + other.y) / 2.0);
     let away = Vec2::new(other.x - site.x, other.y - site.y);
-    // Signed distance along `away`: negative is nearer `site`.
     let side = |p: Vec2| (p.x - mid.x) * away.x + (p.y - mid.y) * away.y;
 
     let mut out = Vec::with_capacity(polygon.len() + 1);
@@ -319,7 +238,6 @@ fn clip_nearer(polygon: Vec<Vec2>, site: Vec2, other: Vec2) -> Vec<Vec2> {
         let previous = polygon[(index + polygon.len() - 1) % polygon.len()];
         let (d_prev, d_cur) = (side(previous), side(current));
         if d_prev <= 0.0 && d_cur > 0.0 || d_prev > 0.0 && d_cur <= 0.0 {
-            // The edge crosses the bisector; keep the crossing point.
             let t = d_prev / (d_prev - d_cur);
             out.push(Vec2::new(
                 previous.x + (current.x - previous.x) * t,
@@ -336,8 +254,6 @@ fn clip_nearer(polygon: Vec<Vec2>, site: Vec2, other: Vec2) -> Vec<Vec2> {
 fn hulls_position(hulls: &Hulls, item: &ScoreItem) -> Vec2 {
     let coordinate = match item.placement {
         Placement::Coordinate(coordinate) => coordinate,
-        // A site is somewhere by definition; anything undisclosed sits at the
-        // origin rather than being invented a position.
         _ => Vec2::ZERO,
     };
     Vec2::new(

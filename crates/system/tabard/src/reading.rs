@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Portable reading intent. Hosts persist this on a projection, never a source
-//! document or a theme. Display scale and temporary Find state are separate.
 use crate::{FontRole, ThemeFontStyle, Typography};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -14,7 +6,6 @@ use std::collections::BTreeMap;
 #[serde(try_from = "ReadingWire")]
 pub struct ReadingPreferences {
     pub text_size: u16,
-    /// Measure in ems, so changing type size retains the intended line length.
     pub column_em: u16,
 }
 #[derive(Deserialize)]
@@ -91,8 +82,6 @@ impl ReadingPreferences {
     }
 }
 
-/// Reading intent by projection, the one persisted shape both hosts save
-/// through their own stores. A projection with default intent holds no entry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadingProjections<K: Ord>(BTreeMap<K, ReadingPreferences>);
 impl<K: Ord> Default for ReadingProjections<K> {
@@ -114,7 +103,6 @@ impl<K: Ord> ReadingProjections<K> {
     pub fn contains(&self, target: &K) -> bool {
         self.0.contains_key(target)
     }
-    /// Records `value`, dropping the entry when it is the default.
     pub fn set(&mut self, target: K, value: ReadingPreferences) {
         if value == ReadingPreferences::default() {
             self.0.remove(&target);
@@ -131,8 +119,6 @@ impl<K: Ord> ReadingProjections<K> {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
-    /// Bounds and per-entry limits; a host adds its own check that each
-    /// projection still exists.
     pub fn validate(&self) -> Result<(), String> {
         if self.0.len() > Self::MAX_PROJECTIONS {
             return Err("Too many reading projections".into());
@@ -182,7 +168,6 @@ impl<'de, K: Ord + Deserialize<'de>> Deserialize<'de> for ReadingProjections<K> 
                 }
                 Ok(ReadingProjections(map))
             }
-            // Workspaces saved before the list shape keyed a map by projection.
             fn visit_map<A: MapAccess<'de>>(self, mut access: A) -> Result<Self::Value, A::Error> {
                 let mut map = BTreeMap::new();
                 while let Some((target, preferences)) = access.next_entry::<K, ReadingPreferences>()? {
@@ -259,8 +244,6 @@ mod tests {
     }
 }
 
-/// A bounded text quote at the leading visible line. Geometry is only a fallback
-/// for the identical source revision; a changed source must resolve the quote.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ReadingAnchor {
     pub source: String,
@@ -284,7 +267,6 @@ impl ReadingAnchor {
         Ok(())
     }
 }
-/// A projection's visit trail, separate from content lineage and layout undo.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ReadingTrail<T> {
     entries: Vec<T>,

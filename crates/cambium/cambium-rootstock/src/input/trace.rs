@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::Instant;
 use std::{cell::Cell, sync::OnceLock};
 
@@ -11,8 +5,6 @@ thread_local! {
     static LAST_INPUT_END: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
-/// Input work happens before the redraw span. Keep it visible in the same
-/// opt-in log, including the gap since the previous traced input completed.
 pub(super) struct InputSpan {
     kind: &'static str,
     start: Instant,

@@ -1,23 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The solver registry behind [`sceno::Arrangement::Custom`].
-//!
-//! The eleven named families are enum variants and need no registration; this
-//! catalog is exactly the extension point, so everything in it came from
-//! outside. That is why there is no provenance field and no built-in
-//! registration pass — both existed in the `arrangements` original because
-//! built-ins and mods shared one catalog there, and here they do not.
-//!
-//! It is also why there is no dynamic-dispatch state shim. The original's
-//! `DynLayout` erased `Layout::State` into `Box<dyn Any + Send>` so stateful
-//! and stateless layouts could share a trait object. Every solver here is
-//! closed-form and has no state to erase, so a plain object-safe trait does the
-//! whole job.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -25,66 +5,33 @@ use sceno::{ScoreItem, Vec2};
 use scenograph::options::OptionSpec;
 use serde::{Deserialize, Serialize};
 
-/// A registered solver's identifier, matched against
-/// [`sceno::Arrangement::Custom::id`].
-///
-/// URN-style — `<namespace>:<family>[:<variant>]`, as in
-/// `mod:acme:butterfly`. The id is the persistence key: changing one is a
-/// breaking migration for every score that named it, while a solver's config
-/// schema can evolve independently.
 pub type ArrangementId = String;
 
-/// A per-item disclosure a solver reads.
-///
-/// Declaring these is what makes a missing disclosure diagnosable. A solver
-/// that needs ring indices and receives a score with no `axis` anywhere will
-/// place everything on one ring and look like it merely produced an ugly
-/// layout; the registry can say "this score disclosed nothing this solver
-/// reads" before a single position is computed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Disclosure {
-    /// [`ScoreItem::axis`] — a coordinate on the arrangement's axis.
     Axis,
-    /// [`ScoreItem::embedding`] — 2-D coordinates a producer computed.
     Embedding,
-    /// [`ScoreItem::weight`] — a scalar for proportional placement.
     Weight,
 }
 
-/// What a registered solver advertises about itself. Drives pickers,
-/// recommendation and fallback logic, and diagnostics.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SolverCapability {
     pub id: ArrangementId,
     pub display_name: String,
     pub description: Option<String>,
-    /// True when identical input yields identical output, floating-point noise
-    /// aside. A solver that says `false` here cannot be used where a score is
-    /// expected to replay.
     pub is_deterministic: bool,
-    /// Disclosures the solver needs on every item to place meaningfully.
     pub requires: Vec<Disclosure>,
-    /// Recommended maximum item count for acceptable performance. `None` is
-    /// unbounded or unmeasured.
     pub recommended_max_items: Option<usize>,
-    /// Free-form tags for filtering: `"spatial-memory"`, `"time-axis"`,
-    /// `"hierarchical"`, `"organic"`.
     pub tags: Vec<String>,
-    /// The options the solver reads from a recipe, declared as data. A key it
-    /// does not declare is refused when the projection compiles, before
-    /// solving; a solver that declares none takes none (SE8).
     #[serde(default)]
     pub options: Vec<OptionSpec>,
-    /// Placed relation forms accepted by the arrangement pass.
     #[serde(default)]
     pub placed_forms: Vec<sceno::RelationForm>,
-    /// Explicit frame kinds the solver reads. Empty preserves legacy callers only.
     #[serde(default)]
     pub frames: Vec<sceno::FrameKind>,
 }
 
 impl SolverCapability {
-    /// A minimal deterministic capability reading no disclosures.
     pub fn new(id: impl Into<ArrangementId>, display_name: impl Into<String>) -> Self {
         Self {
             id: id.into(),
@@ -101,26 +48,15 @@ impl SolverCapability {
     }
 }
 
-/// A placement solver reached through [`sceno::Arrangement::Custom`].
-///
-/// The contract is the same one the built-in families answer: items in
-/// arrangement order in, one position per item in that same order out. A
-/// solver never sees source truth, and never renders.
 pub trait Solver: Send + Sync {
     fn capability(&self) -> SolverCapability;
 
-    /// Place every item. `config` is the opaque value the score carried.
-    ///
-    /// Returning the wrong number of positions is a bug the caller refuses
-    /// rather than works around, so return [`SolveError::Unplaceable`] when the
-    /// config or the disclosures are not something this solver can work with.
     fn place(
         &self,
         config: &serde_json::Value,
         items: &[&ScoreItem],
     ) -> Result<Vec<Vec2>, SolveError>;
 
-    /// Read an explicit frame. A declaration without a reader is refused.
     fn place_in_frame(
         &self,
         _config: &serde_json::Value,
@@ -134,20 +70,14 @@ pub trait Solver: Send + Sync {
     }
 }
 
-/// Why a custom arrangement could not be realized.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SolveError {
-    /// No solver is registered under this id.
     Unregistered(ArrangementId),
-    /// A solver is registered, but the score discloses nothing it reads.
     MissingDisclosure {
         id: ArrangementId,
         required: Disclosure,
     },
-    /// The solver declined: a config it cannot parse, or items it cannot place.
     Unplaceable { id: ArrangementId, reason: String },
-    /// The solver returned a different number of positions than there were
-    /// items. Refused rather than truncated or padded.
     CountMismatch {
         id: ArrangementId,
         items: usize,
@@ -178,14 +108,9 @@ impl std::fmt::Display for SolveError {
 
 impl std::error::Error for SolveError {}
 
-/// Why a solver could not be registered.
 #[derive(Debug, Clone, PartialEq)]
 pub enum RegisterError {
-    /// The id was empty or all whitespace.
     InvalidId(ArrangementId),
-    /// Something is already registered under this id. Unregister first if
-    /// replacement is intended — silently replacing would change what every
-    /// persisted score naming that id means.
     DuplicateId(ArrangementId),
 }
 
@@ -200,7 +125,6 @@ impl std::fmt::Display for RegisterError {
 
 impl std::error::Error for RegisterError {}
 
-/// Catalog of solvers keyed by [`ArrangementId`].
 #[derive(Default, Clone)]
 pub struct SolverRegistry {
     solvers: HashMap<ArrangementId, Arc<dyn Solver>>,
@@ -219,7 +143,6 @@ impl SolverRegistry {
         Self::default()
     }
 
-    /// Add a solver.
     pub fn register(&mut self, solver: Arc<dyn Solver>) -> Result<(), RegisterError> {
         let id = solver.capability().id;
         if id.trim().is_empty() {
@@ -232,7 +155,6 @@ impl SolverRegistry {
         Ok(())
     }
 
-    /// Remove a solver by id. True if one was present.
     pub fn unregister(&mut self, id: &str) -> bool {
         self.solvers.remove(id).is_some()
     }
@@ -245,7 +167,6 @@ impl SolverRegistry {
         self.solvers.values().map(|s| s.capability()).collect()
     }
 
-    /// Capabilities carrying an exact tag.
     pub fn filter_by_tag(&self, tag: &str) -> Vec<SolverCapability> {
         self.solvers
             .values()
@@ -263,16 +184,6 @@ impl SolverRegistry {
     }
 }
 
-/// Realize a score via `registry`, resolving [`sceno::Arrangement::Custom`] there.
-///
-/// The name is the sibling of [`crate::solve_with`]: `solve` realizes the named
-/// families, `solve_with` takes a planner closure, `solve_via` takes the catalog.
-///
-/// The eleven named families never touch the registry; they are solved by
-/// `scenomise` exactly as [`crate::solve`] would. Only a custom arrangement
-/// consults it, and a failure there is returned rather than absorbed: a score
-/// naming a solver nobody registered has not been laid out, and saying so is the
-/// difference between a diagnosable error and a canvas of items at the origin.
 pub fn solve_via(
     score: &sceno::Score,
     registry: &SolverRegistry,
@@ -301,8 +212,6 @@ pub(crate) fn solve_via_with_focus(
         .ok_or_else(|| SolveError::Unregistered(id.clone()))?;
     let capability = solver.capability();
 
-    // Checked before solving, so a score that disclosed nothing the solver reads
-    // fails by name instead of producing a plausible-looking wrong layout.
     for required in &capability.requires {
         let disclosed = score.items.iter().any(|item| match required {
             Disclosure::Axis => item.axis.is_some(),
@@ -384,7 +293,6 @@ mod tests {
         }
     }
 
-    /// Returns one position too few, whatever it is asked for.
     struct Miscounts;
 
     impl Solver for Miscounts {
@@ -466,9 +374,6 @@ mod tests {
 
     #[test]
     fn a_score_disclosing_nothing_the_solver_reads_fails_by_name() {
-        // The failure this check exists for: without it the solver runs, places
-        // everything as though every item disclosed nothing, and the result
-        // looks like a bad layout rather than a missing input.
         let mut registry = SolverRegistry::new();
         registry
             .register(Line::new(vec![Disclosure::Axis]))
@@ -514,7 +419,6 @@ mod tests {
 
     #[test]
     fn a_named_family_never_consults_the_registry() {
-        // An empty registry must not stop a Grid score from solving.
         let mut score = Score::new(Arrangement::Grid(sceno::Grid::default()));
         score.items.push(card(0));
         let scene = solve_via(&score, &SolverRegistry::new()).expect("built-ins need no registry");

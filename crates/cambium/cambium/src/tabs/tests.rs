@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -11,7 +7,6 @@ use layout_dom_api::{LayoutDom, LocalName, Namespace};
 use super::*;
 use crate::{DomHandle, GenetAppRunner, KeyEvent};
 
-/// The action a closable strip bubbles in these tests.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Closed(usize);
 impl crate::Action for Closed {}
@@ -32,7 +27,6 @@ fn dom_handle() -> DomHandle {
     Rc::new(RefCell::new(ScriptedDom::new()))
 }
 
-/// Two items, the second keyed and tinted.
 fn items() -> Vec<TabItem> {
     vec![
         TabItem::from("One"),
@@ -131,8 +125,6 @@ fn step_is_inert_without_tabs_and_clamps_a_stale_selection() {
     let mut s = TabStrip::new(3);
     s.step(1, 0);
     assert_eq!(s.selected, 3, "no tabs: the selection is left alone");
-    // A selection past the end (the caller shrank the tab set) clamps before
-    // stepping rather than wrapping from a bogus index.
     let mut s = TabStrip::new(9);
     s.step(1, 3);
     assert_eq!(s.selected, 0);
@@ -154,7 +146,6 @@ fn a_label_strip_keeps_the_dom_it_always_had() {
              </div>",
     );
 
-    // The label door is the item door: same DOM, byte for byte.
     let items = dom_handle();
     let over_items = GenetAppRunner::new(
         items.clone(),
@@ -180,7 +171,6 @@ fn the_current_strip_is_marked_on_the_tablist() {
     assert_eq!(attr_of(&dom, root, "aria-current"), Some("true"));
     assert_eq!(attr_of(&dom, root, "class"), Some("tablist current"));
 
-    // And a strip that is not current carries neither.
     let plain = dom_handle();
     let plain_runner = GenetAppRunner::new(
         plain.clone(),
@@ -209,7 +199,6 @@ fn an_item_carries_its_key_and_paints_its_accent() {
         attr_of(&dom, keyed, "style"),
         Some("background-color: rgb(1, 2, 3); color: rgb(250, 251, 252);"),
     );
-    // An item with neither carries neither attribute at all.
     let plain = find_attr(&dom, root, "class", "tab selected").expect("the first tab");
     assert_eq!(attr_of(&dom, plain, "data-tabkey"), None);
     assert_eq!(attr_of(&dom, plain, "style"), None);
@@ -227,7 +216,6 @@ fn a_closable_tab_carries_a_close_control() {
     let close = find_attr(&dom, runner.root(), "aria-label", "Close Two").expect("close");
     assert_eq!(attr_of(&dom, close, "role"), Some("button"));
     assert_eq!(attr_of(&dom, close, "class"), Some("tab-close"));
-    // The whole shape: label text, then the close control, inside the tab.
     let tab = find_attr(&dom, runner.root(), "data-tabkey", "two").expect("the second tab");
     assert_eq!(
         dom.outer_html(tab),

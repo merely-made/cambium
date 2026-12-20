@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use std::collections::{BTreeSet, VecDeque};
 
@@ -97,7 +91,6 @@ pub(super) fn order(
         for (rank, &instance) in ordered.iter().enumerate() {
             reordered.items[score_indices[instance]].ordinal = rank as u32;
         }
-        // Test the requested plan before allowing authored pins to replace its positions.
         reordered
             .holds
             .retain(|hold| hold.hold != sceno::Hold::Pinned);
@@ -136,8 +129,6 @@ pub(super) fn order(
             })
             .collect();
         if matches!(score.arrangement, sceno::Arrangement::Mosaic(_)) {
-            // The solver's group regions already include configured group
-            // order and the score's member order. Report that realized order.
             ordered = scene
                 .regions
                 .iter()

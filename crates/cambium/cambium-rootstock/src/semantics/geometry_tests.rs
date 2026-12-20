@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::{ProducedTexture, ProducerContext, ProducerNode, ScriptedDom, TextureProducer};
 use layout_dom_api::{LayoutDomMut, LocalName, Namespace};
@@ -147,7 +141,6 @@ fn publication_producer_origin_requires_a_current_window_member_with_the_same_ke
         if remove {
             dom.remove(slot);
             assert!(!dom.is_live(slot));
-            // Even a retained producer-only tree cannot use a dead origin.
             projected.tree.nodes.retain(|(id, _)| *id != slot_id);
             projected.dom_targets.remove(&slot_id);
         } else {

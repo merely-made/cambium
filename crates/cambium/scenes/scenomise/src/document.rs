@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! A bounded portable document binds source occurrences to supplied readings.
-//! Each reading uses the existing scene contract; no domain resolver is needed.
 use sceno_backdrops::{MAX_SCENE_INPUT_BYTES, SceneInput, strict_core_records};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -37,7 +30,6 @@ impl SceneDocument {
             linked,
         }
     }
-    /// Bare recipes remain supported and acquire no inferred linked reading.
     pub fn parse(json: &str) -> Result<Self, String> {
         if json.len() > MAX_SCENE_INPUT_BYTES {
             return Err("Document exceeds one MiB".into());
@@ -52,7 +44,6 @@ impl SceneDocument {
         document.validate()?;
         Ok(document)
     }
-    /// Admit every linked reading before a host replaces any active surface.
     pub fn validate(&self) -> Result<(), String> {
         if self.format != SCENE_DOCUMENT_FORMAT || self.version != 1 || self.linked.len() > 32 {
             return Err("Unsupported scene document or linked-reading budget".into());

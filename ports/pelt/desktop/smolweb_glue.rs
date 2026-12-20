@@ -1,12 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Windowed-shell glue for the smolweb lane: the [`SmolwebDocument`]
-//! (a `genet-documents` type since the session-engines split) as pelt's
-//! `ViewerContent` / `BrowsableContent`, plus the standalone viewer entry.
-//! Pelt impls its own local traits for the foreign type.
-
 use genet_documents::LocalFetcher;
 use genet_host_api::ResourceFetcher;
 use inker::{SessionRegistry, SessionScrollKey, SessionSpawnRequest, SurfaceEngineRegistry};
@@ -19,9 +10,6 @@ use crate::static_viewer::ViewerScrollKey;
 const GEMTEXT_RECEIPT_START_URL: &str = "gemini://pelt.test/p5-gemtext/index.gmi";
 const GEMTEXT_RECEIPT_NEXT_URL: &str = "gemini://pelt.test/p5-gemtext/next.gmi";
 
-/// Deterministic transport for the receipt's post-click navigation. The first
-/// document is host-held in `SessionSpawnRequest::body`; this fetcher is only
-/// consulted when the retained controller opens another Gemtext resource.
 #[derive(Clone, Copy, Debug, Default)]
 struct GemtextReceiptFetcher;
 
@@ -84,10 +72,6 @@ fn viewer_scroll_key(key: ViewerScrollKey) -> Option<SessionScrollKey> {
     })
 }
 
-/// The smolweb document as windowed [`ViewerContent`](crate::static_viewer::windowed::ViewerContent),
-/// so it plugs into the shared winit shell like the static document. v1 is read-only:
-/// no scroll yet, and in-window link navigation is the chrome/tile lanes' job (the
-/// bare viewer has no history), so a click is a no-op here.
 impl crate::static_viewer::windowed::ViewerContent for SmolwebDocument {
     fn frame(&mut self, width: u32, height: u32) -> Scene {
         SmolwebDocument::frame(self, width, height)
@@ -102,16 +86,10 @@ impl crate::static_viewer::windowed::ViewerContent for SmolwebDocument {
         viewer_scroll_key(key).is_some_and(|key| SmolwebDocument::scroll_for_key(self, key))
     }
     fn click_at(&mut self, _x: f32, _y: f32) -> bool {
-        // The bare viewer has no history; navigation is the chrome browser's job
-        // (see the `BrowsableContent` impl below), so a click is a no-op here.
         false
     }
 }
 
-/// Open a window and present the smolweb capsule at `config.url`, themed per-site by
-/// default (the Lagrange look). The smolweb twin of
-/// [`run_static_viewer`](crate::run_static_viewer); a bad URL fails fast before the
-/// window opens.
 pub fn run_smolweb_viewer(
     config: crate::StaticViewerConfig,
 ) -> Result<crate::StaticViewerOutcome, String> {
@@ -123,9 +101,6 @@ pub fn run_smolweb_viewer(
     crate::static_viewer::run_headed_with(config, doc)
 }
 
-/// Present the protocol-native P5 receipt through the registered Gemtext
-/// session engine and Pelt's retained controller. `body` is caller-held source;
-/// only the receipt's subsequent navigation reaches the fixed fetcher above.
 pub fn run_smolweb_receipt(
     config: crate::StaticViewerConfig,
     body: &str,

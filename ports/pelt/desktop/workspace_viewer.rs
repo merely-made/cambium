@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Headed recursive Pelt workspace over TileTree and Frisket.
-
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -75,9 +67,6 @@ mod receipts;
 #[cfg(test)]
 mod tests;
 
-// The accessibility vocabulary lives with its projection. The parent names
-// these three directly; the receipt drivers and tests reach them through
-// this module's glob as before, and the rest is internal to the projection.
 use accessibility::{
     DocumentA11yActionTarget, WorkspaceA11yActionTarget, WorkspaceA11yFocus,
     WorkspaceAccessibility, secondary_accessibility_projection,
@@ -208,55 +197,25 @@ const READER_ACCESSIBILITY_FIXTURE_SOURCE: &str =
     include_str!("../examples/workspace/p7-reader-accessibility/index.html");
 const INSPECTOR_VISIBLE_ROWS: usize = 3;
 
-/// One bounded semantic receipt for a recursive Pelt workspace.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkspaceReceipt {
-    /// A Gemtext link replaces only its own tile through capability routing.
     Mixed,
-    /// An unavailable external engine visibly falls back to the owned Livery lane.
     Fallback,
-    /// P6 host chrome controls a focused tile while the P5 mixed workspace remains live.
     Chrome,
-    /// P6's document-lane loading and failed-navigation projection, without a
-    /// native surface dependency.
     LoadingError,
-    /// P6's Pelt-owned appearance drawer. This named receipt uses in-memory
-    /// storage, while callers may supply a durable Pelt store.
     Appearance,
-    /// P6's retained Chrome/Frisket AccessKit tree and typed action routing.
     Accessibility,
-    /// P6's address TextInput SetValue route through the installed platform
-    /// bridge, including retained loading and error documents.
     AccessibilityAddress,
-    /// P7's one-tree Livery child semantics, namespaced and routed through the
-    /// same Pelt input path as its content aperture.
     AccessibilityChildren,
-    /// P7's native Livery text-control SetValue route, including retained
-    /// value projection and ordinary form submission.
     AccessibilityEdit,
-    /// P7's nested-scroll Livery ScrollIntoView route through Pelt's
-    /// composite accessibility namespace.
     AccessibilityScroll,
-    /// P7's clip-aware nested Livery Click route after an explicit reveal.
     AccessibilityClick,
-    /// P7's nested Livery editor input and physical text-selection route.
     AccessibilityInput,
-    /// P6's compact Chrome layout at a small logical viewport.
     NarrowChrome,
-    /// P6's actual high-DPI Chrome input and capture alignment.
     ChromeDpi,
-    /// Reader extracts a focused tile's already-held source response in the
-    /// shared workspace, then releases it back to its original Livery route.
     Reader,
-    /// Reader's already-presented partial link tree is namespaced under each
-    /// Pelt content aperture. Focus is virtual until a later host source
-    /// handoff can supply destination bodies for Reader navigation.
     ReaderAccessibility,
-    /// A developer-only Tabard palette preview over the retained Pelt Chrome.
-    /// This does not persist a Pelt appearance preference or recolor documents.
     TabardPreview,
-    /// A developer-only Tabard palette preview over Reader's existing
-    /// host-theme seam. This does not alter Fleece or persist a Pelt theme.
     TabardReaderPreview,
 }
 
@@ -314,9 +273,6 @@ impl WorkspaceReceipt {
         )
     }
 
-    /// Named geometry receipts pin CSS/layout dimensions in logical pixels;
-    /// Winit resolves their physical client size from the active monitor's
-    /// actual scale factor before the host boots its device.
     fn logical_viewport(self) -> Option<(u32, u32)> {
         match self {
             Self::NarrowChrome => Some((360, 480)),
@@ -326,48 +282,26 @@ impl WorkspaceReceipt {
     }
 }
 
-/// Configuration for the recursive Livery workspace.
 pub struct WorkspaceViewerConfig {
     pub urls: Vec<String>,
     pub windowing: WindowingMode,
     pub size: Option<(u32, u32)>,
     pub frames: Option<u32>,
-    /// Drive the checked-in P3 interaction receipt through the same semantic
-    /// pointer and navigation paths as the window.
     pub interaction_receipt: bool,
-    /// Drive the mixed P4 routing receipt after the first shared frame.
     pub capability_receipt: bool,
-    /// Drive one live document-controller tearout through the native
-    /// two-window acceptance path.
     pub tearout_receipt: bool,
-    /// Drive a hidden native tearout preflight, then deliberately decline it
-    /// before Pelt moves controller custody to the destination.
     pub tearout_cancellation_receipt: bool,
-    /// Named P5/P6 workspace receipt with a captured compositor artifact.
     pub workspace_receipt: Option<WorkspaceReceipt>,
-    /// Show the retained P6 chrome above the Frisket pane frame.
     pub chrome: bool,
-    /// Ordered physical client sizes for a live workspace resize receipt.
     pub workspace_size_matrix: Option<Vec<(u32, u32)>>,
-    /// Maximum elapsed time for each mixed-receipt readiness or resize stage.
     pub workspace_receipt_stage_timeout: Duration,
-    /// Caller-owned PNG path for the named workspace receipt.
     pub artifact: Option<PathBuf>,
-    /// One-based tile number to explicit engine id.
     pub route_overrides: HashMap<u64, String>,
-    /// Caller-owned Pelt appearance storage. Without it Chrome selection stays
-    /// in this process only; Pelt does not invent a config-directory owner.
     pub appearance_store: Option<Box<dyn ThemeChoiceStore>>,
-    /// Application-owned choice file, protected from workshop exports even if
-    /// loading its current bytes failed.
     pub appearance_store_path: Option<PathBuf>,
-    /// Independent authored-definition library. The application entry point
-    /// supplies the shared default; embedders choose their own path explicitly.
     pub theme_library: Option<PathBuf>,
     pub appearance_error: Option<String>,
-    /// Caller-owned cap and cadence for polling composited surface producers.
     pub surface_resource_policy: SurfaceResourcePolicy,
-    /// Application-provided surface engines available to ordinary tile routing.
     pub surface_engines: SurfaceEngineRegistry,
 }
 
@@ -424,13 +358,11 @@ impl WorkspaceViewerConfig {
         self
     }
 
-    /// Keep Pelt Chrome appearance in a caller-selected store.
     pub fn with_appearance_store(mut self, store: impl ThemeChoiceStore + 'static) -> Self {
         self.appearance_store = Some(Box::new(store));
         self
     }
 
-    /// Supply a durable choice store and its application-owned destination.
     pub fn with_appearance_store_at(
         mut self,
         path: impl Into<PathBuf>,
@@ -452,8 +384,6 @@ impl WorkspaceViewerConfig {
         self
     }
 
-    /// Drive the native W4 receipt: a source-owned frame presents on a second
-    /// shared-device surface before the live controller moves there.
     pub fn with_tearout_receipt(mut self) -> Self {
         self.tearout_receipt = true;
         self.chrome = false;
@@ -461,8 +391,6 @@ impl WorkspaceViewerConfig {
         self
     }
 
-    /// Drive W4's headed cancellation receipt through a real hidden native
-    /// surface preflight, deliberately before `accept_tearout`.
     pub fn with_tearout_cancellation_receipt(mut self) -> Self {
         self.tearout_cancellation_receipt = true;
         self.chrome = false;
@@ -483,8 +411,6 @@ impl WorkspaceViewerConfig {
         self
     }
 
-    /// Request an ordered matrix of physical client sizes for a live workspace
-    /// receipt. The first size is also the initial window size.
     pub fn with_workspace_size_matrix(mut self, sizes: Vec<(u32, u32)>) -> Self {
         if let Some(&(width, height)) = sizes.first() {
             self.size = Some((width, height));
@@ -703,9 +629,6 @@ impl pelt_core::PeltClock for WorkspaceClock {
     }
 }
 
-/// Per-run document-engine choices. This remains Pelt-local: Tabard supplies
-/// a portable palette, while each document engine continues to own how it
-/// applies its host colors.
 #[derive(Default)]
 struct WorkspaceEngineOptions {
     #[cfg(feature = "reader")]
@@ -948,17 +871,11 @@ struct ChromeAddressInput {
     replace_on_insert: bool,
 }
 
-/// The menu is bound to the tile that opened it.  Rendering still flows
-/// through the chrome snapshot, but route mutation never follows a later
-/// focus change.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct ChromeEngineMenu {
     tile: TileId,
 }
 
-/// The P6 appearance receipt snapshots the document-facing state before a
-/// host-only palette change, so it can prove the theme did not replace or
-/// rearrange the focused session.
 #[derive(Clone, Debug, PartialEq)]
 struct AppearanceReceiptBaseline {
     content: WorkspaceRect,
@@ -966,9 +883,6 @@ struct AppearanceReceiptBaseline {
     can_go_back: bool,
 }
 
-/// The Tabard receipt changes only the retained Chrome stylesheet. Keep the
-/// document-facing state and Frisket geometry explicit so the preview cannot
-/// accidentally become a navigation or layout path.
 #[cfg(feature = "tabard-preview")]
 #[derive(Clone, Debug, PartialEq)]
 struct TabardPreviewBaseline {
@@ -1025,7 +939,6 @@ fn tabard_preview_stylesheet() -> String {
     stylesheet
 }
 
-// Font policy stays with Tabard; Pelt maps it onto its ordinary chrome only.
 fn pelt_font_selector(role: tabard::FontRole) -> &'static str {
     use tabard::FontRole;
     match role {
@@ -1064,7 +977,6 @@ pub(crate) fn pelt_typography_css(fonts: &tabard::Typography) -> String {
         .collect()
 }
 
-// Product-role mapping shared by durable application choices and the receipt.
 const PELT_TABARD_ROLES: &str = "\
 .pelt-workspace, .pelt-workspace.pelt-theme-light { \
 --pelt-chrome-workspace: var(--tabard-color-bg); --pelt-chrome-surface: var(--tabard-color-surface); --pelt-chrome-border: var(--tabard-color-surface-2); \
@@ -1213,12 +1125,7 @@ struct WorkspaceApp {
     frisket: FrisketSurface,
     window: Option<Arc<dyn Window>>,
     host: Option<SurfaceHost>,
-    /// A hidden, already-booted destination that has not yet earned custody.
-    /// Source controllers remain in `workspace` until this surface presents
-    /// its preflight composition.
     pending_tearouts: HashMap<WindowId, PendingTearout>,
-    /// Live, composed secondary windows. Every entry shares the main window's
-    /// `RenderCore`, but owns its own `WindowSurface` and Pelt workspace.
     tearouts: HashMap<WindowId, TearoutWindow>,
     width: u32,
     height: u32,
@@ -1227,12 +1134,8 @@ struct WorkspaceApp {
     modifiers: SessionModifiers,
     cursor: (f32, f32),
     gesture: Option<PointerGesture>,
-    /// A caption Close click; honoured by the event loop on the next event,
-    /// which owns `event_loop.exit()`.
     close_requested: bool,
-    /// Double-click clock for the CSD drag surface.
     drag_cadence: cambium_genet_winit_host::ClickCadence,
-    /// The border resize direction under the cursor, deduped for cursor swaps.
     resize_hint: Option<winit::window::ResizeDirection>,
     #[cfg(target_os = "windows")]
     snap_bridge: Option<cambium_genet_winit_host::SnapLayoutBridge>,
@@ -1257,7 +1160,6 @@ struct WorkspaceApp {
     appearance: AppearanceSettingsProvider<Box<dyn ThemeChoiceStore>>,
     chrome_appearance_open: bool,
     chrome_controls: crate::appearance_controls::ControlsState,
-    /// The chrome stylesheet in place is the person's control values alone.
     token_only_stylesheet: bool,
     theme_catalog: ThemeCatalog,
     applied_theme: Result<tabard::ResolvedThemeChoice, String>,
@@ -1285,8 +1187,6 @@ struct WorkspaceApp {
     scrying_host: Option<ScryingReceiptHost>,
 }
 
-/// One destination that has a configured swapchain and a source-owned snapshot
-/// ready to compose. It remains hidden until that composition succeeds.
 struct PendingTearout {
     tile: TileId,
     window: Arc<dyn Window>,
@@ -1299,15 +1199,10 @@ struct PendingTearout {
     width: u32,
     height: u32,
     scale_factor: f32,
-    /// The hidden destination presented a complete source-owned composition.
-    /// Showing that image makes it the first visible frame even if a
-    /// just-shown surface temporarily cannot acquire another image.
     preflight_presented: bool,
     disposition: TearoutDisposition,
 }
 
-/// A fully accepted Pelt tearout window. The shared render core preserves the
-/// host-wide wgpu device while this window owns its swapchain and input state.
 struct TearoutWindow {
     tile: TileId,
     window: Arc<dyn Window>,
@@ -1315,53 +1210,27 @@ struct TearoutWindow {
     surface: WindowSurface,
     workspace: PeltWorkspace<Scene>,
     frisket: FrisketSurface,
-    /// A destination-owned proof that every native layer was imported through
-    /// this window's shared RenderCore before source custody changed.
     surface_import: Option<SurfaceTearoutImportReceipt>,
     width: u32,
     height: u32,
     scale_factor: f32,
     cursor: (f32, f32),
     modifiers: SessionModifiers,
-    /// Recorded only after a source-owned preflight frame presented, the host
-    /// requested visibility, and Winit delivered native focus to this window.
     native_focus_observed: bool,
     #[cfg(target_os = "windows")]
-    /// Latched observation that this destination was the Win32 foreground
-    /// window. This is diagnostic only and does not satisfy W4 focus proof.
     native_foreground_observed: bool,
     #[cfg(target_os = "windows")]
-    /// Latched observation that Win32 keyboard focus was this window or one
-    /// of its descendants. This remains separate from Winit focus delivery.
     native_descendant_focus_observed: bool,
     #[cfg(target_os = "windows")]
-    /// Latched observation that foreground and descendant focus were true in
-    /// the same native sample. This is the Windows receipt identity signal.
     native_focus_identity_observed: bool,
-    /// Last host-owned focus request. Retries are rate-limited and remain
-    /// bounded by the explicit W4 receipt timeout; this never stands in for an
-    /// observed Winit or native focus identity.
     last_focus_request: Option<Instant>,
     visibility_requested: bool,
     visible_frame_presented: bool,
     close_requested: bool,
-    /// A terminal host-composition failure after custody moved. The tile stays
-    /// owned by this window, but its retained shell replaces the failed frame
-    /// with an alert instead of leaving a silent frozen surface behind.
     render_error: Option<String>,
-    /// Every accepted native window owns its own OS adapter and action map.
-    /// The adapter is dropped with this window, so secondary actions cannot
-    /// leak into the primary tree after close.
     accessibility: WorkspaceAccessibility,
 }
 
-/// Typed custody proof for one native surface-producer tearout.
-///
-/// The receipt is created only after the source-owned frame has opened on the
-/// destination's shared wgpu device. It then owns the imported view and its
-/// D3D12 synchronization state for the lifetime of the destination window.
-/// A surface producer cannot reach `PeltWorkspace::accept_tearout` without
-/// this receipt.
 struct SurfaceTearoutImportReceipt {
     tile: TileId,
     #[cfg(target_os = "windows")]
@@ -1369,9 +1238,6 @@ struct SurfaceTearoutImportReceipt {
 }
 
 impl SurfaceTearoutImportReceipt {
-    /// Import the initial source-owned surface frame before a native tearout
-    /// mutates workspace membership. `Ok(None)` is reserved for document-only
-    /// frames; surface frames must return an actual imported receipt.
     fn import_preflight(
         tile: TileId,
         frame: &mut PeltWorkspaceFrame<Scene>,
@@ -1407,8 +1273,6 @@ impl SurfaceTearoutImportReceipt {
         }
     }
 
-    /// Refresh the imported resource after destination custody is established.
-    /// A producer may reuse its imported resource epoch and report `None`.
     fn refresh(
         &mut self,
         frame: &mut PeltWorkspaceFrame<Scene>,
@@ -1494,9 +1358,6 @@ impl SurfaceTearoutImportReceipt {
         }
     }
 
-    /// Claim the source cache only after `WindowSurface::acquire` succeeded.
-    /// A hidden destination that cannot yet present leaves the primary cache
-    /// untouched, so the source tile keeps sampling until the retry succeeds.
     #[cfg(target_os = "windows")]
     fn claim_source_cache(
         &mut self,
@@ -1581,7 +1442,6 @@ impl SurfaceTearoutImportReceipt {
         Ok(())
     }
 
-    /// Return a preflight-only same-device transfer to its source cache.
     fn restore_to_source(self, #[cfg(target_os = "windows")] source_cache: &mut Dx12SurfaceCache) {
         #[cfg(target_os = "windows")]
         if let Some(cache) = self.cache {
@@ -1616,7 +1476,6 @@ impl WorkspaceApp {
                 .take()
                 .unwrap_or_else(|| Box::new(InMemoryThemeChoiceStore::default())),
         );
-        // The person's control token values live beside the appearance choice.
         let appearance = match config
             .appearance_store_path
             .as_deref()
@@ -1827,8 +1686,6 @@ impl WorkspaceApp {
                             )
                         },
                         tabard::ThemePresentation::AuthoredStylesheet(_) => {
-                            // Arbitrary CSS has no claimed derived palette. Supply
-                            // Pelt's default variables for roles the author omits.
                             let fallback = tabard::resolve_theme_choice(
                                 &tabard::theme::registry::ThemeRegistry::default(),
                                 &tabard::theme::choice::ThemeChoice::default(),
@@ -1869,9 +1726,6 @@ impl WorkspaceApp {
                 },
             }
         } else {
-            // No theme library: the person's control values are the only layer.
-            // Leave a stylesheet someone else set (a preview receipt) alone
-            // unless there are values to show or ours is the one in place.
             let tokens = self.appearance.tokens().css();
             if !tokens.is_empty() {
                 self.frisket.set_chrome_stylesheet(Some(tokens));
@@ -2055,10 +1909,7 @@ impl WorkspaceApp {
                     address: address.clone(),
                     message: Some(message.clone()),
                 }),
-                // The current document stays on screen while the host fetches.
                 PeltDocumentState::Fetching { .. } => None,
-                // Pelt has no conversation UI yet; the typed need is shown
-                // as a diagnostic so it is never silently dropped.
                 PeltDocumentState::Awaiting { address, failure } => Some(ChromeDocument {
                     kind: ChromeDocumentKind::Error,
                     tile,
@@ -2351,9 +2202,6 @@ impl WorkspaceApp {
         true
     }
 
-    /// Library refresh supplies available definitions without activating edits
-    /// to the currently selected identity. Only explicit successful choices
-    /// update the presentation held by this browser session.
     fn update_applied_theme(&mut self) {
         self.applied_theme = tabard::resolve_theme_choice(
             &self.theme_catalog.registry,
@@ -2509,8 +2357,6 @@ impl WorkspaceApp {
         }
     }
 
-    /// Route a physical winit coordinate through the same DPI conversion the
-    /// live window uses before giving it to retained Chrome or Frisket.
     fn pointer_move_physical(&mut self, x: f32, y: f32) -> bool {
         self.pointer_move(
             static_viewer::logical_position(x, self.scale_factor),
@@ -2519,8 +2365,6 @@ impl WorkspaceApp {
     }
 
     fn render(&mut self, event_loop: &dyn ActiveEventLoop) {
-        // The Workshop owns the shared core until its native frame completes.
-        // Keep the browser dirty; the editor wake will release this redraw.
         if self.editor_owns_frame() {
             self.browser_redraw_owed = true;
             return;
@@ -2599,9 +2443,6 @@ impl WorkspaceApp {
         };
         self.workspace
             .set_content_rects(pane_frame.content_rects.iter().copied());
-        // A diagnostic document is positioned from the actual Frisket content
-        // hole. The first layout obtains that geometry; the second carries the
-        // host-owned overlay without changing Frisket's own layout.
         if self.config.chrome && self.chrome_model().diagnostic.is_some() {
             self.refresh_chrome();
             pane_frame = match self.frisket.frame(logical_width, logical_height) {
@@ -2620,10 +2461,6 @@ impl WorkspaceApp {
             .flatten();
         self.workspace.set_surface_scale_factor(self.scale_factor);
         let more = self.workspace.pump();
-        // Once the Chrome receipt has asserted its final state, keep composing
-        // its already-imported native layer through capture. That gives this
-        // native inspector receipt a stable visual boundary without advancing
-        // an external producer after the evidence is complete.
         let capture_stable_workspace = self.config.workspace_receipt
             == Some(WorkspaceReceipt::Chrome)
             && self.receipt_complete;
@@ -2661,10 +2498,6 @@ impl WorkspaceApp {
                 return;
             },
         };
-        // The document engines own retained layout production. Update the
-        // composite tree only after this frame has made their completed
-        // geometry observable, so a static document gains its child semantics
-        // even when it does not ask the window for a second visual redraw.
         if self.sync_accessibility() {
             self.request_redraw();
         }
@@ -2838,10 +2671,6 @@ impl WorkspaceApp {
                 event_loop.exit();
                 return;
             }
-            // An outdated or lost swapchain is deliberately skipped by the
-            // shared host. A named receipt must drive one recovery frame,
-            // otherwise a geometry change can leave its native surface
-            // waiting without another redraw.
             if (self.config.workspace_receipt.is_some()
                 || self.config.tearout_receipt
                 || self.config.tearout_cancellation_receipt)
@@ -2895,9 +2724,6 @@ impl WorkspaceApp {
                 self.height,
                 placement(rect, self.scale_factor),
             );
-            // The normal loop must return this shared resource before the
-            // producer's next acquire. A frozen receipt takes no later acquire
-            // and exits after capture, so avoid a needless whole-device wait.
             if !capture_stable_workspace {
                 if let Err(error) =
                     self.native_surfaces
@@ -3209,9 +3035,6 @@ impl WorkspaceApp {
         self.refresh_chrome();
     }
 
-    /// Named tearout receipts may wait for a native producer and a second
-    /// swapchain. Their explicit stage timeout is authoritative; the generic
-    /// frame cap is only for ordinary bounded viewers.
     fn generic_frame_limit_reached(&self) -> bool {
         self.config.frames.is_some_and(|limit| {
             self.config.workspace_receipt.is_none()
@@ -3290,10 +3113,6 @@ impl WorkspaceApp {
         }
     }
 
-    /// Deterministic headed W4 hook. The first settled primary frame requests
-    /// an outside drop through the same host path as a user drag, then records
-    /// the live acceptance facts: a presented/visible destination window, its
-    /// retained stable tile and model focus, and source custody removal.
     fn drive_tearout_receipt(&mut self, event_loop: &dyn ActiveEventLoop) -> Result<bool, String> {
         let tile = match self.tearout_receipt_tile {
             Some(tile) => tile,
@@ -3302,11 +3121,6 @@ impl WorkspaceApp {
                     .workspace
                     .focused_tile()
                     .ok_or_else(|| "W4 tearout receipt needs a focused source tile".to_owned())?;
-                // A document controller can be preflighted on its first
-                // rendered frame. A native producer first has to hand its
-                // shared resource to the primary cache so the hidden
-                // destination can re-import that same-device resource before
-                // source custody changes.
                 #[cfg(target_os = "windows")]
                 if matches!(
                     self.workspace.route(tile).map(|route| &route.state),
@@ -3376,10 +3190,6 @@ impl WorkspaceApp {
         ))
     }
 
-    /// Deterministic headed W4 cancellation hook. It creates and presents the
-    /// same hidden native destination preflight as acceptance, then the host
-    /// intentionally declines before `PeltWorkspace::accept_tearout` can
-    /// transfer source custody.
     fn drive_tearout_cancellation_receipt(
         &mut self,
         event_loop: &dyn ActiveEventLoop,
@@ -3516,8 +3326,6 @@ impl WorkspaceApp {
         ))
     }
 
-    /// Secondary redraws can continue while the primary window is not being
-    /// scheduled. Keep the bounded W4 receipt authoritative on that path too.
     fn fail_expired_tearout_receipt(&mut self) -> bool {
         if self.receipt_error.is_some() {
             return true;
@@ -3529,9 +3337,6 @@ impl WorkspaceApp {
         false
     }
 
-    /// Create and preflight a hidden destination surface without moving the
-    /// source controller. `pending_tearouts` presents one source-owned frame
-    /// before it calls `PeltWorkspace::accept_tearout`.
     fn prepare_native_tearout(
         &mut self,
         event_loop: &dyn ActiveEventLoop,
@@ -3559,13 +3364,8 @@ impl WorkspaceApp {
             return true;
         };
         let title = static_viewer::pelt_window_title(Some(&tile_record.title), None);
-        // This is an independent native window. Keep the OS frame until the
-        // secondary host has its own CSD and accessibility bridge.
         let attributes = static_viewer::pelt_window_attributes(title, self.width, self.height)
             .with_visible(false)
-            // The destination is only a hidden composition preflight. Do not
-            // let its creation consume native activation before acceptance;
-            // focus is requested after ownership is registered below.
             .with_active(false);
         let window: Arc<dyn Window> = match event_loop.create_window(attributes) {
             Ok(window) => Arc::from(window),
@@ -3575,9 +3375,6 @@ impl WorkspaceApp {
                 return true;
             },
         };
-        // Winit resolves the destination against its actual monitor. Read its
-        // client size and scale after creation rather than assuming the source
-        // window's DPI or physical extent.
         let size = window.surface_size();
         let width = size.width.max(1);
         let height = size.height.max(1);
@@ -3667,9 +3464,6 @@ impl WorkspaceApp {
                 return true;
             }
         }
-        // Hidden Winit windows do not reliably receive a redraw on every
-        // platform. Try the preflight synchronously; only a temporarily
-        // unavailable swapchain remains pending for an event-driven retry.
         match compose_document_workspace_frame(
             pending.core.as_ref(),
             &pending.surface,
@@ -3700,8 +3494,6 @@ impl WorkspaceApp {
         true
     }
 
-    /// CSD only: the border resize direction under the cursor, None when the
-    /// window is maximized or still decorated.
     fn csd_resize_edge(&self) -> Option<winit::window::ResizeDirection> {
         if !self.draws_window_controls() {
             return None;
@@ -3719,8 +3511,6 @@ impl WorkspaceApp {
         )
     }
 
-    /// CSD only: swap in the border resize arrows, deduped on transitions —
-    /// an undecorated window gets no resize cursors from the OS.
     fn update_resize_cursor(&mut self) {
         if !self.draws_window_controls() {
             return;
@@ -3737,8 +3527,6 @@ impl WorkspaceApp {
             }
         }
     }
-    /// CSD: publish the maximize button's current layout box to the native
-    /// Snap Layout hit-test bridge. Cheap and deduped inside the bridge.
     fn update_snap_bridge(&mut self) {
         #[cfg(target_os = "windows")]
         if let Some(bridge) = self.snap_bridge.as_ref() {
@@ -3799,8 +3587,6 @@ impl WorkspaceApp {
 
     fn pointer_down(&mut self) -> bool {
         let (x, y) = self.cursor;
-        // CSD: the 8px border band resizes before anything underneath it
-        // hits, exactly as an OS frame's grab border would.
         if let Some(direction) = self.csd_resize_edge()
             && let Some(window) = self.window.as_deref()
         {
@@ -3882,7 +3668,6 @@ impl WorkspaceApp {
                 let changed =
                     self.chrome_engine_menu.take().is_some() || self.chrome_appearance_open;
                 self.clear_chrome_appearance();
-                // CSD: chrome with no interactive target is the drag surface.
                 if let Some(window) = self.window.clone() {
                     if self
                         .drag_cadence
@@ -3920,7 +3705,6 @@ impl WorkspaceApp {
                 if imported_drag
                     && matches!(self.frisket.hit(self.cursor.0, self.cursor.1), Some(FrisketHit::Tab(tile)) if tile == drag.tile)
                 {
-                    // Releasing over the original tab leaves its position in the stack intact.
                     return self.workspace.focused_tile() != Some(drag.tile)
                         && self.apply_tile_event(TileEvent::Activated(drag.tile), None);
                 }
@@ -4045,8 +3829,6 @@ fn discard_unimported_surface_frame(frame: SurfaceFrame) {
         ownership: FrameHandleOwnership::Transferred,
     } = frame.texture
     {
-        // SAFETY: Inker transferred this one-shot Win32 handle to the host,
-        // and this rejection path consumes the frame without importing it.
         unsafe {
             let _ = windows_sys::Win32::Foundation::CloseHandle(handle as _);
         }
@@ -4056,9 +3838,6 @@ fn discard_unimported_surface_frame(frame: SurfaceFrame) {
     let _ = frame;
 }
 
-/// Compose a preflight workspace frame through one surface of a shared render
-/// core. Native surface layers are admitted only through their typed import
-/// receipt, so this function cannot make source custody visible prematurely.
 fn compose_document_workspace_frame(
     core: &RenderCore,
     surface: &WindowSurface,
@@ -4133,9 +3912,6 @@ fn compose_document_workspace_frame(
     Ok(true)
 }
 
-/// Present only the retained shell. Used after an accepted secondary has a
-/// terminal composition failure: its host-owned alert stays visible without
-/// polling or sampling the moved document/native producer again.
 fn compose_tearout_shell_frame(
     core: &RenderCore,
     surface: &WindowSurface,
@@ -4292,15 +4068,9 @@ impl TearoutWindow {
         self.native_focus_identity_observed = merged.identity;
     }
 
-    /// Ask the host to activate this accepted destination at a bounded pace.
-    /// The receipt still requires an observed Winit or native focus identity;
-    /// this request only gives the platform another opportunity to deliver it.
     fn request_focus_if_due(&mut self) -> bool {
         let now = Instant::now();
         if tearout_focus_retry_due(self.last_focus_request, now, self.focus_identity_observed()) {
-            // The first show is intentionally `SW_SHOWNOACTIVATE` because
-            // preflight is hidden. Re-assert visibility before each bounded
-            // activation request so Winit can use its activating show path.
             self.window.set_visible(true);
             self.window.focus_window();
             self.last_focus_request = Some(now);
@@ -4666,9 +4436,6 @@ impl TearoutWindow {
 
     fn render_error_frame(&mut self) -> Result<bool, String> {
         let (logical_width, logical_height) = self.logical_size();
-        // Lay out once to obtain the live content aperture, then rebuild the
-        // shell with a host-owned alert over that aperture. The moved
-        // controller and imported surface remain owned by this window.
         let initial = self.frisket.frame(logical_width, logical_height)?;
         let rect = initial
             .content_rects
@@ -4864,9 +4631,6 @@ impl TearoutWindow {
             WindowEvent::RedrawRequested => match self.render() {
                 Ok(_redraw) if self.close_requested => TearoutEvent::Close,
                 Ok(redraw) => TearoutEvent::Keep {
-                    // Winit can deliver the first redraw while the just-shown
-                    // window still has no swapchain image. Keep retrying this
-                    // window until one visible frame has actually presented.
                     redraw: secondary_redraw_needed(
                         redraw,
                         self.visibility_requested,
@@ -4916,10 +4680,6 @@ impl WorkspaceApp {
         }
     }
 
-    /// A document frame updates its controller viewport. On a rejected
-    /// preflight, restore the source geometry before its next visible frame;
-    /// custody, tree membership, controller identity, and model focus have
-    /// remained source-owned throughout.
     fn restore_source_after_preflight(
         &mut self,
         tile: TileId,
@@ -4938,8 +4698,6 @@ impl WorkspaceApp {
         self.request_redraw();
     }
 
-    /// Resolve a presented native preflight. The cancellation receipt takes
-    /// the host-decline branch before the sole source-mutating accept step.
     fn finish_composed_tearout(&mut self, window_id: WindowId, pending: PendingTearout) {
         match pending.disposition {
             TearoutDisposition::Accept => self.accept_composed_tearout(window_id, pending),
@@ -4947,9 +4705,6 @@ impl WorkspaceApp {
         }
     }
 
-    /// Complete the sole source-mutating step after `pending` has presented
-    /// through the shared render core. A failure before this call cannot remove
-    /// the source tree, controller, or model focus.
     fn accept_composed_tearout(&mut self, window_id: WindowId, pending: PendingTearout) {
         #[cfg(target_os = "windows")]
         let destination_host = if pending.surface_import.is_some() {
@@ -4972,9 +4727,6 @@ impl WorkspaceApp {
         let mut indeterminate_rehost = None;
         #[cfg(target_os = "windows")]
         if let Some(host) = destination_host {
-            // Rehost while the source producer is still source-owned. An
-            // ordinary failure leaves custody and the hidden destination
-            // intact; an indeterminate failure transfers custody below.
             if let Err(error) = unsafe { self.workspace.rehost_surface(pending.tile, host) } {
                 if !restore_source_after_rehost_failure(&error) {
                     indeterminate_rehost = Some(error);
@@ -5043,18 +4795,12 @@ impl WorkspaceApp {
         tearout.window.set_visible(true);
         tearout.visibility_requested = true;
         self.tearouts.insert(window_id, tearout);
-        // A shown native window can synchronously emit focus/redraw events.
-        // Register its ownership before asking the platform to do either so
-        // those events cannot be dropped as an unknown destination.
         if let Some(tearout) = self.tearouts.get_mut(&window_id) {
             tearout.request_focus_if_due();
             tearout.window.request_redraw();
         }
     }
 
-    /// A headed receipt host decline after a real hidden native presentation.
-    /// Dropping `pending` closes the destination before it ever becomes
-    /// visible, while source custody remains in the primary workspace.
     fn decline_composed_tearout(&mut self, pending: PendingTearout) {
         let tile = pending.tile;
         if self.tearout_cancellation_receipt_tile == Some(tile) {
@@ -5122,8 +4868,6 @@ impl WorkspaceApp {
         }
     }
 
-    /// Handle a secondary window without permitting it to mutate source
-    /// custody until its preflight composition has actually presented.
     fn secondary_window_event(&mut self, window_id: WindowId, event: WindowEvent) -> bool {
         if self.pending_tearouts.contains_key(&window_id) {
             let mut pending = self
@@ -5271,10 +5015,6 @@ impl WorkspaceApp {
                     }
                 }
                 if receipt_progressed {
-                    // The receipt driver runs from the primary render. A
-                    // secondary focus or visible presentation therefore must
-                    // explicitly wake the primary instead of relying on
-                    // focus-loss/redraw ordering between native windows.
                     self.request_redraw();
                 }
             },
@@ -5423,9 +5163,6 @@ impl ApplicationHandler for WorkspaceApp {
             event_loop.exit();
             return;
         }
-        // The window was intentionally hidden while attaching accessibility.
-        // Restore the default activation requested by the initial attributes
-        // after that reveal, once, before scheduling its first presentation.
         if activate_after_reveal {
             window.focus_window();
         }
@@ -5436,15 +5173,11 @@ impl ApplicationHandler for WorkspaceApp {
                 window.has_focus()
             );
         }
-        // CSD: answer WM_NCHITTEST over the laid-out maximize button so the
-        // Windows 11 Snap Layout flyout appears on hover, exactly as the
-        // cambium host does for its apps.
         #[cfg(target_os = "windows")]
         {
             match cambium_genet_winit_host::SnapLayoutBridge::attach(window.as_ref()) {
                 Ok(bridge) => self.snap_bridge = Some(bridge),
                 Err(error) => {
-                    // A missing flyout degrades a nicety, not correctness.
                     eprintln!("pelt: Snap Layout bridge unavailable: {error}");
                 },
             }
@@ -5469,9 +5202,6 @@ impl ApplicationHandler for WorkspaceApp {
             self.browser_redraw_owed = false;
             self.request_redraw();
         }
-        // A caption Close can arrive through any dispatch path - the pointer,
-        // or an AccessKit Click on the button - and this hook runs after all
-        // of them.
         if self.close_requested {
             event_loop.exit();
             return;
@@ -5670,8 +5400,6 @@ impl ApplicationHandler for WorkspaceApp {
                 button: ButtonSource::Mouse(MouseButton::Right),
                 ..
             } => {
-                // CSD: right-click on the drag surface raises the system menu,
-                // the muscle memory an OS title bar provides.
                 if matches!(
                     self.frisket.hit(self.cursor.0, self.cursor.1),
                     Some(FrisketHit::Chrome)

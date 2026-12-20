@@ -1,17 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Pelt's headed single-document adapter.
-//!
-//! A thin winit shell over an engine-owned document session, presented through
-//! the shared [`SurfaceHost`](genet_winit_host::SurfaceHost):
-//! the second instance of the orrery-host pattern (a window-agnostic content lib
-//! plus a thin shell that maps winit events onto the content's semantic input and
-//! rasterizes + composites its scene per frame). The document is the content;
-//! the shell translates pointer, keyboard, IME, focus, scroll, and navigation
-//! commands without learning its concrete session type.
-
 use crate::{DesktopHostProfile, WindowingMode};
 use genet_host_api::EngineProfile;
 use std::{
@@ -22,25 +8,14 @@ use std::{
     },
 };
 
-/// One named bounded product receipt implemented by the single-document host.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProductReceipt {
-    /// Ordinary script-free article with linked CSS, font, images, tables, and
-    /// an in-page jump-link interaction.
     Article,
-    /// A nested overflow region beside retained editable form controls.
     Controls,
-    /// Viewport-driven grid reflow beside a retained two-column table.
     Responsive,
-    /// Parser mutation, a scheduled timer turn, and controller-owned document
-    /// navigation through the scripted Livery/Buckram route.
     Scripted,
-    /// Initial Text Fragment activation in a retained Livery document.
     TextFragment,
-    /// Redirected document with a linked/imported stylesheet resource graph.
     Resources,
-    /// Held Gemtext lowered by Nematic and navigated through the retained
-    /// smolweb session controller.
     Gemtext,
 }
 
@@ -121,22 +96,15 @@ fn reject_product_receipt(config: &StaticViewerConfig, profile: &str) -> Result<
     ))
 }
 
-/// Compatibility spelling retained for embedders that adopted the first
-/// script-free receipts before the same shell gained a scripted lane.
 pub type StaticProductReceipt = ProductReceipt;
 
-/// Configuration for one single-document host run.
 pub struct StaticViewerConfig {
     pub profile: DesktopHostProfile,
     pub url: String,
     pub title: String,
-    /// Requested physical client size. `None` keeps the profile's established size.
     pub size: Option<(u32, u32)>,
-    /// Exit after this many presented frames. `None` keeps the window interactive.
     pub frames: Option<u32>,
-    /// Named semantic receipt driven before the captured frame is accepted.
     pub product_receipt: Option<ProductReceipt>,
-    /// Caller-owned PNG artifact path for the named receipt.
     pub artifact: Option<PathBuf>,
 }
 
@@ -154,19 +122,16 @@ impl StaticViewerConfig {
         }
     }
 
-    /// Request a physical client size for a headed run.
     pub fn with_size(mut self, width: u32, height: u32) -> Self {
         self.size = Some((width.max(1), height.max(1)));
         self
     }
 
-    /// Exit after presenting `frames` frames, for deterministic headed smoke runs.
     pub fn with_frame_limit(mut self, frames: u32) -> Self {
         self.frames = Some(frames.max(1));
         self
     }
 
-    /// Drive a named product receipt and write its in-process frame capture.
     pub fn with_product_receipt(
         mut self,
         receipt: ProductReceipt,
@@ -188,7 +153,6 @@ pub struct ProductReceiptOutcome {
     pub digest: u64,
 }
 
-/// Compatibility spelling for the original script-free receipt outcome.
 pub type StaticProductReceiptOutcome = ProductReceiptOutcome;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -196,14 +160,10 @@ pub struct StaticViewerOutcome {
     pub url: String,
     pub created_window: bool,
     pub redraws: u32,
-    /// The physical client size the headed run actually achieved, or `(0, 0)` when
-    /// no window was created.
     pub size: (u32, u32),
     pub product_receipt: Option<ProductReceiptOutcome>,
 }
 
-/// Presentation-level keyboard scroll actions. Engine adapters translate this
-/// vocabulary at their boundary; the window shell does not own a layout engine.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ViewerScrollKey {
     Up,
@@ -216,12 +176,6 @@ pub(crate) enum ViewerScrollKey {
     End,
 }
 
-/// Turn a document title into the stable native-window title, falling back to
-/// the loaded URL's host.
-///
-/// Gemini, gopher, finger and nex carry no title element, so without the
-/// fallback every capsule opens a window called plain "Pelt" -- indistinguishable
-/// in the taskbar from every other one.
 #[cfg(feature = "present")]
 pub(crate) fn pelt_window_title(document_title: Option<&str>, url: Option<&str>) -> String {
     let named = document_title
@@ -234,9 +188,6 @@ pub(crate) fn pelt_window_title(document_title: Option<&str>, url: Option<&str>)
     }
 }
 
-/// Pelt's native window treatment, shared by all three headed profiles. The icon is
-/// intentionally generated here: it is a real taskbar/title-bar icon without adding a
-/// platform-specific asset pipeline to the reference host.
 #[cfg(feature = "present")]
 pub(crate) fn pelt_window_attributes(
     title: impl Into<String>,
@@ -303,15 +254,10 @@ pub(crate) fn pelt_frame_attributes(
     attributes
 }
 
-/// Convert a physical window extent to the logical CSS/layout extent used by
-/// Pelt's scenes. Keep this conversion beside the window attributes so every
-/// headed profile shares the same DPI convention.
 pub(crate) fn logical_extent(physical: u32, scale_factor: f32) -> u32 {
     ((physical.max(1) as f32 / scale_factor.max(1.0)).round() as u32).max(1)
 }
 
-/// Convert a physical winit pointer coordinate to the matching logical scene
-/// coordinate. Layout, painting, and hit tests all use this one space.
 pub(crate) fn logical_position(physical: f32, scale_factor: f32) -> f32 {
     physical / scale_factor.max(1.0)
 }
@@ -426,9 +372,6 @@ mod reader_receipt_profile_tests {
 mod title_tests {
     use super::pelt_window_title;
 
-    /// A titled document names the window. The smolweb formats carry no title
-    /// element at all, so without a fallback every capsule opened a window
-    /// called plain "Pelt" and the taskbar could not tell two of them apart.
     #[test]
     fn a_window_is_named_by_its_document_then_by_its_host() {
         let named = Some("Merely | Local-first software");
@@ -446,20 +389,15 @@ mod title_tests {
                 "naming a window for {url}"
             );
         }
-        // A blank title is as absent as no title.
         assert_eq!(
             pelt_window_title(Some("   "), Some("gopher://gopher.floodgap.com/")),
             "Pelt — gopher.floodgap.com"
         );
-        // Nothing to fall back on: a local file has no authority.
         assert_eq!(pelt_window_title(None, Some("C:\\docs\\a.html")), "Pelt");
         assert_eq!(pelt_window_title(None, None), "Pelt");
     }
 }
 
-/// Product-level local receipt for the explicit Livery pin. It uses the same
-/// registry construction as `run_livery_viewer`, but keeps scene inspection
-/// GPU-free so the resource and interaction assertions are stable in CI.
 #[cfg(all(test, feature = "livery"))]
 mod livery_route_tests {
     use super::windowed::ViewerContent;
@@ -476,8 +414,6 @@ mod livery_route_tests {
     use netrender::{Scene, SceneOp};
     use pelt_core::{PeltController, PeltControllerConfig};
 
-    /// A checked-in example's `index.html`, joined with the host's own path
-    /// separator so the receipts run on every platform.
     fn example_index(example: &str) -> String {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("..")
@@ -581,10 +517,6 @@ mod livery_route_tests {
             .expect("collapsed caption paints its wrapped text");
         let cell_first_baseline = collapsed_cell_runs
             .iter()
-            // `CSS` in the preceding separate-border table is also a three
-            // glyph brown cell run. The collapsed table is the first such
-            // cell after its own caption, which is the relationship this
-            // receipt is checking.
             .filter(|(_, baseline)| *baseline > caption_last_baseline)
             .map(|(_, baseline)| *baseline)
             .min_by(f32::total_cmp)
@@ -651,9 +583,6 @@ mod livery_route_tests {
             "the later inline stylesheet wins the linked sheet at equal specificity"
         );
 
-        // A second frame at a different viewport is the same resize path the
-        // headed viewer uses. Link geometry must survive it and drive fragment
-        // navigation before ordinary viewport scrolling resumes.
         let _resized = session.frame(640, 480);
         assert!(
             session.content_height(640, 480) > 480,
@@ -1137,8 +1066,6 @@ impl genet_host_api::ResourceFetcher for ReceiptResourceFetcher {
     }
 }
 
-/// Compatibility entrypoint for callers of the former static viewer. Script-free
-/// HTML is always routed to Livery/Buckram.
 pub fn run_static_viewer(config: StaticViewerConfig) -> Result<StaticViewerOutcome, String> {
     validate_receipt_profile(&config, false)?;
     match config.profile.windowing {
@@ -1153,7 +1080,6 @@ pub fn run_static_viewer(config: StaticViewerConfig) -> Result<StaticViewerOutco
     }
 }
 
-/// Run the owned Livery engine through its inker registry entry.
 #[cfg(feature = "livery")]
 pub fn run_livery_viewer(config: StaticViewerConfig) -> Result<StaticViewerOutcome, String> {
     use genet_documents::LiverySessionEngine;
@@ -1240,7 +1166,6 @@ pub fn run_livery_viewer(_config: StaticViewerConfig) -> Result<StaticViewerOutc
     Err("the document host requires the livery feature".to_string())
 }
 
-/// Run held HTML through the shared fleece reader lane.
 #[cfg(feature = "reader")]
 pub fn run_reader_viewer(config: StaticViewerConfig) -> Result<StaticViewerOutcome, String> {
     use genet_documents::ResourceFetcher;
@@ -1353,8 +1278,6 @@ impl windowed::ViewerContent for ControllerViewerContent {
     fn drive_product_receipt(&mut self, receipt: StaticProductReceipt) -> Result<String, String> {
         match receipt {
             StaticProductReceipt::Article => {
-                // Session links are resolved navigation destinations; compare
-                // through the engine's existing resolver rather than raw href.
                 let target = genet_host_api::navigation::resolve_href(
                     self.controller.address(),
                     "#resource-target",
@@ -1398,9 +1321,6 @@ impl windowed::ViewerContent for ControllerViewerContent {
                         "article receipt jump link did not move the retained viewport".to_owned(),
                     );
                 }
-                // The controller is fresh at scroll zero. Home moving immediately
-                // after release is the assertion that the fragment gesture moved
-                // the viewport; this next bounded scroll only chooses the artifact.
                 if !self.controller.scroll_by(0.0, 120.0) {
                     return Err(
                         "article receipt could not restore a visible retained scroll".to_owned(),
@@ -1453,8 +1373,6 @@ impl windowed::ViewerContent for ControllerViewerContent {
                 if !note.handled || !note.editable {
                     return Err("controls receipt did not focus the retained textarea".to_owned());
                 }
-                // Focus changes CSS state and invalidates retained layout.
-                // Prepare the receipt viewport before capturing its AX identity.
                 let _focused = self.controller.frame(960, 640);
                 let note_id = self
                     .controller
@@ -1489,12 +1407,7 @@ impl windowed::ViewerContent for ControllerViewerContent {
                 if !edited.handled {
                     return Err("controls receipt textarea rejected text input".to_owned());
                 }
-                // Reconcile the retained edit with layout/paint before reading
-                // its semantic projection. The native render then frames at
-                // the actual host size for the final artifact.
                 let edited_glyphs = glyph_count(&self.controller.frame(960, 640));
-                // Editing changes the live control value while preserving the
-                // authored textarea text reported by structural inspection.
                 let retained =
                     self.controller
                         .accessibility_projection()
@@ -1518,10 +1431,6 @@ impl windowed::ViewerContent for ControllerViewerContent {
                 )
             },
             StaticProductReceipt::Responsive => {
-                // Product receipt sizes are physical pixels, while retained
-                // layout consumes logical CSS pixels after the window scale
-                // factor is applied. Pin the wide semantic probe so the media
-                // query assertion does not depend on host DPI.
                 let _wide = self.controller.frame(480, 320);
                 let point = |controller: &pelt_core::PeltController<netrender::Scene>,
                              text: &str| {
@@ -2087,11 +1996,6 @@ impl windowed::ViewerContent for ControllerViewerContent {
     }
 }
 
-/// Open a window and present `content` (any [`ViewerContent`](windowed::ViewerContent))
-/// through the shared winit shell until the window closes. The Livery viewer and the
-/// scripted viewer ([`crate::scripted`]) are the two callers — same shell, different
-/// document. Kept generic (not a trait object) so each content type monomorphizes and
-/// the scripted profile can pick its JS engine at the call site.
 #[cfg(feature = "present")]
 pub(crate) fn run_headed_with<C: windowed::ViewerContent + 'static>(
     config: StaticViewerConfig,
@@ -2136,29 +2040,18 @@ pub(crate) mod windowed {
         ViewerScrollKey,
     };
 
-    /// Presentation work requested by the public Pelt controller. The winit
-    /// adapter reads the same host-neutral result as every other embedder.
     pub(crate) type ViewerAction = pelt_core::PeltHostEffect;
 
-    /// A document the viewer can present: render at a size, consume neutral input,
-    /// navigate, and (for scripted content) advance time-based work. Livery-backed and scripted
-    /// documents implement it, so they share this one winit shell. The Pelt
-    /// host-reconstruction lane replaces this private seam with a public host core.
     pub(crate) trait ViewerContent {
-        /// The document title for native window chrome, when this content has one.
         fn title(&self) -> Option<String> {
             None
         }
-        /// Optional engine posture shown in native window chrome.
         fn posture(&self) -> Option<&str> {
             None
         }
-        /// Current addressed resource after any in-window navigation.
         fn address(&self) -> Option<&str> {
             None
         }
-        /// Drive a named product-semantic action after the first retained frame
-        /// established geometry. The capture is accepted only after this passes.
         fn drive_product_receipt(
             &mut self,
             receipt: StaticProductReceipt,
@@ -2168,28 +2061,15 @@ pub(crate) mod windowed {
                 receipt.id()
             ))
         }
-        /// Render at `width`×`height` at the current scroll.
         fn frame(&mut self, width: u32, height: u32) -> Scene;
-        /// Scroll by a device-px wheel delta; return whether the offset moved.
         fn scroll_by(&mut self, dx: f32, dy: f32) -> bool;
-        /// Scroll by a device-px wheel delta at scene point `(x, y)`: the wheel default
-        /// action routes to the nearest `overflow: scroll/auto` container under the
-        /// pointer, falling through to the document viewport. Returns whether anything
-        /// moved. The default ignores the position and scrolls the viewport (the
-        /// behaviour for content with no retained per-element scroll. The retained
-        /// Livery session overrides it with position-aware nested scrolling.
         fn scroll_at(&mut self, _x: f32, _y: f32, dx: f32, dy: f32) -> bool {
             self.scroll_by(dx, dy)
         }
-        /// Apply a keyboard scroll default; return whether the offset moved.
         fn scroll_for_key(&mut self, key: ViewerScrollKey) -> bool;
-        /// Compatibility click hook for content not yet backed by an Inker
-        /// session. The default input adapter below keeps those lanes usable.
         fn click_at(&mut self, _x: f32, _y: f32) -> bool {
             false
         }
-        /// Consume host-neutral input. Session-backed content overrides this;
-        /// older content receives primary clicks through the compatibility hook.
         fn input(&mut self, input: SessionInput) -> ViewerAction {
             let SessionInput::PointerButton {
                 x,
@@ -2208,22 +2088,14 @@ pub(crate) mod windowed {
                 ..Default::default()
             }
         }
-        /// Consume host-owned history and loading commands.
         fn navigation(&mut self, _command: SessionNavigationCommand) -> ViewerAction {
             ViewerAction::default()
         }
-        /// Advance time-based work (script timers + GC) to `now_ms`; return whether
-        /// more is pending, so the shell keeps requesting frames. Static content has
-        /// none — the default returns `false` and the shell redraws only on input.
         fn pump(&mut self, _now_ms: f64) -> bool {
             false
         }
     }
 
-    /// Map a winit key (with the shift state) to a [`ViewerScrollKey`] default action, or
-    /// `None` for keys that do not scroll. `Space` / `Shift+Space` are
-    /// `PageDown` / `PageUp` (scope doc rule 5's key list). Pelt-inline for now; this
-    /// lifts to `genet-winit-host` when meerkat shares the decode.
     fn scroll_key_from_winit(key: &Key, shift: bool) -> Option<ViewerScrollKey> {
         Some(match key {
             Key::Named(NamedKey::ArrowUp) => ViewerScrollKey::Up,
@@ -2292,31 +2164,18 @@ pub(crate) mod windowed {
         })
     }
 
-    /// The viewer application: a [`ViewerContent`] document plus the window + shared
-    /// present stack that drives it. Generic over the content so the static and
-    /// scripted profiles share the shell.
     pub(crate) struct ViewerApp<C: ViewerContent> {
         config: StaticViewerConfig,
-        // A live scripted document carries its DOM, JS runtime, and retained
-        // Livery session. Keep the generic viewer payload off the Windows UI
-        // thread's stack; static content remains source-compatible through Box's
-        // transparent dereference.
         doc: Box<C>,
         window: Option<Arc<dyn Window>>,
         host: Option<SurfaceHost>,
         width: u32,
         height: u32,
-        /// Physical device pixels per logical CSS/layout pixel.
         scale_factor: f32,
         redraws: u32,
-        /// Platform modifier state translated once at the winit boundary.
         modifiers: SessionModifiers,
-        /// Last mouse position in physical px,
-        /// so a click can hit-test the document for in-page link navigation.
         cursor: (f32, f32),
         pointer_captured: bool,
-        /// Frame-loop clock origin, supplying the `now_ms` virtual clock that drives
-        /// scripted content's timers (a no-op for static content).
         start: Instant,
         receipt_assertion: Option<String>,
         receipt_outcome: Option<StaticProductReceiptOutcome>,
@@ -2381,13 +2240,7 @@ pub(crate) mod windowed {
             )
         }
 
-        /// Render the document at the current size + scroll and present it. The
-        /// per-frame shape `genet-winit-host` documents: rasterize the scene into a
-        /// texture, acquire the backbuffer, composite the texture onto it, present.
         fn render(&mut self, event_loop: &dyn ActiveEventLoop) {
-            // Advance script time-based work (timers + GC) against the frame clock
-            // before laying out; `more` is true while the content has pending work
-            // (scripted timers), so the shell keeps the frame loop running.
             let now_ms = self.start.elapsed().as_secs_f64() * 1000.0;
             let more = self.doc.pump(now_ms);
             let Some(host) = self.host.as_ref() else {
@@ -2401,8 +2254,6 @@ pub(crate) mod windowed {
                 match self.doc.drive_product_receipt(receipt) {
                     Ok(assertion) => {
                         self.receipt_assertion = Some(assertion);
-                        // The semantic action changed retained state. Capture the
-                        // frame produced from that state, not the geometry probe.
                         scene = self.doc.frame(w, h);
                     },
                     Err(error) => {
@@ -2413,8 +2264,6 @@ pub(crate) mod windowed {
                     },
                 }
             }
-            // White canvas: a document with no root/body background paints over white
-            // (the page background), as a browser does.
             let (_tex, view) = host.rasterize_scaled(
                 &scene,
                 self.width.max(1),
@@ -2465,7 +2314,6 @@ pub(crate) mod windowed {
                 self.height,
                 ExternalTexturePlacement::new([0.0, 0.0, self.width as f32, self.height as f32]),
             );
-            // wgpu 30 moved presentation from SurfaceTexture to Queue.
             host.queue().present(frame);
             self.redraws += 1;
             if let Some(captured) = captured {
@@ -2488,9 +2336,6 @@ pub(crate) mod windowed {
                     event_loop.exit();
                     return;
                 }
-                // Static documents settle after their first paint. A bounded
-                // headed smoke still needs the requested number of presented
-                // frames, so it owns the next redraw until the limit is met.
                 self.request_redraw();
             } else if more {
                 self.request_redraw();
@@ -2583,8 +2428,6 @@ pub(crate) mod windowed {
                     if let Some(host) = self.host.as_mut() {
                         host.resize(self.width, self.height);
                     }
-                    // The session rebuilds at the new size on the next frame
-                    // (re-resolving %-height + viewport units).
                     self.request_redraw();
                 },
                 WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
@@ -2600,12 +2443,6 @@ pub(crate) mod windowed {
                     self.request_redraw();
                 },
                 WindowEvent::MouseWheel { delta, .. } => {
-                    // The shared wheel default action (scope doc rule 5): map the wheel
-                    // to a device-px delta and scroll at the cursor — a nested
-                    // `overflow: scroll/auto` container under the pointer takes it first,
-                    // else the document viewport. The viewer fills the window, so the
-                    // cursor is already in document space. Redraw only when something
-                    // moved (not at an edge).
                     let (dx, dy) = wheel_delta_from_winit(delta);
                     let (dx, dy) = (dx / self.scale_factor, dy / self.scale_factor);
                     if self.doc.scroll_at(self.cursor.0, self.cursor.1, dx, dy) {

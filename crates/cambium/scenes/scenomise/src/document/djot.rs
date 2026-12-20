@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Optional Djot transport for the existing portable scene-document format.
-//! Domain declarations remain separate from the JSON payload's facts. This is
-//! an inert codec, without a domain resolver, evaluation, I/O or source writes.
 use super::{SCENE_DOCUMENT_FORMAT, SceneDocument};
 use sceno_backdrops::MAX_SCENE_INPUT_BYTES;
 use jotdown::{Container, Event, Parser};
@@ -30,8 +22,6 @@ impl SceneDocument {
         Ok(source)
     }
 
-    /// Read one declared scene block. Unrelated text/blocks are not evaluated;
-    /// multiple scene blocks require an explicit selection by the caller.
     pub fn from_djot(source: &str) -> Result<Self, String> {
         if source.len() > MAX_SCENE_INPUT_BYTES {
             return Err("Scene block exceeds one MiB".into());
@@ -87,7 +77,6 @@ impl SceneDocument {
         Self::parse(&payloads[0])
     }
 
-    /// The same facts may arrive as standalone JSON or an attributed Djot block.
     pub fn parse_text(source: &str) -> Result<Self, String> {
         Self::parse(source).or_else(|_| Self::from_djot(source))
     }

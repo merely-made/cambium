@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Capture translated targets and admission in the native action callback.
-
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -25,7 +20,6 @@ struct QueueState<A> {
     admissions: GenerationMap<TreeAddress, A>,
 }
 
-/// Per-window queue and the bindings that were served to the adapter.
 pub struct ActionQueue<A>(Arc<Mutex<QueueState<A>>>);
 
 impl<A> Clone for ActionQueue<A> {
@@ -67,8 +61,6 @@ impl<A> ActionQueue<A> {
             .is_current(&(request.target_tree, request.target_node), captured)
     }
 
-    /// Whether the native target still denotes the source captured by the
-    /// callback. Explicit source requests have no native target.
     pub fn native_target_is_current(&self, queued: &QueuedAction<A>) -> bool {
         queued.native_address.is_none_or(|address| {
             let state = self.state();
@@ -87,8 +79,6 @@ impl<A> ActionQueue<A> {
         })
     }
 
-    /// Supply source admissions without a native publication, for in-process
-    /// controls. Native callbacks require a successful publisher submission.
     pub fn publish_source(
         &self,
         admissions: HashMap<TreeAddress, A>,
@@ -133,8 +123,6 @@ impl<A> ActionQueue<A> {
     ) {
         let mut state = self.state();
         state.sources = sources;
-        // Use the same equivalence result as the allocator. In particular
-        // different bindings of a reused source address cannot share an ID.
         state
             .admissions
             .publish_by_key(admissions, |address, _, _| !changed.contains(address));
@@ -149,8 +137,6 @@ impl<A: Clone> ActionQueue<A> {
             .cloned()
     }
 
-    /// Capture an explicit action expressed in source IDs, such as a fixture
-    /// input. The source still needs to bind the action to its owner.
     pub fn enqueue_source(&self, request: ActionRequest) {
         let mut state = self.state();
         let admission = state

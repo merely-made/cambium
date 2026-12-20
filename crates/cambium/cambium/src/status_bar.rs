@@ -1,49 +1,15 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A status bar: one message and a row of chips, each able to open a popover
-//! of detail and actions above itself.
-//!
-//! Consumer-pull (Knot, 2026-09-23): its design pass put every authority a
-//! document carries — save state, catalog, retention, later sync and lock —
-//! in one bottom row, each a chip that opens its own detail. Turnstone's
-//! status lines are the predicted next consumer.
-//!
-//! Which chip is open is the caller's state ([`StatusBarState`]), like the
-//! detail popover's mode: the bar renders it and reports [`StatusBarEvent`]s.
-//! Each chip is a [`popover`](crate::popover) whose panel opens above its end,
-//! so nothing is measured and the bar works wherever it is docked; Escape and a
-//! click outside close it and return focus to the chip. The chips sit above an
-//! open popover's click-outside layer, so a click on another chip opens that
-//! one in one step. A long message gives way first: it is cut, and the chips
-//! keep their size, each label on one line. The sheet asks for an ellipsis at
-//! the cut, which Genet does not paint yet.
-//!
-//! Severity rides as `data-severity` (`quiet`, `warning`, `refused`) on the
-//! message and on each chip, for the host's sheet to weight. The message is a
-//! polite live region, so a refusal posted there is announced once.
-//! [`STATUS_BAR_CSS`] is the structural minimum, over
-//! [`POPOVER_CSS`](crate::POPOVER_CSS) for the chips; colour is the host's.
-
 use meristem::AnyView;
 
 use crate::{
     GenetCtx, GenetElement, OverlayDismiss, Popover, PopoverEvent, PopoverPlacement, el, popover,
 };
 
-/// The erased view a status bar and its popover content are made of.
 pub type StatusView<State, Action> = Box<dyn AnyView<State, Action, GenetCtx, GenetElement>>;
 
-/// The structural sheet for the bar itself; the chips' popovers take
-/// [`POPOVER_CSS`](crate::POPOVER_CSS). No colour; the host's sheet adds weight.
-/// Its sizes are control tokens.
 pub const STATUS_BAR_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/status_bar.css"));
 
-// Reserved for the component's controlled overflow popover, never a fact key.
 const OVERFLOW_KEY: &str = "__status-overflow";
 
-/// How much weight a message or chip carries.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum StatusSeverity {
     #[default]
@@ -53,7 +19,6 @@ pub enum StatusSeverity {
 }
 
 impl StatusSeverity {
-    /// The `data-severity` token.
     pub fn token(self) -> &'static str {
         match self {
             Self::Quiet => "quiet",
@@ -63,7 +28,6 @@ impl StatusSeverity {
     }
 }
 
-/// One chip: a stable key, its visible label, its severity.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusChip {
     pub key: String,
@@ -87,15 +51,12 @@ impl StatusChip {
     }
 }
 
-/// What the bar shows: the message, its severity, the chips, and the name the
-/// bar's region is announced by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StatusBar<'a> {
     pub message: &'a str,
     pub severity: StatusSeverity,
     pub chips: &'a [StatusChip],
     pub label: &'a str,
-    /// Host-chosen visible fact slots. `None` retains the original full row.
     pub chip_limit: Option<usize>,
 }
 
@@ -122,9 +83,6 @@ impl<'a> StatusBar<'a> {
         self
     }
 
-    /// Keep the most severe facts visible, with stable ties, and expose the
-    /// remaining facts through one `+N` popover. At least one slot is retained
-    /// when chips exist, so a refusal can never be displaced by quiet facts.
     #[must_use]
     pub fn with_chip_limit(mut self, limit: usize) -> Self {
         self.chip_limit = Some(limit.max(1));
@@ -153,21 +111,15 @@ fn partition_chips(bar: StatusBar<'_>) -> (Vec<&StatusChip>, Vec<&StatusChip>) {
     )
 }
 
-/// Which chip's popover is open, and which chip gets focus back once it
-/// closes. The caller stores it and applies events with [`Self::apply`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct StatusBarState {
     pub open: Option<String>,
-    /// One-shot: consumed by the chip's focus request after a close.
     pub return_focus: Option<String>,
 }
 
-/// What a status bar reports.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StatusBarEvent {
-    /// A chip was activated: open its popover, or close it if it is open.
     Toggle(String),
-    /// The open popover was dismissed.
     Dismiss(OverlayDismiss),
 }
 
@@ -188,12 +140,6 @@ impl StatusBarState {
     }
 }
 
-/// Render a controlled status bar.
-///
-/// `content` is asked for the open chip's popover body, and only for it; a
-/// chip whose `content` is `None` opens nothing. An open key that no chip
-/// carries any longer opens nothing either, so a host can drop a chip without
-/// first closing it.
 pub fn status_bar<State, Action, Change, Content>(
     bar: StatusBar<'_>,
     state: &StatusBarState,
@@ -220,9 +166,6 @@ where
         .collect();
 
     if collapsed {
-        // A resize may move the currently open chip into overflow. Keep its
-        // details reachable and return focus to the surviving +N trigger on
-        // dismissal, without rewriting the caller's controlled state.
         let mut overflow_state = state.clone();
         if hidden
             .iter()

@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Exercise the emission helper used by the actual frame pipeline. Geometry
-//! alone cannot prove that a later DOM surface covers source selection/caret.
-
 use super::*;
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::{LayoutDomMut, QualName};
@@ -58,8 +49,6 @@ fn fixture(overlay: bool) -> (ScriptedDom, OwnedLayout, NodeId, NodeId) {
         "width:180px;height:48px;overflow:auto;white-space:pre;font-size:16px;line-height:24px;color:rgb(255,0,0);background:rgb(0,255,0);",
     );
     dom.set_attribute(field, name("contenteditable"), "true");
-    // Highlighted fields split their bytes across inline spans. Their selection
-    // must remain visible over opaque token backgrounds as well as text.
     for text in ["Alpha\n", "Beta\nGamma\nDelta\nEpsilon\n"] {
         let span = element(
             &mut dom,
@@ -180,8 +169,6 @@ fn the_original_window_overlay_order_is_a_failing_control() {
         |_| None,
         |_| None,
     );
-    // The previous frame pipeline appended viewport rectangles after every DOM
-    // command. Keep that control to prove the ordering check detects the bug.
     for rect in layout.selection_rects(&dom, field, 6, 10) {
         legacy.push_overlay_rect(
             LayoutRect::from_origin_and_size(

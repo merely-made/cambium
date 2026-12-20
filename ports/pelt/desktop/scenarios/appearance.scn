@@ -1,4 +1,3 @@
-# Opened by the ordinary production Appearance → Edit themes controls.
 log Pelt shared workshop production authoring
 settle 4
 assert snap dirty == true

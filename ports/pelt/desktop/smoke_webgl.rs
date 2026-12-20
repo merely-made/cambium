@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WebGlWgpuSmokeOutcome {
     pub width: u32,
@@ -92,11 +88,6 @@ fn read_smoke_pixel(bytes: &[u8], width: u32, x: u32, y: u32) -> [u8; 4] {
     ]
 }
 
-/// Non-presenting Pelt-owned W4 smoke. This is intentionally shaped
-/// like `run_netrender_smoke`: boot the host renderer, build one frame,
-/// capture the compositor master, and inspect pixels. The extra proof
-/// is that the frame includes a real WebGL-over-wgpu producer texture
-/// interleaved between ordinary NetRender scene ops.
 #[cfg(feature = "netrender")]
 pub fn run_webgl_wgpu_smoke() -> Result<WebGlWgpuSmokeOutcome, String> {
     const DIM: u32 = 64;

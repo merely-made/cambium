@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Rows kept by occurrence id (table D41) and the status line under a
-//! grouping (table D40).
-
 use std::collections::HashMap;
 
 use genet_scripted_dom::NodeId;
@@ -15,7 +6,6 @@ use scenograph::SortKey;
 
 use super::tests::{attr, find_role, open, runner, text};
 
-/// Body rows by their text (a title is unique in the fixture), with nodes.
 fn rows_by_text(dom: &crate::DomHandle, root: NodeId) -> HashMap<String, NodeId> {
     let d = dom.borrow();
     let mut rows = Vec::new();
@@ -57,7 +47,6 @@ fn a_resort_moves_rows_by_their_id_and_writes_no_text() {
     let root = runner.root();
     let before = rows_by_text(&dom, root);
     assert_eq!(before.len(), 20, "every row is drawn");
-    // Every node inside a row; the status line's words do change.
     let mut inside = std::collections::HashSet::new();
     {
         let d = dom.borrow();
@@ -104,7 +93,6 @@ fn a_one_row_scroll_builds_only_the_arriving_row() {
     for row in after.keys().filter(|row| before.contains_key(*row)) {
         assert_eq!(before[row], after[row]);
     }
-    // For the receipts: the mutations a one-row shift costs.
     println!("one-row shift: {} mutations", mutations.len());
     assert!(mutations.len() < 120, "{}", mutations.len());
 }
@@ -115,7 +103,6 @@ fn scrolling_lands_on_whole_rows_and_the_body_holds_whole_rows() {
     let row = table.row_height();
     table.viewport_height = row * 10.0 + 7.0;
     assert_eq!(table.body_height(), row * 10.0);
-    // Fine wheel travel adds up to a row.
     table.scroll_by(row * 0.4);
     assert_eq!(table.scroll, 0.0);
     table.scroll_by(row * 0.4);
@@ -123,7 +110,6 @@ fn scrolling_lands_on_whole_rows_and_the_body_holds_whole_rows() {
     assert_eq!(table.scroll, row);
     table.scroll_by(row * 2.6);
     assert_eq!(table.scroll % row, 0.0);
-    // The end shows the last row whole.
     table.scroll_by(1.0e9);
     assert_eq!(table.scroll, table.max_scroll());
     assert_eq!(table.scroll + table.body_height(), 100.0 * row);
@@ -144,7 +130,6 @@ fn the_focus_follows_its_row_through_a_sort_and_is_shown() {
     );
     let top = band as f32 * table.row_height();
     assert!(top >= table.scroll && top + table.row_height() <= table.scroll + table.body_height());
-    // Grouping puts headings between the rows; ungrouping takes them away.
     table.apply_group(vec![SortKey::ascending("read")], 0);
     let band = table.focus().row.expect("still on a row");
     assert_eq!(

@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Composing a facet's cells into one scene (Scenograph editor plan, SE64).
-//!
-//! The host compiles each cell's swatch to a scene with the ordinary
-//! compiler, resolving a scope to a dataset and a reflection to the recipe it
-//! follows. [`compose_facet`] then places those scenes in one scene: a space
-//! per cell, an item per axis heading and per cell frame, each cell scaled by
-//! its axes' declared rule (SE56). Every index a cell scene holds (sources,
-//! spaces, instances) is renumbered, so relations, regions, folds and holds
-//! keep pointing at the same things.
-
 use sceno::{
     Footprint, InstanceId, ProjectedItem, Rect, Representation, Scene, Size2, SourceInterner,
     SourceRef, Space, SpaceId, StandIn, Transform2, Vec2, fold::FoldRule,
@@ -21,18 +5,13 @@ use sceno::{
 use scenograph::ValidationIssue;
 use scenograph::swatch::{AxisScale, Facet};
 
-/// The source adapter of an axis heading: `columns:<i>` or `rows:<i>`, whose
-/// text is the facet's label at that position.
 pub const FACET_AXIS_ADAPTER: &str = "scenomise.facet-axis/v1";
-/// The source adapter of a cell's frame, keyed by its swatch id.
 pub const FACET_CELL_ADAPTER: &str = "scenomise.facet-cell/v1";
 
-/// Where cells sit: every cell gets the same box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FacetLayout {
     pub cell: Size2,
     pub gap: f32,
-    /// The band the headings take, above the columns and left of the rows.
     pub heading: f32,
 }
 
@@ -49,13 +28,10 @@ impl Default for FacetLayout {
 #[derive(Clone, Debug, PartialEq)]
 pub enum FacetError {
     Invalid(Vec<ValidationIssue>),
-    /// A cell's swatch has no compiled scene.
     MissingScene(String),
-    /// A scene names no cell of the facet.
     UnknownCell(String),
 }
 
-/// Place each cell's compiled scene, keyed by swatch id, in one scene.
 pub fn compose_facet(
     facet: &Facet,
     scenes: &[(String, Scene)],
@@ -88,7 +64,6 @@ pub fn compose_facet(
             layout.heading + row as f32 * (layout.cell.h + layout.gap),
         )
     };
-    // Cells share a factor across every axis declared shared (SE56).
     let columns_shared = facet.columns.scale == AxisScale::Shared;
     let rows_shared = facet
         .rows
@@ -108,7 +83,6 @@ pub fn compose_facet(
             .fold((0.0f32, 0.0f32), |(w, h), (_, scene)| {
                 (w.max(scene.bounds.size.w), h.max(scene.bounds.size.h))
             });
-        // A swatch shrinks to fit its box; it is never enlarged.
         let fit = |box_side: f32, content: f32| {
             if content > 0.0 {
                 box_side / content
@@ -131,7 +105,6 @@ pub fn compose_facet(
         out.items.push(ProjectedItem {
             source,
             space: Scene::WORLD,
-            // `at` is the box's top-left; a rect footprint centres on the item.
             transform: Transform2::translation(at.x + size.w / 2.0, at.y + size.h / 2.0),
             footprint: Footprint::Rect { size },
             representation: Representation::Open { kind: kind.into() },
@@ -215,8 +188,6 @@ pub fn compose_facet(
     Ok(out)
 }
 
-/// Copy `cell` into `out` under `parent`, renumbering its sources, spaces and
-/// instances.
 fn merge(out: &mut Scene, interner: &mut SourceInterner, cell: &Scene, parent: SpaceId) {
     let sources: Vec<_> = cell
         .sources
@@ -227,7 +198,6 @@ fn merge(out: &mut Scene, interner: &mut SourceInterner, cell: &Scene, parent: S
     let space = |id: SpaceId| SpaceId(space_base + id.0);
     for (index, s) in cell.spaces.iter().enumerate() {
         out.spaces.push(Space {
-            // The cell's world hangs from the cell's space.
             parent: Some(if index == 0 {
                 parent
             } else {

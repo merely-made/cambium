@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Private queue admission bindings. These retain no document or contributor.
-//! Child-key lifetimes within one producer still belong to its authored model.
-
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 

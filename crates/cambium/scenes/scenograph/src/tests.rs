@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn valid_draft() -> ProjectionDraft {
@@ -349,7 +343,6 @@ fn the_default_recipes_are_the_empty_draft_at_the_current_version() {
         (&draft.reading, &draft.arrangement)
     );
     assert!(authored.sources.is_empty());
-    // A caller names only what it sets.
     let named = AuthoredProjectionDefinition {
         id: "notes".into(),
         ..Default::default()

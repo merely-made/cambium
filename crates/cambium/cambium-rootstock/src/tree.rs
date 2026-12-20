@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The tree behind one window: the single-window runner, or one window's
-//! projection of a multi-window runner (stack seams S24, S30). The frame and
-//! input pipeline asks only this of it, so `run` and the multi-window entry
-//! drive the same per-window code.
-
 use cambium::{
     DomHandle, FileEvent, FileRequest, GenetAppRunner, HoverEvent, KeyEvent, PointerClick,
     PointerEvent, ValueEvent, WheelEvent,
@@ -22,27 +11,12 @@ pub(crate) mod sealed {
     pub trait Sealed {}
 }
 
-/// What the host pipeline asks of the tree behind one window.
-///
-/// Sealed: the host implements it for [`Runner`](crate::Runner) and for a
-/// multi-window host's per-window projection. Applications use those types
-/// and never implement it. Dispatch results are discarded, because the host
-/// drives trees whose actions are `()`.
 pub trait HostTree<State>: sealed::Sealed {
-    /// The document this tree builds into.
     fn dom(&self) -> DomHandle;
-    /// The tree's root element.
     fn root(&self) -> NodeId;
-    /// The node the tree builds under: the document for a single window, the
-    /// window-root element under a forest. Layout, paint, hit testing and
-    /// accessibility see the subtree below it.
     fn mount(&self) -> NodeId;
-    /// Drain the document mutations that touched this tree's subtree since it
-    /// last asked.
     fn drain_mutations(&mut self, out: &mut Vec<DomMutation<NodeId>>);
-    /// The application state the tree renders.
     fn state(&self) -> &State;
-    /// Apply a state update and rebuild what renders it.
     fn update(&mut self, f: impl FnOnce(&mut State));
     fn focus(&self) -> Option<NodeId>;
     fn set_focus(&mut self, node: Option<NodeId>);

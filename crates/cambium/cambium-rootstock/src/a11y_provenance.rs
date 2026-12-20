@@ -1,18 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Publication and queue admission share contributor identity. This is not an
-//! OS event-generation token or an atomic model transaction.
-
 use crate::{A11yOwner, A11yTarget, NodeId, ProducerChildToken, ProducerRegistry, WindowDom};
 use layout_dom_api::LayoutDom;
 use sprigging::{LeafLifetime, LeafRegistry};
 use std::sync::Weak;
 
-/// Authorship of every published node, including non-action producer children.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum NodeTarget {
     Node(NodeId),
@@ -35,13 +25,10 @@ impl From<&A11yTarget> for NodeTarget {
     }
 }
 
-/// A weak authored identity, retaining no host, document, leaf or producer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SemanticNodeIdentity(pub(crate) A11yProvenance);
 
 impl SemanticNodeIdentity {
-    /// Whether a kept envelope still stands for this publication (table plan
-    /// D77): the same live owner, document and mount, and live contributors.
     pub fn is_live_in(&self, owner: &A11yOwner, dom: &WindowDom<'_>) -> bool {
         let provenance = &self.0;
         owner.is_live()
@@ -124,9 +111,6 @@ impl A11yProvenance {
         Self::capture_with_slot(owner, target, slot, dom, leaves, producers)
     }
 
-    /// Capture publication identity only after the current window inventory
-    /// supplied the target node, or the producer's owning slot. The private
-    /// membership token cannot be manufactured from an unverified NodeId.
     pub(crate) fn capture_published_member(
         owner: &A11yOwner,
         target: NodeTarget,
@@ -179,7 +163,6 @@ impl A11yProvenance {
         leaves: &LeafRegistry<u64>,
         producers: &ProducerRegistry,
     ) -> bool {
-        // An absent registration cannot lend authority to a later producer.
         self.owner.is_live()
             && self.contributors_live()
             && (!matches!(target, A11yTarget::Produced(_)) || self.producer.is_some())

@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 use cambium_genet_winit_host::{HostFont, available_font_families};
 #[test]
 fn family_inventory_uses_registered_metadata_and_rejects_invalid_bytes() {

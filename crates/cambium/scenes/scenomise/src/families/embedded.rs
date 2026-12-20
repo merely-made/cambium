@@ -1,25 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Placement at coordinates a producer already computed.
-//!
-//! One solver for every producer of 2-D coordinates. A dimensionality reduction
-//! and a spectral decomposition of a graph Laplacian were separate layouts in
-//! `arrangements`, in separate files, differing in their placement half by
-//! nothing at all — a producer's coordinate space is the producer's business,
-//! and normalizing it before disclosure is too.
-
 use sceno::{Embedded, EmbeddingFallback, ScoreItem, Vec2};
 
 use super::{disclosed_position, place_rotated, stable_hash};
 
-/// Scale, rotate, and translate each disclosed coordinate onto the scene.
 pub(super) fn place(config: &Embedded, items: &[&ScoreItem]) -> Vec<Vec2> {
-    // The ring only has to be built when something is actually missing, and its
-    // radius depends on how far the embedded cluster reaches.
     let ring_radius = matches!(config.fallback, EmbeddingFallback::RingOutside)
         .then(|| ring_radius(config, items))
         .unwrap_or_default();
@@ -36,9 +19,6 @@ pub(super) fn place(config: &Embedded, items: &[&ScoreItem]) -> Vec<Vec2> {
                 EmbeddingFallback::LeaveInPlace => disclosed_position(item, config.origin),
                 EmbeddingFallback::CollapseToOrigin => config.origin,
                 EmbeddingFallback::RingOutside => {
-                    // Angle from a stable hash rather than from position in the
-                    // score: an unembedded item keeps its spot on the ring when
-                    // a different item gains an embedding and leaves.
                     let angle =
                         (stable_hash(item) % 3_600) as f32 / 3_600.0 * std::f32::consts::TAU;
                     Vec2::new(
@@ -51,16 +31,12 @@ pub(super) fn place(config: &Embedded, items: &[&ScoreItem]) -> Vec<Vec2> {
         .collect()
 }
 
-/// One step outside the furthest embedded item, so the ring reads as "outside
-/// the cluster" rather than sitting in it.
 fn ring_radius(config: &Embedded, items: &[&ScoreItem]) -> f32 {
     let furthest = items
         .iter()
         .filter_map(|item| item.embedding)
         .map(|at| (at.x * at.x + at.y * at.y).sqrt() * config.scale)
         .fold(0.0f32, f32::max);
-    // An all-unembedded score has no cluster to sit outside of; the configured
-    // scale is the only extent anyone has named.
     if furthest > 0.0 {
         furthest * 1.15
     } else {
@@ -134,8 +110,6 @@ mod tests {
 
     #[test]
     fn a_ring_position_does_not_move_when_a_neighbour_leaves() {
-        // Derived from the source reference, not from position in the score, so
-        // an unembedded item keeps its place as the cluster around it changes.
         let config = Embedded {
             scale: 100.0,
             fallback: EmbeddingFallback::RingOutside,

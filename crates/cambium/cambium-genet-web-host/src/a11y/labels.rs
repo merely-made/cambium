@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Label-only publication: a producer's list whose item names changed is
-//! patched in place, and a camera move shifts its items' common plane.
-
 use std::collections::HashSet;
 
 use cambium_rootstock::{
@@ -19,7 +10,6 @@ use web_sys::HtmlElement;
 use super::{DomAccessibility, update};
 use crate::mirror::{self, MirrorNode};
 
-/// What one sync reads, bundled for the label paths.
 pub(super) struct SyncInputs<'a, 'd> {
     pub owner: &'a cambium_rootstock::A11yOwner,
     pub dom: &'a WindowDom<'d>,
@@ -48,8 +38,6 @@ pub(super) struct PublishedList {
     plane: Option<PublishedPlane>,
 }
 
-/// The children retain their original CSS boxes. Camera changes move their
-/// presentation-only parent, always relative to this immutable anchor.
 struct PublishedPlane {
     element: HtmlElement,
     anchor: cambium_rootstock::ProducerSemanticGeometry,
@@ -58,7 +46,6 @@ struct PublishedPlane {
     transform: [f64; 3],
 }
 
-/// A projection that kept the prior list's items in place.
 pub(super) struct Retained {
     pub projection: cambium_rootstock::SemanticProjection,
     pub plan: Vec<MirrorNode>,
@@ -71,10 +58,8 @@ impl PublishedList {
     fn advance_labels(&mut self, current: &ProducerLabelRevision) {
         if let Some(plane) = self.plane.as_mut() {
             if let Some(geometry) = current.geometry() {
-                // The separately admitted label delta proves all boxes equal.
                 plane.anchor.revision = geometry.revision;
             } else {
-                // Keep the wrapper for existing boxes, but refuse camera reuse.
                 plane.anchor.revision = u64::MAX;
             }
         }
@@ -201,8 +186,6 @@ impl DomAccessibility {
         Ok(true)
     }
 
-    /// Patch item names alone when nothing else about the publication moved.
-    /// Consumes `source` only when the patch is the whole sync.
     pub(super) fn sync_labels_only(
         &mut self,
         inputs: &SyncInputs<'_, '_>,
@@ -247,8 +230,6 @@ impl DomAccessibility {
         }
     }
 
-    /// Project the document around the prior list, keeping its items, when
-    /// only item names or the camera changed.
     pub(super) fn retain_document(
         &mut self,
         inputs: &SyncInputs<'_, '_>,
@@ -279,8 +260,6 @@ impl DomAccessibility {
                 [0.0, 0.0],
             )
         });
-        // A common-transform proof admits camera-only changes even when
-        // the producer's last name delta no longer covers this revision.
         let changes = if geometry.is_some() {
             Vec::new()
         } else {
@@ -349,8 +328,6 @@ impl DomAccessibility {
         })
     }
 
-    /// After `write`: move the kept list's plane, or drop the old plane, and
-    /// remove elements no longer live. Err means a DOM write failed.
     pub(super) fn settle_list(
         &mut self,
         prior_list: &mut Option<PublishedList>,
@@ -376,8 +353,6 @@ impl DomAccessibility {
                     list.advance_labels(current);
                 }
             } else if let Some(plane) = list.plane.take() {
-                // `write` has already moved retained live nodes to their new
-                // parents. The old anonymous container carries no identity.
                 plane.element.remove();
             }
         }
@@ -399,8 +374,6 @@ impl DomAccessibility {
         Ok(())
     }
 
-    /// Remember this publication for the next label-only sync; `kept` is the
-    /// retained list, if any. Err means the list's plane could not be installed.
     pub(super) fn record_labels(
         &mut self,
         inputs: &SyncInputs<'_, '_>,

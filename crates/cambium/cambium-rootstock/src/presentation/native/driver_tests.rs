@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Driver opt-in and capture ownership; no fabricated queue presentation.
-
 use super::*;
 use crate::presentation::wgpu::WgpuOutput;
 use crate::{
@@ -153,8 +145,6 @@ fn driver_keeps_capture_a_pixels_and_stamp_after_receiving_b() {
         Box::new(|core| Ok(Box::new(Headless(core)))),
     );
     assert!(driver.supports_native_receiving());
-    // Premise: checked offscreen images supplied to the host-only receiving
-    // hook. This test performs no surface acquisition or queue presentation.
     let a = stamp(&driver, 1);
     driver.native_presented(a, checked_image(&core, [1., 0., 0., 1.]));
     let mut capture_a = driver.begin_capture(a).unwrap();

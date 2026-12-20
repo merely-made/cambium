@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 #[cfg(feature = "scripts")]
 use script_engine_api::{Budget, HostFunction, ScriptValue, ValueEngine, ValueError};
@@ -304,8 +298,6 @@ fn duplicate_ids_disabled_rules_and_unbounded_conditions_are_checked() {
     assert!(rules(vec![base]).resolve(&item).is_err());
 }
 
-/// A scripted stand-in for an engine: the source names the outcome, and the
-/// globals and budgets it was given are kept for inspection.
 #[cfg(feature = "scripts")]
 #[derive(Default)]
 struct Scripted {
@@ -367,7 +359,6 @@ fn a_script_condition_wins_by_the_same_precedence_as_any_other() {
     assert!(resolved.matched_rules.contains("by-script"));
     assert!(!resolved.matched_rules.contains("quiet"));
     assert_eq!(resolved.traces[1].reason, "script: true");
-    // The budget is the fixed one, and only script rules reach the engine.
     assert_eq!(engine.sources, ["yes", "no"]);
     assert!(
         engine
@@ -503,7 +494,6 @@ fn without_an_engine_a_set_with_a_script_is_refused() {
     let issues = set.resolve(&context("a")).unwrap_err();
     assert_eq!(issues[0].field, "rules[1].condition");
     assert!(issues[0].message.contains("script engine"));
-    // A set without one resolves as it always did.
     assert!(
         rules(vec![rule("b", 0, Condition::Always, Representation::Card)])
             .resolve(&context("a"))

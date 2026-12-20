@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The [`Automatable`]/[`Driveable`] implementation the scenario drives: one
-//! retained surface, host-owned selector geometry, pointer delivery through the
-//! host's own routing, and the shared verbs (`remember`,
-//! `same`/`differs`/`more`/`dropped`, `capture`s comparison, pixel checks,
-//! `zoom`, `opacity`, `resize`, `input-text`, `wheel`, `cost-begin`/`cost-end`).
-
 use cambium_rootstock::{HostPointer, WindowCommand};
 use taproot::{
     Automatable, AutomatableExt, Driveable, Hit, ProbeSnapshot, ProbeSurface, Selector,
@@ -60,8 +48,6 @@ impl<P: Product> Automatable for Probe<'_, '_, P> {
         }
         for target in nodes {
             let taproot::SemanticTarget::Dom(owner) = target else {
-                // Virtual action buttons have an explicit command route, not
-                // a physical hit. Scope checks may still use click_target.
                 return SelectorTarget::Miss;
             };
             let placement = self.ctx.painted_rect(owner).map(|r| (owner, r));
@@ -179,7 +165,6 @@ impl<P: Product> Driveable for Probe<'_, '_, P> {
             ["cost-end"] => self.lane.costs.end()?,
             ["key", name] => {
                 use cambium::{Key, KeyEvent, NamedKey};
-                // `Shift+<key>` holds Shift: Shift+Tab, Shift+Enter.
                 let (shift, base) = match name.strip_prefix("Shift+") {
                     Some(base) => (true, base),
                     None => (false, *name),
@@ -290,8 +275,6 @@ impl<P: Product> Driveable for Probe<'_, '_, P> {
                 }
             },
             _ => {
-                // Disjoint fields: the product hook is handed the lane's own
-                // checkpoints rather than keeping a second set of its own.
                 let Lane {
                     product,
                     checkpoints,
@@ -310,8 +293,6 @@ impl<P: Product> Driveable for Probe<'_, '_, P> {
     }
 }
 
-/// Consume one command delimiter; the remaining text is the payload, including
-/// spaces and JSON punctuation. The same events feed the retained host runner.
 fn input_text_events(line: &str) -> Option<[cambium::KeyEvent; 2]> {
     let mut rest = line.strip_prefix("input-text")?.chars();
     if !rest.next()?.is_whitespace() {

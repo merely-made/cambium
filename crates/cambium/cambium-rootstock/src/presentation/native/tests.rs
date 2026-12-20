@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Real host turns and worker wakes, without fabricating a swapchain frame.
-
 use super::*;
 use crate::{
     HostHooks, HostOptions, HostState, HostWake, ProducedTexture, ProducerContext, Runner,
@@ -109,8 +101,6 @@ impl TextureProducer for Probe {
     ) -> Result<Option<ProducedTexture>, RasterizeFailure> {
         self.attempts += 1;
         if self.invalid_shader {
-            // A real device validation failure captured by the active batch,
-            // while this source still returns an otherwise valid image.
             let _invalid = cx
                 .device
                 .create_shader_module(wgpu::ShaderModuleDescriptor {
@@ -231,7 +221,6 @@ fn fixture_with_core(core: Arc<genet_render_host::RenderCore>) -> Fixture {
         Some(PreparedPresentationObserver::new(move |_| write.set(fact)))
     });
     let mut host = Host::new(HostOptions::default(), None, hooks, state, wake);
-    // A loss control must never boot a replacement GPU on its UI test thread.
     host.attach_shared_recovery(genet_render_host::SharedRenderCore::with_factory(
         core.clone(),
         Arc::new(|| Err("replacement intentionally disabled in lifecycle control".into())),
@@ -381,7 +370,6 @@ fn resize_and_hidden_cancel_before_surface_acquisition_or_publication() {
         } else {
             f.size.set((20, 16));
         }
-        // This turn is the UI resize/visibility event, independent of GPU readiness.
         f.host.redraw();
         assert!(f.host.s.pending_native.is_none());
         assert_unpublished(&f);
@@ -415,7 +403,6 @@ fn actual_loss_cancels_pending_pixels_and_releases_host_device_resources() {
         }
     });
     let deadline = Instant::now() + Duration::from_secs(6);
-    // Hardware delivery is driven by the test worker, never by a UI GPU wait.
     while f.core.device_failure().is_none() {
         assert!(Instant::now() < deadline);
         std::thread::sleep(Duration::from_millis(1));

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The stack's held-content engines, shared by embedding applications.
 use crate::PeltRegistries;
 pub use genet_documents::{LiveryHostLayer, LiveryHostLayerFn};
 pub use genet_host_api::ResourceFetcher;
@@ -16,8 +9,6 @@ use inker::{
 use mere_document_lanes::{ReaderSessionEngine, SmolwebTheme};
 use netrender::Scene;
 
-/// Subresources supplied by the content owner. Embedded data URLs use Genet's
-/// existing decoder; other addresses resolve only from this held inventory.
 #[derive(Clone, Default)]
 pub struct HeldResources(pub std::collections::BTreeMap<String, Vec<u8>>);
 impl genet_host_api::ResourceFetcher for HeldResources {
@@ -36,8 +27,6 @@ impl genet_host_api::ResourceFetcher for HeldResources {
         if request.url.starts_with("data:") {
             genet_documents::LocalFetcher.fetch_request(request)
         } else {
-            // The held inventory records bytes, not their transport status or
-            // response headers, even when a key happens to look like HTTPS.
             None
         }
     }
@@ -62,8 +51,6 @@ mod held_resource_contract {
 
 pub const DOCUMENT_ENGINE_ID: &str = "mere.document";
 
-/// A normalized Inker document. Acquisition, interpretation and custody belong
-/// to the supplied content handler; this engine operates its retained view.
 pub struct DocumentSessionEngine;
 impl SessionEngine<Scene> for DocumentSessionEngine {
     fn engine_id(&self) -> &str {
@@ -85,8 +72,6 @@ impl SessionEngine<Scene> for DocumentSessionEngine {
     }
 }
 fn serde_document(request: &SessionSpawnRequest) -> Result<EngineDocument, SessionError> {
-    // The shared clip engine already validates this address/source binding.
-    // The normalized-document handler uses the same serialization contract.
     let body = request.body.as_deref().ok_or_else(|| {
         SessionError::Unsupported("A retained document requires held content".into())
     })?;
@@ -102,7 +87,6 @@ fn serde_document(request: &SessionSpawnRequest) -> Result<EngineDocument, Sessi
     Ok(document)
 }
 
-/// Native engines without acquiring a window, GPU, remote transport or store.
 pub fn sessions() -> SessionRegistry<Scene> {
     sessions_with_resources(HeldResources::default())
 }
@@ -114,15 +98,12 @@ pub fn sessions_with_fetcher<Fetch: ResourceFetcher + Send + Sync + 'static>(
 ) -> SessionRegistry<Scene> {
     sessions_with_fetcher_and_fonts(resources, Vec::new())
 }
-/// Explicit host fonts are applied to each session, without ambient acquisition.
 pub fn sessions_with_fetcher_and_fonts<Fetch: ResourceFetcher + Send + Sync + 'static>(
     resources: Fetch,
     fonts: Vec<Vec<u8>>,
 ) -> SessionRegistry<Scene> {
     sessions_with_presentation(resources, fonts, None)
 }
-/// A reading host may select its own display face. Canonical source bytes stay
-/// with the owner; this is an explicit presentation choice, not acquisition.
 pub fn sessions_with_presentation<Fetch: ResourceFetcher + Send + Sync + 'static>(
     resources: Fetch,
     fonts: Vec<Vec<u8>>,
@@ -131,9 +112,6 @@ pub fn sessions_with_presentation<Fetch: ResourceFetcher + Send + Sync + 'static
     sessions_with_generic_fonts(resources, fonts, family.into_iter().collect(), Vec::new())
 }
 
-/// Explicit generic roles accompany the host's fonts. No ambient browser or
-/// platform font acquisition is introduced; the portable lanes retain this
-/// ledger when they reflow.
 pub fn sessions_with_generic_fonts<Fetch: ResourceFetcher + Send + Sync + 'static>(
     resources: Fetch,
     fonts: Vec<Vec<u8>>,
@@ -143,9 +121,6 @@ pub fn sessions_with_generic_fonts<Fetch: ResourceFetcher + Send + Sync + 'stati
     sessions_with_host_layer(resources, fonts, families, generic_fonts, None)
 }
 
-/// [`sessions_with_generic_fonts`], with a host layer every HTML document is
-/// spawned with: host sheets and vector images outside the guest's DOM, such
-/// as a face beside each link that names a graph node.
 pub fn sessions_with_host_layer<Fetch: ResourceFetcher + Send + Sync + 'static>(
     resources: Fetch,
     fonts: Vec<Vec<u8>>,
@@ -153,8 +128,6 @@ pub fn sessions_with_host_layer<Fetch: ResourceFetcher + Send + Sync + 'static>(
     generic_fonts: Vec<(String, Vec<u8>)>,
     host_layer: Option<genet_documents::LiveryHostLayerFn>,
 ) -> SessionRegistry<Scene> {
-    // Quote each family separately so commas in a family name cannot change
-    // the host-chosen fallback order. The same stack serves HTML and lanes.
     let family = (!families.is_empty()).then(|| {
         families.iter().map(|name| serde_json::to_string(name).unwrap())
             .collect::<Vec<_>>().join(", ")
@@ -218,8 +191,6 @@ pub fn route_policy() -> EngineRoutePolicy {
     policy
 }
 
-/// Applications can extend the session registry and install their external
-/// producers before using the ordinary Pelt registry constructor instead.
 pub fn registries(
     workspace_id: impl Into<String>,
     policy: EngineRoutePolicy,

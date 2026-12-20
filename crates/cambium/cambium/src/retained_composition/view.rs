@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -242,13 +236,11 @@ impl<State: 'static, Action: 'static> View<State, Action, GenetCtx>
             self.lifecycle.refuse(LifecycleRefusal::ForeignDocument);
             return;
         }
-        // Freeze the complete input table before the first factory can run.
         let flush_inputs = self.inputs.clone();
         let root = *element.node;
         let mutation_cursor_start = mutation_cursor(&state.dom);
         let next_places = placements(&self.model, &self.collapsed);
 
-        // Preflight generation increments before the first DOM mutation.
         for (key, entry) in &state.entries {
             let next = self.model.components.iter().find(|item| &item.key == key);
             let place = next_places
@@ -540,8 +532,6 @@ impl<State: 'static, Action: 'static> View<State, Action, GenetCtx>
             self.lifecycle
                 .publish_route(&descriptor.key, entry.route(), !entry.hidden);
 
-            // Kind/binding replacement is a new retained incarnation. Tear
-            // down the old view under its old route before allocating state.
             if replaced {
                 entry.message_dirty = false;
                 let teardown_span = entry.child.as_ref().and_then(|_| {
@@ -600,8 +590,6 @@ impl<State: 'static, Action: 'static> View<State, Action, GenetCtx>
                     }
                     let captured_generation = inputs.captured_generation(&descriptor.key);
                     if captured_generation.is_some() {
-                        // Even a same-vector explicit invalidation must be
-                        // evaluated when this entry becomes visible again.
                         entry.deferred_inputs = true;
                     }
                     if captured_generation.is_some()
@@ -974,7 +962,6 @@ impl<State: 'static, Action: 'static> View<State, Action, GenetCtx>
 
         self.lifecycle.sync_nodes(&state.entries);
 
-        // Suppress unused `prev` without making its content part of admission.
         let _ = prev;
     }
 

@@ -1,21 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host-owned limits for polling expensive live surface producers.
-//!
-//! A surface can remain activated and keep its last composed image while this
-//! policy defers another producer poll.  That keeps resource pressure separate
-//! from tile visibility and keyboard focus: those remain routing concerns.
-
-/// Refresh limits for live composited surfaces in one workspace.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SurfaceResourcePolicy {
-    /// Maximum number of surface producers polled by one frame pass.
     pub max_refreshes_per_frame: usize,
-    /// Poll each admitted producer once every N frame passes.
     pub refresh_every_n_frames: u32,
 }
 
@@ -29,7 +14,6 @@ impl Default for SurfaceResourcePolicy {
 }
 
 impl SurfaceResourcePolicy {
-    /// Clamp malformed settings while retaining useful live work.
     pub const fn normalized(self) -> Self {
         Self {
             max_refreshes_per_frame: self.max_refreshes_per_frame,
@@ -41,7 +25,6 @@ impl SurfaceResourcePolicy {
         }
     }
 
-    /// Whether a producer is eligible during this frame pass.
     pub const fn admits(self, frame_index: u64, refreshes: usize) -> bool {
         let policy = self.normalized();
         refreshes < policy.max_refreshes_per_frame
@@ -49,8 +32,6 @@ impl SurfaceResourcePolicy {
     }
 }
 
-/// Select a rotating window so a small per-frame cap cannot starve later
-/// activated surfaces. The caller retains presentation order separately.
 pub fn rotated_indices(len: usize, cursor: usize, limit: usize) -> Vec<usize> {
     if len == 0 {
         return Vec::new();

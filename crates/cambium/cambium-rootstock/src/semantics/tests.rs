@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::{
     ProducedTexture, ProducerAction, ProducerContext, ProducerNode, ScriptedDom, TextureProducer,
@@ -28,8 +22,6 @@ impl Leaf for Describer {
         *self.0.borrow_mut() += 1;
         assert_eq!(node.label(), Some("Author"), "a fully seeded callback");
         assert!(node.bounds().is_some());
-        // A contributor can replace its role, but cannot erase host restrictions,
-        // geometry, DOM edges or the author's explicit name.
         *node = accesskit::Node::new(Role::Slider);
         node.set_label("Contributor");
         node.set_bounds(Rect::new(900.0, 900.0, 901.0, 901.0));
@@ -393,7 +385,6 @@ fn identity_tests_duplicate_child_keys_and_action_ids_publish_no_partial_contrib
     let mut duplicate_action = board();
     let action = duplicate_action.children[0].actions[0].clone();
     duplicate_action.children[0].actions.push(action);
-    // A valid first child must not leak out when a later child is invalid.
     let mut later_invalid = board();
     let mut later = duplicate_action.children[0].clone();
     later.key = 41;

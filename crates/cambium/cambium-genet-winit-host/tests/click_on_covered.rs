@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The harness refuses to click a covered target. `click_on` hit-tests the
-//! target's centre through the hit test the click routes by, and panics when
-//! the topmost node there is neither the target nor inside it, so a test fails
-//! at the click instead of at a later assertion about what the click missed.
-//!
-//! One fixture serves both outcomes: the overlay is a state switch, so the
-//! same button is clicked uncovered and then refused covered.
-
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use cambium::{AnyView, GenetCtx, GenetElement, button, button_with, el};
@@ -86,7 +72,6 @@ fn plain() -> Selector {
     Selector::role("button").containing("Plain")
 }
 
-/// The panic message `click_on` raised, or `None` when it returned.
 fn refusal(host: &mut Harness<Clicks, Logic, Child>, selector: &Selector) -> Option<String> {
     let payload = catch_unwind(AssertUnwindSafe(|| host.click_on(selector))).err()?;
     Some(
@@ -109,10 +94,8 @@ fn an_uncovered_target_still_clicks() {
 #[test]
 fn a_covered_target_is_refused_naming_both_elements_and_the_point() {
     let mut host = harness();
-    // Positive control: the same button clicks while the overlay is off...
     assert!(host.click_on(&plain()));
     assert_eq!(host.state().count, 1);
-    // ...and the overlay, once shown, really is what the point hits.
     host.update(|clicks| clicks.overlay = true);
     host.relayout();
     let (x, y) = host.resolve(&plain()).expect("the button still resolves");
@@ -135,7 +118,6 @@ fn a_hit_on_a_child_of_the_target_counts_as_the_target() {
     let wrapped = Selector::role("button").containing("Wrapped");
     assert!(host.click_on(&wrapped));
     assert_eq!(host.state().count, 1);
-    // The point really did land on the child, not on the button itself.
     assert_eq!(host.hit(), Some(node(&host, "inner")));
 }
 

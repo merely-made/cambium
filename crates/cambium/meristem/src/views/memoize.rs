@@ -1,13 +1,3 @@
-// Copyright 2024 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A view rebuilt only when its data changes. Restored from the 2026-08-12
-//! scope cut for the data grid's rows (table plan D82).
-
 use alloc::vec::Vec;
 use core::fmt::Debug;
 use core::marker::PhantomData;
@@ -15,7 +5,6 @@ use core::mem::size_of;
 
 use crate::{MessageCtx, MessageResult, Mut, View, ViewId, ViewMarker, ViewPathTracker};
 
-/// A view which is built from `data` and rebuilt only when `data` changes.
 #[must_use = "View values do nothing unless provided to a Meristem driver."]
 pub struct Memoize<Data, InitView, State, Action, Context> {
     data: Data,
@@ -44,20 +33,6 @@ For example a different kind of view could be instantiated with a different call
 It's not possible in Rust currently to check whether the (content of the) callback has changed with the `Fn` trait, which would make this otherwise possible.
 ";
 
-/// Memoize the view until `data` changes, when `init_view` is called again.
-///
-/// The view is also rebuilt after a message to it returns
-/// [`MessageResult::RequestRebuild`]. When equal data arrives at a different
-/// view path (the subtree was adopted elsewhere), the retained view is
-/// traversed against itself so its descendants re-register at the new path;
-/// `init_view` is not called. `init_view` must capture nothing: all it reads
-/// must be in `data`.
-///
-/// ```ignore
-/// fn memoized_label(count: u32) -> impl View<...> {
-///     memoize(count, |count| label(format!("clicked {count} times")))
-/// }
-/// ```
 pub fn memoize<State, Action, Context, Data, V, InitView>(
     data: Data,
     init_view: InitView,
@@ -88,7 +63,6 @@ pub struct MemoizeState<V, VState> {
     view: V,
     view_state: VState,
     dirty: bool,
-    /// The view path of the last build or rebuild.
     path: Vec<ViewId>,
 }
 
@@ -141,7 +115,6 @@ where
             );
             view_state.view = view;
         } else if ctx.view_path() != view_state.path.as_slice() {
-            // Moved, not changed: a routing-only traversal of the retained view.
             let MemoizeState {
                 view, view_state, ..
             } = view_state;

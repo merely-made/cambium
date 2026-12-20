@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -45,7 +39,6 @@ fn a_date_time_names_one_instant() {
         parse_date_time("2026-11-19T00:30:00-01:00").unwrap(),
         parse_date_time("2026-11-19T01:30:00Z").unwrap()
     );
-    // Hinnant's algorithm against a known stamp: 2000-03-01 is day 11017.
     assert_eq!(
         parse_date_time("2000-03-01T00:00:00Z").unwrap().seconds,
         11_017 * 86_400
@@ -64,13 +57,13 @@ fn fractions_compare_as_numbers() {
 #[test]
 fn a_date_time_outside_both_standards_is_refused() {
     for bad in [
-        "2026-11-19T12:00:00",  // no offset: names no instant
-        "2026-11-19t12:00:00Z", // RFC 3339 allows lower case; XSD does not
+        "2026-11-19T12:00:00",
+        "2026-11-19t12:00:00Z",
         "2026-11-19T12:00:00z",
         "2026-11-19 12:00:00Z",
-        "2026-11-19T24:00:00Z",      // XSD allows 24:00:00; RFC 3339 does not
-        "2026-11-19T12:00:60Z",      // a leap second; XSD does not allow it
-        "2026-11-19T12:00:00+15:00", // XSD limits offsets to fourteen hours
+        "2026-11-19T24:00:00Z",
+        "2026-11-19T12:00:60Z",
+        "2026-11-19T12:00:00+15:00",
         "2026-11-19T12:00:00+14:30",
         "2026-11-19T12:00:00.Z",
         "2026-11-19T12:00Z",

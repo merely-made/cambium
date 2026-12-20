@@ -1,24 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! [`SceneSlot`]: the Path-B leaf for hosts whose scene production is deeply
-//! app-coupled (meerkat's orrery: graph, camera, layout strategies, gnode
-//! pool). The build stays host-side; the slot carries the built scene through
-//! the leaf contract, so it gains the retention gates (`paint_dirty`, size),
-//! an epoch-tagged scene iterator (`RenderedLeaves::scenes`), and the spliced
-//! `DrawExternalTexture` placement. A host must consume the iterator and own
-//! rasterization/retirement; Rootstock does not yet wire that path. Widgets
-//! that own their inputs outright (a waveform over a sample
-//! buffer) implement [`Leaf`] directly and paint into `cx.scene()` instead.
-
 use crate::{Leaf, PaintCx, Size, SizeHint};
 
-/// A slot the host pushes a pre-built [`vello::Scene`] into. Dirty only when a
-/// new scene arrives, so unchanged frames repaint nothing and the host's
-/// rasterize pass skips the stable epoch.
 pub struct SceneSlot {
     pending: Option<vello::Scene>,
     intrinsic: Size,
@@ -34,9 +15,6 @@ impl SceneSlot {
         }
     }
 
-    /// Hand the slot this frame's scene. Call only when the producer actually
-    /// rebuilt (its own dirt says so); an unchanged frame skips the call and
-    /// the cached scene + texture ride through untouched.
     pub fn set_scene(&mut self, scene: vello::Scene) {
         self.pending = Some(scene);
         self.dirty = true;
@@ -44,19 +22,12 @@ impl SceneSlot {
 }
 
 impl Leaf for SceneSlot {
-    // No `accessibility()` on purpose. A scene slot is a blank surface the host
-    // hands an arbitrary vello `Scene`; the slot itself knows nothing about what
-    // was drawn into it, so any role or name it invented would be a guess. It
-    // stays a plain container that the host names with `aria-label`, which is
-    // strictly better than announcing an unnamed `Role::Image`.
 
     fn measure(&mut self, _known: SizeHint, _available: SizeHint) -> Size {
         self.intrinsic
     }
 
     fn paint(&mut self, cx: &mut PaintCx<'_>) {
-        // A size-only repaint has no pending scene; the cache carries the
-        // prior scene forward (render_into's Path-B carry).
         if let Some(scene) = self.pending.take() {
             cx.set_scene(scene);
         }
@@ -100,8 +71,6 @@ mod tests {
         let mut out = RenderedLeaves::new();
         let sized = |_k: u64| Some(size48());
 
-        // A fresh (uncached) leaf renders once by contract; the empty slot
-        // yields an empty splice and no scene awaiting rasterize.
         assert_eq!(reg.render_into(sized, &mut out), 1);
         assert!(out.get(77).unwrap().is_empty());
         assert!(
@@ -110,8 +79,6 @@ mod tests {
         );
         assert_eq!(reg.render_into(sized, &mut out), 0, "then stable");
 
-        // A pushed scene renders: the splice is one DrawExternalTexture whose
-        // texture key IS the leaf key, at the local content box.
         reg.get_mut_as::<SceneSlot>(&77)
             .unwrap()
             .set_scene(a_scene());
@@ -129,11 +96,9 @@ mod tests {
         let first_epoch = epoch;
         assert_eq!(size, size48());
 
-        // Unchanged frame: no repaint, epoch stable (host skips rasterize).
         assert_eq!(reg.render_into(sized, &mut out), 0);
         assert_eq!(out.scenes().next().unwrap().2, first_epoch, "epoch stable");
 
-        // New scene: repaint, epoch bumps (host re-rasterizes).
         reg.get_mut_as::<SceneSlot>(&77)
             .unwrap()
             .set_scene(a_scene());
@@ -141,9 +106,6 @@ mod tests {
         let next_epoch = out.scenes().next().unwrap().2;
         assert!(next_epoch > first_epoch, "epoch moved");
 
-        // Size-only repaint (relayout, no new scene): the prior scene carries
-        // forward, the splice re-sizes, the epoch bumps so the host
-        // re-rasterizes at the new size.
         let bigger = |_k: u64| {
             Some(Size {
                 width: 64.0,

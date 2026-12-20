@@ -1,12 +1,3 @@
-// Copyright 2024 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Tests for [`SequenceView`] with tuples.
-
 mod common;
 use common::*;
 use meristem::{DynMessage, View};
@@ -24,7 +15,6 @@ fn unit_no_elements() {
     assert!(element.children.unwrap().active.is_empty());
 }
 
-/// The sequence (item,) should pass through all methods to the child
 #[test]
 fn one_element_passthrough() {
     let view = sequence(1, (record_ops(0),));
@@ -64,7 +54,6 @@ fn one_element_passthrough() {
 
     ctx.with_message_context(Vec::new(), DynMessage::new(()), |ctx| {
         let result = view2.message(&mut state, ctx, &mut element, &mut ());
-        // The message should have been routed to the only child
         assert_action(result, 2);
     });
 
@@ -79,7 +68,6 @@ fn one_element_passthrough() {
     );
 
     let seq_children = element.children.as_ref().unwrap();
-    // It has been removed from the parent sequence when tearing down
     assert_eq!(seq_children.active.len(), 0);
     assert_eq!(seq_children.deleted.len(), 1);
     let (child_idx, child) = seq_children.deleted.first().unwrap();
@@ -94,7 +82,6 @@ fn one_element_passthrough() {
     );
 }
 
-/// The sequence (item, item) should pass through all methods to the children
 #[test]
 fn two_element_passthrough() {
     let view = sequence(2, (record_ops(0), record_ops(1)));
@@ -147,7 +134,6 @@ fn two_element_passthrough() {
     );
 
     let seq_children = element.children.as_ref().unwrap();
-    // It was removed from the parent sequence when tearing down
     assert_eq!(seq_children.active.len(), 0);
     assert_eq!(seq_children.deleted.len(), 2);
     let (first_child_idx, first_child) = &seq_children.deleted[0];
@@ -161,7 +147,6 @@ fn two_element_passthrough() {
         ]
     );
     let (second_child_idx, second_child) = &seq_children.deleted[1];
-    // At the time of being deleted, this was effectively the item at index 0
     assert_eq!(*second_child_idx, 0);
     assert_eq!(
         second_child.operations,
@@ -173,7 +158,6 @@ fn two_element_passthrough() {
     );
 }
 
-/// The sequence (item, item) should route messages to the right children
 #[test]
 fn two_element_message() {
     let view = sequence(2, (record_ops(0), record_ops(1)));
@@ -202,5 +186,3 @@ fn two_element_message() {
         assert_action(result, 1);
     });
 }
-
-// We don't test higher tuples, because these all use the same implementation

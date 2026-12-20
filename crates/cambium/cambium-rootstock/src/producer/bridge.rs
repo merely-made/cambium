@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{ProducerFrameStats, ResolvedAppearance};
 use crate::{AppCtx, Host, NodeId, meristem_bounds::RootView};
 
@@ -13,8 +7,6 @@ where
     Logic: FnMut(&State) -> V,
     V: RootView<State>,
 {
-    /// Read only the declared properties from the retained, resolved style.
-    /// CSS interpretation and color-context resolution stay in Genet.
     pub fn resolved_appearance(
         &self,
         node: NodeId,
@@ -31,9 +23,6 @@ where
         Some(self.layout?.element_geometry(&view, node)?.content_size())
     }
 
-    /// Inverse document paint mapping into the node's content box. Rejects
-    /// clips, outside points and singular transforms. Ordinary DOM hit routing
-    /// still decides which node receives input before an application queries it.
     pub fn content_point(&self, node: NodeId, x: f32, y: f32) -> Option<(f32, f32)> {
         let layout = self.layout?;
         let dom = self.runner.dom();
@@ -52,15 +41,12 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Draw with a caller-supplied monotonic timestamp. Ordinary redraw remains
-    /// untimed for deterministic callers; timestamps never leak into later draws.
     pub fn redraw_at(&mut self, timestamp: std::time::Duration) {
         self.s.shared.producers.timestamp = Some(timestamp);
         self.redraw();
         self.s.shared.producers.timestamp = None;
     }
 
-    /// Update platform visibility immediately, even if no frame will be delivered.
     pub fn set_hidden(&mut self, hidden: bool) {
         if self.s.hidden == hidden {
             return;
@@ -73,8 +59,6 @@ where
         }
     }
 
-    /// Retire staged images before a platform drops/replaces its surface, or
-    /// suspend transient targets while the containing window is hidden.
     pub fn suspend_producers(&mut self) {
         #[cfg(not(target_arch = "wasm32"))]
         self.cancel_native(crate::CaptureRefusal::PresentationError {
@@ -180,8 +164,6 @@ where
         let view = crate::WindowDom::new(&dom, runner.mount());
         let shared = &mut self.s.shared;
         let held = &shared.held_elsewhere;
-        // Another window owns a producer whose key it last laid out, or whose
-        // node now lives under its root.
         let elsewhere = |key: u64, owner: Option<NodeId>| {
             held.contains(&key) || owner.is_some_and(|n| view.elsewhere(n))
         };

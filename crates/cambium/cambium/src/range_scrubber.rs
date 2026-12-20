@@ -1,12 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A controlled, numeric range scrubber.
-//!
-//! [`RangeScrubber`] is immutable props. The embedding application owns the
-//! selected value and rebuilds the view after receiving a [`RangeScrubberEvent`].
-
 use std::rc::Rc;
 
 use crate::pod::GenetElement;
@@ -15,12 +6,9 @@ use crate::{
     on_value,
 };
 
-/// A labelled value rendered as a semantic pin beside the scrubber track.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RangeScrubberPin {
-    /// The application value represented by this pin.
     pub value: f64,
-    /// Text kept in the DOM for readers and adjacent visual treatments.
     pub label: String,
 }
 
@@ -33,32 +21,20 @@ impl RangeScrubberPin {
     }
 }
 
-/// Immutable, application-owned inputs for [`range_scrubber`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct RangeScrubber {
-    /// Inclusive lower bound.
     pub min: f64,
-    /// Inclusive upper bound.
     pub max: f64,
-    /// Current application-owned value.
     pub value: f64,
-    /// Arrow-key and quantization interval.
     pub step: f64,
-    /// Page-key interval.
     pub page_step: f64,
-    /// Accessible name for the slider root.
     pub label: String,
-    /// Application-described points on the track.
     pub pins: Vec<RangeScrubberPin>,
-    /// A disabled explanation. An invalid range is disabled regardless.
     pub disabled_reason: Option<String>,
-    /// Spoken value in place of the number (`aria-valuetext`).
     pub value_text: Option<String>,
 }
 
 impl RangeScrubber {
-    /// Construct controlled range props. Inputs are retained verbatim so an
-    /// invalid source range is visibly inert rather than silently reinterpreted.
     pub fn new(min: f64, max: f64, value: f64) -> Self {
         Self {
             min,
@@ -73,39 +49,32 @@ impl RangeScrubber {
         }
     }
 
-    /// Set the quantized arrow and page increments.
     pub fn with_steps(mut self, step: f64, page_step: f64) -> Self {
         self.step = step;
         self.page_step = page_step;
         self
     }
 
-    /// Set the accessible name.
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
         self.label = label.into();
         self
     }
 
-    /// Describe the current value in words (`aria-valuetext`), for ranges whose
-    /// number is an index into something the reader names.
     pub fn with_value_text(mut self, text: impl Into<String>) -> Self {
         self.value_text = Some(text.into());
         self
     }
 
-    /// Set semantic, application-labelled pins.
     pub fn with_pins(mut self, pins: impl IntoIterator<Item = RangeScrubberPin>) -> Self {
         self.pins = pins.into_iter().collect();
         self
     }
 
-    /// Make the control inert with an explanation retained in the DOM.
     pub fn disabled(mut self, reason: impl Into<String>) -> Self {
         self.disabled_reason = Some(reason.into());
         self
     }
 
-    /// Whether inputs form an interactive finite range.
     pub fn is_valid(&self) -> bool {
         self.min.is_finite()
             && self.max.is_finite()
@@ -116,13 +85,10 @@ impl RangeScrubber {
             && self.page_step > 0.0
     }
 
-    /// Whether this view accepts user input.
     pub fn is_disabled(&self) -> bool {
         !self.is_valid() || self.disabled_reason.is_some()
     }
 
-    /// The single finite clamp-and-quantize policy used by every input route.
-    /// Endpoints stay exact even when `max` is not an integral number of steps.
     pub fn reconcile(&self, input: f64) -> Option<f64> {
         if !self.is_valid() || !input.is_finite() {
             return None;
@@ -152,8 +118,6 @@ impl RangeScrubber {
     }
 }
 
-/// An application-visible scrubber interaction. `Preview` is a pointer drag;
-/// `Commit` comes from release, keyboard, or accessibility value setting.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RangeScrubberEvent {
     Preview(f64),
@@ -168,7 +132,6 @@ fn number(value: f64) -> String {
     }
 }
 
-/// Render a controlled range scrubber and report interactions to `on_event`.
 pub fn range_scrubber<State, Action, OA, F>(
     props: RangeScrubber,
     on_event: F,

@@ -1,30 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Seeds and reset (graph grammar, Merely Design System DECISIONS 2026-10-16;
-//! the reset baseline left open by projection-scenes §9.13 and editor plan B1).
-//!
-//! Reset is a refresh: every unheld occurrence eases back to its seed. The
-//! seed is the recipe's starting arrangement: a data anchor where the data
-//! has one, otherwise a position derived from the occurrence's identity, the
-//! same on every device. Set seed makes the current arrangement the seed; the
-//! recipe seed can be restored. Whether a saved seed travels with the recipe
-//! is still open, so [`SeedBook`] is view-local and unserialized.
-
 use std::collections::BTreeMap;
 
 use sceno::Vec2;
 
-/// The reset ease, the re-projection morph's duration.
 pub const RESET_EASE_MS: u32 = 1050;
 
-/// A point in the disc of `radius` around `center`, from `id` alone.
-///
-/// Integer hashing and rejection sampling only: no trigonometry, whose last
-/// bit may differ between platform maths libraries, so every device agrees.
 pub fn identity_seed(id: &str, center: Vec2, radius: f32) -> Vec2 {
     let mut stream = fnv1a(id.as_bytes());
     for _ in 0..64 {
@@ -43,7 +22,6 @@ fn fnv1a(bytes: &[u8]) -> u64 {
     })
 }
 
-/// SplitMix64's next value, as a float in [0, 1) from its top 24 bits.
 fn unit(state: &mut u64) -> f32 {
     *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
     let mut z = *state;
@@ -53,7 +31,6 @@ fn unit(state: &mut u64) -> f32 {
     (z >> 40) as f32 / (1u64 << 24) as f32
 }
 
-/// A view's saved seed, if the person set one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SeedBook<K: Ord> {
     saved: Option<BTreeMap<K, Vec2>>,
@@ -66,12 +43,10 @@ impl<K: Ord> Default for SeedBook<K> {
 }
 
 impl<K: Ord> SeedBook<K> {
-    /// Set seed: the given arrangement becomes the seed.
     pub fn set(&mut self, positions: impl IntoIterator<Item = (K, Vec2)>) {
         self.saved = Some(positions.into_iter().collect());
     }
 
-    /// Restore the recipe seed. Returns whether a saved seed was dropped.
     pub fn restore_recipe(&mut self) -> bool {
         self.saved.take().is_some()
     }
@@ -80,8 +55,6 @@ impl<K: Ord> SeedBook<K> {
         self.saved.as_ref()
     }
 
-    /// The saved seed for `key`, else the recipe's. An occurrence added after
-    /// Set seed takes its recipe seed.
     pub fn seed_of(&self, key: &K, recipe: impl FnOnce() -> Option<Vec2>) -> Option<Vec2> {
         self.saved
             .as_ref()
@@ -96,7 +69,6 @@ impl<K: Ord> SeedBook<K> {
     }
 }
 
-/// One occurrence's reset: where it is and the seed it eases back to.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SeedMove<K> {
     pub key: K,
@@ -105,8 +77,6 @@ pub struct SeedMove<K> {
 }
 
 impl<K> SeedMove<K> {
-    /// The position `t` of the way through the ease, `t` in [0, 1]:
-    /// symmetric cubic ease-in-out.
     pub fn at(&self, t: f32) -> Vec2 {
         let t = t.clamp(0.0, 1.0);
         let e = if t < 0.5 {
@@ -121,8 +91,6 @@ impl<K> SeedMove<K> {
     }
 }
 
-/// The moves a reset makes: every occurrence not `held` that has a seed and
-/// is away from it. Position pins and anything else the host holds stay.
 pub fn reset_moves<K>(
     current: impl IntoIterator<Item = (K, Vec2)>,
     held: impl Fn(&K) -> bool,
@@ -157,7 +125,6 @@ mod tests {
 
     #[test]
     fn identity_seed_is_pinned_to_its_derivation() {
-        // A change here moves every recipe seed on every device: deliberate only.
         let p = identity_seed("mere://a", Vec2::ZERO, 100.0);
         assert_eq!((p.x, p.y), (-66.160416, 49.581028));
     }

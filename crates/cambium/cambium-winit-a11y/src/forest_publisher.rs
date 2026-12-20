@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! A window's native accessibility publication and cross-thread admission.
-
 use std::collections::HashMap;
 
 use accesskit::{ActionRequest, Node, NodeId, Role, TreeId, TreeInfo, TreeUpdate};
@@ -18,8 +13,6 @@ use crate::native_addresses::allocate_id;
 #[path = "forest_publisher_tests.rs"]
 mod tests;
 
-/// Publishes the assembled source forest in a process-wide native namespace.
-/// The application owns admission equality and the final source-side check.
 pub struct ForestPublisher<A> {
     bridge: AccessKitBridge,
     queue: ActionQueue<A>,
@@ -73,15 +66,12 @@ impl<A: Clone + Send + 'static> ForestPublisher<A> {
         self.bridge.activation_epoch()
     }
 
-    /// Where an address from the current source forest was submitted to the
-    /// platform. This does not attest that an AT client has read the node.
     pub fn native_address(&self, source: TreeAddress) -> Option<TreeAddress> {
         self.is_current_activation()
             .then(|| self.namespace.native_address(source))
             .flatten()
     }
 
-    /// Whether the current native publication contains this node ID.
     pub fn has_published_native_id(&self, node: NodeId) -> bool {
         self.is_current_activation() && self.namespace.has_native_id(node)
     }
@@ -98,13 +88,6 @@ impl<A: Clone + Send + 'static> ForestPublisher<A> {
         self.bridge.update_window_focus(focused);
     }
 
-    /// Submit complete snapshots in graft order, interleaving any necessary
-    /// focus-only updates. An inactive or reset adapter returns `Ok(false)`.
-    ///
-    /// # Errors
-    ///
-    /// Returns a refusal if the forest, admissions, or native submission are
-    /// invalid. A refused or inactive publication admits no actions.
     pub fn publish_at(
         &mut self,
         epoch: u64,
@@ -166,8 +149,6 @@ pub(super) fn install_native(
     bridge.install(window, initial)
 }
 
-/// The single-root host can hand back its whole semantic tree at activation.
-/// An assembled forest instead needs a guest-free activation root and epoch.
 pub(super) fn submit_root(bridge: &mut AccessKitBridge, tree: TreeUpdate) -> Result<(), String> {
     let mut initial = tree.clone();
     initial.focus = tree
@@ -178,9 +159,6 @@ pub(super) fn submit_root(bridge: &mut AccessKitBridge, tree: TreeUpdate) -> Res
     submit_native(bridge, None, initial, vec![tree]).map(|_| ())
 }
 
-/// Hand the bridge only the changed nodes; it keeps and patches the whole
-/// tree for a late reader (table plan D72). `whole` is the retained tree
-/// `partial` was patched into, published in full when the bridge refuses.
 pub(super) fn submit_partial(
     bridge: &mut AccessKitBridge,
     whole: &TreeUpdate,
@@ -189,7 +167,6 @@ pub(super) fn submit_partial(
     debug_assert!(partial.tree.is_none() && partial.focus == whole.focus);
     match bridge.update_partial(partial) {
         Ok(_) => Ok(()),
-        // A refused partial leaves the bridge's tree as it was.
         Err(_) => submit_root(bridge, whole.clone()),
     }
 }
@@ -226,7 +203,6 @@ fn safe_initial(update: &TreeUpdate) -> Result<TreeUpdate, String> {
         .iter()
         .find(|(id, _)| *id == tree.root)
         .ok_or("missing native activation root node")?;
-    // The bootstrap is independent of every guest and every other local ID.
     let mut node = Node::new(source.role());
     if let Some(label) = source.label() {
         node.set_label(label);

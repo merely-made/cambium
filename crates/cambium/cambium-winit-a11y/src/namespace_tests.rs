@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 use super::publication::{NativeIds, Prepared, Refusal};
 use super::*;
 use cambium_rootstock::{
@@ -189,7 +184,6 @@ fn native_namespace_retires_replaced_leaf_ids_and_routes_late_events_without_ali
     let replacement = f.publish(&mut host);
     let new_id = f.slot_id(&host);
     assert_ne!(old_id, new_id);
-    // The old OS event arrives after the current publication replaced its maps.
     assert!(
         host.map_parts(Action::Focus, None, accesskit::TreeId::ROOT, old_id)
             .is_none()

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::cell::Cell;
 use std::time::{Duration, Instant};
 
@@ -139,8 +133,6 @@ impl ApplicationHandler for Driver {
         assert_eq!(b, sequence + 1);
         assert_eq!(self.host.s.presentation_sequence, sequence);
 
-        // Completion reaches the host on a later UI callback. The same
-        // accepted A must route input after B has actually been submitted.
         self.click(30.0);
         assert_eq!(self.counts(), (1, 0), "held B must leave A's target live");
         assert_eq!(self.host.s.presentation_sequence, sequence);

@@ -1,16 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use sceno::{Fold, FoldRule, RoutedRelation};
 use scenograph::swatch::{Axis, AxisKind, FacetCell, Scope, Swatch, SwatchMode};
 use scenotime::{Revision, SceneEpoch, SceneSnapshot};
 
 use super::*;
 
-/// A cell scene of two items `extent` apart, a relation and a fold between them.
 fn cell_scene(adapter: &str, extent: f32, generation: u64) -> Scene {
     let mut scene = Scene::new();
     for (index, x) in [0.0, extent].into_iter().enumerate() {
@@ -48,8 +41,6 @@ fn cell_scene(adapter: &str, extent: f32, generation: u64) -> Scene {
         boundary: None,
         label: None,
     });
-    // Items are centred on their positions, so the bounds start half a
-    // footprint before the first.
     scene.bounds = Rect::new(
         Vec2::new(-5.0, -5.0),
         Size2::new(extent + 10.0, extent + 10.0),
@@ -118,7 +109,6 @@ fn scenes(extents: &[(&str, f32)]) -> Vec<(String, Scene)> {
         .collect()
 }
 
-/// The scale each cell was drawn at, from its frame, by swatch id.
 fn scales(scene: &Scene) -> Vec<(String, f32)> {
     scene
         .items
@@ -144,7 +134,6 @@ fn scales(scene: &Scene) -> Vec<(String, f32)> {
 
 #[test]
 fn a_shared_axis_draws_every_cell_at_one_scale() {
-    // 90 and 390 wide in a 320 by 240 box: the larger fits at 240 / 400.
     let composed = compose_facet(
         &facet(AxisScale::Shared, None),
         &scenes(&[("grid", 90.0), ("spiral", 390.0)]),
@@ -159,7 +148,6 @@ fn a_shared_axis_draws_every_cell_at_one_scale() {
 
 #[test]
 fn an_independent_axis_lets_each_cell_fit_itself() {
-    // The control for the test above: the same cells, the scales now differ.
     let composed = compose_facet(
         &facet(AxisScale::Independent, None),
         &scenes(&[("grid", 90.0), ("spiral", 390.0)]),
@@ -185,7 +173,6 @@ fn shared_columns_and_independent_rows_share_within_a_row() {
         &FacetLayout::default(),
     )
     .expect("composes");
-    // Row one fits 200 into 240 (capped at 1); row two fits 400 (0.6).
     assert_eq!(
         scales(&composed),
         [
@@ -228,7 +215,6 @@ fn every_index_is_renumbered_so_each_cell_keeps_its_own_relations_and_folds() {
         assert_eq!(adapter(stand_in), cell);
     }
     assert_eq!(composed.validate_folds(), Ok(()));
-    // Two column headings, two frames, two items per cell.
     assert_eq!(composed.items.len(), 8);
 }
 
@@ -336,7 +322,6 @@ fn every_item_a_cell_holds_lies_inside_its_frame() {
             );
         }
     }
-    // Headings sit above the cells, inside the scene's bounds.
     for heading in composed
         .items
         .iter()

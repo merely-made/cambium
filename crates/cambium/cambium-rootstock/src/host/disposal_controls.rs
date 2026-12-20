@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::ScriptedDom;
 use cambium::{AnyView, GenetCtx, GenetElement, el, text};
@@ -40,8 +34,6 @@ fn disposed_actual_host_releases_retained_producer_and_refuses_captures_outside_
             draft: "uncommitted application authority".into(),
         },
     ));
-    // CPU-only ownership metadata: this asserts transfer rather than
-    // pretending these IDs were registered in an actual renderer.
     state.shared.leaf_fragments.insert(7, (101, 9));
     state.shared.leaf_fragments.insert(8, (102, 4));
     let suspensions = Rc::new(Cell::new(0));
@@ -69,7 +61,6 @@ fn disposed_actual_host_releases_retained_producer_and_refuses_captures_outside_
         refusal: CaptureRefusal,
     ) {
         assert!(matches!(refusal, CaptureRefusal::HostDisposed));
-        // Actual callback can inspect authority; no Host RefMut is live.
         assert_eq!(
             host.borrow().s.runner.as_ref().unwrap().state().draft,
             "uncommitted application authority"

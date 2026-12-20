@@ -1,24 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Tree publication; queued requests retain the preceding namespace.
-
 use super::*;
 
 impl A11yHost {
-    /// Project the current layout into an AccessKit tree (with each leaf's own
-    /// semantics), install it on the first call — revealing `window`, which must
-    /// have been created hidden so the adapter attaches first — and update it
-    /// after. Returns the screen reader's Click and Focus requests, in request
-    /// order and still typed, for the caller to route each through the matching
-    /// path (activation for `Click`, focus for `Focus`).
-    ///
-    /// `focus` is the app's currently-focused DOM node's opaque id (from
-    /// `LayoutDom::opaque_id`), used as the tree's focus when it is really in the
-    /// tree, so a stale id never points the reader at nothing.
     pub(super) fn sync_inner(
         &mut self,
         owner: &cambium_rootstock::A11yOwner,
@@ -47,8 +29,6 @@ impl A11yHost {
         self.publish_whole(publish, projection.tree, bindings)
     }
 
-    /// Retire everything an ended owner or a missing window cannot keep, and
-    /// resolve queued events through the publication they could have seen.
     pub(super) fn sync_prelude(
         &mut self,
         owner: &cambium_rootstock::A11yOwner,
@@ -65,7 +45,6 @@ impl A11yHost {
             });
         }
         let Some(window) = self.window.clone() else {
-            // No window yet: nothing to install against, and no reader to ask.
             return Err(A11ySync {
                 requests: Vec::new(),
                 publication: A11yPublication::skipped(
@@ -74,8 +53,6 @@ impl A11yHost {
                 ),
             });
         };
-        // Resolve queued events before reading contributors or replacing the
-        // published maps.
         let requests = self.drain_native_actions(owner);
         Ok((window, requests))
     }
@@ -87,8 +64,6 @@ impl A11yHost {
         self.native = None;
     }
 
-    /// Publish a whole composed tree. `publish.retain` keeps the native tree
-    /// for later partial publications, stamped with that composition.
     pub(super) fn publish_whole(
         &mut self,
         publish: Publish<'_>,
@@ -135,8 +110,6 @@ impl A11yHost {
             Err((reason, issue)) => {
                 self.clear_publication();
                 eprintln!("[cambium-winit] accessibility publication refused: {issue}");
-                // Match install failure: a rejected accessibility tree must not
-                // leave the application hidden. A later sync may retry.
                 window.set_visible(true);
                 return A11ySync {
                     requests,
@@ -173,8 +146,6 @@ impl A11yHost {
                     eprintln!("[cambium-winit] accessibility install failed: {e}");
                 },
             }
-            // Keep the app usable on adapter failure; retry installation on the
-            // next sync rather than claiming that a failed install succeeded.
             window.set_visible(true);
         } else if let Err(error) = crate::forest_publisher::submit_root(&mut self.bridge, tree) {
             self.clear_publication();
@@ -198,17 +169,14 @@ impl A11yHost {
     }
 }
 
-/// One publication's fixed inputs.
 pub(super) struct Publish<'a> {
     pub window: &'a std::sync::Arc<dyn Window>,
     pub requests: Vec<A11yRequest>,
     pub contribution_issues: usize,
     pub layout_scale: f64,
-    /// The composition sequence to retain the native tree under, if any.
     pub retain: Option<u64>,
 }
 
-/// Stamp the layout scale on the root, over its own parent-relative translate.
 pub(super) fn scale_root(node: &mut accesskit::Node, layout_scale: f64) {
     let own = node.transform().copied().unwrap_or(Affine::IDENTITY);
     node.set_transform(Affine::scale(layout_scale) * own);

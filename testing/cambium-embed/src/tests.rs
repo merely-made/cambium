@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use std::{cell::Cell, rc::Rc};
 struct Producer {
@@ -241,13 +236,11 @@ fn egui_copy_and_cut_write_the_selection_and_cut_deletes_it() {
         line: [1., 1.],
         page: [1., 1.],
     };
-    // One frame: carry `command` through egui's output and read back what it queued.
     let frame = |command, selection: Option<&str>| {
         let mut answer = None;
         let mut output = toolkit::Context::default().run_ui(Default::default(), |ui| {
             answer = Some(input.clipboard(command, selection, &mut EguiClipboard(ui.ctx())));
         });
-        // egui asserts that a frame's texture uploads are handled; no painter here.
         output.textures_delta.clear();
         let copied: Vec<_> = output
             .platform_output
@@ -266,21 +259,17 @@ fn egui_copy_and_cut_write_the_selection_and_cut_deletes_it() {
         (toolkit::Event::Cut, ClipboardCommand::Cut),
     ] {
         assert_eq!(super::egui::Input::clipboard_command(&event), Some(command));
-        // The event alone carries no session input; the owner routes it here.
         assert_eq!(super::egui::Input::default().event(&event, units), Ok(vec![]));
-        // Nothing selected is refused as iced refuses it, and nothing is queued.
         assert_eq!(frame(command, None), (Err(ClipboardError::Unavailable), vec![]));
     }
     assert_eq!(
         super::egui::Input::clipboard_command(&toolkit::Event::Paste("p".into())),
         None
     );
-    // Copy queues the selection and leaves the document alone.
     assert_eq!(
         frame(ClipboardCommand::Copy, Some("chosen")),
         (Ok(vec![written.clone()]), vec!["chosen".to_owned()])
     );
-    // Cut queues it, then deletes the selection with an unmodified Delete.
     let delete = |state| {
         OwnerInput::Session(SessionInput::Key {
             key: SessionKey::Delete,
@@ -300,14 +289,12 @@ fn egui_copy_and_cut_write_the_selection_and_cut_deletes_it() {
             vec!["cedar".to_owned()]
         )
     );
-    // A Cut whose write is refused keeps the selection.
     assert_eq!(
         input.clipboard(ClipboardCommand::Cut, Some("cedar"), &mut NoClipboard),
         Ok(vec![OwnerInput::Clipboard(ClipboardEvent::Written(Err(
             ClipboardError::Refused
         )))])
     );
-    // egui serves no reads: its paste arrives as `Event::Paste`.
     assert_eq!(
         frame(ClipboardCommand::Paste, None).0,
         Ok(vec![OwnerInput::Clipboard(ClipboardEvent::Read(Err(
@@ -445,9 +432,7 @@ fn iced_clipboard_requests_pair_with_their_answers() {
             clipboard::Content::Text(text.into()),
         ))))
     };
-    // An answer to another widget's request is not this owner's.
     assert_eq!(input.event(&read("theirs"), units), Ok(vec![]));
-    // Paste: a read request, answered by pasted text.
     let request = input.clipboard_request(ClipboardCommand::Paste, None);
     assert_eq!(request, Ok(ClipboardRequest::Read));
     let mut requests = Clipboard::new();
@@ -457,7 +442,6 @@ fn iced_clipboard_requests_pair_with_their_answers() {
         input.event(&read("pasted"), units),
         Ok(vec![OwnerInput::Session(SessionInput::Text("pasted".into()))])
     );
-    // Copy without a selection the host can supply is refused, not requested.
     assert_eq!(
         input.clipboard_request(ClipboardCommand::Copy, None),
         Err(ClipboardError::Unavailable)
@@ -475,7 +459,6 @@ fn iced_clipboard_requests_pair_with_their_answers() {
             ClipboardError::Unavailable
         )))])
     );
-    // A failed read reaches the owner as a failure; non-text reads as empty.
     input.clipboard_request(ClipboardCommand::Paste, None).unwrap();
     let files = Event::Clipboard(clipboard::Event::Read(Ok(Arc::new(
         clipboard::Content::Files(vec![]),

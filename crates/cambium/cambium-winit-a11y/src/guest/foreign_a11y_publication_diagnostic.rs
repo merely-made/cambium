@@ -1,11 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
-    /// The full retained snapshots that a candidate would graft. This read
-    /// leaves the native publication cursor and mounted owners alone.
     pub fn snapshots_for_lint(&self, visible: &[K]) -> Vec<TreeUpdate> {
         let mut snapshots = Vec::new();
         for owner in visible {
@@ -46,7 +41,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
         }
         Ok(surface)
     }
-    /// Supplier tree attachment identities used by the native namespace.
     pub fn tree_lineages(&self) -> HashMap<TreeId, u64> {
         self.mounted
             .iter()
@@ -61,7 +55,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
             .collect()
     }
 
-    /// Capture a target's supplier and current reachable life.
     pub fn guest_admission(&self, address: TreeAddress) -> Option<GuestAdmission<K>> {
         let (owner, _) = self.resolve_guest(address).ok()?;
         let (tree, node) = address;
@@ -73,7 +66,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
         })
     }
 
-    /// Capture all mounted supplier targets from the latest composition.
     pub fn guest_admissions(&self) -> HashMap<TreeAddress, GuestAdmission<K>> {
         self.published_surfaces()
             .into_iter()
@@ -89,7 +81,6 @@ impl<K: Copy + Eq + Hash + Ord> ForeignA11y<K> {
             .collect()
     }
 
-    /// A queued target still belongs to the same reachable supplier node.
     pub fn matches_guest(&self, address: TreeAddress, witness: &GuestAdmission<K>) -> bool {
         self.guest_admission(address).as_ref() == Some(witness)
     }

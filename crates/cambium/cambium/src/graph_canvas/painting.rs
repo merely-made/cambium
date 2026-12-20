@@ -1,13 +1,6 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
 impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
-    /// Build the Sprigging leaf for this viewport. Node kind is kept in the
-    /// contract; the caller's palette resolves it to paint, so product-specific
-    /// kinds do not leak into Cambium.
     pub fn paint_leaf(&self, color_for_kind: impl Fn(&Kind) -> ColorF) -> GraphCanvas {
         let nodes = self
             .graph
@@ -50,9 +43,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         );
         leaf.node_radius = self.node_radius;
         leaf.edge_width = self.edge_width;
-        // Atlas fields are the geographic visual identity. Graph nodes remain
-        // callout/label state, so the old mandatory circular markers do not
-        // paint over the caller's authored field polygons.
         if self.atlas.is_some() {
             leaf.node_radius = 0.0;
         }

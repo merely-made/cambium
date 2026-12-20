@@ -1,12 +1,3 @@
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-
-// The control tokens of `highlight.css`, in stylesheet order: the code font,
-// then one colour per syntax role. A view that sets `--syntax-<role>` itself
-// still wins; unset, a role follows the theme's `--tabard-syntax-<role>`.
-
-/// `highlight.css` and its control tokens.
 pub const HIGHLIGHT: ControlSheet = ControlSheet {
     name: "highlight",
     label: "Syntax highlighting",

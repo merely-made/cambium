@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl SurfaceForest {
@@ -8,7 +5,6 @@ impl SurfaceForest {
         self.root == other.root && self.lineages[&self.root] == other.lineages[&other.root]
     }
 
-    /// Validate ownership edges, including as-yet missing declared children.
     pub(super) fn reachable(&self) -> Result<HashSet<TreeId>, String> {
         let mut found = HashSet::new();
         let mut pending = vec![self.root];
@@ -53,9 +49,6 @@ impl SurfaceForest {
             .unwrap()
             .publication
             .frame(composition);
-        // Each child placeholder is its safe first parent update. Replace it
-        // with the child's complete frame, so descendants and their focus are
-        // installed before an ancestor's final focus-only move reaches them.
         Ok(expand(updates, &frames))
     }
 }

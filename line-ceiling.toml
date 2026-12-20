@@ -9,10 +9,6 @@ path = "ports/pelt/desktop/appearance.rs"
 reason = "Pelt's application-owned appearance setting. Existing source-size debt; a responsibility split must preserve AppearanceTheme, AppearanceSettingsProvider, ThemeCatalog and existing module visibility."
 
 [[exception]]
-path = "ports/pelt/desktop/dx12_surface.rs"
-reason = "D3D12 shared-texture import at Pelt's desktop composition boundary. Existing source-size debt; a responsibility split must preserve Dx12SurfaceCache, ScryingDx12Importer, Dx12SurfaceStats and existing module visibility."
-
-[[exception]]
 path = "ports/pelt/desktop/frisket_surface.rs"
 reason = "Frisket rendered through the owned Livery/Buckram lane. Existing source-size debt; a responsibility split must preserve FrameView, FrameLogic, FrameState and existing module visibility."
 
@@ -73,10 +69,6 @@ path = "crates/cambium/cambium-genet-web-host/src/mount.rs"
 reason = "Putting an application on a canvas, and keeping it fed. Existing source-size debt; a responsibility split must preserve Mounted and existing module visibility."
 
 [[exception]]
-path = "crates/cambium/cambium-genet-winit-host/examples/t4_receipt.rs"
-reason = "Netrender roadmap T4 receipt, from a Cambium host. Existing source-size debt; a responsibility split must preserve Child, Logic, SolidLeaf and existing module visibility."
-
-[[exception]]
 path = "crates/cambium/cambium-genet-winit-host/src/harness.rs"
 reason = "[Harness]: the host with no window and no GPU. Existing source-size debt; a responsibility split must preserve Harness and existing module visibility."
 
@@ -105,10 +97,6 @@ path = "crates/cambium/cambium-winit-a11y/src/lib.rs"
 reason = "Accessibility host for a genet-backed Cambium app. Existing source-size debt; a responsibility split must preserve A11yHost and existing module visibility."
 
 [[exception]]
-path = "crates/cambium/cambium-winit-a11y/tests/e1a_sessions.rs"
-reason = "Experiment E1a, the session half: two retained Cambium sessions, each with its own state type and document, laid out and projected on their own, then joined under one host as. Existing source-size debt; a responsibility split must preserve Notes, Counter, NotesView and existing module visibility."
-
-[[exception]]
 path = "crates/cambium/cambium/examples/component_catalog.rs"
 reason = "Cambium's executable component acceptance surface. Existing source-size debt; a responsibility split must preserve CatalogView, CatalogLogic, CatalogRunner and existing module visibility."
 
@@ -119,10 +107,6 @@ reason = "View. Existing source-size debt; a responsibility split must preserve 
 [[exception]]
 path = "crates/cambium/mandrake/src/lane.rs"
 reason = "The lane lifecycle: tick per presented frame, arm and collect captures, honour a frame limit, defer the close, write the receipt, set the exit code. Existing source-size debt; a responsibility split must preserve PaintReadback, SealReadback, PendingReadback and existing module visibility."
-
-[[exception]]
-path = "crates/cambium/mandrake/src/probe_tests.rs"
-reason = "The actual Probe, retained host geometry and wheel callback, without an OS window or GPU. Existing source-size debt; a responsibility split must preserve Store, State, View and existing module visibility."
 
 [[exception]]
 path = "crates/cambium/workbench/lib.rs"
@@ -163,7 +147,3 @@ reason = "Routing. Existing source-size debt; a responsibility split must preser
 [[exception]]
 path = "ports/pelt/core/tests/workspace.rs"
 reason = "Workspace. Existing source-size debt; a responsibility split must preserve Probe, FakeEngine, FakeSession and existing module visibility."
-
-[[exception]]
-path = "crates/cambium/cambium/src/frisket/tests.rs"
-reason = "Predates enforcement (2026-11-11): over the ceiling in Mere without an exception when the toolkit moved. A split along its responsibilities is listed as work after slice 4."

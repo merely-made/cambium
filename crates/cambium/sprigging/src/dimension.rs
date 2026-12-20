@@ -1,50 +1,26 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A read-only line for showing a measured normalized interval.
-//!
-//! The caller supplies all geometry. This leaf does not assign domain meaning
-//! to its endpoints, traversal, or optional exact-target tick.
-
 use paint_list_api::ColorF;
 
 use crate::path::Path;
 use crate::{Leaf, PaintCx, Size, SizeHint, round_stroke};
 
-/// The caller-selected path between a [`DimensionLine`]'s ordered endpoints.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DimensionLineTraversal {
-    /// One span directly connecting the endpoints.
     Direct,
-    /// Two spans from the start to the track end and from the track start to
-    /// the endpoint.
     Wrapped,
 }
 
-/// Read-only rendering of a normalized measurement on a horizontal track.
 pub struct DimensionLine {
     start: f32,
     end: f32,
     traversal: DimensionLineTraversal,
     target: Option<f32>,
-    /// Full-track color behind the measured span.
     pub track_color: ColorF,
-    /// Color of the measured direct or wrapped span.
     pub span_color: ColorF,
-    /// Filled marker color for the ordered start endpoint.
     pub start_color: ColorF,
-    /// Ring marker color for the ordered end endpoint.
     pub end_color: ColorF,
-    /// Optional exact-target tick color.
     pub target_color: ColorF,
-    /// Track and span thickness in device px.
     pub track_height: f32,
-    /// Endpoint marker radius in device px.
     pub endpoint_radius: f32,
-    /// Exact-target tick thickness in device px.
     pub target_tick_width: f32,
     intrinsic: Size,
     dirty: bool,
@@ -101,7 +77,6 @@ impl DimensionLine {
         }
     }
 
-    /// Construct a line without requiring callers to name [`Size`].
     pub fn with_size(
         start: f32,
         end: f32,
@@ -113,9 +88,6 @@ impl DimensionLine {
         Self::new(start, end, traversal, target, Size { width, height })
     }
 
-    /// Replace the caller-owned measurement. Every normalized coordinate is
-    /// clamped to `0.0..=1.0`; non-finite input deterministically becomes
-    /// `0.0`. Paint is dirtied only when that normalized measurement changes.
     pub fn set_measurement(
         &mut self,
         start: f32,
@@ -185,8 +157,6 @@ impl Leaf for DimensionLine {
             }
         }
 
-        // A filled start plus an outlined end keeps ordered endpoints legible
-        // even when their normalized positions coincide.
         cx.fill_path(
             Path::circle(start, center_y, endpoint_radius),
             self.start_color,

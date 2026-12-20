@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Search boundary events at minimum size first, then grow leaves where room remains.
 use super::*;
 
 const BEAM_WIDTH: usize = 8;
@@ -90,7 +83,6 @@ impl Layout {
             .copied()
             .filter(|tile| !self.pins.contains(tile) && Some(*tile) != anchored)
             .collect();
-        // With a moved anchor, place displaced occupants before optional leaves.
         movers.sort_by_key(|&tile| {
             let displaced = anchor
                 .is_some_and(|(other, rect)| !self.separated(tile, self.tiles[tile], other, rect));
@@ -132,8 +124,6 @@ impl Layout {
                     .collect();
                 places.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.2.total_cmp(&b.2)));
                 places.truncate(CANDIDATES_PER_STATE);
-                // The exact old rectangle is always a separate option. It is
-                // the only placement an overflow leaf may end up with.
                 if self.fits(&state.tiles, tile, old) {
                     places.push((old, self.contacts(&state.tiles, tile, old), 0.0));
                 }
@@ -153,8 +143,6 @@ impl Layout {
         }
         let mut best = beam.into_iter().next()?;
         if anchor.is_none() {
-            // A bounded search can prune a path. Keep prior geometry if its
-            // neighborhood already had more borders than the result.
             let before = movers
                 .iter()
                 .filter(|&&i| border(main, self.tiles[i], border_min).is_some())

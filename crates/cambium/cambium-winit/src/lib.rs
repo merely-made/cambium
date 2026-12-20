@@ -1,21 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Platform integration for Cambium applications hosted with winit.
-//!
-//! Window presentation remains the host's responsibility. This crate translates
-//! winit's keyboard vocabulary into Cambium events and maps its wheel deltas to
-//! scroll axes.
-//!
-//! Deliberately thin, and thin on purpose: it depends on `cambium` and `winit`
-//! and nothing else, so it can be published and reached from a consumer that
-//! resolves the catalog from the registry. The accessibility host moved to
-//! `cambium-winit-a11y` on 2026-07-26 for exactly that reason -- it needs the
-//! laid-out genet DOM and the platform adapter, neither of which can be
-//! published, and holding them here made this crate unpublishable too. A host
-//! that wants a screen-reader tree takes both crates.
-
 pub mod scroll;
 
 pub use scroll::{ScrollbarFade, wheel_axes};
@@ -24,9 +6,6 @@ use cambium::{CompositionEvent, Key, KeyEvent, Modifiers, NamedKey};
 use winit::event::Ime;
 use winit::keyboard::{Key as WinitKey, ModifiersState, NamedKey as WinitNamedKey};
 
-/// Map a winit logical key and modifiers into a Cambium event.
-///
-/// Dead and unidentified keys have no routable Cambium representation.
 pub fn key_event_from_winit(key: &WinitKey, mods: Modifiers) -> Option<KeyEvent> {
     let mapped = match key {
         WinitKey::Character(s) if s.as_str() == " " => Key::Named(NamedKey::Space),
@@ -55,7 +34,6 @@ pub fn key_event_from_winit(key: &WinitKey, mods: Modifiers) -> Option<KeyEvent>
     Some(KeyEvent::with_mods(mapped, mods))
 }
 
-/// Map winit's modifier state into Cambium's platform-neutral modifiers.
 pub fn modifiers_from_winit(state: ModifiersState) -> Modifiers {
     Modifiers {
         shift: state.shift_key(),
@@ -65,15 +43,6 @@ pub fn modifiers_from_winit(state: ModifiersState) -> Modifiers {
     }
 }
 
-/// Map a winit IME lifecycle event into the same focused Cambium event channel
-/// as keyboard input. A host sends the result to `runner.dispatch_key`; the
-/// focused text field consumes it while other controls ignore it.
-/// Winit's IME lifecycle in Cambium's neutral composition vocabulary.
-///
-/// Split out from [`ime_event_from_winit`] because the host routes the
-/// composition itself: a browser reports the same four states through
-/// `compositionstart`/`update`/`end`, so the host takes this and each event
-/// source converts.
 pub fn composition_from_winit(ime: &Ime) -> Option<CompositionEvent> {
     Some(match ime {
         Ime::Enabled => CompositionEvent::Enabled,

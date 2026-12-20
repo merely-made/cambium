@@ -1,25 +1,12 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::sync::Arc;
 
 use super::TextInput;
 
 impl TextInput {
-    /// Optional opaque draft state owned by the caller. A missing state and
-    /// explicitly empty state are different values.
     pub fn draft_facets(&self) -> Option<&Arc<[u8]>> {
         self.draft_facets.as_ref()
     }
 
-    /// Replace the committed text and facets in a single undo step. This can
-    /// be a facet-only edit. The selection is preserved, clamped to grapheme
-    /// boundaries when the text changes; undo restores its original affinity.
-    /// A no-op leaves both the journal and its current typing group alone.
-    ///
-    /// Refuses to discard live IME preedit or bypass a caller-owned journal
-    /// (command recording mode).
     pub fn replace_draft(
         &mut self,
         text: String,

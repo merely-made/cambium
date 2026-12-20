@@ -1,21 +1,13 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! One roving-focus engine for tabs, segmented controls, and filter chips.
-
 use crate::{
     GenetCtx, GenetElement, Key, NamedKey, View, el, focusable_if, on_click, on_key, request_focus,
 };
 
-/// One choice in a [`selection_bar`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SelectionItem {
     pub id: String,
     pub label: String,
     pub disabled: bool,
     pub disabled_reason: Option<String>,
-    /// Panel controlled by this item when rendered as a tab.
     pub panel_id: Option<String>,
 }
 
@@ -56,14 +48,12 @@ impl SelectionItem {
     }
 }
 
-/// Shared focus and selection state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SelectionState {
     pub active: usize,
     pub selected: Vec<usize>,
     pub label: String,
     pub id: String,
-    /// Retained edge used to move DOM focus after keyboard navigation.
     pub focus_active: bool,
 }
 
@@ -145,7 +135,6 @@ impl Orientation {
     }
 }
 
-/// Whether moving focus in a tab list also selects the newly focused tab.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TabActivation {
     #[default]
@@ -160,7 +149,6 @@ pub enum SelectionBarKind {
     FilterChips,
 }
 
-/// Pattern and axis configuration for [`selection_bar`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SelectionBarConfig {
     pub kind: SelectionBarKind,
@@ -195,7 +183,6 @@ impl SelectionBarConfig {
     }
 }
 
-/// Render a configured selection bar.
 pub fn selection_bar(
     state: &SelectionState,
     items: &[SelectionItem],

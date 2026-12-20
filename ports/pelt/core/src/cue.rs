@@ -1,9 +1,3 @@
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Pelt's retained controller as a host-device shared surface. No window,
-//! second device, fetcher or replacement document session is constructed.
 use crate::PeltController;
 use inker::webcue::*;
 use std::time::Duration;
@@ -14,8 +8,6 @@ use wgpu_cue_netrender::{Scene, WgpuHandles};
 type PrepareImages<'a> = dyn FnMut(&netrender::Renderer, &[inker::session_engine::SessionExternalTextureDraw]) -> Result<()>
     + 'a;
 
-/// Renderer state is separate from retained custody so a placement pool can
-/// lend its current controller without constructing a replacement session.
 pub struct PeltSceneRenderer {
     rasterizer: SceneRasterizer,
     submitted_scope: Option<Scope>,
@@ -47,8 +39,6 @@ impl PeltSceneRenderer {
         }
     }
 
-    /// Bind the document and its host-owned external image source for this
-    /// submission. The callback runs only if a new scene will be rasterized.
     pub fn bind_with_external_images<'a>(
         &'a mut self,
         controller: &'a mut PeltController<Scene>,
@@ -115,8 +105,6 @@ impl TextureSource for PeltSceneSource<'_> {
         if !self.controller.cue_surface().visible() {
             return Ok(Rendered::Pending);
         }
-        // Preparing a new scene while an unchanged frame is pending would
-        // continually supersede it. Poll the submitted frame before new layout.
         if let Some(rendered) = self.renderer.rasterizer.poll(cx)? {
             self.renderer.pending = matches!(rendered, Rendered::Pending);
             if matches!(rendered, Rendered::Changed(_)) {
@@ -224,8 +212,6 @@ impl TextureSource for PeltTextureSource {
     }
 }
 
-/// Both presentation directions behind one shared control object. Routing,
-/// history and held resources come from the content that the host already opened.
 pub struct PeltSharedContent {
     route: crate::PeltRoute,
     producer: SharedProducer,
@@ -235,8 +221,6 @@ enum SharedProducer {
     Browser(Box<inker::cue_browser::BrowserSurface>),
 }
 impl PeltSharedContent {
-    /// Embed an already-bound native browser with its concrete capability
-    /// report and scope. Routing policy stays with the caller.
     pub fn from_browser(
         route: crate::PeltRoute,
         producer: inker::cue_browser::BrowserSurface,
@@ -246,8 +230,6 @@ impl PeltSharedContent {
             producer: SharedProducer::Browser(Box::new(producer)),
         }
     }
-    /// A browser lane requires its concrete non-blocking frame binding. A
-    /// retained Genet lane uses the supplied host device and ignores that option.
     pub fn from_content(
         content: crate::PeltContent<Scene>,
         handles: WgpuHandles,

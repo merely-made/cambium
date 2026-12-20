@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
 #[test]
@@ -19,7 +15,6 @@ fn script_and_cambium_listeners_on_one_node_interleave_by_registration_order() {
     let at = TargetKey::Node(node);
     let path = |n: u64| vec![ViewId::new(n)];
 
-    // Cambium, script, Cambium, script: one list, in this order.
     ctx.register_click(node, path(1), false);
     events
         .borrow_mut()
@@ -46,7 +41,6 @@ fn script_and_cambium_listeners_on_one_node_interleave_by_registration_order() {
         owners,
         [CAMBIUM_OWNER, Owner::SCRIPT, CAMBIUM_OWNER, Owner::SCRIPT]
     );
-    // Each Cambium token resolves to the view path it was registered with.
     let paths: Vec<Option<Vec<ViewId>>> = ran
         .borrow()
         .iter()
@@ -87,9 +81,6 @@ fn a_runner_walk_runs_a_shared_registrys_script_listeners_in_place() {
         "registered in this order"
     );
 
-    // Re-registering Cambium's listener (a rebuild that moves it to the capture
-    // pass and back) puts it after the script's: the shared list is ordered by
-    // registration, not by owner.
     log.borrow_mut().clear();
     runner.update(|capture| *capture = true);
     runner.update(|capture| *capture = false);
@@ -177,7 +168,6 @@ fn cambium_listeners_register_and_unregister_in_the_events_registry() {
     assert!(ctx.has_click(node) && ctx.has_key(node) && ctx.is_focusable(node));
     assert_eq!(events.borrow().snapshot(at, "keydown").len(), 1);
 
-    // Registering the same path again replaces it: no duplicate in the list.
     ctx.register_click(node, path.clone(), true);
     let clicks = events.borrow().snapshot(at, "click");
     assert_eq!(clicks.len(), 1);

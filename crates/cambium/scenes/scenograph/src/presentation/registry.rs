@@ -1,37 +1,18 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The representation registry: a node's class picks a profile, which names
-//! its mark's detail ladder and body plus the host gestures it binds.
-//!
-//! A graph class does not prescribe application truth or execute a script.
-//! Endpoint-authored domain actions remain Graphshell presentation offers;
-//! these bindings cover graph-host mechanics such as inspect, follow,
-//! recenter, and pin. Paint is the host's per node; the extent a mark takes is
-//! imposed by the arrangement.
-
 use sceno::Representation;
 use serde::{Deserialize, Serialize};
 
 use super::ladder::{RepresentationLadder, RepresentationState, default_representation_ladder, non_document_ladder};
 use super::mark::{Body, Extent, NodeMark, Paint, Silhouette};
 
-/// Stable schema for the built-in graph representation registry.
 pub const GRAPH_REPRESENTATION_REGISTRY_SCHEMA: &str = "mere.graph-representation-registry/v2";
 
-/// One named primitive a renderer can realize in its own paint system.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PrimitiveProfile {
     pub id: String,
     pub label: String,
-    /// The body and hard collider use the same geometry.
     pub body: Silhouette,
 }
 
-/// A host-level gesture. This is a binding surface, not executable script.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HostGesture {
@@ -42,7 +23,6 @@ pub enum HostGesture {
     Compare,
 }
 
-/// Graph-host behavior that survives renderer replacement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum HostBehavior {
@@ -54,25 +34,21 @@ pub enum HostBehavior {
     CompareReplacement,
 }
 
-/// Connects one gesture to one host behavior.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BehaviorBinding {
     pub gesture: HostGesture,
     pub behavior: HostBehavior,
 }
 
-/// Presentation profile selected by one or more graph class labels.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RepresentationProfile {
     pub id: String,
     pub classes: Vec<String>,
     pub primitive: PrimitiveProfile,
     pub behaviors: Vec<BehaviorBinding>,
-    /// Host-side policy for choosing the `sceno` representation slot.
     pub ladder: RepresentationLadder,
 }
 
-/// Ordered serialized registry. Unknown classes resolve to `fallback`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GraphRepresentationRegistry {
     pub schema: String,
@@ -81,7 +57,6 @@ pub struct GraphRepresentationRegistry {
 }
 
 impl GraphRepresentationRegistry {
-    /// Resolve a graph class without promoting the class into presentation truth.
     pub fn resolve(&self, class: &str) -> &RepresentationProfile {
         self.profiles
             .iter()
@@ -89,8 +64,6 @@ impl GraphRepresentationRegistry {
             .unwrap_or(&self.fallback)
     }
 
-    /// Resolve a set of class labels in registry order. This makes selection
-    /// deterministic even when the source stores its labels in a hash set.
     pub fn resolve_classes<'a>(
         &self,
         classes: impl IntoIterator<Item = &'a str>,
@@ -107,8 +80,6 @@ impl GraphRepresentationRegistry {
             .unwrap_or(&self.fallback)
     }
 
-    /// The mark for a node of these classes, its rung chosen from the host's
-    /// facts (D30).
     pub fn mark<'a>(
         &self,
         classes: impl IntoIterator<Item = &'a str>,
@@ -119,12 +90,9 @@ impl GraphRepresentationRegistry {
     }
 }
 
-/// The extents a registry mark accepts: measured on a canvas, or filling a
-/// cell an arrangement assigns.
 const PROFILE_EXTENTS: [Extent; 2] = [Extent::Measured, Extent::Assigned];
 
 impl RepresentationProfile {
-    /// This profile's mark at the rung its ladder picks.
     pub fn mark(&self, state: RepresentationState, previous: Option<&Representation>) -> NodeMark {
         NodeMark {
             material: None,
@@ -136,10 +104,8 @@ impl RepresentationProfile {
     }
 }
 
-/// Classes whose data is a document, and so keep the Card rung (D11, D30).
 const DOCUMENT_PROFILE: &str = "document";
 
-/// Mere's renderer-neutral baseline registry.
 pub fn default_graph_representation_registry() -> GraphRepresentationRegistry {
     let inspect = BehaviorBinding {
         gesture: HostGesture::Select,

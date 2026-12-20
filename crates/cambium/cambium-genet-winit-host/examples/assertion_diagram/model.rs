@@ -1,12 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::sources::{ASSERTIONS, SOURCES};
 use cambium::{GenetCtx, GenetElement, View, el, text};
 use cambium_genet_winit_host::Harness;
 use taproot::{Selector, matching_classes};
 
-/// Use the same text, wrapping, padding and border during measurement and display.
 pub const NODE_CSS: &str = r#"
 .diagram-box {
     display: inline-block; box-sizing: border-box; white-space: pre;
@@ -68,8 +64,6 @@ impl Diagram {
         )
     }
 
-    /// A single left-to-right pair with two parallel assertions. The native
-    /// border boxes determine both node placement and the connector ports.
     fn place(font_px: f32, sizes: [(f32, f32); 2], assertions: [(&str, &str); 2]) -> Self {
         let pad = 24.;
         let gap = 148.;
@@ -93,7 +87,6 @@ impl Diagram {
             .iter()
             .enumerate()
             .map(|(i, &(id, label))| {
-                // The two ports lie at the quarters of the shorter box's height.
                 let y = center_y + (i as f32 - 0.5) * sizes[0].1.min(sizes[1].1) / 2.;
                 Edge {
                     id: id.into(),

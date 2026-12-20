@@ -1,22 +1,9 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A two-axis resize handle with retained pointer-grab state.
-//!
-//! The caller owns the durable size. The component retains only the grab point
-//! while a pointer is captured, reports clamped sizes, and exposes the same
-//! operation to the keyboard. This is the two-dimensional sibling of
-//! [`crate::split`]: shared interaction furniture around caller-owned geometry.
-
 use crate::component::{ComponentView, component};
 use crate::{
     Action, GenetCtx, GenetElement, Key, NamedKey, OptionalAction, PointerEvent, PointerPhase,
     View, el, focusable, on_key, on_pointer,
 };
 
-/// Structural styling for [`resize_handle`]. A consumer may override palette,
-/// but the inline geometry remains authoritative for layout and hit testing.
 pub const RESIZE_HANDLE_CSS: &str = r#"
 .resize-handle {
     border: 0;
@@ -34,14 +21,12 @@ pub const RESIZE_HANDLE_CSS: &str = r#"
 }
 "#;
 
-/// Inclusive pixel bounds for a resizable surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ResizeBounds {
     pub min_width: u32,
     pub min_height: u32,
     pub max_width: u32,
     pub max_height: u32,
-    /// Keyboard step in pixels.
     pub step: u32,
 }
 
@@ -76,7 +61,6 @@ fn ordered(a: u32, b: u32) -> (u32, u32) {
     (a.min(b), a.max(b))
 }
 
-/// A size emitted while dragging or after keyboard resizing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ResizeHandleEvent {
     Resize { width: u32, height: u32 },
@@ -191,11 +175,6 @@ fn resize_handle_body(
     )))
 }
 
-/// Render a bottom-right resize handle over a caller-sized positioned surface.
-///
-/// Pointer motion changes both axes. Arrow keys change one axis at a time;
-/// Home and End select the minimum and maximum extents. The caller writes the
-/// emitted size into its own state and supplies it again on rebuild.
 pub fn resize_handle<State, A, Output, F>(
     size: (u32, u32),
     bounds: ResizeBounds,

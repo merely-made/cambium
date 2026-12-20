@@ -1,10 +1,3 @@
-// Copyright 2024 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 #![allow(
     dead_code,
     reason = "This is a utility module, which means that some exposed items aren't used in all instantiations"
@@ -61,18 +54,12 @@ pub(super) enum Operation {
 pub(super) struct TestElement {
     pub(super) operations: Vec<Operation>,
     pub(super) view_path: Vec<ViewId>,
-    /// The child sequence, if applicable
-    ///
-    /// This avoids having to create more element types
     pub(super) children: Option<SeqChildren>,
 }
 impl ViewElement for TestElement {
     type Mut<'a> = &'a mut Self;
 }
 
-/// A view which records all operations which happen on it into the element
-///
-/// The const generic parameter is used for testing `AnyView`
 pub(super) struct OperationView<const N: u32>(pub(super) u32);
 
 #[allow(
@@ -225,7 +212,6 @@ impl<const N: u32> View<(), Action, TestCtx> for OperationView<N> {
         _: Mut<'_, Self::Element>,
         _: &mut (),
     ) -> MessageResult<Action> {
-        // If we get an `Action` value, we know it came from here
         MessageResult::Action(Action {
             _priv: (),
             id: self.0,
@@ -270,7 +256,6 @@ impl AnyElement<Self, TestCtx> for TestElement {
 #[derive(Clone)]
 pub(super) struct SeqChildren {
     pub(super) active: Vec<TestElement>,
-    // The index in the original sequence, and the element.
     pub(super) deleted: Vec<(usize, TestElement)>,
 }
 

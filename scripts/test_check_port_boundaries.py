@@ -1,11 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Exercise the boundary with Cargo metadata, without a sibling checkout."""
-
 import json
 from pathlib import Path
 import subprocess
@@ -25,7 +17,6 @@ class BoundaryTests(unittest.TestCase):
         self.root = Path(directory.name).resolve()
         self.checkout = self.root / "renamed-checkout"
         self.checkout.mkdir()
-        # A linked worktree has a .git file rather than a directory.
         (self.checkout / ".git").touch()
         for workspace in (self.checkout, self.checkout / "host"):
             workspace.mkdir(exist_ok=True)

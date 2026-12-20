@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::ScriptedDom;
 use layout_dom_api::{LayoutDomMut, LocalName, Namespace, QualName};
@@ -230,9 +224,6 @@ fn oversized_callback_scene_refuses_before_digest_and_preserves_accepted_stamp()
     let stamp = registry.next_stamp;
     let owner = registry.entries[&7].portable.as_ref().unwrap().owner;
     source.borrow_mut().oversized = true;
-    // The shared preflight now charges aggregate structure before its
-    // scene-op-specific check or layer validation. This fixture crosses
-    // that exact first limit; assert its amount as well as its typed name.
     let limits = paint_list_render::bundle::BundleLimits::default();
     match registry.plan_portable(&layout, &dom, 1.0, &|_, _| false) {
         Err(PortableCaptureError::Bundle(BundleError::Budget {
@@ -330,8 +321,6 @@ fn two_source_aggregate_refusal_preserves_all_accepted_metadata() {
     for source in &sources {
         source.borrow_mut().additional_ops = limits.max_ops / 2 + 1;
     }
-    // Each scene's structure is under the individual quota. Their combined
-    // structure crosses the whole-plan quota before either gets hashed.
     match registry.plan_portable(&layout, &dom, 1.0, &|_, _| false) {
         Err(PortableCaptureError::Bundle(BundleError::Budget {
             resource,

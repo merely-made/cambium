@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The host paints the focused field's caret and selection where its text is,
-//! though a highlighted field splits that text across many text nodes: a
-//! field counts bytes across all of them, the layout per node.
-//!
-//! The textarea holds `first\nsecond` in two highlight spans that meet at the
-//! line break, 20px lines from y = 10.
-
 use cambium::{
     AnyView, CaretPosition, CaretSelection, GenetCtx, GenetElement, StyleRange, TextCommand,
     TextInput, el, lens, styled_textarea,

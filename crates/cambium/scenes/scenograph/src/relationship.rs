@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Durable relationship recipe and host-neutral edit state. Domain evidence,
-//! compilation, persistence authority and widgets remain outside this module.
-
 use crate::*;
 
 pub const EXPLAINED_RELATIONSHIPS_FACET: &str = "explained_relationships";
@@ -26,7 +17,6 @@ pub struct RelationshipRequirements {
 pub struct RelationshipRecipe {
     pub definition: AuthoredProjectionDefinition,
     pub requirements: RelationshipRequirements,
-    /// None includes every disclosed kind, never derives a new relationship.
     pub relationship_kind: Option<String>,
 }
 
@@ -77,8 +67,6 @@ impl RelationshipRecipe {
     }
 }
 
-/// One common recipe, not a domain-specific comparison algorithm. Source
-/// adapters declare authored occurrence order, labels and explained relations.
 pub fn relationship_recipe(
     id: impl Into<String>,
     label: impl Into<String>,
@@ -106,7 +94,6 @@ pub fn relationship_recipe(
     }
 }
 
-/// The same incomplete edit state can back native, web, or nonvisual controls.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipRecipeDraft {
@@ -154,8 +141,6 @@ impl RelationshipRecipeDraft {
     }
 }
 
-/// Saved authored state. A host retains the corresponding bounded disclosure
-/// beside this value, under its own authority, never in a free-form note.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RelationshipSnapshot {

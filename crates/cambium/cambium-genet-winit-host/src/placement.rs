@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native floating geometry for an accepted window close.
 use crate::WindowGeometry;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use winit::window::Window;
@@ -14,14 +7,11 @@ pub(super) fn on_exit(window: &dyn Window) -> Option<WindowGeometry> {
     let RawWindowHandle::AppKit(handle) = window.window_handle().ok()?.as_raw() else {
         return None;
     };
-    // SAFETY: Called on the window's event thread, while winit retains the view.
     let view: &objc2_app_kit::NSView = unsafe { handle.ns_view.cast().as_ref() };
     let native = view.window()?;
     if !native.isZoomed() || window.fullscreen().is_some() {
         return None;
     }
-    // AppKit owns the user frame. Intermediate animation frames reach winit
-    // before isZoomed changes. Recover the actual frame only on accepted exit.
     native.orderOut(None);
     native.zoom(None);
     if native.isZoomed() {
@@ -61,8 +51,6 @@ pub(super) fn on_exit(window: &dyn Window) -> Option<WindowGeometry> {
         length: size_of::<WINDOWPLACEMENT>() as u32,
         ..Default::default()
     };
-    // SAFETY: The HWND is borrowed from the live window. Both output structures
-    // have the lengths required by Win32.
     unsafe {
         if GetWindowPlacement(hwnd, &mut placement) == 0
             || placement.showCmd != SW_SHOWMAXIMIZED as u32
@@ -89,8 +77,6 @@ pub(super) fn on_exit(window: &dyn Window) -> Option<WindowGeometry> {
         }
         let dpi = GetDpiForWindow(hwnd);
         let mut frame = RECT::default();
-        // Winit extends an undecorated window's client area across its normal
-        // frame. Decorated windows reserve the standard non-client insets.
         if dpi == 0
             || (window.is_decorated()
                 && AdjustWindowRectExForDpi(

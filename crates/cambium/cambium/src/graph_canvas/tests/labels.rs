@@ -1,11 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
-/// A node's visible label can say less than its accessible name, and a
-/// host can put a label on the side it needs.
 #[test]
 fn a_visible_label_can_be_shorter_and_placed_by_the_host() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -48,8 +42,6 @@ fn a_visible_label_can_be_shorter_and_placed_by_the_host() {
     assert!(!texts.contains(&"Second node".to_string()), "{texts:?}");
 }
 
-/// A long label is cut in its middle, keeping its start and the end that
-/// tells it apart, at word boundaries; a short one is left whole.
 #[test]
 fn a_long_label_is_cut_in_the_middle() {
     let fork = "Session (fork of Session (from blake3:f612a))";
@@ -81,7 +73,6 @@ fn a_long_label_is_cut_in_the_middle() {
         10,
         "a name without spaces is cut at the budget"
     );
-    // The canvas shows the cut and keeps the whole accessible name.
     let swatch = model(None, None)
         .with_node_labels(true)
         .with_visible_label(2, fork);
@@ -89,8 +80,6 @@ fn a_long_label_is_cut_in_the_middle() {
     assert_eq!(swatch.graph.nodes[1].label, "Second node");
 }
 
-/// A node an overlay occupies shows the overlay, not its label too, with
-/// and without culling.
 #[test]
 fn an_occupied_node_draws_no_label() {
     for cull in [false, true] {
@@ -102,11 +91,6 @@ fn an_occupied_node_draws_no_label() {
     }
 }
 
-/// Visible labels carry the node's state, not just its text.
-///
-/// Without this a consumer that needs to emphasize one label (which node is
-/// "here") has to hand-roll the entire label layer to get it, which defeats
-/// the point of the component rendering labels at all.
 #[test]
 fn visible_labels_carry_node_state() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -120,7 +104,6 @@ fn visible_labels_carry_node_state() {
     classes_of(&dom.borrow(), root, "graph-canvas-swatch-label", &mut found);
 
     assert_eq!(found.len(), 2, "one label per node: {found:?}");
-    // `model` selects node 1; the test state hovers node 2.
     assert!(
         found
             .iter()
@@ -138,8 +121,6 @@ fn visible_labels_carry_node_state() {
     assert_eq!(swatch.label_placement(0), GraphLabelPlacement::Above);
     assert_eq!(swatch.label_placement(1), GraphLabelPlacement::Above);
 
-    // On a narrow canvas a node two thirds across has no room for a whole
-    // label on its right, and more on its left.
     let lone = |x: f32| {
         GraphCanvasSwatch::new(
             7,
@@ -158,8 +139,6 @@ fn visible_labels_carry_node_state() {
     };
     assert_eq!(lone(0.68).label_placement(0), GraphLabelPlacement::Left);
     assert_eq!(lone(0.30).label_placement(0), GraphLabelPlacement::Right);
-    // A left label is held by its right edge beside the node, so it hugs
-    // the node whatever width its text takes.
     let size = Size {
         width: 280.0,
         height: 400.0,
@@ -168,8 +147,6 @@ fn visible_labels_carry_node_state() {
     assert_eq!(bounds.left, 78.0);
     assert_eq!(bounds.width, 100.0);
 
-    // Three nodes stacked closer than a label's height: culling keeps the
-    // first, and a focused node keeps its label whatever it covers.
     let crowded = GraphCanvasSwatch::new(
         8,
         GraphCanvasSubgraph {

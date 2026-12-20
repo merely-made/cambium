@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn source(id: &str) -> SourceRef {
@@ -35,7 +29,6 @@ fn relation(authority: &str, id: &str, provenance: &str) -> MatrixContributor {
     }
 }
 
-/// Rows a, b; columns b, c. a relates to c twice, through two authorities.
 fn relations_matrix() -> Matrix {
     derive_matrix(
         axis("live", "neighbors", &[("a", "Alpha"), ("b", "Beta")]),
@@ -81,7 +74,6 @@ fn cells_say_relation_identity_or_absence() {
             MatrixCellKind::Absence,
             MatrixCellKind::Relation,
             MatrixCellKind::IdentityMatch,
-            // An empty relation list is no relation.
             MatrixCellKind::Absence,
         ]
     );
@@ -99,7 +91,6 @@ fn cells_say_relation_identity_or_absence() {
         identity.source,
         SourceRef::new(MATRIX_DERIVATION_ADAPTER, "identity:b")
     );
-    // One authority on both axes and one source: one contributor.
     assert_eq!(identity.contributors.len(), 1);
     assert_eq!(identity.contributors[0].provenance, AXIS_INPUT_PROVENANCE);
 }
@@ -167,7 +158,6 @@ fn refuses_identical_axes() {
         )),
         Err(MatrixError::IdenticalAxes)
     );
-    // Another focus is another reading.
     let mut focused = rows.clone();
     focused.focus = Some("a".into());
     assert!(derive_matrix(rows, focused, |_, _| Ok(CellReading::NoRelation)).is_ok());
@@ -221,7 +211,6 @@ fn the_scene_places_headings_then_cells() {
     let scene = matrix.scene(7);
     assert_eq!(scene.generation, 7);
     assert_eq!(scene.items.len(), 2 + 2 + 4);
-    // Beta is on both axes and backs both headings with one source.
     let beta = scene
         .sources
         .iter()

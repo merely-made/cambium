@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The host font seam: a face the application bundles is registered into the
-//! text system the host builds, and a sheet naming that family shapes with it.
-//!
-//! Ahem is the instrument. Every glyph in it advances exactly one em, so a run
-//! of five characters at 20px is 100px wide and nothing else is. A system
-//! fallback cannot produce that number by accident, which is what makes the
-//! assertion a positive control rather than a "text got laid out" check.
-
 use cambium::{AnyView, GenetCtx, GenetElement, el, text};
 use cambium_genet_winit_host::{Harness, HostFont, Init, inert_hooks};
 use taproot::Selector;
@@ -21,7 +7,6 @@ struct App;
 
 type Child = Box<dyn AnyView<App, (), GenetCtx, GenetElement>>;
 
-/// One absolutely positioned block, so its width shrinks to the run's advance.
 fn root(_state: &App) -> Child {
     Box::new(el("span", text("XXXXX")).attr("class", "run").attr(
         "style",
@@ -29,7 +14,6 @@ fn root(_state: &App) -> Child {
     ))
 }
 
-/// The bundled family the sheet names. No system font can answer to it.
 const SHEET: &str = ".run { font-family: 'RootstockSeamFace'; }";
 
 fn ahem() -> Vec<u8> {
@@ -76,7 +60,6 @@ fn bundled_face_shapes_the_family_the_sheet_names() {
         "five Ahem glyphs at 20px advance one em each"
     );
 
-    // The same sheet without the face falls back, and the fallback is not Ahem.
     let fallback = harness(Vec::new());
     assert_ne!(
         run_width(&fallback),
@@ -91,7 +74,6 @@ fn registration_survives_a_relayout() {
         family: Some("RootstockSeamFace".into()),
         bytes: ahem(),
     }]);
-    // A resize drops the retained session and builds a new text system.
     h.layout_at(600.0, 300.0);
     assert_eq!(run_width(&h), 100.0, "the face is registered again");
 }

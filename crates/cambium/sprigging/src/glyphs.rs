@@ -1,22 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! First catalog leaves (tier-2 Path-A glyphs from the widget catalog,
-//! `design_docs/archive_docs/2026-10-28/2026-07-08_chisel_widget_catalog.md`): [`GraphCanvas`], [`Meter`],
-//! [`Knob`]. Pure geometry: data in, `PaintCmd`s out. Labels/values belong in
-//! DOM siblings, interaction in the view layer over the leaf.
-
 use paint_list_api::ColorF;
 use paint_list_api::items::DashPattern;
 
 use crate::path::Path;
 use crate::{Leaf, PaintCx, Size, SizeHint, round_stroke};
 
-/// One node of a [`GraphCanvas`], in normalized `0..1` coordinates (scaled to
-/// the leaf's box at paint time).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GraphGlyphNode {
     pub x: f32,
@@ -24,11 +11,6 @@ pub struct GraphGlyphNode {
     pub color: ColorF,
 }
 
-/// One independently painted relation route in normalized graph coordinates.
-///
-/// The route is already resolved by the caller. Sprigging owns projection and
-/// paint only. Resting links and authored multi-segment routes travel
-/// through the same leaf path; member count does not create lanes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphGlyphRelation {
     pub points: Vec<(f32, f32)>,
@@ -104,19 +86,15 @@ fn relation_mark_paths(
     marks
 }
 
-/// How a relation's line is drawn, so kinds of relation differ by more than
-/// colour.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum RelationLine {
     #[default]
     Solid,
-    /// Twice the edge width.
     Heavy,
     Dashed,
     Dotted,
 }
 
-/// A fixed leaf-local atlas polygon painted beneath graph routes and nodes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphAtlasPolygon {
     pub points: Vec<(f32, f32)>,
@@ -125,9 +103,6 @@ pub struct GraphAtlasPolygon {
     pub stroke_width: f32,
 }
 
-/// One filled path with all of its contours retained together. Opposite-wound
-/// inner contours therefore remain counters under the paint list's non-zero
-/// fill rule (for example the hole in `O` or `a`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct GraphAtlasCompoundPath {
     pub contours: Vec<Vec<(f32, f32)>>,
@@ -136,8 +111,6 @@ pub struct GraphAtlasCompoundPath {
     pub stroke_width: f32,
 }
 
-/// Pane-local camera for a [`GraphCanvas`]. Pan is expressed in normalized
-/// scene coordinates; zoom is centred on `(0.5, 0.5)`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GraphViewport {
     pub pan: (f32, f32),
@@ -154,8 +127,6 @@ impl Default for GraphViewport {
 }
 
 impl GraphViewport {
-    /// Project one normalized scene point into a leaf-local box. View-layer hit
-    /// targets use this same function, keeping paint and interaction aligned.
     pub fn project(self, point: (f32, f32), size: Size, inset: f32) -> (f32, f32) {
         let zoom = self.zoom.max(0.01);
         let x = (point.0 - 0.5) * zoom + 0.5 + self.pan.0;
@@ -166,24 +137,16 @@ impl GraphViewport {
     }
 }
 
-/// A node-link canvas shared by full panes and bounded glyphs such as link
-/// previews, breadcrumb thumbnails, and hover cards. Layout is caller-computed;
-/// normalized node coordinates are projected through a pane-local viewport.
 pub struct GraphCanvas {
     nodes: Vec<GraphGlyphNode>,
-    /// Index pairs into `nodes`; out-of-range pairs are skipped.
     edges: Vec<(u16, u16)>,
-    /// Routed relations. Kept beside legacy endpoint edges so existing glyph
-    /// callers do not need to manufacture routes.
     relations: Vec<GraphGlyphRelation>,
     atlas_polygons: Vec<GraphAtlasPolygon>,
     atlas_paths: Vec<GraphAtlasCompoundPath>,
     pub node_radius: f32,
     pub edge_width: f32,
     pub edge_color: ColorF,
-    /// Ring around the selected node.
     pub selection_color: ColorF,
-    /// Outer ring around the keyboard-focused node.
     pub focus_color: ColorF,
     viewport: GraphViewport,
     selected: Option<u16>,
@@ -230,15 +193,12 @@ impl GraphCanvas {
         }
     }
 
-    /// Replace the graph data (layout recompute stays with the caller).
     pub fn set_graph(&mut self, nodes: Vec<GraphGlyphNode>, edges: Vec<(u16, u16)>) {
         self.nodes = nodes;
         self.edges = edges;
         self.dirty = true;
     }
 
-    /// Replace independently routed relations. Points are normalized and pass
-    /// through the same viewport as nodes and endpoint-only edges.
     pub fn set_relations(&mut self, relations: Vec<GraphGlyphRelation>) {
         if self.relations != relations {
             self.relations = relations;
@@ -246,7 +206,6 @@ impl GraphCanvas {
         }
     }
 
-    /// Replace caller-projected fixed-world terrain and field paint.
     pub fn set_atlas_polygons(&mut self, polygons: Vec<GraphAtlasPolygon>) {
         if self.atlas_polygons != polygons {
             self.atlas_polygons = polygons;
@@ -261,8 +220,6 @@ impl GraphCanvas {
         }
     }
 
-    /// Change the pane-local camera. A bounded swatch and a full canvas use the
-    /// same projection; only their viewport and measured box differ.
     pub fn set_viewport(&mut self, viewport: GraphViewport) {
         if self.viewport != viewport {
             self.viewport = viewport;
@@ -274,7 +231,6 @@ impl GraphCanvas {
         self.viewport
     }
 
-    /// Set transient and durable emphasis by node index.
     pub fn set_emphasis(
         &mut self,
         selected: Option<u16>,
@@ -289,7 +245,6 @@ impl GraphCanvas {
         }
     }
 
-    /// Project a node through the exact camera and inset used by [`Leaf::paint`].
     pub fn node_local_position(&self, index: usize, size: Size) -> Option<(f32, f32)> {
         let node = self.nodes.get(index)?;
         Some(
@@ -299,13 +254,8 @@ impl GraphCanvas {
     }
 }
 
-/// Compatibility name for the original miniature-only graph leaf. `GraphGlyph`
-/// and `GraphCanvas` are the same renderer; the latter names its use for both
-/// bounded swatches and full canvas panes.
 pub type GraphGlyph = GraphCanvas;
 
-/// A level meter bar: track + proportional fill + optional peak tick.
-/// Vertical fills bottom-up, horizontal left-to-right. Value/peak are `0..=1`.
 pub struct Meter {
     value: f32,
     peak: Option<f32>,
@@ -313,7 +263,6 @@ pub struct Meter {
     pub track_color: ColorF,
     pub fill_color: ColorF,
     pub peak_color: ColorF,
-    /// Peak tick thickness, device px.
     pub peak_thickness: f32,
     intrinsic: Size,
     dirty: bool,
@@ -349,7 +298,6 @@ impl Meter {
         }
     }
 
-    /// Set level + peak, clamped to `0..=1`; dirties only on change.
     pub fn set_level(&mut self, value: f32, peak: Option<f32>) {
         let value = value.clamp(0.0, 1.0);
         let peak = peak.map(|p| p.clamp(0.0, 1.0));
@@ -366,9 +314,6 @@ impl Meter {
 }
 
 impl Leaf for Meter {
-    /// A level meter announces as [`accesskit::Role::Meter`] carrying its normalized level.
-    /// Read-only: a meter reports, it is not actuated, so it declares no action
-    /// and never lands in the host's routable set.
     fn accessibility(&self, node: &mut accesskit::Node) {
         node.set_role(accesskit::Role::Meter);
         node.set_numeric_value(self.value as f64);
@@ -409,14 +354,9 @@ impl Leaf for Meter {
     }
 }
 
-/// Sweep geometry shared by the knob arcs: 270 degrees from lower-left
-/// (135 deg, screen convention y-down) clockwise through up to lower-right.
 const KNOB_START: f32 = 135.0 * std::f32::consts::PI / 180.0;
 const KNOB_SWEEP: f32 = 270.0 * std::f32::consts::PI / 180.0;
 
-/// A rotary knob: track arc + value arc + needle. Value is `0..=1`. Pointer
-/// interaction belongs to the wrapping view (`on_pointer` maps drag delta to
-/// `set_value`); the leaf only paints.
 pub struct Knob {
     value: f32,
     pub track_color: ColorF,
@@ -455,7 +395,6 @@ impl Knob {
         }
     }
 
-    /// Set the value, clamped to `0..=1`; dirties only on change.
     pub fn set_value(&mut self, value: f32) {
         let value = value.clamp(0.0, 1.0);
         if value != self.value {
@@ -470,10 +409,6 @@ impl Knob {
 }
 
 impl Leaf for Knob {
-    /// A knob announces as [`accesskit::Role::Slider`] carrying its normalized value, and
-    /// declares the actions assistive tech and automation invoke on a slider.
-    /// Declaring them here is what puts the knob in the host's routable set, so
-    /// a leaf interior is actuated through the same path a `<button>` is.
     fn accessibility(&self, node: &mut accesskit::Node) {
         node.set_role(accesskit::Role::Slider);
         node.set_numeric_value(self.value as f64);
@@ -492,14 +427,12 @@ impl Leaf for Knob {
         let s = cx.size();
         let (cx0, cy0) = (s.width * 0.5, s.height * 0.5);
         let r = (s.width.min(s.height) * 0.5 - self.arc_width).max(1.0);
-        // Track: the full sweep.
         cx.stroke_path(
             Path::new()
                 .arc(cx0, cy0, r, KNOB_START, KNOB_START + KNOB_SWEEP)
                 .build(),
             round_stroke(self.track_color, self.arc_width),
         );
-        // Value arc over it.
         let a = KNOB_START + KNOB_SWEEP * self.value;
         if self.value > 0.0 {
             cx.stroke_path(
@@ -507,7 +440,6 @@ impl Leaf for Knob {
                 round_stroke(self.value_color, self.arc_width),
             );
         }
-        // Needle from 30% radius out to the arc, at the value angle.
         cx.stroke_path(
             Path::polyline(&[
                 (cx0 + 0.3 * r * a.cos(), cy0 + 0.3 * r * a.sin()),

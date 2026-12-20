@@ -1,19 +1,3 @@
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-<#
-.SYNOPSIS
-Prove Windows Snap Layout hover for the real Cambium app-frame maximize control.
-
-.DESCRIPTION
-Runs the headed host smoke, reads its laid-out maximize rectangle, asks the
-same HWND for WM_NCHITTEST at that rectangle, moves the real pointer there,
-and captures the visible desktop before releasing the app-authored scenario.
-#>
-
 [CmdletBinding()]
 param(
     [string] $Out,

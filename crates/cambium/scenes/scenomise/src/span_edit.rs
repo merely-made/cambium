@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Revision-qualified proposals for disclosed spans. No handles, IO, source
-//! authority, history or persistence are carried here. The owner accepts an
-//! intent against current data, then applies its own domain validation.
 use sceno::SourceRef;
 use sceno_backdrops::{
     SceneFacts, SceneInput,
@@ -32,7 +24,6 @@ impl SpanEdit {
         if original.length == 0 || end > extent || quantum == 0 || !delta.is_finite() {
             return Err("Invalid span, grid or delta".into());
         }
-        // Selecting an off-grid source span must not author a snapped edit.
         if delta == 0.0 {
             return Ok(original);
         }
@@ -111,8 +102,6 @@ impl SpanEditIntent {
         }
         Ok(())
     }
-    /// Build copied facts for a preview. The caller assigns its new revision,
-    /// validates the domain and decides whether/where to retain the result.
     pub fn proposed_facts(&self, input: &SceneInput) -> Result<SceneFacts, String> {
         self.validate(input)?;
         let mut facts = input.facts.clone();

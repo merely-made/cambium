@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A separate real HTML document for authored appearance sheets. Its cascade
-//! never sees the workshop editor, and exact author CSS is parsed by Livery.
-
 use genet_livery::{Device, LiveryDocument, StyleSet};
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LocalName, Namespace, NodeKind};
@@ -20,8 +11,6 @@ pub const STYLESHEET_LEAF_KEY: u64 = 0x7461_6263;
 pub const APPLICATION_SOURCE: &str = include_str!("../fixtures/application.html");
 pub const APPLICATION_STRUCTURE: &str = include_str!("../fixtures/application.css");
 
-/// Portable scenes share the existing same-device host adapter. Ownership of
-/// CSS, layout and paint stays with each existing document component.
 pub trait PreviewScene {
     fn frame(&mut self, width: u32, height: u32) -> Scene;
     fn try_frame(&mut self, width: u32, height: u32) -> Result<Scene, String> {
@@ -46,9 +35,6 @@ impl PreviewScene for ReaderSpecimen {
     }
 }
 
-/// The fixed application content has its own DOM, cascade, media device and
-/// retained Livery layout. It is a read-only appearance, with no scripts or
-/// resource loading. Host chrome and typed reader/graph paints are separate.
 pub struct StylesheetSpecimen {
     document: LiveryDocument<ScriptedDom>,
     mode: Mode,
@@ -89,9 +75,6 @@ impl StylesheetSpecimen {
         }
     }
 
-    /// A stylesheet replaces the derived sheet; only the fixed fixture's
-    /// structure and variable consumers precede it. Repeated inputs retain
-    /// the document.
     pub fn set_appearance(&mut self, mode: &Mode, rules: &[String]) -> bool {
         if &self.mode == mode && self.rules == rules {
             return false;
@@ -128,8 +111,6 @@ impl StylesheetSpecimen {
         Ok(true)
     }
 
-    /// Retain explicit host generic resources across CSS/typography rebuilds.
-    /// Invalid input leaves the prior source ledger and revision intact.
     pub fn set_generic_fonts(
         &mut self,
         fonts: Vec<(String, Vec<u8>)>,
@@ -163,8 +144,6 @@ impl StylesheetSpecimen {
         &self.accessible_name
     }
 
-    /// Real CSS recovery diagnostics from the shared parser/cascade. Rendering
-    /// failures are included after a frame, while author text remains intact.
     pub fn diagnostics(&self) -> Vec<String> {
         let mut diagnostics: Vec<String> = self
             .document
@@ -177,8 +156,6 @@ impl StylesheetSpecimen {
         diagnostics
     }
 
-    /// Inspect the actual isolated document's resolved longhands/custom
-    /// properties, including var() and media rules, using Livery's CSSOM seam.
     pub fn computed_style(&self, id: &str, property: &str) -> Option<String> {
         let node = node_with_id(self.document.dom(), id)?;
         self.document.computed_style(node, property)

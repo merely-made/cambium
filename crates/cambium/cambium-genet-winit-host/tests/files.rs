@@ -1,11 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! The file seam through the host's own routing: a view's request reaches the
-//! host's chooser after the click that made it, and the chooser's answer
-//! comes back to that view.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -66,8 +58,6 @@ fn file(name: &str) -> OpenedFile {
     }
 }
 
-/// A test's chooser: it records each request and answers with its file, or
-/// leaves the request unanswered when it has none.
 struct Prepared {
     asked: Rc<RefCell<Vec<FileRequest>>>,
     file: Option<OpenedFile>,

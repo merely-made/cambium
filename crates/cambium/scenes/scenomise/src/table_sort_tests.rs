@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The reading's sort and the table realization (table projection plan, T4).
-
 use super::tests::{FIELDS, compiler, dataset, definition};
 #[cfg(feature = "authoring")]
 use crate::authoring::{EditorAction, ProjectionEditor};
@@ -21,7 +13,6 @@ fn order(compiled: &CompiledProjection) -> Vec<String> {
 
 #[test]
 fn a_sort_orders_rows_over_x_and_an_empty_sort_keeps_x() {
-    // x (rank) reads a, b, c; score reads b (1), c (2), a (3).
     let data = dataset([0.0, 1.0, 2.0]);
     let plain = compiler().compile(&definition(FIELDS), &data).unwrap();
     assert_eq!(order(&plain), ["a", "b", "c"]);
@@ -139,7 +130,6 @@ fn each_sort_is_one_undo_step_even_inside_the_coalescing_window() {
     assert!(editor.undo());
     assert!(editor.draft().reading.sort.is_empty());
     assert!(!editor.can_undo());
-    // The saved definition carries the sort.
     assert!(editor.redo());
     let saved = editor.draft().to_definition().unwrap();
     let json = String::from_utf8(saved.to_json_bytes().unwrap()).unwrap();

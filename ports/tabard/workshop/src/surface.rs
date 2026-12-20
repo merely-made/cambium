@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use cambium::{
     AnyView, FileEvent, FileFilter, GenetCtx, GenetElement, PointerClick, WorkspacePaneStatus,
     button, custom_leaf, el, highlighted_code, lens, map_message_result, open_file, slider,
@@ -17,10 +11,6 @@ use crate::{ExportFormat, READER_LEAF_KEY, STYLESHEET_LEAF_KEY, SeedRole, Worksh
 
 pub type WorkshopView = Box<dyn AnyView<WorkshopState, (), GenetCtx, GenetElement>>;
 
-/// The workshop frame stays neutral while each specimen receives the draft's
-/// derived appearance. This is the frame sheet; hosts mount
-/// [`crate::workshop_stylesheet`] to include the shared component sheets.
-/// Its colours and sizes are control tokens (`--workshop-*`).
 pub const WORKSHOP_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/workshop.css"));
 
 pub const WORKSHOP_CODE_SAMPLE: &str = "// A little colour, everywhere\nfn garden() {\n    let season = \"spring\";\n    grow(season, 24);\n}";
@@ -29,14 +19,10 @@ pub fn workshop_view(state: &WorkshopState) -> WorkshopView {
     workshop_view_with_captions(state, Box::new(el("div", ())))
 }
 
-/// Mount the same authoring surface with host-supplied window controls.
-/// The host keeps command and close-policy ownership; the workshop supplies
-/// the title, ornament and ordinary authoring actions.
 pub fn workshop_view_with_captions(state: &WorkshopState, captions: WorkshopView) -> WorkshopView {
     workshop_surface(state, header(state, captions))
 }
 
-/// Mount the workshop inside a window that already supplies its title row.
 pub fn embedded_workshop_view(state: &WorkshopState) -> WorkshopView {
     let toolbar = Box::new(
         el(

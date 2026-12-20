@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -13,7 +9,6 @@ use super::{Address, Envelope, Owner, Provenance, Publication, Stability};
 
 pub(super) struct Session {
     guests: [TreeId; 2],
-    // One route-owner life, never a frame count or a semantic-read allocation.
     live: Rc<Cell<bool>>,
 }
 

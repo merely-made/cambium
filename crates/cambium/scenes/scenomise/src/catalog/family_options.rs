@@ -1,14 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Family {
-    /// The options this family reads, declared as data: one declaration for
-    /// refusal and for an editor's rows (Scenograph editor plan, ruling B, SE7).
     pub fn options(self) -> Vec<OptionSpec> {
         let finite = |key: &str, label: &str, default: f32| {
             OptionSpec::new(

@@ -1,10 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! The uxtree P0 gate, now using P1's production metadata beside three projections.
-//! Publishing-adapter migration and the full lint remain P2 onward.
-
 mod consumer;
 mod document;
 mod paths;
@@ -124,7 +117,6 @@ fn gate(control: Control) {
         Some("drawing")
     );
     assert_eq!(menu.stability, Stability::Derived { generation: None });
-    // Neither source advertises command IDs. Do not invent them from roles.
     assert!(field.action_ids.is_empty());
     assert!(menu.action_ids.is_empty());
     assert!(first.invoke(&command, "pin"));
@@ -133,7 +125,6 @@ fn gate(control: Control) {
     assert!(!first.invoke(&field, "pin"));
     assert!(!first.invoke(&menu, "pin"));
 
-    // The missing-envelope check walks the actual consumer tree, not the map.
     let removed = first.envelopes.remove(&field.address).unwrap();
     let missing = if control == Control::DisableMissingCheck {
         Vec::new()
@@ -148,7 +139,6 @@ fn gate(control: Control) {
     first.envelopes.insert(removed.address, removed);
     assert!(first.missing().is_empty());
 
-    // Genet, rather than this sketch, advances and checks the semantic revision.
     page.borrow_mut().change_value();
     let second = read(&owners);
     let current_field = second.named("Document value");
@@ -160,8 +150,6 @@ fn gate(control: Control) {
     assert!(!second.current(&field));
     assert!(second.current(current_field));
 
-    // Retire the texture guest and replace it under its existing DOM slot.
-    // Keep the old model alive: an old token's mere liveness is insufficient.
     let retired = drawing.borrow_mut().replace_guest();
     let replacement = read(&owners);
     let new_command = replacement.named("Pin item").clone();

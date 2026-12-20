@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A closed Cambium disclosure, accordion panel or tree group is marked
-//! `hidden`, and HTML's rendering section gives `[hidden]` `display: none`.
-//! Laid out by the host's own Livery session, a closed panel must generate no
-//! box; the open panel beside it is the positive control. Whatever supplies
-//! the rule (Genet's Cambium UA sheet since genet `4ac56bbbe0b`, or an inline
-//! style before it), these fail if nothing does.
-
 use std::{cell::RefCell, rc::Rc};
 
 use cambium::{
@@ -30,7 +17,6 @@ fn find_id(dom: &ScriptedDom, node: NodeId, id: &str) -> Option<NodeId> {
         .find_map(|child| find_id(dom, child, id))
 }
 
-/// Lay the DOM out and report, per id, whether it has a box and its height.
 fn boxes(dom: &DomHandle, ids: &[&str]) -> Vec<Option<f32>> {
     let dom = dom.borrow();
     let layout = OwnedLayout::new(&*dom, &[""], 400.0, 600.0, &[], &Default::default());
@@ -42,7 +28,6 @@ fn boxes(dom: &DomHandle, ids: &[&str]) -> Vec<Option<f32>> {
         .collect()
 }
 
-/// One disclosure, open or closed, in a DOM of its own.
 fn disclosure_panel(expanded: bool) -> Option<f32> {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
     let _runner = GenetAppRunner::<_, _, _, ()>::new(

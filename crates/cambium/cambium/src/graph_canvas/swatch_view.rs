@@ -1,15 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
-/// Render a bounded graph canvas with one native node target per painted node.
-///
-/// `on_node_click` owns navigation or staging. `on_node_hover` normally writes
-/// the supplied id into [`GraphCanvasSwatch::hovered`] (and clears it on leave),
-/// after which the host refreshes the registered leaf. `on_expand` switches to
-/// the app's full-canvas route. The component does not invent those policies.
 pub fn graph_canvas_swatch<State, AppAction, Id, Kind, Click, ClickOut, Hover, Expand, ExpandOut>(
     swatch: &GraphCanvasSwatch<Id, Kind>,
     on_node_click: Click,
@@ -40,10 +30,6 @@ where
     )
 }
 
-/// Render a graph-canvas Swatch with captured node motion. This is the
-/// interaction variant of [`graph_canvas_swatch`]: click and hover retain their
-/// existing meanings while `on_node_drag` receives Down/Move/Up in normalized
-/// graph coordinates.
 pub fn graph_canvas_swatch_with_drag<
     State,
     AppAction,
@@ -89,11 +75,6 @@ where
     )
 }
 
-/// Render a graph-canvas swatch whose retained paint focus follows the native
-/// node button that pointer, keyboard, or programmatic focus selected.
-///
-/// `on_node_focus` normally writes its value into
-/// [`GraphCanvasSwatch::focus`] before rebuilding the matching paint leaf.
 pub fn graph_canvas_swatch_with_focus<
     State,
     AppAction,
@@ -137,9 +118,6 @@ where
     )
 }
 
-/// Render a graph-canvas Swatch with captured node motion and independently
-/// targetable relation cells. Relation callbacks receive a consumer-owned
-/// stable relation id, so equal endpoint pairs remain separate cells.
 pub fn graph_canvas_swatch_with_drag_and_relations<
     State,
     AppAction,
@@ -193,11 +171,6 @@ where
     )
 }
 
-/// Render a graph-canvas Swatch with focus and captured node-motion callbacks.
-///
-/// The component emits motion only; the consumer keeps ownership of position,
-/// solver, and persistence policy. Existing callers can keep using
-/// [`graph_canvas_swatch`] or [`graph_canvas_swatch_with_focus`].
 pub fn graph_canvas_swatch_with_focus_and_drag<
     State,
     AppAction,

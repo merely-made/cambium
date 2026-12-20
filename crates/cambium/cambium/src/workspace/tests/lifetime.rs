@@ -1,13 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
-/// The acceptance: a `Component` pane keeps its element and its local
-/// counter across a drag within one projection, and keeps neither across a
-/// move to a second projection — where the host's `TileId`-keyed state is
-/// what carries the pane instead.
 #[test]
 fn a_pane_keeps_its_element_and_local_state_within_a_projection_and_neither_across_one() {
     let dom_a: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -25,7 +17,6 @@ fn a_pane_keeps_its_element_and_local_state_within_a_projection_and_neither_acro
         Some("0")
     );
 
-    // Bump the component's own local state through a click.
     runner.dispatch_click(a, counter_node, PointerClick::at((2.0, 2.0)));
     runner.dispatch_click(a, counter_node, PointerClick::at((2.0, 2.0)));
     assert_eq!(
@@ -34,7 +25,6 @@ fn a_pane_keeps_its_element_and_local_state_within_a_projection_and_neither_acro
         "the component owns its counter across the dispatch rebuild"
     );
 
-    // Drag the tile into the other stack of the SAME projection.
     runner.update(|state| {
         state.spaces[0].apply(&WorkspaceEvent::Tile(TileEvent::Dragged {
             tile: TileId(1),
@@ -63,8 +53,6 @@ fn a_pane_keeps_its_element_and_local_state_within_a_projection_and_neither_acro
         "and its component-local counter came with it"
     );
 
-    // Now move the tile to the SECOND projection, the way a tear-out to a
-    // window does: take it from one workspace and insert it in the other.
     runner.update(|state| {
         let tile = state.spaces[0].take_tile(TileId(1)).expect("tile 1");
         assert!(
@@ -80,10 +68,6 @@ fn a_pane_keeps_its_element_and_local_state_within_a_projection_and_neither_acro
     );
     let root_b = runner.root(b).expect("projection b root");
     let arrived = probe(&dom_b.borrow(), root_b, "counter-1").expect("the counter, arrived");
-    // Node ids are per-document, so comparing one across the two doms
-    // proves nothing; what proves the element is new is that the first
-    // window no longer holds one (asserted above) and that the arrival
-    // carries a freshly-initialised local state.
     assert_eq!(
         attr_of(&dom_b.borrow(), arrived, "data-bumps"),
         Some("0"),

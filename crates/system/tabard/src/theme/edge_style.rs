@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::{BTreeMap, BTreeSet};
 
 use tinct::Srgb;
@@ -81,8 +75,6 @@ pub struct ThemeContract {
     pub require_monochrome_preservation: bool,
 }
 
-/// Generic family styling shared across all relation kinds. Relation-specific
-/// styling is resolved by the owning renderer from source assertion data.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ThemeEdgeTokens {
     pub family_tokens: BTreeMap<EdgeStyleFamily, ThemeEdgeFamilyToken>,

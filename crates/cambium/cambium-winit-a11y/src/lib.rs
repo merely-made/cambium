@@ -1,31 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Accessibility host for a genet-backed Cambium app.
-//!
-//! Split out of `cambium-winit` on 2026-07-26, code unchanged. It lives apart
-//! for one reason: it needs the laid-out genet DOM and the platform adapter,
-//! which cannot be published, and holding them here leaves `cambium-winit` with
-//! only `cambium` and `winit` so its key translation is reachable from a
-//! registry consumer. A host that wants both takes both crates.
-//!
-//! Every Cambium app emits a semantic, ARIA-attributed DOM laid out by
-//! Livery/Buckram, and paints its custom visuals with Sprigging leaves. This
-//! module turns that into a live accessibility tree for the OS screen reader,
-//! so no app has to hand-roll the wiring:
-//!
-//! - [`A11yHost`] owns the platform adapter and the per-frame lifecycle: project
-//!   the retained layout into an AccessKit tree (leaf semantics included),
-//!   install it the first frame and update it after, and drain a screen reader's
-//!   actions, handing back the DOM nodes to activate so the app routes them
-//!   through the same click path a mouse uses.
-//!
-//! The app keeps only what is app-specific: create the window hidden (the
-//! adapter must attach before it is shown), drive the first frame synchronously
-//! (a hidden window may not receive a deferred redraw), turn the wake callback
-//! into a redraw, and dispatch the returned nodes.
-
 use std::collections::HashMap;
 
 use accesskit::{Action, ActionData, Affine, NodeId as A11yNodeId, TreeUpdate};
@@ -57,11 +29,6 @@ pub use forest_publisher::ForestPublisher;
 pub use genet_winit_host::BridgeStatus;
 pub use native_queue::{ActionQueue, QueuedAction};
 
-/// The screen-reader request vocabulary, re-exported from the neutral seam.
-///
-/// It lives there rather than here because it never named winit or AccessKit:
-/// an action and a DOM node are the same two things whichever platform asked.
-/// Re-exported so callers that already import it from this crate keep working.
 pub use cambium_rootstock::{A11yAction, A11yRequest, A11yTarget, Accessibility};
 use cambium_rootstock::{
     A11yAdapterState, A11yPublication, A11yPublicationOutcome, A11yPublicationRefusal,
@@ -109,35 +76,17 @@ impl Accessibility for A11yHost {
     }
 }
 
-/// Owns the OS AccessKit adapter and the per-frame tree lifecycle for a
-/// genet-backed Cambium app. Create it in `resumed` (with a wake callback that
-/// nudges the event loop), then call [`A11yHost::sync`] after every frame.
 pub struct A11yHost {
-    /// The native handle AccessKit binds its parallel tree to. Held rather than
-    /// passed per call: it is what makes this implementation winit's, and the
-    /// neutral seam has no room for it.
-    ///
-    /// Optional so the host is constructible without one. A window cannot be
-    /// made in a unit test, and requiring one here would put `map_request` and
-    /// the projection out of reach of exactly the receipts that should cover
-    /// them. Until [`attach`](Self::attach), `sync` installs nothing and
-    /// returns no requests, which is the honest answer for a tree no reader can
-    /// see yet.
     window: Option<std::sync::Arc<dyn Window>>,
     bridge: AccessKitBridge,
     installed: bool,
-    /// Native publication IDs map to the last published contributor bindings.
     requests: HashMap<A11yNodeId, A11yRequest>,
     envelopes: HashMap<A11yNodeId, cambium_rootstock::SemanticEnvelope>,
     namespace: publication::NativeIds,
-    /// The whole native tree last submitted through the retained path.
     native: Option<retained_sync::NativeTree>,
 }
 
 impl A11yHost {
-    /// Create the adapter. `wake` is called by the adapter when a screen reader
-    /// acts while the app is idle; wire it to request a redraw so the queued
-    /// action gets drained (e.g. set a flag honored in `about_to_wait`).
     pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self {
         Self {
             window: None,
@@ -150,15 +99,10 @@ impl A11yHost {
         }
     }
 
-    /// Physical adapter installation only; this does not report latest tree publication.
     pub fn status(&self) -> BridgeStatus {
         self.bridge.status()
     }
 
-    /// Metadata for every node in the active semantic publication. Empty after
-    /// refusal or owner retirement, and during the pre-layout window bootstrap.
-    /// These addresses are finalized native IDs, not semantic source IDs.
-    /// Submission does not certify that assistive technology consumed the tree.
     pub fn published_envelopes(&self) -> &HashMap<A11yNodeId, cambium_rootstock::SemanticEnvelope> {
         &self.envelopes
     }
@@ -173,24 +117,10 @@ impl A11yHost {
         }
     }
 
-    /// Give the host the window AccessKit installs against.
-    ///
-    /// Call as soon as the window exists. Reattaching the same handle is
-    /// harmless; another window requires a fresh host. Refusal leaves the
-    /// original window and installed adapter together. Before attachment the
-    /// host projects nothing; the first [`sync`](Accessibility::sync) then
-    /// installs the tree and reveals the window.
     pub fn attach(&mut self, window: std::sync::Arc<dyn Window>) -> Result<(), String> {
         attach_window(&mut self.window, window)
     }
 
-    /// Map a raw AccessKit request to a typed one against the tree that was
-    /// last synced. `None` for an action this host does not route, or a target
-    /// that is no longer in the tree.
-    ///
-    /// Public because it is the seam between "the OS asked for something" and
-    /// "the app does it": a test can feed a request the same way the adapter
-    /// does, without a screen reader.
     pub fn map_request(&self, request: &accesskit::ActionRequest) -> Option<A11yRequest> {
         self.map_parts(
             request.action,
@@ -200,7 +130,6 @@ impl A11yHost {
         )
     }
 
-    /// The parts of a request, whichever type carried them.
     fn map_parts(
         &self,
         action: Action,
@@ -208,9 +137,6 @@ impl A11yHost {
         tree: accesskit::TreeId,
         target: A11yNodeId,
     ) -> Option<A11yRequest> {
-        // This host publishes one ROOT tree through bridge.install/update.
-        // Embedded-tree routing belongs to the bridge's separate batch API;
-        // its numeric IDs cannot be resolved through these host-only maps.
         if tree != accesskit::TreeId::ROOT {
             return None;
         }
@@ -247,14 +173,6 @@ fn attach_window<W: ?Sized>(
     Ok(())
 }
 
-/// Project a laid-out Cambium document into an AccessKit tree, with no window
-/// and no platform adapter. Providers are read through shared borrows; this
-/// copied observation is not a presentation-revision snapshot or target lease.
-///
-/// Returns semantic source IDs and their DOM routes for composition. These
-/// are not the native IDs installed by A11yHost or accepted by map_request. Split out so the projection is assertable in an
-/// ordinary test — an accessibility regression that only a screen reader can
-/// catch is one nobody catches.
 pub fn project_tree<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     layout: &cambium_rootstock::OwnedLayout,
@@ -266,8 +184,6 @@ pub fn project_tree<D: LayoutDom<NodeId = NodeId>>(
     (tree, nodes)
 }
 
-/// [`project_tree`], also returning semantic source routes for produced actions.
-/// Native publication remaps the complete tree before installing its own routes.
 pub fn project_tree_with_actions<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     layout: &cambium_rootstock::OwnedLayout,
@@ -287,18 +203,6 @@ pub fn project_tree_with_actions<D: LayoutDom<NodeId = NodeId>>(
     )
 }
 
-/// Stamp the host's layout scale on the semantic source tree root. Apply this
-/// before native ID remapping.
-///
-/// Layout bounds are layout-space CSS pixels, and AccessKit expects the final
-/// transformed coordinates to be the platform's physical client pixels. The
-/// Windows adapter applies no DPI conversion of its own, so without this a
-/// screen reader or UI Automation client at 125% is told every control sits
-/// at four fifths of its true position.
-///
-/// `layout_scale` is the device scale **times the UI zoom**, because both
-/// separate the two spaces and a reader has no way to know about either. Pass
-/// [`Host::layout_scale`](cambium_rootstock::Host::layout_scale).
 pub fn scale_tree_to_window<D: LayoutDom<NodeId = NodeId>>(
     tree: &mut TreeUpdate,
     dom: &D,
@@ -306,7 +210,6 @@ pub fn scale_tree_to_window<D: LayoutDom<NodeId = NodeId>>(
 ) {
     let root = A11yNodeId(dom.opaque_id(dom.document()));
     if let Some((_, node)) = tree.nodes.iter_mut().find(|(id, _)| *id == root) {
-        // The root's own parent-relative translate is in layout pixels too.
         synchronization::scale_root(node, layout_scale);
     }
 }
@@ -322,8 +225,6 @@ mod dpi_tests {
     use super::*;
     use accesskit::{ActionRequest, Node, Rect, Role, TreeId, TreeInfo};
 
-    /// A node's bounds in layout coordinates, summed through the
-    /// parent-relative translates (table plan D71).
     fn absolute_bounds(tree: &TreeUpdate, id: A11yNodeId) -> Option<Rect> {
         let parent = |child: A11yNodeId| {
             tree.nodes
@@ -352,8 +253,6 @@ mod dpi_tests {
     use cambium_rootstock::{ProducerRole, ProducerSemantics};
     use layout_dom_api::{LocalName, Namespace, NodeKind};
 
-    /// A 125% window must report physical coordinates to the platform: the
-    /// logical layout bounds ride a root transform that scales them.
     #[test]
     fn tree_root_carries_the_window_scale() {
         let dom = ScriptedDom::new();
@@ -561,11 +460,6 @@ mod dpi_tests {
         );
     }
 
-    /// A producer's slot is named by the producer, and each thing it draws
-    /// is a child node placed where it is drawn. A drawn node's actions are
-    /// its Button children (dynamics grammar plan, F65), and a reader's
-    /// click on one reaches the producer's `act` with the node's key and the
-    /// action's id (F66).
     #[test]
     fn a_producers_children_reach_the_tree() {
         use cambium_rootstock::{
@@ -663,8 +557,6 @@ mod dpi_tests {
             "no actions, no buttons"
         );
 
-        // Card 0's one action is a Button child taking Click, named by its
-        // label and described by its description.
         assert_eq!(first.children().len(), 1);
         let pin_id = first.children()[0];
         let pin = card(pin_id);
@@ -677,8 +569,6 @@ mod dpi_tests {
             absolute_bounds(&tree, board.children()[0])
         );
 
-        // A reader's click on it maps to the drawn node's action and reaches
-        // the producer, which carries it out; the card itself is no button.
         let mut host = A11yHost::new(|| {});
         host.requests = produced_map
             .into_iter()
@@ -703,12 +593,10 @@ mod dpi_tests {
         assert!(producers.act(&produced), "the producer carried it out");
         assert_eq!(acted.borrow().as_slice(), &[(40, "pin".to_string())]);
         assert_eq!(host.map_request(&click(board.children()[0])), None);
-        // An unknown slot reaches no producer.
         assert!(!producers.act(&ProducedAction {
             slot: 9,
             ..produced
         }));
-        // A producer without semantics leaves its slot alone.
         assert_eq!(producers.semantics(2), None);
     }
     #[test]

@@ -1,21 +1,8 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! [`button`]: a `<button>` view with a click handler, and [`button_with`], the
-//! same over an arbitrary child view (a custom leaf, an icon, a row).
-
 use crate::{
     El, Focusable, GenetCtx, GenetElement, OnClick, OptionalAction, PointerClick, clickable, el,
 };
 use meristem::ViewSequence;
 
-/// A `<button>` view: `label` text plus an `on_click` handler — the ergonomic
-/// form of `on_click(el("button", label), handler)`. The handler may return an
-/// action (it is an [`OptionalAction`]) exactly as [`on_click`](crate::on_click).
-///
-/// Add a `class` (or any attribute) with the fluent [`OnClick::attr`], e.g.
-/// `button("Save", on_save).attr("class", "primary")`.
 pub fn button<State, Action, OA, F>(
     label: impl Into<String>,
     handler: F,
@@ -29,18 +16,6 @@ where
     clickable(el::<_, State, Action>("button", label.into()), handler)
 }
 
-/// A `<button>` view over an arbitrary child sequence rather than a text label:
-/// `on_click(el("button", child), handler)`. This is how a custom leaf rides
-/// inside a native control — `button_with(custom_leaf(key, w, h), on_press)` is
-/// the catalog's "native `button` wrapping a tiny `GraphGlyph` leaf".
-///
-/// Composition rule: the leaf only paints; the interaction lives here in the view
-/// layer (the button owns focus, keyboard activation, and the click handler).
-///
-/// The child leaf reaches paint at any button `display`. It takes the block
-/// replaced-leaf path inside a block button, and rides as an `InlineBoxItem`
-/// inside the `inline-block` button Genet's UA sheet gives `<button>`. Pinned by
-/// the Buckram/Livery replaced-leaf route.
 pub fn button_with<Seq, State, Action, OA, F>(
     child: Seq,
     handler: F,
@@ -69,9 +44,6 @@ mod tests {
 
     type BtnView = Box<dyn AnyView<u32, (), GenetCtx, GenetElement>>;
 
-    /// The catalog's tier-1 + tier-2 composition: a native `<button>` whose only
-    /// content is a `GraphGlyph` custom leaf. The leaf paints; the button owns the
-    /// interaction.
     fn glyph_button(_presses: &u32) -> BtnView {
         Box::new(button_with(
             custom_leaf::<u32, ()>(GLYPH_KEY, 20, 20),
@@ -112,8 +84,6 @@ mod tests {
             );
         }
 
-        // Interaction lives in the view layer, not in `Leaf::event`: the click
-        // lands on the button, not the leaf.
         runner.dispatch_click(root, PointerClick::at((10.0, 10.0)));
         assert_eq!(*runner.state(), 1, "clicking the button runs the handler");
     }

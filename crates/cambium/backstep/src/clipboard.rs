@@ -1,29 +1,9 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! The clipboard contract: the host implements it, editors code against it.
-//!
-//! Text only, in two shapes. A host whose clipboard answers a call (a desktop
-//! platform clipboard) implements [`Clipboard`]; a host with none passes
-//! [`NoClipboard`]. A host whose clipboard answers later (a browser promise
-//! started inside a user gesture, a toolkit that replies with an event, a
-//! runtime whose side effects travel through host ports) carries a
-//! [`ClipboardRequest`] and answers it with a [`ClipboardEvent`]: `Read` with
-//! `Read`, `Write` with `Written`. [`ClipboardRequest::serve`] carries a request
-//! through a call-shaped clipboard, so one editor can code against the pair and
-//! run on either host.
-
 use core::fmt;
 
-/// Why a clipboard operation did not happen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ClipboardError {
-    /// There is no clipboard, or it is busy or unreachable just now.
     Unavailable,
-    /// The host or the platform declined (policy, permission, no gesture).
     Refused,
-    /// The clipboard holds nothing readable as text.
     Empty,
 }
 
@@ -39,16 +19,12 @@ impl fmt::Display for ClipboardError {
 
 impl std::error::Error for ClipboardError {}
 
-/// A host's text clipboard.
 pub trait Clipboard {
-    /// The clipboard's text.
     fn read_text(&mut self) -> Result<String, ClipboardError>;
 
-    /// Replace the clipboard's contents with `text`.
     fn write_text(&mut self, text: &str) -> Result<(), ClipboardError>;
 }
 
-/// The default for a host without a clipboard: every request is refused.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NoClipboard;
 
@@ -62,26 +38,19 @@ impl Clipboard for NoClipboard {
     }
 }
 
-/// A clipboard operation for a host that answers later.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ClipboardRequest {
-    /// Read the clipboard's text; answered by [`ClipboardEvent::Read`].
     Read,
-    /// Replace the clipboard's contents; answered by [`ClipboardEvent::Written`].
     Write(String),
 }
 
-/// A host's answer to an earlier [`ClipboardRequest`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ClipboardEvent {
-    /// The clipboard was read.
     Read(Result<String, ClipboardError>),
-    /// The clipboard was written.
     Written(Result<(), ClipboardError>),
 }
 
 impl ClipboardRequest {
-    /// The answer that refuses this request with `error`.
     pub fn fail(&self, error: ClipboardError) -> ClipboardEvent {
         match self {
             Self::Read => ClipboardEvent::Read(Err(error)),
@@ -89,7 +58,6 @@ impl ClipboardRequest {
         }
     }
 
-    /// Carry this request through a call-shaped `clipboard`, answering at once.
     pub fn serve(&self, clipboard: &mut dyn Clipboard) -> ClipboardEvent {
         match self {
             Self::Read => ClipboardEvent::Read(clipboard.read_text()),

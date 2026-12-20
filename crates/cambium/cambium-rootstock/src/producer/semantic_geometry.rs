@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-/// A producer's common world-to-content mapping for its semantic rectangles.
-///
-/// The host retains the rectangles already published at an anchor mapping.
-/// An equal revision asserts that only `scale` and `origin` have changed.
-/// Revisions must never be reused for different non-transform semantics;
-/// `u64::MAX` disables retention after a saturating revision counter exhausts.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ProducerSemanticGeometry {
     pub revision: u64,
@@ -25,10 +13,6 @@ impl ProducerSemanticGeometry {
             && self.origin.iter().all(|value| value.is_finite())
     }
 
-    /// Map the CSS rectangles retained at `anchor` into this publication.
-    /// Content offsets are relative to the producer's border box, in logical
-    /// pixels. Host scales convert logical pixels to browser CSS pixels.
-    /// Always compare with the original anchor to avoid cumulative drift.
     pub fn transform_from(
         self,
         anchor: Self,

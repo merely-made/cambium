@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The four checkpoint verbs are pure arithmetic over two field maps, so they
-//! are provable with no host at all.
-
 use super::*;
 
 fn taken() -> BTreeMap<String, Checkpoint> {
@@ -87,8 +78,6 @@ fn same_and_more_keep_the_meanings_the_new_verbs_mirror() {
         Err("hash is not a counter".into()),
         "`more` stays integer-only; `dropped` is the one that reads decimals"
     );
-    // `dropped` reads a decimal `more` would refuse, which is why the strike's
-    // falling vitality needed a verb of its own.
     assert_eq!(
         check("more", &["target-vitality"]),
         Err("target-vitality is not a counter".into())

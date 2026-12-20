@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use accesskit::{Action, Uuid as TreeUuid};
 use accesskit_consumer::{NodeRef as ConsumerNode, Tree as ConsumerTree, TreeChangeHandler};
@@ -137,10 +134,6 @@ fn activate(foreign: &mut ForeignA11y, visible: &[Uuid], focus: u64) -> Consumer
     consumer
 }
 
-// Exercise this host's recursive expansion against the consumer the
-// platform adapters run. AccessKit 0.25 gives Windows, Unix and macOS one
-// consumer (0.39); the tests still resolve global nodes through the
-// admitted subtree and locate_node, as the older Windows consumer required.
 macro_rules! platform_recursive_consumer {
     ($module:ident, $consumer:ident) => {
         mod $module {
@@ -172,8 +165,6 @@ macro_rules! platform_recursive_consumer {
             fn activation_at_every_batch_boundary_restarts_nested_replay() {
                 use std::sync::atomic::{AtomicBool, Ordering};
 
-                // Cover initial replay (including final focus-only updates)
-                // and an unchanged frame whose guests were already live.
                 for already_live in [false, true] {
                     let mut template = nested();
                     let visible = [surface(1)];
@@ -211,14 +202,10 @@ macro_rules! platform_recursive_consumer {
                         let mut aborted_at = None;
                         for (index, update) in updates.into_iter().enumerate() {
                             if index == activation_index {
-                                // Platform activation replaces the consumer
-                                // immediately before this guarded closure.
                                 consumer = PlatformTree::new(initial.clone(), true);
                                 replay.store(true, Ordering::Release);
                             }
                             let (update, abort) = activation_safe_update(&replay, update, &initial);
-                            // Actual platform consumers validate every
-                            // intermediate update, including the substitute.
                             consumer.update_and_process_changes(update, &mut changes);
                             if abort {
                                 aborted_at = Some(index);
@@ -277,8 +264,6 @@ macro_rules! platform_recursive_consumer {
                     .frame(host(&foreign, &visible, 10), &visible)
                     .unwrap()
                 {
-                    // The consumer validates every intermediate parent,
-                    // subtree and focus transition, not only the final tree.
                     consumer.update_and_process_changes(update, &mut changes);
                 }
                 assert_eq!(changes.0, vec![(NodeId(1), tree(103))]);

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::{
     A11yAdapterState as Adapter, A11yPublication as Publication, A11yPublicationOutcome as Outcome,
@@ -55,7 +49,6 @@ fn publication_observer_tracks_refusal_retry_skips_and_disposal_without_dispatch
     assert_eq!(first.publication, publication.get());
     let refused = Publication::refused(Adapter::Installed, Refusal::InvalidTree);
     publication.set(refused);
-    // Dispatch is independently admitted, even when today's publication fails.
     let button = host.s.runner.as_ref().unwrap().focusables()[0];
     pending.borrow_mut().push(A11yRequest::node(
         crate::A11yAction::SetValue(f64::NAN),

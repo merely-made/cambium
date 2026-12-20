@@ -1,10 +1,3 @@
-// Copyright 2025 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
@@ -13,11 +6,6 @@ use anymore::AnyDebug;
 use crate::reactive_trace::{self, CoreTraceKind};
 use crate::{DynMessage, ViewId};
 
-/// The `MessageCtx` is used in [`View::message`](crate::View::message).
-///
-/// It contains the full current "target" path for message routing, along with
-/// where we are along that path.
-// TODO: Is it OK for this debug to be load bearing? It probably shouldn't be a derive.
 #[derive(Debug)]
 pub struct MessageCtx {
     full_id_path: Vec<ViewId>,
@@ -26,12 +14,6 @@ pub struct MessageCtx {
 }
 
 impl MessageCtx {
-    /// Removes the first element from the id path which this message needs to be routed to.
-    ///
-    /// This mirrors [`ViewPathTracker::with_id`](crate::ViewPathTracker::with_id).
-    /// Returns `None` if there are no more elements in the id path (for views
-    /// which follow the usual patterns in that case the calling view would be
-    /// the target view).
     pub fn take_first(&mut self) -> Option<ViewId> {
         let ret = self.full_id_path.get(self.id_path_index)?;
         self.id_path_index += 1;
@@ -43,39 +25,19 @@ impl MessageCtx {
         Some(*ret)
     }
 
-    /// The remaining id path, which should mostly be handled by your children.
-    ///
-    /// If this returns an empty slice, then `take_first` will return `None`.
     pub fn remaining_path(&self) -> &[ViewId] {
         &self.full_id_path[self.id_path_index..]
     }
 
-    /// The id path to this view from the root.
     pub fn current_path(&self) -> &[ViewId] {
         &self.full_id_path[..self.id_path_index]
     }
 
-    /// Takes the message, downcasting it to the specified type.
-    ///
-    /// If the message is not of the specified type, returns `None`.
-    ///
-    /// # Panics
-    ///
-    /// - If the message has already been taken.
-    /// - If the message is not fully routed (i.e. the remaining path is not empty)
     #[track_caller]
     pub fn take_message<T: AnyDebug>(&mut self) -> Option<Box<T>> {
         self.maybe_take_message(|_| true)
     }
 
-    /// Downcasts the message to the specified type, taking it if `f` returns true.
-    ///
-    /// If the message is not of the specified type, returns `None`.
-    ///
-    /// # Panics
-    ///
-    /// - If the message has already been taken.
-    /// - If the message is not fully routed (i.e. the remaining path is not empty)
     #[track_caller]
     pub fn maybe_take_message<T: AnyDebug>(
         &mut self,
@@ -118,22 +80,13 @@ impl MessageCtx {
         }
     }
 
-    /// Takes the message, or returns `None` if it's already been taken.
-    ///
-    /// This method is an escape hatch for [`take_message`](Self::take_message)
-    /// and [`maybe_take_message`](Self::maybe_take_message).
-    /// Almost all views should use those methods instead.
     #[track_caller]
     pub fn force_take_message<T: AnyDebug>(&mut self) -> Option<DynMessage> {
         self.message.take()
     }
 }
 
-/// Methods used by implementations of the Xilem pattern, not directly by View implementations.
 impl MessageCtx {
-    /// Creates a new message context.
-    ///
-    /// End-users of Xilem do not need to use this function.
     pub fn new(target_id_path: Vec<ViewId>, message: DynMessage) -> Self {
         Self {
             full_id_path: target_id_path,
@@ -142,7 +95,6 @@ impl MessageCtx {
         }
     }
 
-    /// Unwraps this `MessageCtx` into its constituent parts.
     pub fn finish(self) -> (Vec<ViewId>, Option<DynMessage>) {
         let Self {
             full_id_path,

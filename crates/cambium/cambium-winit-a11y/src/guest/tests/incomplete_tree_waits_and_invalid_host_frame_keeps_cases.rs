@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -11,9 +8,6 @@ fn incomplete_tree_waits_and_invalid_host_frame_keeps_publication_pending() {
         .apply(surface(1), wrapper(tree(101), tree(102)))
         .unwrap();
     assert!(!foreign.ready(surface(1)));
-    // A late delta after upstream reactivation is not an initial tree.
-    // AAC can carry Some(Tree) while sending only changed nodes; another
-    // producer can omit Tree entirely. Neither should poison admission.
     for tree_data in [None, Some(TreeInfo::new(NodeId(0)))] {
         assert!(
             foreign
@@ -58,7 +52,6 @@ fn incomplete_tree_waits_and_invalid_host_frame_keeps_publication_pending() {
         .apply(surface(1), document(tree(102), "now ready"))
         .unwrap();
     assert!(foreign.needs_publish());
-    // A host cannot publish a guest without the matching graft.
     assert!(foreign.frame(host(&foreign, &[], 0), &visible).is_err());
     assert!(foreign.needs_publish());
     assert!(

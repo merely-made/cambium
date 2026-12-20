@@ -1,13 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Renderer-free, bounded authored composition data and atomic transactions.
-//!
-//! This module describes product-authored component instances and their
-//! placement. It deliberately contains no renderer state, widget lifetime,
-//! provider, or product-specific configuration interpretation.
-
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Write};
 
@@ -45,7 +35,6 @@ key_type!(GroupKey);
 key_type!(DrawerKey);
 key_type!(ComponentKind);
 
-/// An authored component instance. Product data stays opaque to Cambium.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ComponentDescriptor {
     pub key: ComponentKey,
@@ -56,8 +45,6 @@ pub struct ComponentDescriptor {
     pub binding: Value,
 }
 
-/// Ordered placement tree. A group or drawer may contain components and other
-/// groups/drawers. Components absent from this tree belong in `unplaced`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum PlacementNode {
@@ -74,7 +61,6 @@ pub enum PlacementNode {
     },
 }
 
-/// An authored composition snapshot. Vector order is meaningful and stable.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Composition {
     #[serde(default)]
@@ -122,11 +108,6 @@ pub enum CompositionError {
     Serialization(String),
 }
 
-/// Validator supplied by the embedding application. Validation must not commit
-/// domain writes. Return `PreviouslyAuthoredUnavailable`
-/// only when deliberately retaining a previously accepted binding that this
-/// application can no longer resolve. New or malformed unsupported bindings
-/// must return an error. `previous` is the descriptor from the accepted model.
 pub trait CompositionValidator {
     fn validate_component(
         &self,
@@ -156,15 +137,10 @@ pub enum ContainerKind {
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PlacementLocation {
-    /// Root-to-leaf group/drawer path. The final key is the containing list.
     pub containers: Vec<ContainerKey>,
     pub index: usize,
 }
 
-/// Deterministic semantic edits for the application, including its opaque data.
-/// These are not diagnostic records: diagnostic projection must exclude raw
-/// bindings and configuration. Structural moves are derived from component
-/// locations; group/drawer creation and removal describe tree structure.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CompositionEdit {
     Create(ComponentDescriptor),
@@ -219,9 +195,6 @@ impl CompositionTransaction {
         Ok(Self { accepted, limits })
     }
 
-    /// Validate a model restored from durable authored state. The accepted
-    /// descriptors are supplied as their own previous version so the app
-    /// validator can explicitly retain bindings that have become unavailable.
     pub fn restore_authored(
         accepted: Composition,
         limits: CompositionLimits,
@@ -236,8 +209,6 @@ impl CompositionTransaction {
         &self.accepted
     }
 
-    /// Validate the complete candidate before computing or publishing edits.
-    /// On every error the accepted snapshot remains byte-for-byte unchanged.
     pub fn apply(
         &mut self,
         candidate: Composition,

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The typed semantic ROOT host's adapter to native address assignment.
 use accesskit::{NodeId, TreeId, TreeUpdate};
 use cambium_rootstock::{A11yRequest, SemanticEnvelope, SemanticNodeIdentity, SemanticPublication};
 use std::collections::HashMap;
@@ -44,7 +37,6 @@ impl NativeIds {
         self.entries.get((TreeId::ROOT, source))
     }
 
-    /// Every bound source id with its native id.
     pub fn sources(&self) -> impl Iterator<Item = (NodeId, NodeId)> + '_ {
         self.entries
             .iter()
@@ -64,7 +56,6 @@ impl NativeIds {
         self.entries.remove((TreeId::ROOT, source));
     }
 
-    /// Source id, native id and identity of every entry, for comparison.
     #[cfg(test)]
     pub fn snapshot(&self) -> HashMap<NodeId, (NodeId, SemanticNodeIdentity)> {
         self.entries
@@ -76,8 +67,6 @@ impl NativeIds {
             .collect()
     }
 
-    /// A candidate only. The installed namespace advances after install/update.
-    /// On failure neither current entries nor routing is modified by preparation.
     pub fn prepare(
         &self,
         mut tree: TreeUpdate,
@@ -136,8 +125,6 @@ impl NativeIds {
             .collect::<Result<HashMap<_, _>, Refusal>>()?;
         let mut envelopes = HashMap::new();
         for (source, mut envelope) in bindings.envelopes {
-            // Extra identities without routes were ignored before this change.
-            // The request remap above still refuses every dangling route.
             if let Some(native) = entries.get((TreeId::ROOT, source)) {
                 envelope.address.local = native;
                 envelope.stability = uxtree::envelope::Stability::Life;

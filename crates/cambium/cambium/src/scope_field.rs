@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A small, keyboard-accessible doorway attached to a projected field. The
-//! host supplies screen geometry and resolves the existing scope on activation.
 use crate::{OptionalAction, ShellControl, ShellSlot, el, shell_control};
 use std::rc::Rc;
 
@@ -18,7 +10,6 @@ pub enum ScopeFieldCommand {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScopeField {
     pub label: String,
-    /// Left, top, right, bottom in the same layout-pixel space as the aperture.
     pub bounds: [f32; 4],
     pub aperture: [f32; 4],
     pub can_enter: bool,
@@ -26,8 +17,6 @@ pub struct ScopeField {
 }
 
 impl ScopeField {
-    /// Keep the doorway attached to the visible part of the field. A tiny or
-    /// offscreen field gets no floating substitute elsewhere in the window.
     pub fn placement(&self) -> Option<[f32; 3]> {
         if self
             .bounds

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl<State, Logic, V, T> HostState<State, Logic, V, T>
@@ -109,9 +103,6 @@ where
         }
     }
 
-    /// Store the bundled resources an [`Init`] carried. One call so every
-    /// event source lands them the same way; the image list becomes the
-    /// URL-keyed ledger Livery resolves against.
     pub fn set_resources(&mut self, fonts: Vec<HostFont>, images: Vec<HostImage>) {
         self.shared.fonts = fonts;
         self.shared.images = images
@@ -123,8 +114,6 @@ where
 
 impl Drop for HostDisposal {
     fn drop(&mut self) {
-        // Registry cleanup uses its weak core while the detached core is live.
-        // Release all owned GPU resources before opening the detach barrier.
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(mut pending) = self.pending_native.take() {
             pending.refuse(CaptureRefusal::HostDisposed);
@@ -140,7 +129,6 @@ impl Drop for HostDisposal {
             }
         }
         drop(fragments);
-        // An installed driver owns its context/surface and outstanding output.
         if let Some(mut driver) = self.driver.take() {
             driver.dispose();
         }

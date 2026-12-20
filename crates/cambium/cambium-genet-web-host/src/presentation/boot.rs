@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 use crate::surface::{WebSurface, WebWindow};
 use cambium_rootstock::{
     PresentationBackend, PresentationChoice, PresentationDriver, backend_attempts,
@@ -13,7 +8,6 @@ use wasm_bindgen::{JsCast, prelude::Closure};
 use web_sys::HtmlCanvasElement;
 
 pub type WebGpuBootFuture = Pin<Box<dyn Future<Output = Result<WebSurface, String>>>>;
-/// An injectable device/surface attempt, also usable by browser qualification.
 pub type WebGpuFactory =
     Box<dyn FnMut(HtmlCanvasElement, u32, u32, NetrenderOptions) -> WebGpuBootFuture>;
 pub(crate) struct Selected {
@@ -102,8 +96,6 @@ pub(crate) async fn select(
     }
     Err(failures.join("; "))
 }
-/// The WebGPU route presents the same flattened portable scene as WebGL2, so
-/// producer scenes draw in the page pass with no resampled intermediate.
 #[cfg(all(feature = "webgpu", feature = "portable"))]
 fn portable_wgpu(
     driver: cambium_rootstock::WgpuDriver,

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use serde_json::{Value, json};
 
@@ -311,7 +305,6 @@ fn a_saved_v1_history_above_one_hundred_thousand_keeps_every_branch() {
         camera: None,
         anchor: Some(anchor),
     };
-    // Write the previous v1 shape directly so this also covers existing saves.
     let old = {
         let mut memory = Lineage::<u8, usize>::new();
         let owner = memory.ensure_owner(OWNER.to_owned(), None);

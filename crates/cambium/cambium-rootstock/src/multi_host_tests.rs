@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Stage 3's receipts (stack seams P2): two windows over one forest document,
-//! windowless. Each window lays out, hit-tests and projects accessibility from
-//! its own subtree; a click in one changes the other in the same pass; a
-//! mutation that only one window shows rebuilds only that window's layout; a
-//! node moved between window roots keeps its identity, is laid out by its new
-//! window, and a leaf moved with it keeps its painter.
-
 use std::cell::Cell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -44,8 +31,6 @@ const SHEET: &str = "div { display: block; height: 20px; } \
                      button { display: block; width: 80px; height: 30px; } \
                      custom-leaf { display: block; width: 40px; height: 10px; }";
 
-/// Window `label`'s lens: its label, a button that counts, the count every
-/// window shows, and a note only that window shows.
 fn lens(label: &'static str) -> Logic {
     Box::new(move |app: &App| {
         let note = if label == "A" {
@@ -101,7 +86,6 @@ fn multi_with_sheet(
     (multi, a, b)
 }
 
-/// Lay window `id` out for a surface this big, as the windowless harness does.
 fn layout_at(multi: &mut Multi, id: ProjectionId, width: f32, height: f32) {
     multi
         .with_window(id, |host| {
@@ -113,7 +97,6 @@ fn layout_at(multi: &mut Multi, id: ProjectionId, width: f32, height: f32) {
         .expect("the window is open");
 }
 
-/// The element whose text is `needle`, anywhere under `root`.
 fn find(dom: &ScriptedDom, root: NodeId, needle: &str) -> Option<NodeId> {
     let mut stack = vec![root];
     while let Some(node) = stack.pop() {
@@ -125,7 +108,6 @@ fn find(dom: &ScriptedDom, root: NodeId, needle: &str) -> Option<NodeId> {
     None
 }
 
-/// All text under `root`, in no particular order.
 fn text_under(dom: &ScriptedDom, root: NodeId) -> String {
     let mut out = String::new();
     let mut stack = vec![root];
@@ -139,7 +121,6 @@ fn text_under(dom: &ScriptedDom, root: NodeId) -> String {
     out
 }
 
-/// Where `node` paints in window `id`'s layout, if it does.
 fn painted(multi: &mut Multi, id: ProjectionId, node: NodeId) -> Option<(f32, f32, f32, f32)> {
     let dom = multi.dom();
     let root = multi.window_root(id)?;
@@ -226,14 +207,12 @@ fn a_change_only_one_window_shows_rebuilds_only_that_windows_layout() {
     let (mut multi, a, b) = multi();
     layout_at(&mut multi, a, 400.0, 300.0);
     layout_at(&mut multi, b, 300.0, 600.0);
-    // Settled: a second pass rebuilds neither.
     layout_at(&mut multi, a, 400.0, 300.0);
     layout_at(&mut multi, b, 300.0, 600.0);
     let rebuilt =
         |multi: &mut Multi, id| multi.with_window(id, |h| h.s.last_layout_rebuilt).unwrap();
     assert!(!rebuilt(&mut multi, a) && !rebuilt(&mut multi, b));
 
-    // A note only A shows: the document changes under A alone.
     multi
         .with_window(a, |h| {
             h.s.runner
@@ -248,7 +227,6 @@ fn a_change_only_one_window_shows_rebuilds_only_that_windows_layout() {
     assert!(rebuilt(&mut multi, a), "A's layout took the change");
     assert!(!rebuilt(&mut multi, b), "B's layout did not rebuild");
 
-    // The control: a note only B shows moves B's count and not A's.
     multi
         .with_window(a, |h| {
             h.s.runner
@@ -264,8 +242,6 @@ fn a_change_only_one_window_shows_rebuilds_only_that_windows_layout() {
     assert!(rebuilt(&mut multi, b));
 }
 
-/// An accessibility bridge that records the node ids of the tree the host
-/// hands it, so the test reads what the host's own sync path projected.
 struct Recording(Rc<std::cell::RefCell<HashSet<u64>>>);
 
 impl crate::Accessibility for Recording {
@@ -328,9 +304,6 @@ fn each_windows_accessibility_tree_is_its_own_subtree() {
     );
 }
 
-/// What a person cannot perceive is not projected (genet d851a9db0cd's styled
-/// projection, mer3ly Ruling 114): a `visibility: hidden` button leaves the
-/// tree the host syncs, while the same button under the plain sheet is in it.
 #[test]
 fn a_hidden_element_leaves_the_accessibility_tree() {
     let projected = |sheet: &str| {
@@ -361,7 +334,6 @@ fn a_hidden_element_leaves_the_accessibility_tree() {
     );
 }
 
-/// A leaf that counts its paints.
 struct CountingLeaf(Rc<Cell<u32>>);
 
 impl sprigging::Leaf for CountingLeaf {
@@ -386,8 +358,6 @@ fn a_node_moved_between_windows_keeps_its_identity_and_its_leaf_keeps_its_painte
     let (mut multi, a, b) = multi();
     let dom = multi.dom();
     let (root_a, root_b) = (multi.window_root(a).unwrap(), multi.window_root(b).unwrap());
-    // A tile the test owns, under A's window root beside A's view, holding a
-    // custom leaf.
     let (tile, leaf) = {
         let mut d = dom.borrow_mut();
         let tile = d.create_element(html_qual("div"));
@@ -499,9 +469,6 @@ fn a_turn_opens_and_closes_windows_through_its_tree() {
     );
 }
 
-/// A sheet one window swaps from a hook other than the frame hook reaches the
-/// other window: it is behind on the sheet until it lays out, then lays out
-/// under the new one.
 #[test]
 fn a_sheet_one_window_swaps_from_a_hook_reaches_the_other() {
     const WIDE: &str = "div { display: block; height: 20px; }                         button { display: block; width: 200px; height: 30px; }";

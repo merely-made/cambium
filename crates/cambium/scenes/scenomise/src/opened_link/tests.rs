@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use sceno::Stack;
 use scenograph::{
@@ -157,7 +151,6 @@ fn compatibility_summaries_are_not_extra_members() {
             opened.resolve(entry),
             Some(OpenedLinkMember::LegacySummary(_))
         )));
-        // Old summary-only readings still have a read-only display row.
         let mut summary_only = input.clone();
         summary_only.links[0].buckets[0].legacy_members.clear();
         let opened =

@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A host edits a scene trace through Cambium's one history (site canvas plan,
-//! Ruling 133): the trace is the document, its length is the host's position,
-//! moving the position is undo and redo, and committing after a move is
-//! `History::record` clearing redo. Scenotime itself keeps no cursor.
-
 use backstep::History;
 use sceno::{Footprint, InstanceId, ProjectedItem, Representation, Scene, SourceRef, Transform2};
 use scenotime::{Revision, SceneDiff, SceneEpoch, SceneOp, SceneSnapshot, SceneTrace, TraceStep};
@@ -52,8 +41,6 @@ fn layer(trace: &SceneTrace) -> i16 {
     trace.head().active_item(InstanceId(0)).expect("item").layer
 }
 
-/// The host's editor: the current trace and its history. The step bound is
-/// the host's (Ruling 15); this one keeps every step.
 struct Editor {
     current: SceneTrace,
     history: History<SceneTrace>,
@@ -140,7 +127,6 @@ fn a_shared_trace_opens_at_a_host_supplied_position() {
     for layer in 1..=4 {
         trace = trace.appended(raise(&trace, layer)).expect("chains");
     }
-    // The position comes from the host's link, not from the trace.
     let shared_position = 1;
 
     let mut editor = Editor::new(SceneTrace::new(base()).expect("trace"));

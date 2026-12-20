@@ -1,22 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Leaf for GraphCanvas {
-    /// A node-link glyph announces as a graphics object. Its interior structure
-    /// (which node, which link) is not reachable through a single AccessKit node;
-    /// publishing the nodes as semantic children is the leaf-publication work the
-    /// native-automation plan scopes to phase 2 proper. Until then a screen reader
-    /// at least learns that this is a graph and how big it is.
-    ///
-    /// The name is a **fallback only**. This glyph is reused as a button face, a
-    /// link preview, and a breadcrumb thumbnail, so the author who placed it knows
-    /// what it depicts and says so with `aria-label`; a generic self-description
-    /// must never overwrite that.
     fn accessibility(&self, node: &mut accesskit::Node) {
         node.set_role(accesskit::Role::GraphicsObject);
         if node.label().is_none() {
@@ -34,10 +18,7 @@ impl Leaf for GraphCanvas {
 
     fn paint(&mut self, cx: &mut PaintCx<'_>) {
         let s = cx.size();
-        // A panned or zoomed viewport projects positions outside the box;
-        // this canvas must not paint into its neighbours.
         cx.push_clip_rect(0.0, 0.0, s.width, s.height);
-        // Inset so node circles at 0/1 coordinates stay inside the box.
         let inset = self.node_radius + self.edge_width;
         let place = |n: &GraphGlyphNode| self.viewport.project((n.x, n.y), s, inset);
         for polygon in &self.atlas_polygons {
@@ -84,7 +65,6 @@ impl Leaf for GraphCanvas {
                 cx.stroke_path(path, round_stroke(stroke, compound.stroke_width.max(0.1)));
             }
         }
-        // Edges under nodes.
         for &(a, b) in &self.edges {
             let (Some(na), Some(nb)) = (self.nodes.get(a as usize), self.nodes.get(b as usize))
             else {
@@ -124,7 +104,6 @@ impl Leaf for GraphCanvas {
                     self.edge_width * contribution
                 },
             );
-            // Round caps turn the dotted pattern's short dashes into dots.
             stroke.dash = match relation.line {
                 RelationLine::Dashed => Some(vec![6.0, 4.0]),
                 RelationLine::Dotted => Some(vec![0.5, 3.5]),

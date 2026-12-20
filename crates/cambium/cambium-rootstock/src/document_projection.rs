@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::{HashMap, HashSet};
 
 use document_session_api::{
@@ -13,8 +7,6 @@ use layout_dom_api::{LayoutDom, LocalName, Namespace, NodeKind};
 
 use crate::{NodeId, OwnedLayout};
 
-/// Attributes this host reads itself, beside Genet's projection: a textbox
-/// role with committed text, its line mode, and the numeric `SetValue` opt-in.
 pub(crate) const ROLE_ATTRIBUTE: &str = "role";
 pub(crate) const TEXT_VALUE_ATTRIBUTE: &str = "data-cambium-text-value";
 pub(crate) const MULTILINE_ATTRIBUTE: &str = "aria-multiline";
@@ -34,7 +26,6 @@ fn attribute<'d, D: LayoutDom<NodeId = NodeId>>(
     dom.attribute(node, &Namespace::default(), &LocalName::from(name))
 }
 
-/// One walked node: its opaque id, custom-leaf key and visible content origin.
 pub(crate) struct WalkedNode {
     pub node: NodeId,
     pub opaque: u64,
@@ -42,8 +33,6 @@ pub(crate) struct WalkedNode {
     pub content_origin: Option<(f64, f64)>,
 }
 
-/// Everything one painted-geometry walk yields for semantics (D74): the DOM
-/// observation and the composition read the same walk.
 pub(crate) struct PaintedFacts<'a> {
     pub order: Vec<WalkedNode>,
     pub focused: Option<NodeId>,
@@ -67,8 +56,6 @@ impl<'a> PaintedFacts<'a> {
             markers: HashMap::new(),
             numeric: HashSet::new(),
         };
-        // Geometry, visibility and generated content share the style owner's
-        // flat traversal. No per-node walk back through the scroll ancestors.
         layout.walk_painted_geometry(dom, |node, geometry| {
             let opaque = dom.opaque_id(node);
             if focus == Some(opaque) {
@@ -137,8 +124,6 @@ impl<'a> PaintedFacts<'a> {
             .map_or_else(|| layout.rendered_visible(dom, node), |fact| fact.0)
     }
 
-    /// The host's own data on one projected node: the numeric `SetValue`
-    /// opt-in and the painted border box. Markers apply to the whole tree.
     pub(crate) fn host_node(&self, node: &mut DocumentA11yNode) {
         if self.numeric.contains(&node.id.get())
             && node.actions.contains(&DocumentA11yAction::Click)
@@ -156,12 +141,6 @@ impl<'a> PaintedFacts<'a> {
     }
 }
 
-/// The renderer-neutral DOM observation used to seed host semantics, including
-/// Cambium's app-owned committed text for marked textboxes. Contributed leaf
-/// and producer semantics are added by [`crate::project_semantics`], which
-/// native and browser publication consume. This read does not invoke those
-/// contributors. `focus` is the focused node's opaque id, as
-/// [`crate::Accessibility::sync`] receives it.
 pub fn document_projection<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     layout: &OwnedLayout,
@@ -184,8 +163,6 @@ pub(crate) fn document_projection_with<D: LayoutDom<NodeId = NodeId>>(
         0,
         None,
         &genet_render::A11yStyleQueries {
-            // Name references may name an unassigned light-DOM node outside
-            // the flat tree. Preserve the existing style query for that case.
             generated: &|node| facts.generated(dom, layout, node),
             rendered: &|node| facts.rendered(dom, layout, node),
         },
@@ -193,9 +170,6 @@ pub(crate) fn document_projection_with<D: LayoutDom<NodeId = NodeId>>(
     host_projection(&projection, facts, focus)
 }
 
-/// Genet supplies semantic names and actions; this host owns retained scroll
-/// planes and viewport placement. Apply the shared translated border bounds
-/// before platform lowering. Action routing remains bound to node identity.
 pub(crate) fn host_projection(
     projection: &DocumentA11yProjection,
     facts: &PaintedFacts<'_>,
@@ -216,8 +190,6 @@ pub(crate) fn host_projection(
     )
 }
 
-/// An outer committed textbox owns its entire projected subtree. Carry that
-/// owner once instead of enumerating every marker's descendants.
 fn apply_markers(
     nodes: &mut Vec<DocumentA11yNode>,
     root: document_session_api::DocumentA11yNodeId,

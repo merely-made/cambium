@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The harness clicks what a reader could. An element a scrolling pane clips
-//! is scrolled into view before the click, so the click lands on it rather
-//! than on whatever paints where it would be.
-//!
-//! The button sits 600px down a 200px pane, in a 300px window. A lead block
-//! above the pane is empty unless a test gives it height.
-
 use cambium::{AnyView, GenetCtx, GenetElement, button, el};
 use cambium_genet_winit_host::{Harness, Init, inert_hooks};
 use genet_scripted_dom::{NodeId, ScriptedDom};
@@ -213,8 +200,6 @@ fn click_on_scrolls_a_clipped_element_into_view_and_clicks_it() {
     );
 }
 
-/// A pane that is itself below the window: scrolling the pane alone would
-/// leave the button out of sight, so the window follows.
 #[test]
 fn click_on_brings_a_pane_below_the_window_along() {
     let mut host = Harness::with_hooks(
@@ -240,8 +225,6 @@ fn click_on_brings_a_pane_below_the_window_along() {
     );
 }
 
-/// A button taller than its pane is clicked where it shows: its centre, 300px
-/// down a 200px pane, is hidden.
 #[test]
 fn click_on_clicks_the_part_of_a_tall_element_that_shows() {
     let mut host = Harness::with_hooks(

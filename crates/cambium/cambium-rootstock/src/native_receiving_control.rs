@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Common R2/R3 control for the redraw return boundary. No swapchain is acquired.
-
 use crate::{
     Host, HostHooks, HostOptions, HostState, HostWake, HostWindow, Runner, ScriptedDom, Surface,
 };
@@ -25,11 +17,9 @@ impl Surface for HeadlessSurface {
     fn core(&self) -> &RenderCore {
         &self.0
     }
-    // R3_SHARED_CORE_ADAPTER_BEGIN
     fn shared_core(&self) -> Option<Arc<RenderCore>> {
         Some(self.0.clone())
     }
-    // R3_SHARED_CORE_ADAPTER_END
     fn format(&self) -> wgpu::TextureFormat {
         wgpu::TextureFormat::Rgba8Unorm
     }

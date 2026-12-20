@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 const BASE: &str = "https://example.test/notes#";
@@ -39,7 +33,6 @@ fn a_shape_round_trip_keeps_every_term_and_the_order() {
 
     let properties = shape["sh:property"].as_array().unwrap();
     assert_eq!(properties[2]["sh:order"], 2);
-    // A key that is not a legal IRI segment is escaped, and comes back whole.
     assert_eq!(
         properties[2]["sh:path"]["@id"],
         format!("{BASE}done%20ratio%2F2")
@@ -54,7 +47,6 @@ fn a_viewer_exports_as_dash_where_dash_has_it_and_as_ours_otherwise() {
     let viewer = |i: usize| shape["sh:property"][i]["dash:viewer"]["@id"].clone();
     assert_eq!(viewer(1), format!("{VIEWER_NAMESPACE}chip"));
     assert_eq!(viewer(3), "dash:ImageViewer");
-    // No viewer named: nothing written, and the default read back.
     assert!(shape["sh:property"][0].get("dash:viewer").is_none());
     assert_eq!(sample()[0].viewer_id(), DEFAULT_VIEWER);
 }

@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Acceptance receipts for the shipped retained workshop surface. These use
-//! the desktop host's actual pointer, keyboard, and accessibility routing.
-
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -120,8 +111,6 @@ fn specimen(host: &Host, id: &str) -> NodeId {
     })
 }
 
-/// Read a declaration that the retained specimen actually gives the renderer,
-/// and require a nonempty laid-out box. A data attribute alone proves neither.
 fn specimen_color(host: &Host, id: &str, property: &str) -> String {
     let node = specimen(host, id);
     let (_, _, width, height) = host.painted_rect(node).expect("specimen must paint");
@@ -136,8 +125,6 @@ fn specimen_color(host: &Host, id: &str, property: &str) -> String {
         .to_owned()
 }
 
-/// Reach a control entirely through native Tab traversal, without injecting
-/// state or setting focus directly through the runner.
 fn tab_to(host: &mut Host, selector: &Selector) {
     for _ in 0..100 {
         if host.focus() == Some(selected_node(host, selector)) {
@@ -320,8 +307,6 @@ fn save_and_reopen_keep_authored_data_and_protect_built_ins() {
     assert_eq!(reopened.registry().theme_def(&authored.id), Some(&authored));
     assert_eq!(reopened.draft_theme(), &authored);
 
-    // A reload cannot erase unsaved work. The explicit discard makes the
-    // subsequent reload safe and leaves the saved theme as the editing basis.
     tab_to(&mut host, &hue());
     host.key_named(NamedKey::ArrowRight);
     let unsaved = host.state().draft_theme().clone();
@@ -359,8 +344,6 @@ fn a_failed_save_keeps_the_draft_and_does_not_register_a_saved_theme() {
     let authored = host.state().draft_theme().clone();
     let active = host.state().registry().active_theme();
     let before_status = host.state().status().to_owned();
-    // Make the destination unwritable after opening it. This deterministic
-    // filesystem failure works even when the test process can bypass mode bits.
     std::fs::create_dir(&path).expect("block the library destination");
 
     click(&mut host, &action("save"));
@@ -434,9 +417,6 @@ fn pending_native_text_is_synchronized_before_controls_replace_or_guard_the_draf
         let mut host = host(WorkshopState::in_memory());
         let original = host.state().draft_theme().clone();
         let active_id = host.state().registry().active_theme().resolved_id;
-        // A native text adapter edits the public focused-text model before
-        // the next retained action. The action owes that pending commit the
-        // same preservation as text routed directly by the view.
         host.update(|state| {
             let text = state.text_field_mut("name").expect("embedding name slot");
             text.apply(TextCommand::SelectAll);
@@ -524,8 +504,6 @@ fn native_accessibility_announces_named_controls_and_their_hit_boxes() {
         ("High contrast light", Role::Button, mode("hc_light")),
         ("High contrast dark", Role::Button, mode("hc_dark")),
     ] {
-        // Labels and text runs may share the control's name. Match the actual
-        // interactive DOM target, then require its projected role and name.
         let expected_dom = selected_node(&host, &selector);
         let (id, control) = tree
             .nodes
@@ -534,8 +512,6 @@ fn native_accessibility_announces_named_controls_and_their_hit_boxes() {
             .unwrap_or_else(|| panic!("missing announced control {name}"));
         assert_eq!(control.label(), Some(name), "announced name for {name}");
         assert_eq!(control.role(), role, "announced role for {name}");
-        // Native bounds are local. Compose every parent-relative translation
-        // before comparing with the painted window coordinates (table D71).
         let mut bounds = control.bounds().unwrap_or_else(|| panic!("{name} needs announced bounds"));
         let mut current = Some((*id, control));
         while let Some((key, item)) = current {

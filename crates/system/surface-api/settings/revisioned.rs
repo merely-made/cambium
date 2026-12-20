@@ -1,37 +1,13 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Opt-in compare-and-commit settings contract.
-//!
-//! A provider implementing this contract must validate the supplied guard,
-//! persist the new value, and publish the next guard as one owner-controlled
-//! atomic operation. An adapter that calls `SettingsProvider::describe`, then
-//! later calls `apply`, cannot provide this guarantee: another writer may act
-//! between those calls, and arbitrary existing storage cannot be made
-//! transactional by wrapping it. The older [`super::SettingsProvider`]
-//! remains available for source compatibility, but its writes are unguarded.
-
 use workbench::SettingsRef;
 
 use super::{SettingSpec, SettingValue};
 
-/// Identifies one lifetime of an owner of settings.
-///
-/// Owners issue a fresh incarnation when their state is recreated, even if a
-/// revision counter starts again at the same number. Values are opaque and
-/// must be stable for the lifetime they identify.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct SettingsOwnerIncarnation(pub String);
 
-/// Names the scope whose settings advance together.
-///
-/// The provider chooses this boundary. A write advances the revision for the
-/// named domain; unrelated domains may retain independent revision sequences.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct SettingsRevisionDomain(pub String);
 
-/// Owner-issued version of a settings revision domain.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct SettingsRevisionGuard {
     pub owner: SettingsOwnerIncarnation,
@@ -39,27 +15,18 @@ pub struct SettingsRevisionGuard {
     pub revision: u64,
 }
 
-/// One entry in a coherent snapshot's revision vector.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct SettingsDomainRevision {
     pub domain: SettingsRevisionDomain,
     pub revision: u64,
 }
 
-/// One setting and the guard that was current when it was described.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RevisionedSettingSpec {
     pub spec: SettingSpec,
     pub guard: SettingsRevisionGuard,
 }
 
-/// A coherent read of one settings reference, including all its revision
-/// domains.
-///
-/// `revisions` is the owner's revision vector observed with the specs. Each
-/// spec carries a guard for the domain that owns its value. Multiple domains
-/// may advance independently; the vector is not itself a global write
-/// revision.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RevisionedSettingsSnapshot {
     pub reference: SettingsRef,
@@ -68,10 +35,8 @@ pub struct RevisionedSettingsSnapshot {
     pub specs: Vec<RevisionedSettingSpec>,
 }
 
-/// A correlated request to change one setting using a previously read guard.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RevisionedSettingsWriteRequest {
-    /// Stable caller-generated identity used to correlate delayed responses.
     pub request_id: String,
     pub reference: SettingsRef,
     pub setting_id: String,
@@ -79,11 +44,6 @@ pub struct RevisionedSettingsWriteRequest {
     pub value: SettingValue,
 }
 
-/// Owner-confirmed committed write. The returned guard is the published
-/// revision after the value was durably accepted.
-/// `value` is the owner's canonical stored value, which may differ from the
-/// requested value after a documented conversion (for example, `f64` to `f32`).
-/// Clients adopt this value rather than assuming the request was stored verbatim.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommittedSettingsWrite {
     pub request_id: String,
@@ -93,30 +53,22 @@ pub struct CommittedSettingsWrite {
     pub guard: SettingsRevisionGuard,
 }
 
-/// Why the requested settings source is currently unavailable.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SettingsUnavailable {
     pub message: String,
 }
 
-/// A value rejected by the setting owner's validation rules.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SettingsValidationFailure {
     pub setting_id: String,
     pub message: String,
 }
 
-/// A storage failure while committing the requested value.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SettingsStorageFailure {
     pub message: String,
 }
 
-/// Result of processing a revision-guarded write request.
-///
-/// Only `Committed` confirms a value and revision advance. A conflict returns
-/// the owner's current guard; all other outcomes make no claim that a value or
-/// revision changed.
 #[derive(Clone, Debug, PartialEq)]
 pub enum RevisionedWriteOutcome {
     Committed(CommittedSettingsWrite),
@@ -138,26 +90,12 @@ pub enum RevisionedWriteOutcome {
     },
 }
 
-/// Opt-in owner contract for coherent settings snapshots and guarded writes.
-///
-/// Implementations own their revision scope and must atomically compare the
-/// full guard (owner incarnation, domain, and revision), validate the value,
-/// persist it, and publish the resulting value and next guard. A stale or
-/// foreign-incarnation request must not overwrite the current value. A failed
-/// validation or persistence operation must not publish a revision advance.
-///
-/// This trait intentionally says nothing about scheduling, runtime component
-/// identity, or how a host transports delayed requests. The caller retains the
-/// request ID until it receives the corresponding outcome.
 pub trait RevisionedSettingsProvider {
-    /// Read one coherent snapshot for `reference`, covering every revision domain
-    /// represented by its specs.
     fn snapshot(
         &self,
         reference: &SettingsRef,
     ) -> Result<RevisionedSettingsSnapshot, SettingsUnavailable>;
 
-    /// Process one compare-and-commit request at the owner.
     fn apply_revisioned(
         &mut self,
         request: RevisionedSettingsWriteRequest,
@@ -331,8 +269,6 @@ mod tests {
         }
     }
 
-    // Models a request delivered now but processed after the owner has moved
-    // on; it deliberately stores the read guard rather than rereading it.
     fn request(
         request_id: &str,
         guard: SettingsRevisionGuard,

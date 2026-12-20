@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -26,16 +22,12 @@ struct MoveDemo {
     stats: Rc<RefCell<Stats>>,
 }
 
-/// A count-the-click handler as a plain fn so the inner view type stays
-/// nameable (a capturing closure would make `Tile::ViewState` unnameable).
 fn note_click(demo: &mut MoveDemo, _click: PointerClick) {
     demo.clicks += 1;
 }
 
 type Inner = OnClick<El<String, MoveDemo, ()>, MoveDemo, (), fn(&mut MoveDemo, PointerClick)>;
 
-/// A portable tile: a clickable `<p>` labeled with its id, delegating to a
-/// reconstructed inner view (the `TaggedText` pattern) so it can be `Clone`.
 #[derive(Clone)]
 struct Tile {
     id: &'static str,
@@ -127,7 +119,6 @@ fn move_logic(
     )
 }
 
-/// The two `<section>` panes under the runner root.
 fn sections(dom: &ScriptedDom, root: NodeId) -> (NodeId, NodeId) {
     let mut kids = dom.dom_children(root);
     let left = kids.next().expect("left section");
@@ -150,9 +141,6 @@ fn drain(dom: &Rc<RefCell<ScriptedDom>>) -> Vec<DomMutation<NodeId>> {
     out
 }
 
-/// Source-before-target: the tile's element, DOM node, view state, and
-/// event handler all survive a cross-parent move, and the DOM observes
-/// exactly one atomic `Moved` — the tear-out contract. (moveBefore S5.)
 #[test]
 fn cross_parent_move_preserves_element_state_and_handlers() {
     let stats = Rc::new(RefCell::new(Stats::default()));
@@ -172,9 +160,6 @@ fn cross_parent_move_preserves_element_state_and_handlers() {
     let x_node = dom.borrow().dom_children(left).next().expect("x tile");
     let _ = drain(&dom);
 
-    // Move x from the left pane to the front of the right pane. The left
-    // pane (source) rebuilds first in tree order, so it parks x and the
-    // right pane adopts it.
     runner.update(|demo| {
         demo.left = vec![];
         demo.right = vec!["x", "y"];
@@ -202,17 +187,10 @@ fn cross_parent_move_preserves_element_state_and_handlers() {
         assert!(stats.teardowns.is_empty(), "no teardown");
     }
 
-    // The handler survived the move AND routes through the new position:
-    // without (node, path) reconciliation this would be a stale path.
     runner.dispatch_click(x_node, PointerClick::at((0.0, 0.0)));
     assert_eq!(runner.state().clicks, 1, "the moved tile's click routes");
 }
 
-/// Target-before-source: the left pane rebuilds before the right pane has
-/// parked anything, so the arrival misses the nursery and builds fresh;
-/// the departed original is parked, then drained (real teardown + node
-/// removal). Correct, no leak — just no preservation. The ordering caveat
-/// on the module docs, exercised.
 #[test]
 fn target_before_source_falls_back_to_fresh_build_and_drain() {
     let stats = Rc::new(RefCell::new(Stats::default()));
@@ -232,7 +210,6 @@ fn target_before_source_falls_back_to_fresh_build_and_drain() {
     let y_node = dom.borrow().dom_children(right).next().expect("y tile");
     let _ = drain(&dom);
 
-    // Move y right → left: the target (left) rebuilds first.
     runner.update(|demo| {
         demo.left = vec!["y"];
         demo.right = vec![];
@@ -251,8 +228,6 @@ fn target_before_source_falls_back_to_fresh_build_and_drain() {
     assert_eq!(stats.teardowns, vec!["y"], "the parked original drained");
 }
 
-/// A key that leaves every list is parked, then drained at the end of the
-/// same rebuild: real teardown, node removed — parking never leaks.
 #[test]
 fn removed_key_parks_then_drains_to_real_teardown() {
     let stats = Rc::new(RefCell::new(Stats::default()));

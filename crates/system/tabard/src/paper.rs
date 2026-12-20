@@ -1,10 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::{ModePalette, smolweb::SmolwebPalette};
 use tinct::{Palette, Srgb, color_to_hex};
 
-/// Document defaults. These are aliases of two existing roles, not new seeds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PaperInk {
     pub paper: Srgb,
@@ -22,7 +18,6 @@ impl ModePalette {
         self.palette.into()
     }
 
-    /// Reader uses the syntax roles gated against this very surface.
     pub fn reader_palette(&self) -> SmolwebPalette {
         let pair = self.paper_ink();
         SmolwebPalette {

@@ -1,9 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Keyed pointer and keyboard reordering with application-owned persistence.
-
 use std::hash::Hash;
 
 use meristem::ViewSequence;
@@ -13,12 +7,10 @@ use crate::{
     on_key, on_pointer, request_focus,
 };
 
-/// One application-owned item presented by [`reorderable_list`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReorderItem<Id> {
     pub id: Id,
     pub label: String,
-    /// Stable DOM fragment. It defaults to the identity's display form.
     pub dom_id: String,
 }
 
@@ -41,10 +33,6 @@ impl<Id> ReorderItem<Id> {
     }
 }
 
-/// The sole durable output of a reorder interaction.
-///
-/// `to` is the item's final zero-based index after the application removes it
-/// from `from`. Cambium does not mutate or persist the application collection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReorderMove<Id> {
     pub id: Id,
@@ -71,7 +59,6 @@ struct DragState<Id> {
     original_order: Vec<Id>,
 }
 
-/// Transient interaction state for a [`reorderable_list`].
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReorderState<Id> {
     pub id: String,
@@ -220,12 +207,6 @@ where
     }
 }
 
-/// Render a keyed reorder interaction.
-///
-/// Space or Enter picks up the active item; arrows, Home, and End move the
-/// indicator; Space or Enter drops; Escape cancels. `Alt+Arrow` performs the
-/// WAI-ARIA rearrangeable-list shortcut directly. Pointer drags use the same
-/// final [`ReorderMove`].
 pub fn reorderable_list<Id>(
     state: &mut ReorderState<Id>,
     items: &[ReorderItem<Id>],
@@ -239,10 +220,6 @@ where
     })
 }
 
-/// Render a keyed reorder interaction with application-defined row content.
-///
-/// The renderer owns the row body while Cambium retains the surrounding list
-/// item, identity, focus, pointer capture, indicator, and movement contract.
 pub fn reorderable_list_with<Id, Content, Render>(
     state: &mut ReorderState<Id>,
     items: &[ReorderItem<Id>],

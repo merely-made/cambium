@@ -1,28 +1,6 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A detail panel: key/value rows grouped under section headers, all inert.
-//!
-//! Consumer-pull (turnstone, 2026-07-17): the Inspector pane renders exactly
-//! this shape — sections of labelled facts (node identity, content lifecycle,
-//! document structure) — and the surfaces-in-cambium mapping names it the
-//! pane's expression. Steward's status rows and Apparatus's diagnostics
-//! sections are the predicted next consumers. Not grown out of
-//! [`sectioned_list`](crate::sectioned_list): that component's rows are
-//! single-text and activatable; a detail row is a two-part label/value pair
-//! and never activates. The two stay separate on purpose.
-//!
-//! No geometry: rows are normal-flow blocks and the host's sheet gives them
-//! their type and colours (`detail-section-title`, `detail-row`,
-//! `detail-key`, `detail-value`). Purely informational — nothing here takes
-//! a click or focus; a pane that needs an affordance beside a fact composes
-//! one alongside.
-
 use crate::pod::GenetElement;
 use crate::{AnyView, GenetCtx, View, el};
 
-/// One row: a fact's label and its value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DetailRow {
     pub key: String,
@@ -38,7 +16,6 @@ impl DetailRow {
     }
 }
 
-/// One section: a header and its rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DetailSection {
     pub title: String,
@@ -54,8 +31,6 @@ impl DetailSection {
     }
 }
 
-/// A detail panel over sections of key/value rows. Everything is inert; the
-/// headers carry a heading role for the a11y projection.
 pub fn detail_panel<State, Action>(
     sections: &[DetailSection],
 ) -> impl View<State, Action, GenetCtx, Element = GenetElement> + use<State, Action>
@@ -140,7 +115,6 @@ mod tests {
         );
     }
 
-    /// Every part of the panel is inert: a click anywhere reports nothing.
     #[test]
     fn the_panel_is_inert() {
         let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));

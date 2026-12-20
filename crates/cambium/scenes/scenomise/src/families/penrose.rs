@@ -1,21 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Penrose aperiodic tiling: items take tiling vertices, nearest the centre
-//! first.
-//!
-//! The Robinson-triangle geometry is carried over from `arrangements` unchanged
-//! — it was already a set of pure functions over points, with only the frame
-//! around it tied to a stepper.
-
 use sceno::{Penrose, PenroseVariant, ScoreItem, SubdivisionCount, Vec2};
 
 const INV_PHI: f32 = 0.618_034;
 
-/// Build a tiling big enough for the items, then hand out vertices in order.
 pub(super) fn place(config: &Penrose, items: &[&ScoreItem]) -> Vec<Vec2> {
     if items.is_empty() {
         return Vec::new();
@@ -31,10 +17,6 @@ pub(super) fn place(config: &Penrose, items: &[&ScoreItem]) -> Vec<Vec2> {
     if vertices.is_empty() {
         return vec![config.center; items.len()];
     }
-    // More items than vertices only happens at an explicit depth too shallow for
-    // the score. The last vertex is reused rather than dropping the overflow:
-    // an item placed on top of another is visible, an item silently absent is
-    // not.
     (0..items.len())
         .map(|index| vertices[index.min(vertices.len() - 1)])
         .collect()
@@ -42,10 +24,7 @@ pub(super) fn place(config: &Penrose, items: &[&ScoreItem]) -> Vec<Vec2> {
 
 #[derive(Debug, Clone, Copy)]
 enum TriangleKind {
-    /// Golden-gnomon acute triangle (apex angle 36°). "L"/"thick" in P3, "kite
-    /// half" in P2.
     Acute,
-    /// Golden-gnomon obtuse triangle. "S"/"thin" in P3, "dart half" in P2.
     Obtuse,
 }
 
@@ -57,9 +36,6 @@ struct Triangle {
     c: Vec2,
 }
 
-/// Both P2 and P3 seed from a ring of 10 triangles about the origin — five
-/// mirrored acute pairs forming a regular decagon. The subdivision rules
-/// differ, not the seed.
 fn initial_ring(scale: f32) -> Vec<Triangle> {
     (0..10)
         .map(|i| {
@@ -89,7 +65,6 @@ fn lerp(p: Vec2, q: Vec2, t: f32) -> Vec2 {
     Vec2::new(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t)
 }
 
-/// P3 Robinson rules.
 fn subdivide_p3(triangle: Triangle) -> Vec<Triangle> {
     match triangle.kind {
         TriangleKind::Acute => {
@@ -129,8 +104,6 @@ fn subdivide_p3(triangle: Triangle) -> Vec<Triangle> {
     }
 }
 
-/// P2 kite-dart rules. Same triangle shapes as P3; the pattern differs through
-/// the adjacency pairings.
 fn subdivide_p2(triangle: Triangle) -> Vec<Triangle> {
     match triangle.kind {
         TriangleKind::Acute => {
@@ -196,8 +169,6 @@ fn expand_tiling(variant: PenroseVariant, depth: u8, scale: f32) -> Vec<Triangle
     tiles
 }
 
-/// Tiling vertices, deduplicated by approximate equality at 1/1000 of a world
-/// unit — subdivision produces each shared vertex once per incident triangle.
 fn build_tiling(variant: PenroseVariant, depth: u8, scale: f32) -> Vec<Vec2> {
     let tiles = expand_tiling(variant, depth, scale);
     let mut seen: std::collections::HashSet<(i32, i32)> = std::collections::HashSet::new();
@@ -216,15 +187,6 @@ fn build_tiling(variant: PenroseVariant, depth: u8, scale: f32) -> Vec<Vec2> {
     vertices
 }
 
-/// Nearest the centre first, then translated onto it, so the earliest ordinals
-/// land in the densest part of the tiling.
-///
-/// Divergence from the `arrangements` original, which ranked the vertices by
-/// their distance from `center` *before* translating them onto it. The tiling
-/// is generated about the origin, so that measured from a point the tiling was
-/// not centred on and then moved everything there anyway: at the default centre
-/// of `(0, 0)` the two agree exactly, and away from it the original's
-/// "centre-out" ordering ran outward from somewhere else.
 fn sort_center_out(mut vertices: Vec<Vec2>, center: Vec2) -> Vec<Vec2> {
     vertices.sort_by(|a, b| {
         let square = |p: &Vec2| p.x * p.x + p.y * p.y;
@@ -237,8 +199,6 @@ fn sort_center_out(mut vertices: Vec<Vec2>, center: Vec2) -> Vec<Vec2> {
     vertices
 }
 
-/// Smallest depth whose deduplicated vertex count covers the items. Capped at 8
-/// to bound memory; a real score rarely needs past 6.
 fn choose_auto_depth(variant: PenroseVariant, item_count: usize) -> u8 {
     (0u8..=8)
         .find(|depth| build_tiling(variant, *depth, 1.0).len() >= item_count)

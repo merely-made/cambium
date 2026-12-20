@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::{LayoutDomMut, QualName};
@@ -33,10 +27,6 @@ fn fixture(sheet: &str) -> (ScriptedDom, OwnedLayout, NodeId, NodeId) {
 
 #[test]
 fn equal_hover_cascade_retains_geometry_text_generation_and_scroll() {
-    // `overflow` and the outsized line box are what make the scroll offsets
-    // below survivable state rather than stale figures: both planes are
-    // clamped as they are set, so `a` has to be a real scroll container with
-    // a real range for 12px to mean anything.
     let (dom, mut layout, a, b) = fixture(
         "div { width: 220px; height: 180px; line-height: 200px; overflow: auto; \
          color: black !important; } div:hover { color: red; }",

@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! One opened-link surface for source-owned assertions. The host advertises
-//! actions and handles them against its current source; these records confer
-//! no authority. Layout is compiled by Scenomise, and the accessible list
-//! reads the same source members as the Timeline.
-
 use scenograph::link::{
     LinkAssertion, LinkBucket, LinkKey, LinkListGroup, LinkPairReading, LinkSource, LinkSpanEnd,
     LinkTimelineLane, OpenedLinkLayout, OpenedLinkMember, OpenedLinkOptions,
@@ -19,15 +8,12 @@ use crate::{
     detail_panel, el,
 };
 
-/// One operation advertised by the source adapter for this exact assertion.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkMemberAction {
     pub id: String,
     pub label: String,
 }
 
-/// The source context and exact assertion observed when an action was offered.
-/// Consumers must re-resolve it before writing or performing an effect.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkMemberTarget {
     pub source: LinkSource,
@@ -196,8 +182,6 @@ fn layout_choices(layout: &OpenedLinkLayout) -> Vec<(&'static str, OpenedLinkLay
     ]
 }
 
-/// Render one disclosed snapshot. `retained_history` changes row wording only;
-/// the source adapter chooses held/history before supplying the reading.
 pub fn opened_link_swatch<State, Action, OA, OnEvent, Actions>(
     swatch: &scenograph::swatch::Swatch,
     reading: &LinkPairReading,
@@ -362,9 +346,6 @@ where
                     LinkSpanEnd::OpenAt(_) => "held; open at observation time",
                     LinkSpanEnd::OpenTimeUnknown => "held; observation time unavailable",
                 };
-                // Unknown ends have no x_end: render a point and keep the visible
-                // question mark above it. A solid border is admitted by portable
-                // presentation, including when only the top side is decorated.
                 row.push(Box::new(el("div", el::<_, State, Action>("div", ())
                     .attr("style", format!("position:absolute;left:{left}%;width:{width}%;min-width:4px;border-top:5px solid currentColor;top:8px;")))
                     .attr("style", "position:relative;height:22px;margin-right:6px;border-bottom:1px solid currentColor;")
@@ -403,8 +384,6 @@ where
     }
     let mut entries: Vec<_> = opened.entries.iter().collect();
     if matches!(layout, OpenedLinkLayout::Timeline { .. }) {
-        // The alternate remains chronological even when visual lanes group
-        // by asserter or direction. Unknown first times sort last.
         entries.sort_by_key(|entry| {
             let first = match opened.resolve(entry) {
                 Some(OpenedLinkMember::Assertion(assertion)) => assertion.first_asserted_ms,

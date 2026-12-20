@@ -1,9 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Existing Cambium controls with session edit observation at their message boundary.
-
 use surface_api::settings::SettingControl;
 use meristem::{AnyView, MessageCtx, MessageResult, Mut, View, ViewMarker};
 
@@ -68,9 +62,6 @@ pub(super) fn editor(local: &ManagedLocal) -> ComponentView<ManagedLocal, Settin
     Box::new(ObserveEdits { child })
 }
 
-/// A small adapter around existing actionless controls. It compares typed
-/// control values before and after a routed message, leaving widget navigation,
-/// pointer phases, text selection, and accessibility behavior to the widgets.
 struct ObserveEdits {
     child: Child,
 }

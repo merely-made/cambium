@@ -1,17 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Linear back/forward navigation: a browser toolbar's history, moved here
-//! from chrome. Not undo (that is [`crate::History`]) and not a shared browse
-//! trail (the graph kernel keeps that).
-
-/// A linear back/forward history of visited locations (resolved URLs).
-///
-/// Always holds at least one entry, so [`current`](Self::current) never
-/// panics. A fresh [`visit`](Self::visit) truncates any forward entries (the
-/// classic browser "new branch discards the forward stack" behavior); a repeat
-/// of the current entry is treated as a reload and does not grow the stack.
 #[derive(Debug, Clone)]
 pub struct History {
     entries: Vec<String>,
@@ -19,7 +5,6 @@ pub struct History {
 }
 
 impl History {
-    /// A history seeded with one entry (the cold-start location).
     pub fn new(initial: impl Into<String>) -> Self {
         Self {
             entries: vec![initial.into()],
@@ -27,29 +12,22 @@ impl History {
         }
     }
 
-    /// The current entry — the URL the content root should show.
     pub fn current(&self) -> &str {
         &self.entries[self.cursor]
     }
 
-    /// All visited URLs, oldest first. Used to source omnibar suggestions.
     pub fn entries(&self) -> &[String] {
         &self.entries
     }
 
-    /// Whether a back step is possible.
     pub fn can_back(&self) -> bool {
         self.cursor > 0
     }
 
-    /// Whether a forward step is possible.
     pub fn can_forward(&self) -> bool {
         self.cursor + 1 < self.entries.len()
     }
 
-    /// Navigate to `url`. A repeat of the current entry is a reload (no
-    /// growth); otherwise forward entries are discarded and `url` pushed as the
-    /// new current.
     pub fn visit(&mut self, url: String) {
         if self.entries[self.cursor] == url {
             return;
@@ -59,7 +37,6 @@ impl History {
         self.cursor = self.entries.len() - 1;
     }
 
-    /// Step back, returning the new current entry (or `None` at the oldest).
     pub fn back(&mut self) -> Option<&str> {
         if self.cursor == 0 {
             return None;
@@ -68,7 +45,6 @@ impl History {
         Some(&self.entries[self.cursor])
     }
 
-    /// Step forward, returning the new current entry (or `None` at the newest).
     pub fn forward(&mut self) -> Option<&str> {
         if self.cursor + 1 >= self.entries.len() {
             return None;
@@ -109,7 +85,6 @@ mod tests {
         assert_eq!(h.forward(), Some("b"));
         assert!(h.can_back());
         assert!(!h.can_forward());
-        // Stepping past either end is a no-op.
         assert_eq!(h.forward(), None);
         h.back();
         assert_eq!(h.back(), None);
@@ -120,8 +95,8 @@ mod tests {
         let mut h = History::new("a");
         h.visit("b".into());
         h.visit("c".into());
-        h.back(); // at "b", forward = ["c"]
-        h.visit("d".into()); // discards "c"
+        h.back();
+        h.visit("d".into());
         assert_eq!(h.current(), "d");
         assert!(h.can_back());
         assert!(!h.can_forward());

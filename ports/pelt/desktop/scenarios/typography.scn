@@ -1,4 +1,3 @@
-# Ordinary Pelt Appearance -> Edit themes, private stores only.
 log Pelt shared typography native authoring
 settle 4
 assert snap dirty == true

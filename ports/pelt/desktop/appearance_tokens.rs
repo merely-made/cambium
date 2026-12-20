@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The person's own control token values as appearance settings.
-//!
-//! Each control sheet Pelt loads is one settings reference under
-//! `pelt/appearance/tokens/`, with one row per token. What a person sets is
-//! kept beside the appearance choice as `control-tokens.txt` and appended to
-//! the chrome stylesheet, after the theme, so it wins over the theme and an
-//! unset token follows the theme again.
-
 use std::path::{Path, PathBuf};
 
 use cambium::control_sheets::{CONTROL_SHEETS, ControlSheet};
@@ -23,15 +9,12 @@ use workbench::SettingsRef;
 
 use crate::appearance::APPEARANCE_REFERENCE;
 
-/// The file name of the stored overrides, beside the appearance choice.
 pub const TOKEN_STORE_FILE: &str = "control-tokens.txt";
 
-/// The control sheets whose tokens Pelt offers.
 pub fn token_sheets() -> &'static [&'static ControlSheet] {
     CONTROL_SHEETS
 }
 
-/// One settings reference per sheet, in sheet order, with the sheet's label.
 pub fn token_references() -> Vec<(SettingsRef, &'static str)> {
     token_sheets()
         .iter()
@@ -39,13 +22,10 @@ pub fn token_references() -> Vec<(SettingsRef, &'static str)> {
         .collect()
 }
 
-/// Where the overrides live for an appearance choice stored at `choice`.
 pub fn token_store_path(choice: &Path) -> PathBuf {
     choice.with_file_name(TOKEN_STORE_FILE)
 }
 
-/// The person's control token values and where they are kept. Without a
-/// path they last for this process only.
 #[derive(Clone, Debug, Default)]
 pub struct TokenOverrideFile {
     path: Option<PathBuf>,
@@ -57,13 +37,6 @@ impl TokenOverrideFile {
         Self::default()
     }
 
-    /// Read `path`. A missing file is no overrides.
-    ///
-    /// # Errors
-    ///
-    /// When the file cannot be read, or holds a line that is not an
-    /// override. The file is left as it is, so nothing in it is lost to a
-    /// later save.
     pub fn load(path: impl Into<PathBuf>) -> std::io::Result<Self> {
         let path = path.into();
         let text = match std::fs::read_to_string(&path) {
@@ -92,13 +65,10 @@ impl TokenOverrideFile {
         self.path.is_some()
     }
 
-    /// The rule to append after the chrome stylesheet; empty when nothing
-    /// is set.
     pub fn css(&self) -> String {
         self.overrides.css(":root")
     }
 
-    /// The rows for `reference`. `None` when it is not a token reference.
     pub fn describe(&self, reference: &SettingsRef) -> Option<Vec<SettingSpec>> {
         let sheet = token_sheets()
             .iter()
@@ -106,8 +76,6 @@ impl TokenOverrideFile {
         Some(token_setting_specs(sheet, &self.overrides))
     }
 
-    /// Apply a write to a token row. `None` when `reference` is not a token
-    /// reference. A failed save keeps the values in effect.
     pub fn apply(
         &mut self,
         reference: &SettingsRef,
@@ -188,7 +156,6 @@ mod tests {
         let reloaded = TokenOverrideFile::load(&path).unwrap();
         let rows = reloaded.describe(&reference).unwrap();
         assert_eq!(rows.iter().find(|row| row.id == MIN_HEIGHT).unwrap().value, length(44.0));
-        // A row of another sheet is not reachable through this reference.
         assert!(matches!(
             tokens.apply(&reference, "token.cambium-shell-popup-radius", &length(2.0)),
             Some(Err(SettingsError::UnknownSetting(_)))

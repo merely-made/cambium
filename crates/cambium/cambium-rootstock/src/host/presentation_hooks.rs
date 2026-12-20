@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl<State, Logic, V, T> Host<State, Logic, V, T>
@@ -13,8 +7,6 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Physical input follows the displayed picture while a new UI scale is
-    /// being prepared. Layout preparation still uses `layout_scale`.
     pub fn input_scale(&self) -> f64 {
         if self.s.native_receiving {
             self.s
@@ -25,7 +17,6 @@ where
         }
     }
 
-    /// Freeze source observations while this picture is being prepared.
     pub(crate) fn prepare_presentation_observers(
         &mut self,
         frame: PresentedFrame,
@@ -80,15 +71,12 @@ where
         prepared
     }
 
-    /// Synchronous routes prepare and publish within the same host turn.
     pub fn observe_presentation(&mut self, frame: PresentedFrame) {
         for observer in self.prepare_presentation_observers(frame) {
             observer.publish(frame);
         }
     }
 
-    /// Drain only application-owned work. Native image completion never runs
-    /// the application hook or creates model demand through this method.
     pub fn process_application_wake(&mut self) -> bool {
         if !self.wake.take_pending() {
             return false;
@@ -103,9 +91,6 @@ where
         true
     }
 
-    /// Compatibility for event sources that collect on a later redraw. Native
-    /// Winit receivers collect completion directly through its separate seam.
-    /// An orphan notification is consumed without scheduling a fresh picture.
     pub fn process_wake(&mut self) -> bool {
         let application = self.process_application_wake();
         let notified = self

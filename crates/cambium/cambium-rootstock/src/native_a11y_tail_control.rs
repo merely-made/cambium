@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Common submission-tail witness; the prior-picture proof is CPU supplied.
-//! The new candidate is an actual native batch; no swapchain is fabricated.
-
 use crate::{
     A11yAdapterState, A11yOwner, A11yPublication, A11yPublicationOutcome, A11yRequest, A11ySync,
     Accessibility, ContextGeneration, Host, HostHooks, HostOptions, HostState, HostTree as _,
@@ -61,11 +52,9 @@ impl Accessibility for Adapter {
     fn adapter_state(&self) -> A11yAdapterState {
         A11yAdapterState::Installed
     }
-    // A11Y_DRAIN_ADAPTER_BEGIN
     fn drain_actions(&mut self, _: &A11yOwner) -> Option<Vec<A11yRequest>> {
         Some(Vec::new())
     }
-    // A11Y_DRAIN_ADAPTER_END
     fn sync(
         &mut self,
         _: &A11yOwner,
@@ -90,7 +79,6 @@ impl Accessibility for Adapter {
     }
 }
 
-// COMMON_TEST_BODY_BEGIN
 #[test]
 #[ignore = "actual GPU; serialized native accessibility submission-tail control"]
 fn pending_submission_does_not_reproject_the_prior_accessibility_tree() {
@@ -122,7 +110,6 @@ fn pending_submission_does_not_reproject_the_prior_accessibility_tree() {
         wake,
     );
     host.relayout(16., 16.);
-    // A controlled prior-picture proof, not a claim of physical presentation.
     let input = {
         let runner = host.s.runner.as_ref().unwrap();
         let dom = runner.dom();

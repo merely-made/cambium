@@ -1,19 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shared retained-content input. Positions are logical content coordinates;
-//! only the producer boundary converts them to physical pixels.
 use inker::{DragEvent, PhysicalPosition, PointerEvent, SessionInput, SessionModifiers};
 
 #[derive(Clone, Debug)]
 pub enum PeltInput {
     Session(SessionInput),
-    /// Lossless native keyboard envelope for surface producers.
     Keyboard(inker::KeyboardEvent),
-    /// Engine-owned scrolling after the host has handled document keys.
     ScrollKey(inker::SessionScrollKey),
     Pointer(PointerEvent),
     Drag(DragEvent),
@@ -67,11 +57,6 @@ impl PeltInput {
         }
     }
 
-    /// Express a host input measured in physical pixels in layout pixels:
-    /// positions, wheel deltas and pointer contact sizes divided by `scale`,
-    /// the layout scale the placements were registered at. Placements carry
-    /// logical rects, so a host that receives physical pointers converts once
-    /// here rather than at each producer.
     pub fn to_layout(&mut self, scale: f32) {
         if !(scale.is_finite() && scale > 0.0) {
             return;
@@ -162,7 +147,6 @@ pub(crate) fn modifiers(value: SessionModifiers) -> inker::KeyboardModifiers {
     }
 }
 
-/// Construct a mouse pointer without pretending optional hardware sensors exist.
 pub fn mouse_pointer(
     pointer_id: i32,
     phase: inker::PointerPhase,
@@ -192,8 +176,6 @@ pub fn mouse_pointer(
     }
 }
 
-/// Lower the representable logical part of a native keyboard event. Hosts with
-/// logical keys or a composition lifecycle should use SessionInput directly.
 pub(crate) fn document_keyboard(event: inker::KeyboardEvent) -> Result<SessionInput, String> {
     use inker::{SessionButtonState, SessionIme, SessionKey};
     if event.key_code == 0 && event.pressed {

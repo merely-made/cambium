@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
 #[test]
@@ -60,7 +56,6 @@ fn component_owns_emphasis_and_reports_only_events() {
     let root = runner.root();
     let second = find_attr(&dom.borrow(), root, "aria-label", "Second node").expect("second node");
 
-    // Hover renders emphasis without the application storing anything.
     runner.dispatch_hover(
         second,
         HoverEvent::new(HoverPhase::Enter, (2.0, 2.0), (20.0, 20.0)),
@@ -85,8 +80,6 @@ fn component_owns_emphasis_and_reports_only_events() {
         "leaving clears the component's emphasis"
     );
 
-    // Activation is an event, and the selection it drives is parent truth
-    // that comes back through props.
     runner.dispatch_click(second, PointerClick::at((2.0, 2.0)));
     assert_eq!(runner.state().events, [GraphCanvasEvent::Activate(2)]);
     assert_eq!(runner.state().selected, Some(2));
@@ -118,8 +111,6 @@ fn atlas_pointer_uses_polygon_not_semantic_button_bounds_and_captures_drag() {
     )
     .expect("atlas root");
     let size = (200.0, 100.0);
-    // (115, 30) lies in the triangle's bounding rectangle but outside its
-    // actual edge, proving the full-surface handler does not accept it.
     runner.dispatch_pointer_down(
         root,
         PointerEvent::new(PointerPhase::Down, (115.0, 30.0), size),

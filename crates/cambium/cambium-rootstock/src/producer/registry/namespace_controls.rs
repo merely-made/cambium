@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 struct CpuSource;
@@ -67,8 +61,6 @@ fn physical_identity_is_distinct_stable_and_never_recycled_for_same_local_key() 
     let rebound_key = first.entries[&7].renderer_key;
     assert_ne!(rebound_key, first_key);
     assert_ne!(rebound_key, second_key);
-    // Dropping the first registry cannot retire or replace a registration
-    // belonging to the second; actual GPU cleanup is qualified separately.
     drop(first);
     assert!(second.contains(7));
     assert_eq!(second.entries[&7].renderer_key, second_key);
@@ -149,8 +141,6 @@ fn authored_high_local_key_is_remapped_with_local_command_identity_preserved() {
         [1.0, 1.0],
     );
     assert_eq!(keys(&display), [u64::MAX, u64::MAX]);
-    // Pure production remapping consumes copied binding metadata; this CPU
-    // control does not claim an actual GPU view was staged.
     remap_gpu_display_list(&mut display, |key| {
         assert_eq!(key, local);
         Ok(GpuBinding {

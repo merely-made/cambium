@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::fs::{self, OpenOptions};
 use std::io::ErrorKind;
 use std::path::PathBuf;
@@ -140,8 +134,6 @@ fn inadmissible_definitions_are_rejected_on_both_load_and_save() {
         assert_eq!(fs::read(&path).unwrap(), bytes);
         fs::write(&path, &original_bytes).unwrap();
     }
-    // Serde JSON converts NaN floats to null; reject these before writing a
-    // library that could not be read back.
     let mut nonfinite = valid.clone();
     nonfinite.harmony = Harmony::Locked {
         secondary_deg: f32::NAN,
@@ -176,7 +168,6 @@ fn stale_writers_refuse_changes_deletions_and_newly_created_libraries() {
     assert_eq!(stale.themes(), &[original]);
     assert_eq!(fs::read(&path).unwrap(), bytes);
 
-    // An unrelated editor's corrupt bytes are preserved too.
     fs::write(&path, b"external editor is still writing").unwrap();
     assert_eq!(first.save(&[]).unwrap_err().kind(), ErrorKind::WouldBlock);
     assert_eq!(
@@ -220,7 +211,6 @@ fn failed_filesystem_save_preserves_snapshot_and_allows_retry() {
     let original = authored("theme:ink");
     library.save(&[original.clone()]).unwrap();
     let bytes = fs::read(&path).unwrap();
-    // This deterministic failure works even if tests run with privileged uid.
     fs::remove_file(directory.0.join("themes.json.lock")).unwrap();
     fs::create_dir(directory.0.join("themes.json.lock")).unwrap();
     assert!(library.save(&[]).is_err());

@@ -1,10 +1,3 @@
-// Copyright 2025 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use alloc::rc::Rc;
 use alloc::sync::Arc;
 use core::ops::Deref;
@@ -19,15 +12,10 @@ use crate::{MessageCtx, Mut, View, ViewMarker, ViewPathTracker};
 #[derive(Debug)]
 pub struct RcState<ViewState> {
     pub(crate) view_state: ViewState,
-    /// This is a flag that is set, when an inner view signifies that it requires a rebuild (via [`MessageResult::RequestRebuild`]).
-    /// This can happen, e.g. when an inner view wasn't changed by the app-developer directly (i.e. it points to the same view),
-    /// but e.g. through some kind of async action.
-    /// An example would be an async virtualized list, which fetches new entries, and requires a rebuild for the new entries.
     pub(crate) dirty: bool,
 }
 
 impl<V: ?Sized> ViewMarker for Rc<V> {}
-/// An implementation of [`View`] which only runs rebuild if the states are different
 impl<State, Action, Context, V> View<State, Action, Context> for Rc<V>
 where
     State: 'static,
@@ -91,7 +79,6 @@ where
 }
 
 impl<V: ?Sized> ViewMarker for Arc<V> {}
-/// An implementation of [`View`] which only runs rebuild if the states are different
 impl<State, Action, Context, V> View<State, Action, Context> for Arc<V>
 where
     State: 'static,

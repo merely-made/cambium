@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -12,18 +8,14 @@ use crate::{CompositionEvent, DomHandle, El, FocusPhase, el};
 
 use super::{GenetAppRunner, is_true_token};
 
-/// A counter: the canonical Stage 1b app state.
 struct Counter {
     count: u32,
 }
 
-/// The app logic: a `<div>` holding the count as text. The element type is
-/// the uniform `GenetElement`, so the view type is concrete (no boxing).
 fn counter_view(s: &Counter) -> El<String, Counter, ()> {
     el::<_, Counter, ()>("div", s.count.to_string())
 }
 
-/// The text data of the (single) text child under `node`.
 fn text_child(dom: &ScriptedDom, node: NodeId) -> Option<String> {
     dom.dom_children(node)
         .find(|&c| dom.kind(c) == NodeKind::Text)
@@ -63,7 +55,6 @@ fn counter_ticks_through_runner() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
     let mut runner = GenetAppRunner::new(dom.clone(), counter_view, Counter { count: 0 });
 
-    // The initial tree: a <div> under the document root holding "0".
     let root = runner.root();
     {
         let dom = runner.dom();
@@ -71,11 +62,8 @@ fn counter_ticks_through_runner() {
         assert_eq!(dom.kind(root), NodeKind::Element);
         assert_eq!(dom.element_name(root).unwrap().local.to_string(), "div");
         assert_eq!(text_child(&dom, root).as_deref(), Some("0"));
-        // The root is attached under the document root.
         assert!(dom.dom_children(dom.document()).any(|c| c == root));
     }
-    // The build recorded inserts (text under div, div under document) and
-    // no removals.
     let build_muts = drain(&dom);
     assert!(
         build_muts
@@ -84,8 +72,6 @@ fn counter_ticks_through_runner() {
         "build should record inserts: {build_muts:?}"
     );
 
-    // Tick the counter a few times; each update diffs the new count into
-    // the existing text node (a CharacterDataChanged, not a re-create).
     for expected in 1..=3u32 {
         runner.update(|s| s.count += 1);
         assert_eq!(runner.state().count, expected);
@@ -101,8 +87,6 @@ fn counter_ticks_through_runner() {
         }
 
         let muts = drain(&dom);
-        // The only structural mutation a count change produces is the text
-        // node's character-data update — no node churn.
         assert!(
             muts.iter()
                 .any(|m| matches!(m, DomMutation::CharacterDataChanged { .. })),

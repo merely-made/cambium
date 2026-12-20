@@ -1,43 +1,14 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The `wheel` scenario verb: one wheel notch, delivered through the host's own
-//! wheel path.
-//!
-//! ```text
-//! wheel <dx> <dy> [lines|px] [shift] [ctrl] [alt] [meta] at <x> <y>
-//! wheel <dx> <dy> [lines|px] [shift] [ctrl] [alt] [meta] on <selector>
-//! ```
-//!
-//! `dx` and `dy` are the scroll delta in the direction the content moves, as
-//! the host's `wheel` takes it: a positive `dy` advances toward the end of the
-//! document. Pixels are the default unit; `lines` counts mouse-wheel notches.
-//! `at` names a logical window point; `on` takes the same selector grammar as
-//! `click` and turns the wheel at the centre of what it matches. The modifiers
-//! are held for the notch only.
-//!
-//! Taproot supplies the same parser for wheel and click selectors.
-
 use cambium_rootstock::{HostPointer, Modifiers, WheelUnit};
 use taproot::{Selector, parse_selector};
 
-/// The largest delta a scenario may state, in its own unit: a bound that
-/// refuses a typo like `1e30` rather than delivering it.
 const LIMIT: f32 = 100_000.0;
 
-/// Where a wheel notch lands.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum WheelAt {
-    /// A logical window point.
     Point(f32, f32),
-    /// The centre of whatever the selector matches.
     Selector(Selector),
 }
 
-/// A parsed `wheel` line.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct WheelStep {
     pub dx: f32,
@@ -48,7 +19,6 @@ pub(crate) struct WheelStep {
 }
 
 impl WheelStep {
-    /// The queued host input, once the position is known.
     pub fn at_point(&self, x: f32, y: f32) -> HostPointer {
         HostPointer::Wheel {
             x,
@@ -61,7 +31,6 @@ impl WheelStep {
     }
 }
 
-/// Parse a whole `wheel ...` line, verb included.
 pub(crate) fn parse(line: &str) -> Result<WheelStep, String> {
     const USAGE: &str = "wheel wants '<dx> <dy> [lines|px] [shift|ctrl|alt|meta]... \
                          (at <x> <y> | on <selector>)'";
@@ -126,8 +95,6 @@ pub(crate) fn parse(line: &str) -> Result<WheelStep, String> {
     })
 }
 
-/// The rest of `line` after the first standalone `word`, which carries the
-/// selector's own spaces.
 fn text_after<'a>(line: &'a str, word: &str) -> Result<&'a str, String> {
     let mut offset = 0;
     for token in line.split_inclusive(char::is_whitespace) {

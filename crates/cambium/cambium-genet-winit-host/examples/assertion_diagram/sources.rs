@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! The original two source identities, with small local documents for this example.
-//! Record offsets are UTF-8 byte ranges in a specific revision of one document.
-
 pub struct Source {
     pub id: &'static str,
     pub title: &'static str,
@@ -80,8 +74,6 @@ pub struct Assertion {
     pub quoted_record: Option<&'static str>,
 }
 
-// These handles come from the original flowchart replay. Only the quote has
-// a recorded destination passage. A citation addresses the document as a whole.
 pub const ASSERTIONS: [Assertion; 2] = [
     Assertion {
         id: "01a22528dd21-dc40ff8eb71b9d64-0000000000000001",

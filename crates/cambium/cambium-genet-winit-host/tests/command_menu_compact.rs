@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Compact menus reuse one bounded popup instead of sideways flyouts.
-
 use cambium::{
     AnyView, COMMAND_MENU_BAR_CSS, CommandEvent, CommandItem, CommandMenuBarState, GenetCtx,
     GenetElement, command_menu_bar, component, el,

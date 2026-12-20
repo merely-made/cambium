@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native caption controls over the existing portable titlebar slots and
-//! window-command queue. Platform framing remains the host's responsibility.
-
 use cambium::{TitleBarSlot, button_with, el};
 
 use crate::WindowCommands;
@@ -47,18 +38,10 @@ fn uses_explicit_caption_controls(
     frame == crate::WindowFrame::App && platform != CaptionPlatform::MacOs
 }
 
-/// The desktop host's suggested frame policy for this platform.
-///
-/// Applications can still override this through [`crate::HostOptions::window_frame`].
-/// Desktop products share an application-drawn title row. On macOS the
-/// native traffic lights occupy its leading inset.
 pub fn platform_window_frame() -> crate::WindowFrame {
     default_window_frame(current_caption_platform())
 }
 
-/// Mount a product's content below a fixed title row with its own mark and name.
-///
-/// Include `cambium::TITLE_BAR_CSS` in the product sheet and use an app frame.
 pub fn desktop_window<State: 'static>(
     mark: &str,
     title: &str,
@@ -77,10 +60,6 @@ pub fn desktop_window<State: 'static>(
     )
 }
 
-/// Accessible names for the three window controls.
-///
-/// `maximize` must equal [`crate::HostOptions::maximize_control_label`] so the
-/// Windows Snap bridge finds the same retained maximize button by its name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CaptionLabels {
     pub minimize: String,
@@ -98,12 +77,6 @@ impl Default for CaptionLabels {
     }
 }
 
-/// Three ordinary Cambium buttons sharing the host's window-command queue.
-///
-/// Hosts drain these commands through their existing window and close-policy
-/// paths. The returned slot owns no native window handle and supplies no
-/// product theme. It remains available on every platform for explicit custom
-/// frames; use [`platform_caption_controls`] for the usual platform policy.
 pub fn window_caption_controls<State: 'static>(
     commands: &WindowCommands,
     labels: &CaptionLabels,
@@ -111,8 +84,6 @@ pub fn window_caption_controls<State: 'static>(
     window_caption_controls_with_state(commands, labels, false)
 }
 
-/// A line mark drawn by `title_bar.css`, so every caption shares one size and
-/// centre line instead of taking each glyph's own font metrics.
 fn caption_mark<State: 'static>(kind: &str) -> TitleBarSlot<State> {
     let parts: Vec<TitleBarSlot<State>> = (0..2)
         .map(|part| -> TitleBarSlot<State> {
@@ -129,8 +100,6 @@ fn caption_mark<State: 'static>(kind: &str) -> TitleBarSlot<State> {
     )
 }
 
-/// Draw the restore mark when the host knows the window is maximized.
-/// The host supplies the corresponding accessible name in `labels.maximize`.
 pub fn window_caption_controls_with_state<State: 'static>(
     commands: &WindowCommands,
     labels: &CaptionLabels,
@@ -163,10 +132,6 @@ pub fn window_caption_controls_with_state<State: 'static>(
     )
 }
 
-/// Platform caption controls for an application-drawn frame: macOS retains its
-/// traffic lights and receives an empty slot; other platforms receive explicit
-/// controls. When the selected frame may be host-owned, use
-/// [`caption_controls_for_frame`] instead.
 pub fn platform_caption_controls<State: 'static>(
     commands: &WindowCommands,
     labels: &CaptionLabels,
@@ -174,11 +139,6 @@ pub fn platform_caption_controls<State: 'static>(
     caption_controls_for_frame(commands, labels, crate::WindowFrame::App)
 }
 
-/// Caption controls appropriate for the selected frame on this platform.
-///
-/// Host frames keep their native caption controls. App frames use explicit
-/// controls except on macOS, where the host retains the native traffic lights
-/// even when the content extends into the titlebar area.
 pub fn caption_controls_for_frame<State: 'static>(
     commands: &WindowCommands,
     labels: &CaptionLabels,

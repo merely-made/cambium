@@ -1,9 +1,9 @@
 # Licenses in this repository
 
-**This repository: MPL-2.0.** Every file Mark wrote carries Exhibit A and the
-SPDX tag `MPL-2.0`, per the
-license posture brief
-of 2026-08-22 (mere `design_docs/2026-08-22_license_posture_brief.md`). The
+[Source notices by file](SOURCE-NOTICES.md)
+
+**This repository: MPL-2.0.** For the licensing policy, see the
+license posture brief of 2026-08-22 (mere `design_docs/2026-08-22_license_posture_brief.md`). The
 full text is in [`LICENSE`](LICENSE).
 
 This file is the provenance ledger. It is the authority for what the relicense
@@ -35,10 +35,8 @@ The dialog fork remains outside workspace membership. Applications use its packa
 
 ## Derivatives carrying MPL-2.0 with an upstream notice retained
 
-These are **not** skipped. Each file receives Exhibit A and Mark's copyright
-line, and every upstream copyright line above it is kept verbatim. Apply with
-`--retain-notice`, which preserves foreign copyright lines while replacing
-Mark's own.
+These are **not** skipped. Keep upstream copyright notices verbatim alongside
+the applicable MPL notice in [Source notices](SOURCE-NOTICES.md).
 
 Ruled 2026-08-27, on the brief's substantial-derivative precedent: cambium and meristem go MPL-2.0 with the Apache
 notice retained. The Apache-2.0 sources are Linebender's `xilem_core` (all of
@@ -51,5 +49,4 @@ long as the notice travels with it.
 
 **This section is deliberately not the skip list.** The tool reads only the
 `## Retained licenses` and `## Frozen evidence` tables above. Adding a path
-here documents a disposition; it does not exempt the path from receiving a
-header.
+here documents a disposition; it does not exempt the path from the notice audit.

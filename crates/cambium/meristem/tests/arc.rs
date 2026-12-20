@@ -1,16 +1,3 @@
-// Copyright 2024 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Tests for the behaviour of [`Arc<V>`] where `V` is a view.
-//!
-//! Also has some tests for [`Box<V>`], for which there is no special behaviour
-//!
-//! This is an integration test so that it can use the infrastructure in [`common`].
-
 use std::sync::Arc;
 
 use meristem::{DynMessage, MessageResult, View};
@@ -23,7 +10,6 @@ fn record_ops(id: u32) -> OperationView<0> {
 }
 
 #[test]
-/// The Arc view shouldn't impact the view path
 fn arc_no_path() {
     let view1 = Arc::new(record_ops(0));
     let mut ctx = TestCtx::default();
@@ -47,7 +33,6 @@ fn same_arc_skip_rebuild() {
 }
 
 #[test]
-/// If use a different Arc, a rebuild should happen
 fn new_arc_rebuild() {
     let view1 = Arc::new(record_ops(0));
     let mut ctx = TestCtx::default();
@@ -65,7 +50,6 @@ fn new_arc_rebuild() {
 }
 
 #[test]
-/// If use a different Arc, a rebuild should happen
 fn new_arc_rebuild_same_value() {
     let view1 = Arc::new(record_ops(0));
     let mut ctx = TestCtx::default();
@@ -83,7 +67,6 @@ fn new_arc_rebuild_same_value() {
 }
 
 #[test]
-/// Arc should successfully allow the child to teardown
 fn arc_passthrough_teardown() {
     let view1 = Arc::new(record_ops(0));
     let mut ctx = TestCtx::default();
@@ -113,9 +96,7 @@ fn arc_passthrough_message() {
     });
 }
 
-// --- MARK: Box tests
 #[test]
-/// The Box view shouldn't impact the view path
 fn box_no_path() {
     let view1 = Box::new(record_ops(0));
     let mut ctx = TestCtx::default();
@@ -125,7 +106,6 @@ fn box_no_path() {
 }
 
 #[test]
-/// The Box view should always rebuild
 fn box_passthrough_rebuild() {
     let view1 = Box::new(record_ops(0));
     let mut ctx = TestCtx::default();
@@ -143,7 +123,6 @@ fn box_passthrough_rebuild() {
 }
 
 #[test]
-/// The Box view should always rebuild
 fn box_passthrough_rebuild_same_value() {
     let view1 = Box::new(record_ops(0));
     let mut ctx = TestCtx::default();

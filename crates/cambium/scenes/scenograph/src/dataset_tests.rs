@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use serde_json::json;
 
 use super::*;
@@ -19,7 +13,6 @@ fn sorted(mut values: Vec<Option<ProjectionValue>>) -> Vec<Option<ProjectionValu
 
 #[test]
 fn the_first_three_types_keep_their_saved_spelling() {
-    // The saved forms from before the type additions, byte for byte.
     let fields = r#"{"a":"text","b":"number","c":"boolean"}"#;
     let read: BTreeMap<String, ProjectionFieldType> = serde_json::from_str(fields).unwrap();
     assert_eq!(serde_json::to_string(&read).unwrap(), fields);
@@ -102,7 +95,6 @@ fn a_value_is_checked_against_its_disclosed_type() {
     );
     assert_eq!(reference("mere.graph", "n1").refusal(T::Reference), None);
     assert!(reference("mere.graph", " ").refusal(T::Reference).is_some());
-    // A label is text, not a reference.
     assert_eq!(
         ProjectionValue::Text("Ada".into())
             .refusal(T::Reference)
@@ -196,7 +188,6 @@ fn dates_sort_by_day_and_malformed_ones_last() {
 #[test]
 fn date_times_sort_as_instants_not_strings() {
     let at = |t: &str| Some(ProjectionValue::DateTime(t.into()));
-    // As strings the first sorts first; as instants it is an hour later.
     let later = at("2026-11-19T10:30:00-01:00");
     let earlier = at("2026-11-19T11:00:00Z");
     assert_eq!(

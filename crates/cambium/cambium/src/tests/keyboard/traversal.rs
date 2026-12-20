@@ -1,12 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
-/// Tab / Shift+Tab move focus across the focusable set in document order,
-/// wrapping — the runner-level traversal default (a document engine has no
-/// built-in tab order). Two focusable elements (each carries an `on_key`).
 #[test]
 fn tab_traverses_focusables() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -33,7 +26,6 @@ fn tab_traverses_focusables() {
         )
     };
 
-    // Nothing focused → Tab focuses the first; Tab advances; Tab wraps.
     assert_eq!(runner.focus(), None);
     runner.dispatch_key(tab(false));
     assert_eq!(
@@ -46,16 +38,10 @@ fn tab_traverses_focusables() {
     runner.dispatch_key(tab(false));
     assert_eq!(runner.focus(), Some(a), "Tab wraps to the first");
 
-    // Shift+Tab goes backward (wrapping to the last).
     runner.dispatch_key(tab(true));
     assert_eq!(runner.focus(), Some(b), "Shift+Tab goes backward (wraps)");
 }
 
-/// With focus exits on, Tab past the last focusable and Shift+Tab before
-/// the first leave the runner: focus clears and the exit waits for the
-/// host, once. Inside the set, traversal moves as before. A runner with
-/// nothing focusable exits at once. (App composition brief: a composed
-/// session must hand focus back to its host.)
 #[test]
 fn tab_exits_at_the_edges_when_focus_exits_are_on() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -99,11 +85,9 @@ fn tab_exits_at_the_edges_when_focus_exits_are_on() {
     assert_eq!(runner.focus(), None, "Shift+Tab before the first leaves");
     assert_eq!(runner.take_focus_exit(), Some(FocusExit::Backward));
 
-    // The host can enter from either end by traversing from nothing.
     runner.focus_traverse(false);
     assert_eq!(runner.focus(), Some(b));
 
-    // Turning exits off restores wrapping and drops a pending exit.
     runner.focus_traverse(true);
     runner.set_focus_exits(false);
     assert_eq!(runner.take_focus_exit(), None);
@@ -119,8 +103,6 @@ fn tab_exits_at_the_edges_when_focus_exits_are_on() {
     assert_eq!(empty.take_focus_exit(), Some(FocusExit::Forward));
 }
 
-/// A handler that consumes Tab at the last focusable keeps focus there:
-/// the override wins over the exit, as it wins over wrapping.
 #[test]
 fn a_handled_tab_does_not_exit() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -151,13 +133,9 @@ fn a_handled_tab_does_not_exit() {
     assert_eq!(runner.state().text, "\t");
 }
 
-/// Tab is delivered to the focused element's `on_key` first; a handler that
-/// inserts a tab character and calls `prevent_default` keeps focus put (the
-/// textarea case), where an ordinary focusable lets the runner traverse.
 #[test]
 fn tab_is_overridable_by_a_handler() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
-    // The first field captures Tab: insert '\t' and prevent the traversal.
     let trap: fn(&mut Editor, KeyEvent) = |s, ev| {
         if matches!(ev.key, Key::Named(NamedKey::Tab)) {
             s.text.push('\t');
@@ -189,8 +167,6 @@ fn tab_is_overridable_by_a_handler() {
         )
     };
 
-    // Focus the trap field, press Tab: the handler consumes it (a tab char) and
-    // prevents the default, so focus stays — the override.
     runner.set_focus(Some(input));
     runner.dispatch_key(tab(false));
     assert_eq!(
@@ -204,8 +180,6 @@ fn tab_is_overridable_by_a_handler() {
         "the overriding handler inserted a tab character"
     );
 
-    // The plain field does not prevent: Tab there still traverses (wrapping to
-    // the first focusable), proving the default survives where unoverridden.
     runner.set_focus(Some(textarea));
     runner.dispatch_key(tab(false));
     assert_eq!(

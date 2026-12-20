@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 fn profile(total: u64) -> Option<FrameProfile> {
     Some(FrameProfile {
@@ -196,7 +190,6 @@ fn pending_attempts_keep_raw_work_and_latency_but_do_not_become_eligible_frames(
             true,
         )
         .unwrap();
-    // A failed acquisition can have no pending batch; it is still not presented.
     costs
         .observe_attempt(1, profile(9000), totals, false, true, true, false)
         .unwrap();

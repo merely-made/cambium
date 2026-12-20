@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -127,8 +121,6 @@ fn native_interaction_option_and_custom_validity_reach_only_their_window() {
         let option = d.create_element(html_qual("option"));
         d.append_child(select, option);
         d.append_child(multi.window_root(a).unwrap(), select);
-        // Buttons use the new independent custom-validity state; text inputs
-        // retain the older FormControlStateChanged compatibility mutation.
         let button = d.create_element(html_qual("button"));
         d.append_child(multi.window_root(b).unwrap(), button);
         (input, option, button)

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -34,8 +28,6 @@ struct PrepState {
     sink: LifecycleEventSink,
 }
 
-/// Every row is a text field marked `data-row`; `stubborn` refuses a
-/// synthetic IME commit, and `wrapped` puts the field inside a marked div.
 fn prep_factory() -> RetainedComponentFactory<PrepState, ()> {
     Rc::new(|descriptor| {
         let id = descriptor.key.0.clone();

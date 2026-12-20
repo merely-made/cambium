@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -52,7 +46,6 @@ fn compatibility_summaries_do_not_change_the_default_layout() {
             data: serde_json::json!({}),
         });
     assert_eq!(OpenedLinkLayout::default_for(&reading), before);
-    // Real undated members still affect the majority; a tie uses List.
     reading.links[0].buckets[0]
         .legacy_members
         .push(LinkLegacyMember {
@@ -63,7 +56,6 @@ fn compatibility_summaries_do_not_change_the_default_layout() {
         OpenedLinkLayout::default_for(&reading),
         OpenedLinkLayout::List { .. }
     ));
-    // Summary-only readings retain their original undated contribution.
     reading.links[0].buckets[0].legacy_members.clear();
     reading.links[0].buckets[0]
         .legacy_summaries

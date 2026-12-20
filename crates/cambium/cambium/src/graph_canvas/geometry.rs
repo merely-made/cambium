@@ -1,12 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
-/// Follow a ray from a point inside a rectangle to the first perimeter it
-/// exits. A clamped node can already sit on that perimeter, in which case the
-/// unchanged origin is the truthful endpoint.
 pub(super) fn rectangle_ray_exit(
     origin: (f32, f32),
     toward: (f32, f32),
@@ -45,29 +38,19 @@ pub(super) fn rectangle_ray_exit(
     )
 }
 
-/// A label's width estimated from its length at the labels' 10 px size, no
-/// wider than [`GRAPH_LABEL_WIDTH`].
 pub(super) fn label_text_width(label: &str) -> f32 {
     (label.chars().count() as f32 * LABEL_CHAR_WIDTH + 2.0).min(GRAPH_LABEL_WIDTH)
 }
 
-/// `text` cut to at most `max` characters by dropping its middle, so a long
-/// label keeps both its start and its distinguishing end, as in
-/// `Session (fork of … blake3:f612a))`. Names that differ only at their end
-/// (two forks, two codicils) stay told apart, which an end ellipsis loses.
-/// Text that fits is returned as it is.
 pub(crate) fn middle_cut(text: &str, max: usize) -> std::borrow::Cow<'_, str> {
     const MARK: &str = " … ";
     let count = text.chars().count();
     if count <= max || max <= MARK.chars().count() + 1 {
         return std::borrow::Cow::Borrowed(text);
     }
-    // How far a cut moves to land between words rather than inside one.
     const SNAP: usize = 6;
     let chars: Vec<char> = text.chars().collect();
     let keep = max - MARK.chars().count();
-    // The end is what tells long names apart. It starts at a word: the next
-    // one when that is near, else the one it falls in.
     let mut tail_start = count - keep / 2;
     let at_word = |at: usize| at == 0 || chars[at - 1].is_whitespace();
     if !at_word(tail_start) {
@@ -83,7 +66,6 @@ pub(crate) fn middle_cut(text: &str, max: usize) -> std::borrow::Cow<'_, str> {
             tail_start -= back - 1;
         }
     }
-    // The start takes the rest, ending between words when one is near.
     let mut head_end = keep.saturating_sub(count - tail_start).clamp(1, tail_start);
     if !at_word(head_end)
         && let Some(back) = (1..=SNAP)
@@ -147,8 +129,6 @@ pub(super) fn graph_position_at_unclamped(
     )
 }
 
-/// The segment crossing a polyline's half-length point. Relation hit targets
-/// sit on this segment, sharing the same path as the painted link.
 pub(super) fn route_midpoint_segment(points: &[(f32, f32)]) -> Option<((f32, f32), (f32, f32))> {
     let segments = points
         .windows(2)

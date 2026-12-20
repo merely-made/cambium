@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native workshop binding for apps that retain their own event loop and
-//! existing renderer. The shared host owns previews, focused text, exports,
-//! and the workshop's dirty-close decision. Apps own window routing, selection
-//! persistence, and application exit policy.
-
 use crate::{
     ExportArtifact, READER_LEAF_KEY, STYLESHEET_LEAF_KEY, WorkshopState, WorkshopView,
     workshop_stylesheet, workshop_view_with_captions,
@@ -29,9 +18,6 @@ pub type WorkshopHost = WinitHost<WorkshopState, WorkshopLogic, WorkshopView>;
 
 pub use crate::preview_bindings::PreviewBindings;
 
-/// Synchronize committed controls and process an explicit export using the
-/// host's chooser. Returns the workshop's own exit request; the parent decides
-/// whether that closes a tool window, an embedded pane, or the application.
 pub fn sync_and_export(
     state: &mut WorkshopState,
     choose_export: &mut impl FnMut(&ExportArtifact) -> Option<PathBuf>,
@@ -47,8 +33,6 @@ pub fn sync_and_export(
     state.exit_requested()
 }
 
-/// Find an actual workshop-controlled field for a native focused-text adapter.
-/// Parent-state hosts use the returned key in their own projection closures.
 pub fn focused_field(
     dom: &cambium::DomHandle,
     node: genet_scripted_dom::NodeId,
@@ -62,8 +46,6 @@ pub fn focused_field(
     Some(field)
 }
 
-/// Bind the workshop to a native host. A host-supplied save dialog is called
-/// only for explicit export effects; cancellation returns `None`.
 pub fn native_hooks(
     mut choose_export: impl FnMut(&ExportArtifact) -> Option<PathBuf> + 'static,
 ) -> HostHooks<WorkshopState, WorkshopLogic, WorkshopView> {
@@ -106,8 +88,6 @@ pub fn native_hooks(
     }
 }
 
-/// Initialize the shared workshop frame with the native host's caption
-/// controls. Window creation and render-core selection stay with the caller.
 pub fn native_init(
     mut state: WorkshopState,
     commands: &cambium_genet_winit_host::WindowCommands,
@@ -149,10 +129,6 @@ mod tests {
 
     #[test]
     fn native_header_keeps_brand_and_controls_visible_and_reachable_at_narrow_widths() {
-        // native_init supplies the production stylesheet and resource ledger;
-        // the host resolves and shapes its actual platform sans-serif fonts.
-        // Also cover the explicit native caption adapter on macOS, where the
-        // ordinary platform slot is empty because the OS owns traffic lights.
         for width in [420.0, 360.0, 640.0] {
             for explicit_captions in [false, true] {
                 let mut host = Harness::with_command_init(

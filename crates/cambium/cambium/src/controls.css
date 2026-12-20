@@ -1,4 +1,3 @@
-/* SPDX-License-Identifier: MPL-2.0 */
 .setting-label { color:var(--cambium-setting-label-text); font-size:var(--cambium-setting-label-font-size); }
 .setting-row { display:grid; gap:var(--cambium-setting-row-gap); }
 .setting-editor { display:grid; gap:var(--cambium-setting-editor-gap); }

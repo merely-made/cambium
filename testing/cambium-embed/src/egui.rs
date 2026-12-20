@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Native egui-wgpu 0.36.2/wgpu 30 callback. The UI owner captures a Frame;
-//! egui owns command encoding/submission and sets viewport/scissor at painting.
 pub use super::egui_input::{EguiClipboard, Input};
 use super::{Frame, Gpu, TargetConfig};
 pub use ::egui as toolkit;
@@ -22,7 +15,6 @@ struct State {
     disposed: bool,
     error: Option<String>,
 }
-/// One adapter per appearance. Clone shares only that appearance's GPU lifetime.
 #[derive(Clone)]
 pub struct Adapter {
     state: Arc<Mutex<State>>,
@@ -56,8 +48,6 @@ impl Adapter {
             },
         )
     }
-    /// Called after the host's device recovery detachment barrier. Old queued
-    /// callbacks become stale; fresh callbacks lazily use the new host handles.
     pub fn device_recovered(&self, generation: u64) {
         self.suspend();
         self.state

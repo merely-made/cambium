@@ -1,15 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use std::cell::Cell;
 use std::rc::Rc;
 
-/// A leaf whose dirtiness is externally observable, so the retention gate can
-/// be driven from the test.
 struct FlagLeaf {
     dirty: Rc<Cell<bool>>,
 }
@@ -48,7 +40,6 @@ fn render_into_respects_the_paint_dirty_gate() {
         })
     };
 
-    // Fresh + dirty -> painted.
     assert_eq!(
         reg.render_into(sized, &mut out),
         1,
@@ -56,14 +47,12 @@ fn render_into_respects_the_paint_dirty_gate() {
     );
     assert!(out.get(3).is_some());
 
-    // Clean + cached -> skipped (the gate).
     assert_eq!(
         reg.render_into(sized, &mut out),
         0,
         "clean, cached leaf is not repainted"
     );
 
-    // Size change without paint_dirty (container relayout) -> repainted.
     let bigger = |_k: u64| {
         Some(Size {
             width: 16.0,
@@ -81,7 +70,6 @@ fn render_into_respects_the_paint_dirty_gate() {
         "and is stable once cached at the new size"
     );
 
-    // Re-dirtied -> repainted.
     dirty.set(true);
     assert_eq!(
         reg.render_into(sized, &mut out),
@@ -89,7 +77,6 @@ fn render_into_respects_the_paint_dirty_gate() {
         "a re-dirtied leaf repaints"
     );
 
-    // No size (not laid out this frame) -> skipped even when dirty.
     dirty.set(true);
     let no_size = |_k: u64| None;
     assert_eq!(
@@ -98,7 +85,6 @@ fn render_into_respects_the_paint_dirty_gate() {
         "a leaf with no layout size is skipped"
     );
 
-    // retain_keys drops stale buffers.
     out.retain_keys(|k| k != 3);
     assert!(out.get(3).is_none());
 
@@ -148,7 +134,6 @@ fn replacement_repaints_even_when_clean_and_cannot_inherit_a_scene() {
     assert_eq!(reg.lifetime(&3).as_ref(), Some(&current));
     assert_eq!(reg.render_into(sized, &mut out), 1);
 
-    // A detached old registry must not authorize a new insertion.
     let old = std::mem::take(&mut reg);
     reg.insert(
         3,

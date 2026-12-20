@@ -1,80 +1,34 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Custom MODE calculators, declarative lane (theme-modes T5).
-//!
-//! A registered custom mode is a name plus a calculator that receives the
-//! active theme's [`Seeds`] and produces the shell palette. This module is the
-//! **declarative** calculator: a mapping table from each [`ChromeTheme`] role
-//! to a small OKLCH transform of one seed colour (`seed` + optional lightness /
-//! chroma / hue-rotation / alpha, or a contrast-picked `on` colour over the
-//! result). It runs the same maths the built-in derivation uses (tinct's
-//! public `oklch` module), so a mode file is a handful of numbers, tiny and
-//! reviewable — the mod-distribution path, like theme files.
-//!
-//! If authors outgrow the table (conditionals, cross-role reads), the
-//! graduation path is the rhai host-automation lane per the scripting
-//! doctrine; the file shape here stays the compatibility floor.
-//!
-//! A custom mode is a **sheet swap by definition** (a different rule set, not
-//! different media applicability), so hosts route it through the sheet-swap
-//! path, never the baked scheme pair.
-
 use std::collections::BTreeMap;
 
 use tinct::oklch::Oklch;
 use tinct::{Seeds, Srgb, best_on};
 
-/// A custom mode definition — one file in the host's `modes/` directory.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CustomModeDef {
-    /// Stable id; the presentation mode persists as `custom:<id>`.
     pub id: String,
-    /// The picker label.
     pub name: String,
-    /// Scheme direction the mode presents as — what the engine's
-    /// `prefers-color-scheme` evaluates to while this mode is active, and the
-    /// ladder direction for the lanes the calculator does not cover (orrery /
-    /// document palettes derive canonically with this flag).
     #[serde(default)]
     pub dark: bool,
-    /// Whether the uncovered lanes derive with the high-contrast profile.
     #[serde(default)]
     pub high_contrast: bool,
-    /// The calculator: one entry per [`ChromeTheme`] role, keyed by the
-    /// role's field name (`"toolbar_bg"`, `"body_text"`, …). Every role must
-    /// be present — a partial table is rejected at load, not half-rendered.
     pub chrome: BTreeMap<String, RoleSpec>,
 }
 
-/// One role's derivation: a seed colour through optional OKLCH transforms.
-/// Applied in order: seed → `l` → `c` → `rotate` → (`on`) → `alpha`.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RoleSpec {
-    /// Which seed the role starts from.
     pub seed: SeedRef,
-    /// OKLCH lightness override (0..1) — the surface-ladder primitive.
     #[serde(default)]
     pub l: Option<f64>,
-    /// OKLCH chroma override (0..~0.4) — mute / saturate the tone.
     #[serde(default)]
     pub c: Option<f64>,
-    /// Hue rotation in degrees (analogous / complementary shifts).
     #[serde(default)]
     pub rotate: Option<f64>,
-    /// Replace the result with tinct's contrast-picked near-white/near-black
-    /// **over** it — for text on a computed fill.
     #[serde(default)]
     pub on: bool,
-    /// Straight alpha override (0..255; default opaque).
     #[serde(default)]
     pub alpha: Option<u8>,
 }
 
-/// The seed a [`RoleSpec`] starts from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SeedRef {
@@ -99,7 +53,6 @@ impl SeedRef {
     }
 }
 
-/// Evaluate one role spec against the seeds.
 fn eval_role(spec: &RoleSpec, seeds: &Seeds) -> Srgb {
     let mut o = Oklch::from_srgb(spec.seed.resolve(seeds));
     if let Some(l) = spec.l {
@@ -121,7 +74,6 @@ fn eval_role(spec: &RoleSpec, seeds: &Seeds) -> Srgb {
     Srgb::rgba(s.r, s.g, s.b, s.a)
 }
 
-/// The [`ChromeTheme`] role names the calculator must cover, in field order.
 pub const CHROME_ROLES: [&str; 16] = [
     "toolbar_bg",
     "control_bg",
@@ -142,12 +94,6 @@ pub const CHROME_ROLES: [&str; 16] = [
 ];
 
 impl CustomModeDef {
-    /// A complete starter definition — the "+ New custom mode" seed file. A
-    /// neutral surface ladder in the declared direction, contrast-picked text
-    /// over each computed fill, and primary/danger accents: the same shape the
-    /// built-in derivation uses, expressed in the calculator vocabulary so the
-    /// authored file is immediately valid AND immediately editable. `dark`
-    /// flips the ladder; `high_contrast` pushes it to the extremes.
     pub fn template(id: &str, name: &str, dark: bool, high_contrast: bool) -> Self {
         let l = |dark_l: f64, light_l: f64| -> f64 {
             let (d, li) = if high_contrast {
@@ -217,9 +163,6 @@ impl CustomModeDef {
     }
 }
 
-/// Run the calculator: every chrome role evaluated against `seeds`. Errors
-/// (naming the missing / unknown roles) rather than half-rendering — a mode
-/// file is rejected at load, and the host keeps the prior mode.
 pub fn chrome_from_custom_mode(
     def: &CustomModeDef,
     seeds: &Seeds,
@@ -332,9 +275,6 @@ mod tests {
                 .unwrap_or_else(|e| panic!("template (dark={dark}, hc={hc}) invalid: {e}"));
             let json = serde_json::to_string(&def).expect("serializes");
             let back: CustomModeDef = serde_json::from_str(&json).expect("roundtrips");
-            // Semantic roundtrip (f64 shortest-repr wobbles exact bits): the
-            // reloaded def must still be a complete, valid calculator with the
-            // same identity + flags + role set.
             assert_eq!(
                 (
                     back.id.as_str(),
@@ -358,10 +298,8 @@ mod tests {
     fn calculator_covers_every_role_and_transforms_apply() {
         let def = full_def();
         let chrome = chrome_from_custom_mode(&def, &seeds()).expect("full table evaluates");
-        // Text roles landed light, surfaces dark (the l overrides applied).
         assert!(chrome.body_text.r > 180, "l: 0.92 lands a light text");
         assert!(chrome.toolbar_bg.r < 90, "l: 0.20 lands a dark surface");
-        // active_bg passed the primary seed through untouched (±rounding).
         assert!((chrome.active_bg.r as i32 - 0x33).abs() <= 2);
         assert!((chrome.active_bg.b as i32 - 0xC8).abs() <= 2);
     }
@@ -377,9 +315,8 @@ mod tests {
             },
         );
         let chrome = chrome_from_custom_mode(&def, &seeds()).unwrap();
-        let fill = chrome.active_bg; // primary, untouched
+        let fill = chrome.active_bg;
         let lum = |c: Srgb| 0.2126 * (c.r as f64) + 0.7152 * (c.g as f64) + 0.0722 * (c.b as f64);
-        // best_on over the mid-blue primary picks the near-white.
         assert!(lum(chrome.control_text) > lum(fill));
     }
 
@@ -398,14 +335,10 @@ mod tests {
 
     #[test]
     fn mode_file_json_roundtrips() {
-        // The on-disk shape (`modes/<id>.json`): serde roundtrip + a spot
-        // check that the JSON is the compact reviewable form intended.
         let def = full_def();
         let json = serde_json::to_string_pretty(&def).unwrap();
         let back: CustomModeDef = serde_json::from_str(&json).unwrap();
         assert_eq!(back, def);
-        // Optional fields serialize as null/absent-friendly and seeds are
-        // snake_case keys.
         let parsed: CustomModeDef = serde_json::from_str(
             r#"{
                 "id": "min", "name": "Min", "dark": true,

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn timeline_group(
@@ -82,7 +76,6 @@ pub(super) fn timeline_rows(
     let mut lanes = Vec::new();
     let mut next_row = 0usize;
     for ((undated, label), mut members) in grouped {
-        // Dated lanes sort before the always-explicit undated lane.
         members.sort_by_key(|index| {
             let item = &pending[*index];
             (
@@ -92,10 +85,6 @@ pub(super) fn timeline_rows(
             )
         });
         let lane_index = lanes.len();
-        // Every disclosed member gets its own row within the semantic lane.
-        // Different start times can still have overlapping spans, so grouping
-        // rows only by equal x would let independent assertions obscure each
-        // other in the host renderer.
         for (row, index) in members.iter().enumerate() {
             lane_rows[*index] = (
                 lane_index,

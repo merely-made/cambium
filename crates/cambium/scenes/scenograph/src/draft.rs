@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// The empty recipe, so a caller names only the parts it sets and a slot added
-/// later does not break it. Not valid until filled in.
 impl Default for ProjectionDefinition {
     fn default() -> Self {
         let draft = ProjectionDraft::new();
@@ -30,7 +22,6 @@ impl Default for ProjectionDefinition {
     }
 }
 
-/// As [`ProjectionDefinition::default`], with no sources declared.
 impl Default for AuthoredProjectionDefinition {
     fn default() -> Self {
         let draft = ProjectionDraft::new();
@@ -54,7 +45,6 @@ impl Default for AuthoredProjectionDefinition {
 }
 
 impl ProjectionDraft {
-    /// Start an empty draft with safe enum and layout defaults.
     pub fn new() -> Self {
         Self {
             version: PROJECTION_DEFINITION_VERSION,
@@ -74,7 +64,6 @@ impl ProjectionDraft {
         }
     }
 
-    /// Validate and promote this draft to the durable definition.
     pub fn to_definition(&self) -> Result<ProjectionDefinition, Vec<ValidationIssue>> {
         self.validate()?;
         Ok(ProjectionDefinition {
@@ -95,7 +84,6 @@ impl ProjectionDraft {
         })
     }
 
-    /// Check all required fields without contacting a host or authority.
     pub fn validate(&self) -> Result<(), Vec<ValidationIssue>> {
         let mut issues = self.marks.validation_issues();
         if let Some(frame) = &self.frame {

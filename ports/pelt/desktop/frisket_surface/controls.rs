@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Controls section of the appearance drawer.
-//!
-//! The drawer is a retained document with no native text inputs, so a
-//! field here is drawn the way the address is: a box that shows its text
-//! and a caret, with the host routing keys to it while it is focused.
-
 use super::*;
 use crate::appearance_controls::{ControlRowView, ControlsView, UNSET_HINT};
 
@@ -87,7 +75,6 @@ fn row_views(index: usize, row: &ControlRowView) -> [FrameView; 2] {
     ]
 }
 
-/// The Controls button, and when `controls` is present the section below it.
 pub(super) fn controls_rows(controls: Option<&ControlsView>) -> Vec<FrameView> {
     let mut rows = vec![option(
         "Controls",
@@ -141,7 +128,6 @@ pub(super) fn controls_rows(controls: Option<&ControlsView>) -> Vec<FrameView> {
     rows
 }
 
-/// The action a Controls element names, by its data attribute value.
 pub(super) fn controls_action(value: &str) -> Option<ChromeAction> {
     let index = |prefix: &str| value.strip_prefix(prefix)?.parse::<usize>().ok();
     match value {
@@ -195,7 +181,6 @@ mod tests {
         appearance.controls = controls;
         let mut surface = FrisketSurface::new(&tree);
         surface.set_chrome(Some(chrome(appearance)));
-        // Tall enough that the whole drawer is in view.
         surface.frame(800, 6000).expect("controls drawer frame");
         surface
     }

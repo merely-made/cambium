@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 use crate::{AnyView, DomHandle, GenetAppRunner};
 use genet_scripted_dom::{NodeId, ScriptedDom};
@@ -84,9 +80,6 @@ fn viewport_view(_state: &ViewportState) -> ViewportView {
     ))
 }
 
-/// The viewport stays consumer state: a background drag reports pan deltas
-/// in canvas fractions, a wheel notch reports a zoom factor, and neither
-/// mutates the swatch.
 #[test]
 fn background_drag_pans_and_wheel_zooms() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -142,9 +135,6 @@ fn wheel_view(state: &WheelState) -> WheelView {
     ))
 }
 
-/// A consumer that opts in sees the whole wheel notch (both axes, where the
-/// pointer was, the modifiers) and decides whether the host's scroll default
-/// runs. A wheel that is not asked for as a zoom is not turned into one.
 #[test]
 fn the_wheel_reaches_an_opting_in_consumer_whole() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -175,8 +165,6 @@ fn the_wheel_reaches_an_opting_in_consumer_whole() {
     assert_eq!(runner.state().others, 0);
 }
 
-/// The established form is unchanged: a notch is a fixed zoom factor, the
-/// host's scroll default is suppressed, and a zero notch reports nothing.
 #[test]
 fn the_established_wheel_zoom_is_unchanged() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -247,9 +235,6 @@ fn attributed_view(state: &State) -> TestView {
     ))
 }
 
-/// A consumer's node kind rides on the shared target as attributes, and a
-/// requested node takes focus once, without the canvas's own attributes
-/// being overridden.
 #[test]
 fn node_attrs_and_a_focus_request_reach_one_nodes_target() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -290,9 +275,6 @@ fn labelled_view(state: &State) -> TestView {
     ))
 }
 
-/// Collect the class attribute of every element whose *base* class is
-/// `base`. Matching the first token rather than a prefix keeps the
-/// `-labels` container out of a search for `-label` elements.
 fn classes_of(dom: &ScriptedDom, root: NodeId, base: &str, out: &mut Vec<String>) {
     if let Some(class) = attr(dom, root, "class") {
         if class.split_whitespace().next() == Some(base) {
@@ -382,8 +364,6 @@ fn relation_view(state: &State) -> TestView {
     ))
 }
 
-/// The component form's app state: selection truth in, events out. There
-/// is deliberately no hover or focus field here — that is the whole point.
 #[derive(Default)]
 struct AppState {
     selected: Option<u8>,

@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! One routed piece of content: every new load is routed, a document lane
-//! changes engine as its addresses and media types require, and a load that
-//! routes to a surface swaps lanes.
-
 use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -197,9 +187,6 @@ struct Fixture {
     surfaces: SurfaceSpawns,
 }
 
-/// Gemini addresses route to the Gemtext engine, an HTML response to the HTML
-/// engine, `web:` addresses to a composited surface, and everything else falls
-/// back to HTML.
 fn fixture(failing_surface: bool) -> Fixture {
     let spawns = Spawns::default();
     let surfaces = SurfaceSpawns::default();
@@ -486,9 +473,6 @@ fn keyboard_envelope_completes_the_same_surface_link_route_as_session_enter() {
     use inker::{SessionButtonState, SessionInput, SessionKey};
     use pelt_core::PeltInput;
     let mut completed_routes = Vec::new();
-    // Session input is the positive control. Both traverse the real retained
-    // PeltContent/controller/router and registered surface factory; only the
-    // source document's focused-link behavior is supplied by this fixture.
     for envelope in [false, true] {
         let fixture = fixture(false);
         let mut content = open(

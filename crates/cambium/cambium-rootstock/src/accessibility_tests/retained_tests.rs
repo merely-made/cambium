@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A host whose adapter consumes change sets publishes the retained
-//! composition: each one equals a full composition, a scroll patches, and a
-//! leaf or producer publishes the whole tree (table plan D64, D76).
-
 use super::*;
 use crate::{A11yAdapterState, A11yPublication, A11yPublicationOutcome, SemanticChanges};
 use accesskit::NodeId as A11yNodeId;
@@ -16,7 +6,6 @@ use std::collections::HashMap;
 #[derive(Default)]
 struct Seen {
     whole_syncs: usize,
-    /// Each composed publication: its change set, nodes, focus and routes.
     composed: Vec<Composed>,
 }
 
@@ -135,7 +124,6 @@ fn grid_host(seen: &Rc<RefCell<Seen>>) -> GridHost {
     )
 }
 
-/// Lay out, publish, and check the composed tree against a full one.
 fn frame(host: &mut GridHost, seen: &Rc<RefCell<Seen>>) -> Option<SemanticChanges> {
     host.relayout(400.0, 300.0);
     host.sync_a11y();

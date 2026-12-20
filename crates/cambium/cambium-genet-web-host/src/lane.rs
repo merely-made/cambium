@@ -1,16 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Browser readback for Mandrake. The shared lane owns capture completion.
 use crate::capture::{PendingFrame, capture_into};
 use cambium_rootstock::{CaptureFn, StampedCaptureFn};
 use mandrake::{CaptureBackend, Readback, StampedFrame, StampedReadback};
 use std::{cell::RefCell, rc::Rc};
 
-/// Asynchronous captures delivered to the product without filesystem writes.
 #[derive(Default)]
 pub struct WebCapture;
 impl CaptureBackend for WebCapture {

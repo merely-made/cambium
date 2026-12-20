@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The same frame epilogue follows preparation and direct native collection.
 use super::*;
 
 #[cfg(test)]
@@ -19,16 +12,12 @@ where
 {
     pub(crate) fn application_wake_turn(&mut self) -> bool {
         let application = self.core.process_application_wake();
-        // Apply app-requested visibility, close and scale changes before a
-        // previously prepared image can pass its publication checks.
         self.sync_app_frame_extents();
         self.run_window_commands();
         application
     }
 
     pub(crate) fn presentation_wake_turn(&mut self) -> bool {
-        // Every receiving window applies its own queued commands before its
-        // publication check, including a window other than the app drainer.
         self.sync_app_frame_extents();
         self.run_window_commands();
         if self.core.take_a11y_wake() {
@@ -75,9 +64,6 @@ where
     }
 
     pub(crate) fn drain_a11y_action_turn(&mut self) {
-        // An AT gesture against the accepted tree remains serviceable during
-        // native reception. No projection, frame hook or frame epilogue runs.
-        // This is not an AfterFrame sample; do not amend the previous sample.
         let profile = self.s.last_frame_profile.take();
         self.core.drain_a11y_actions();
         self.s.last_frame_profile = profile;

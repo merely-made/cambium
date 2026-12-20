@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The reader specimen uses Fleece extraction and the shared document canvas.
-//! It is a read-only appearance, with no network loading or link activation.
-
 use std::sync::Arc;
 
 use inker::{EngineDocument, inline_text};
@@ -22,11 +13,6 @@ pub const READER_LEAF_KEY: u64 = 0x7461_6272;
 pub const READER_SOURCE: &str = include_str!("../fixtures/reader.html");
 pub const READER_ADDRESS: &str = "https://garden.example/after-rain";
 
-/// One independently laid-out appearance of the fixed, genuinely extracted
-/// article. A palette change preserves the original portable source packet.
-/// Tabard's theme typography as the lanes' reader styles (engine split D16):
-/// Tabard resolves each family to its CSS list with fallback; the interface
-/// role has no document counterpart.
 fn reader_styles(typography: &tabard::Typography) -> mere_document_lanes::ReaderStyles {
     use mere_document_lanes::{ReaderFontStyle, ReaderRole};
     use tabard::FontRole;
@@ -78,8 +64,6 @@ impl ReaderSpecimen {
             _ => panic!("the checked-in reader specimen must extract as an article"),
         };
         let source = Arc::new(lower_article(READER_ADDRESS, &article));
-        // Reuse Inker's recursive inline traversal and accessible text
-        // flattening instead of maintaining a second copy of the prose.
         let text = source
             .walk_inline_spans()
             .into_iter()
@@ -105,13 +89,9 @@ impl ReaderSpecimen {
         }
     }
 
-    /// Supply the existing reader palette seam with the actual selected
-    /// profile. Links and quotes use the exact surface against which Tinct
-    /// derived their contrast; document-lanes owns all role/style mapping.
     pub fn palette_for_state(state: &WorkshopState) -> SmolwebPalette {
         use tabard::theme::registry::THEME_ID_DEFAULT;
         let mut draft = state.draft_theme().clone();
-        // Editing the name must not prevent a colour preview.
         if draft.name.trim().is_empty() {
             draft.name = "Theme preview".into();
         }
@@ -127,8 +107,6 @@ impl ReaderSpecimen {
         SmolwebPalette { bg, fg, link, quote, pre_bg }
     }
 
-    /// Invalidate retained layout only when appearance changes. The fixed
-    /// source and its semantic text remain stable across every edit/profile.
     pub fn set_palette(&mut self, palette: SmolwebPalette) -> bool {
         if self.palette == palette {
             return false;
@@ -172,8 +150,6 @@ impl ReaderSpecimen {
         self.document.set_style_sheet(style);
     }
 
-    /// Supply the host's explicit generic ledger without replacing the article
-    /// source or changing the author's typography. Survives palette rebuilds.
     pub fn set_generic_fonts(
         &mut self,
         fonts: Vec<(String, Vec<u8>)>,
@@ -206,8 +182,6 @@ impl ReaderSpecimen {
         &self.accessible_name
     }
 
-    /// Document-canvas supplies typography, reflow, visible-band clipping,
-    /// shaped fonts and scene lowering, exactly as the real reader lane.
     pub fn frame(&mut self, width: u32, height: u32) -> Scene {
         self.document.frame(width.max(1), height.max(1))
     }

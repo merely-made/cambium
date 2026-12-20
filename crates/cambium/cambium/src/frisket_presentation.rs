@@ -1,9 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Optional rails and drawers over the canonical pane frame.
-
 use workbench::{
     PresentationEvent, SplitAxis, Tile, TileEvent, TileId, TileTree, WorkbenchPresentation,
 };
@@ -15,12 +9,6 @@ use crate::{
     request_focus,
 };
 
-/// Render a canonical tree with separately controlled rails, minimum widths,
-/// split shares, and drawers. The host decides all give-way policy and geometry.
-/// Closed stacks have no content subtree, so their controls cannot receive Tab.
-/// Opening focuses the panel's close control; closing requests the configured
-/// source stack (or the rail if no source was configured). Hosts can request a
-/// more specific editor focus in their presentation-event callback.
 pub fn frisket_presented_with<State, Action, Ev, Change, Fill>(
     tree: &TileTree,
     current: Option<TileId>,
@@ -405,8 +393,6 @@ where
                 }
                 let open = collapsed.open;
                 let open_change = change.clone();
-                // A column of ordinary text boxes keeps the whole name visible
-                // even on renderers that do not implement CSS writing-mode.
                 let letters: Vec<_> = collapsed
                     .label
                     .chars()

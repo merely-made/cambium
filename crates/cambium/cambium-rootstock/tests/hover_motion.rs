@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Hovering a spatial region uses the host's real layout and input path.
 use cambium::{AnyView, GenetAppRunner, GenetCtx, GenetElement, HoverPhase, el, on_hover};
 use cambium_rootstock::{Host, HostHooks, HostOptions, HostState, HostWake, ScriptedDom};
 use layout_dom_api::LayoutDom as _;
@@ -42,8 +35,8 @@ fn hover_motion_resolves_ancestor_coordinates_and_leaves_without_clicking() {
     );
     host.set_surface_size(400., 300.);
     host.relayout(400., 300.);
-    host.pointer_moved(65., 40.); // descendant of the registered zone
-    host.pointer_moved(70., 45.); // ordinary movement with no button held
+    host.pointer_moved(65., 40.);
+    host.pointer_moved(70., 45.);
     host.pointer_moved(350., 250.);
     let events = &host.s.runner.as_ref().unwrap().state().0;
     assert_eq!(events.len(), 3);

@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The lane lifecycle: tick per presented frame, arm and collect captures,
-//! honour a frame limit, defer the close, write the receipt, set the exit code.
-
 use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet},
@@ -49,7 +40,6 @@ struct PendingCapture {
     paint: Option<PaintReadback>,
 }
 
-/// One completed capture, as it appears in the receipt.
 #[derive(Serialize)]
 pub struct Capture {
     pub(crate) name: String,
@@ -75,19 +65,16 @@ impl Capture {
 
 #[derive(Serialize)]
 pub(crate) struct Diagnostics {
-    /// Observation point in this lane, not the source's frame identity.
     sampled_at_lane_frame: u64,
     batch: crate::DiagnosticBatch,
 }
 
 #[derive(Serialize)]
 pub(crate) struct PublicationObservation {
-    /// Sampling time only, not the frame whose semantics were published.
     sampled_at_lane_frame: u64,
     snapshot: cambium_rootstock::A11yPublicationSnapshot,
 }
 
-/// The scenario lane, generic over one [`Product`].
 pub struct Lane<P: Product> {
     pub(crate) product: P,
     scenario: Option<Scenario>,
@@ -130,8 +117,6 @@ pub struct Lane<P: Product> {
 }
 
 impl<P: Product> Lane<P> {
-    /// A lane over `product`, optionally driving `scenario`, writing `receipt`
-    /// and a last `final_capture`, and reporting through `exit_code`.
     pub fn new(
         product: P,
         scenario: Option<Scenario>,
@@ -182,17 +167,10 @@ impl<P: Product> Lane<P> {
         }
     }
 
-    /// Opt into a resource-preserving `.paintlist` beside each saved PNG.
-    /// Defaults to `MANDRAKE_CAPTURE_PAINT=1`. This is a capture/replay aid,
-    /// not a timing run: full font bytes are serialized without elision.
-    /// External GPU images remain references, not portable pixel payloads.
     pub fn set_paint_capture(&mut self, enabled: bool) {
         self.capture_paint = enabled;
     }
 
-    /// Read a scenario using the established environment/path conventions and
-    /// text receipt format. The host supplies native file access; Mandrake owns
-    /// scripted chooser answers, capture timing, and completion.
     pub fn from_config(
         config: crate::LaneConfig,
         product: P,
@@ -214,22 +192,17 @@ impl<P: Product> Lane<P> {
         Ok(lane)
     }
 
-    /// Use the host's readback mechanism with the shared capture lifecycle.
     pub fn with_capture_backend(mut self, backend: impl CaptureBackend + 'static) -> Self {
         self.capture_backend = Box::new(backend);
         self
     }
 
-    /// Bound a continuous native presentation stall independently of frame
-    /// budgets. Readback polling continues during the wait. Defaults to ten
-    /// seconds; windowless explicit harness turns do not use this deadline.
     #[must_use]
     pub fn with_presentation_timeout(mut self, timeout: Duration) -> Self {
         self.presentation_timeout = timeout;
         self
     }
 
-    /// Bound copied correlated metadata; a zero refuses requested pairing.
     pub fn with_capture_projection_limits(
         mut self,
         limits: crate::CaptureProjectionLimits,
@@ -247,7 +220,6 @@ impl<P: Product> Lane<P> {
     pub fn captures(&self) -> &[crate::CaptureRecord] {
         &self.records
     }
-    /// Immutable receipts; observing them does not consume another reader.
     pub fn capture_receipts(&self) -> &[Capture] {
         &self.captures
     }
@@ -255,15 +227,12 @@ impl<P: Product> Lane<P> {
         self.finished
     }
 
-    /// Bounds scenario work. An already requested readback/final capture may
-    /// use the following frame before the host closes.
     #[must_use]
     pub fn with_frame_limit(mut self, limit: Option<u32>) -> Self {
         self.frame_limit = limit;
         self
     }
 
-    /// Defer native close until the last requested frame and receipt are saved.
     pub fn request_close(&mut self) {
         if self.finished || self.outcome.is_some() {
             return;
@@ -280,19 +249,15 @@ impl<P: Product> Lane<P> {
         });
     }
 
-    /// Whether a capture readback is still outstanding.
     pub(crate) fn capture_pending(&self) -> bool {
         self.pending.is_some()
     }
 
-    /// Whether `frames` has reached the configured limit. No limit never does.
     pub(crate) fn frame_limit_reached(&self, frames: u64) -> bool {
         self.frame_limit
             .is_some_and(|limit| frames >= u64::from(limit))
     }
 
-    /// The receipt as it will be written. Separated from [`Self::finish`] so
-    /// its shape is provable without a live host.
     pub(crate) fn receipt_value(
         &self,
         ok: bool,
@@ -324,8 +289,6 @@ impl<P: Product> Lane<P> {
         receipt
     }
 
-    // Explicit windowless turns are a test clock. A native turn counts only
-    // when the host reports a new successful presentation identity.
     fn admit_frame(
         &mut self,
         native: bool,
@@ -355,8 +318,6 @@ impl<P: Product> Lane<P> {
         presented
     }
 
-    /// Call after every redraw attempt. Successful native presentations advance
-    /// the scenario and frame budgets; failed attempts still poll readbacks.
     pub fn after_frame(&mut self, ctx: &mut Ctx<'_, P>) {
         self.after_frame_at(ctx, Instant::now());
     }
@@ -394,8 +355,6 @@ impl<P: Product> Lane<P> {
                 self.redraws,
                 self.frames
             ));
-            // These callbacks belong to this lane's pending request. Cancel
-            // them before finishing, so a late wake cannot manufacture a receipt.
             if let Some(pending) = self.pending.take() {
                 match pending.readback {
                     PendingReadback::Legacy(_) => *ctx.capture = None,
@@ -557,8 +516,6 @@ impl<P: Product> Lane<P> {
             let run = observer.run;
             let measured_run = run.clone();
             *ctx.presentation_observer = Some(Box::new(move |ctx, proposed| {
-                // Freeze before native validation waits. Publication later receives
-                // only the stamp and these owned readings, never a live AppCtx.
                 let frozen = (observer.observe)(ctx, proposed);
                 PreparedPresentationObserver::new(move |actual| {
                     *sink.borrow_mut() = Some(crate::pairing::seal_projection(
@@ -852,8 +809,6 @@ impl<P: Product> Lane<P> {
         ));
         lines.extend(self.product.receipt_lines());
         if let Some(diagnostics) = &self.diagnostics {
-            // Value payloads and integer timing fields have a JSON encoding;
-            // the shared write path reports actual export/I/O failures.
             lines.push(format!("diagnostics {}", serde_json::json!(diagnostics)));
         }
         if let Some(publication) = &self.a11y_publication {
@@ -937,8 +892,6 @@ impl<P: Product> Lane<P> {
         *ctx.close |= self.product.close_on_completion();
     }
 
-    /// Copy the host's latest observation. This neither syncs accessibility nor
-    /// decides product success. Receipts retain one bounded latest sample.
     pub fn collect_a11y_publication(
         &mut self,
         snapshot: cambium_rootstock::A11yPublicationSnapshot,
@@ -953,7 +906,6 @@ impl<P: Product> Lane<P> {
         &mut self,
         attachment: Result<Option<crate::DiagnosticBatch>, String>,
     ) {
-        // Each sample replaces the previous one, including absence or failure.
         self.diagnostics = None;
         match attachment {
             Ok(Some(batch)) => {
@@ -968,11 +920,6 @@ impl<P: Product> Lane<P> {
     }
 }
 
-/// Where a scenario's `capture <name>` lands.
-///
-/// An absolute name, or one carrying a separator, is taken literally. Anything
-/// else is a suffix on the run's own artifact stem: the explicit final capture,
-/// else the receipt, else the product's default path.
 pub fn capture_path(
     name: &str,
     final_capture: Option<&Path>,
@@ -1022,8 +969,6 @@ fn write_paint_sidecar(
         .ok_or("paint capture requires a saved PNG path")?
         .with_extension("paintlist");
     create_parent(&path)?;
-    // A failed/repeated run must not silently replace a previously captured
-    // resource packet. Its PNG is written only after this succeeds.
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -1110,7 +1055,7 @@ mod presentation_tests {
         assert!(lane.borrow().outcome.is_none());
         host.s.last_redraw_presentation = Some(frame(1));
         host.with_ctx(Hook::AfterFrame);
-        host.with_ctx(Hook::AfterFrame); // same presentation cannot satisfy settle
+        host.with_ctx(Hook::AfterFrame);
         assert_eq!(lane.borrow().frames, 1);
         assert!(lane.borrow().outcome.is_none());
         for sequence in 2..=5 {
@@ -1150,7 +1095,7 @@ mod presentation_tests {
         ));
         let mut host = host(lane.clone(), clock);
         host.s.last_redraw_presentation = Some(frame(1));
-        host.with_ctx(Hook::AfterFrame); // arm
+        host.with_ctx(Hook::AfterFrame);
         host.s.last_redraw_presentation = None;
         for _ in 0..3 {
             host.with_ctx(Hook::AfterFrame);
@@ -1172,9 +1117,8 @@ mod presentation_tests {
         ));
         let mut host = host(lane.clone(), clock.clone());
         host.s.last_redraw_presentation = Some(frame(1));
-        // A separate paint reader can coexist with this lane's legacy pixels.
         host.s.pending_paint_capture = Some(Box::new(|_| {}));
-        host.with_ctx(Hook::AfterFrame); // arm native callbacks
+        host.with_ctx(Hook::AfterFrame);
         assert!(host.s.pending_capture.is_some());
         host.s.last_redraw_presentation = None;
         for _ in 0..150 {
@@ -1245,7 +1189,6 @@ mod presentation_tests {
         let lane = Rc::new(RefCell::new(lane("log pending\n")));
         let mut host = host(lane, clock);
         host.s.last_redraw_presentation = Some(frame(7));
-        // No surface/render core: this attempt cannot possibly present.
         host.redraw();
         assert!(host.s.last_redraw_presentation.is_none());
     }

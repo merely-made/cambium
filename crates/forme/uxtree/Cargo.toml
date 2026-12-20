@@ -16,9 +16,6 @@ path = "src/lib.rs"
 
 [features]
 default = []
-# `FrozenScene`'s AccessKit tree (`frozen::FrozenUxTree`): graphshell-client's
-# frozen realization, which moved to the Graphshell repository, handed to the
-# platform assistive stack.
 frozen = ["dep:graphshell-client"]
 
 [dependencies]
@@ -28,10 +25,7 @@ inker.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-# Fold projection tests lower the committed Micron probe pages.
 nematic.workspace = true
-# Experiment E1a (app composition brief, AC3): the subtree join is checked
-# against the shared stable consumer used by the pinned platform adapters.
 accesskit_consumer.workspace = true
 
 [lints]

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use sceno::{InstanceId, RelationForm, Vec2};
 use scenograph::presentation::{Condition, Effect, PrimitiveKind, Property, Rule, RuleSet, Target};
@@ -181,7 +175,6 @@ fn conflicting_order_is_reported_and_pins_keep_their_exact_positions() {
 #[test]
 fn partition_contains_children_with_weighted_extents_and_reports_competing_parents() {
     let (mut data, mut recipe) = fixture("partition", RelationForm::Containment);
-    // A common source group permits nesting without crossing a categorical boundary.
     for (i, occurrence) in data.dataset.occurrences.iter_mut().enumerate() {
         occurrence.values.insert(
             "label".into(),
@@ -198,7 +191,6 @@ fn partition_contains_children_with_weighted_extents_and_reports_competing_paren
     ];
     recipe.arrangement.options.insert("gap".into(), "0".into());
     let mut compiled = compiler().compile(&recipe, &data.dataset).unwrap();
-    // Scores can disclose weights directly; recipe weight-channel parity is B4.
     for (item, weight) in compiled.score.items.iter_mut().zip([8.0, 1.0, 3.0]) {
         item.weight = Some(weight);
     }

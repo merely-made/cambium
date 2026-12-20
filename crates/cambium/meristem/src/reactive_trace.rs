@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Tiny allocation-free trace vocabulary for Meristem's no_std core.
-//!
-//! Producer zero is reserved for Meristem. The schema is represented by a
-//! fixed numeric kind and bounded numeric path facts; application messages and
-//! view identities are deliberately never formatted here.
-
 #[cfg(target_has_atomic = "64")]
 use core::sync::atomic::{AtomicU64, Ordering};
 
@@ -88,8 +76,6 @@ pub(crate) fn emit(kind: CoreTraceKind, generation: Option<u64>, path_depth: Opt
 
 #[cfg(not(target_has_atomic = "64"))]
 pub(crate) fn emit(_kind: CoreTraceKind, _generation: Option<u64>, _path_depth: Option<usize>) {
-    // This target cannot provide a process-unique checked u64 sequence. Keep
-    // the core portable and make the missing trace coverage explicit.
     tracing::warn!(
         target: "meristem::reactive",
         schema_version = 1_u16,

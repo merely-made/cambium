@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! One in-flight native picture. Collection never polls or waits on the GPU.
 use super::{
     publication::PreparedCaptures,
     wgpu::{OutputPresentation, WgpuOutput, WgpuPresentation},
@@ -137,8 +130,6 @@ where
                         .is_some_and(|layout| input.matches_layout(layout))
             })
     }
-    /// Returns false only when this surface/source combination uses another
-    /// presentation route. Newer model updates stay in the runner while pending.
     pub(crate) fn redraw_native(&mut self) -> bool {
         self.s.last_redraw_presentation = None;
         self.s.last_frame_profile = None;
@@ -152,8 +143,6 @@ where
             .and_then(|pending| pending.profile.native_work.packet);
         let handled = self.redraw_native_inner();
         if handled && self.s.last_frame_profile.is_none() {
-            // Refusal and cancellation still consumed a UI turn. Their work
-            // must remain visible without becoming an accepted-frame sample.
             let elapsed = micros(started.elapsed());
             self.s.last_frame_profile = Some(FrameProfile {
                 total_us: elapsed,
@@ -506,7 +495,6 @@ where
             .native_submit_us
             .saturating_add(profile.native_collect_us);
         self.s.last_frame_profile = Some(profile);
-        // A model update can have coalesced while this frame was pending.
         if packet.prepared.animating || model_changed || self.s.native_dirty {
             self.request_native_turn();
         }

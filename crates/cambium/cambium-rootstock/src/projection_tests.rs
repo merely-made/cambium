@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::cell::Cell;
 
 use layout_dom_api::{
@@ -27,7 +21,6 @@ impl<'a> CountedDom<'a> {
         }
     }
 
-    /// Calls to parent and to either DOM or flat children, including repeat calls.
     pub(crate) fn traversal_requests(&self) -> (usize, usize) {
         (self.parents.get(), self.children.get())
     }
@@ -124,7 +117,6 @@ fn semantic_geometry_traversal_scales_with_nodes_instead_of_ancestor_pairs() {
                 "div",
                 "display:block;width:40px;height:40px",
             );
-            // Explicit names isolate geometry/style traversal from name-from-content work.
             attr(&mut dom, parent, "aria-label", "Named");
         }
         let layout = OwnedLayout::new(&dom, &[""], 320.0, 200.0, &[], &Default::default());

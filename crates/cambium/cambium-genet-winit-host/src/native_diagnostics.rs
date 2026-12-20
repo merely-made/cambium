@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Explicit diagnostic request; actual enabled device features remain authority.
-
 use std::ffi::OsStr;
 
 pub(crate) fn requested(value: Option<&OsStr>) -> bool {
@@ -17,8 +9,6 @@ pub(crate) fn with_gpu_timing(
     request_timestamps: bool,
 ) -> netrender::NetrenderOptions {
     if request_timestamps {
-        // Optional admission keeps the existing adapter/device choice and
-        // never forces an unsupported feature or changes required features.
         options.optional_features |=
             genet_render_host::RenderCore::native_worker_diagnostic_features();
     }

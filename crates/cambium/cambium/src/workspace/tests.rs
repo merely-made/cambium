@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -19,7 +15,6 @@ use crate::{
 };
 
 type TestView = Box<dyn AnyView<State, (), GenetCtx, GenetElement>>;
-/// A runner over one workspace view, plus the DOM it drew into.
 type Harness = (
     DomHandle,
     GenetAppRunner<State, fn(&State) -> TestView, TestView, ()>,
@@ -50,8 +45,6 @@ fn rect(x: f32, y: f32, w: f32, h: f32) -> RelativeRect {
     }
 }
 
-/// A row split of two stacks (tiles 1+2 left, 3 right), with tiles 4 and 5
-/// floated over it; 5 is pinned and on top.
 fn sample() -> Workspace {
     let mut ws = Workspace::new(TileTree::Split {
         axis: SplitAxis::Row,
@@ -108,7 +101,6 @@ fn sample() -> Workspace {
     ws
 }
 
-/// Tile 2 gets a surface, tile 4 (a float) a hole, tile 5 (a float) a view.
 fn fill_by_id(tile: &Tile) -> Slot<State, ()> {
     match tile.id.0 {
         2 | 3 => Slot::Surface,
@@ -168,7 +160,6 @@ fn all_with_class(dom: &ScriptedDom, root: NodeId, class: &str) -> Vec<NodeId> {
     out
 }
 
-/// The floats in the order they were drawn (z order).
 fn floats(dom: &ScriptedDom, root: NodeId) -> Vec<NodeId> {
     let layer = all_with_class(dom, root, "workspace-floats");
     assert_eq!(layer.len(), 1, "one float layer");
@@ -193,9 +184,7 @@ fn the_frame_and_the_float_layer_both_render_with_the_floats_geometry() {
         attr_of(&dom, root, "style"),
         Some("position: relative; width: 100%; height: 100%;")
     );
-    // The frame is there, with its two stacks and their content elements.
     assert_eq!(all_with_class(&dom, root, "frisket-stack").len(), 2);
-    // Two floats over it, in z order: 4 was floated first, 5 raised over it.
     let order: Vec<_> = floats(&dom, root)
         .iter()
         .map(|node| attr_of(&dom, *node, FRISKET_TILE_ATTR).unwrap().to_string())
@@ -207,7 +196,6 @@ fn the_frame_and_the_float_layer_both_render_with_the_floats_geometry() {
     assert_eq!(attr_of(&dom, four, "role"), Some("group"));
     assert_eq!(attr_of(&dom, four, "aria-label"), Some("Fourth"));
     let style = attr_of(&dom, four, "style").expect("float style");
-    // Proportion as percentages; constraints in px; z from the model.
     for fragment in [
         "position: absolute;",
         "left: 25%;",
@@ -235,7 +223,6 @@ fn the_frame_and_the_float_layer_both_render_with_the_floats_geometry() {
         "the raised float stacks over the other"
     );
 
-    // A float's own bar and content, wearing the frame's marks.
     assert_eq!(all_with_class(&dom, four, "frisket-tabbar").len(), 1);
     let content = all_with_class(&dom, four, "frisket-content");
     assert_eq!(content.len(), 1);
@@ -243,7 +230,6 @@ fn the_frame_and_the_float_layer_both_render_with_the_floats_geometry() {
     assert_eq!(slot_kind(&*dom, content[0]), Some(SlotKind::Hole));
     assert_eq!(dom.dom_children(content[0]).count(), 0, "a hole is empty");
 
-    // Tile 5's float asked for a view, and got its child inline.
     let five_content = all_with_class(&dom, float_for(&dom, root, 5), "frisket-content");
     assert_eq!(slot_kind(&*dom, five_content[0]), Some(SlotKind::View));
     let child = dom.dom_children(five_content[0]).next().expect("child");
@@ -275,8 +261,6 @@ fn composited_slots_lists_the_host_owned_content_of_both_stations() {
     let dom = dom.borrow();
 
     let slots = composited_slots(&*dom, root);
-    // Tile 1 (the left stack's active tab) is a hole, tile 3 a surface,
-    // float 4 a hole. Float 5 is a view slot and is the frame's business.
     assert_eq!(
         slots
             .iter()
@@ -331,7 +315,6 @@ fn an_empty_stack_does_not_alias_the_actual_floating_tile_zero() {
 
 #[test]
 fn the_current_tile_marks_its_stack_and_its_float() {
-    // A tile in the tree: its stack's bar is current, the other is not.
     let mut state = sample_state();
     state.current = Some(TileId(2));
     let (dom, runner) = harness(state);
@@ -351,7 +334,6 @@ fn the_current_tile_marks_its_stack_and_its_float() {
         );
     }
 
-    // A floating tile: its float's bar is the current one instead.
     let mut state = sample_state();
     state.current = Some(TileId(4));
     let (dom, runner) = harness(state);
@@ -407,10 +389,6 @@ fn a_floats_bar_reports_activation_and_close_in_the_tile_vocabulary() {
     );
 }
 
-// ---- acceptance: what survives a move, and where ------------------------
-
-/// The acceptance state: two workspaces (one per projection) over one
-/// shared, `TileId`-keyed note store — the host's depth-1 pane state.
 struct AcceptState {
     spaces: Vec<Workspace>,
     notes: HashMap<u64, String>,
@@ -418,8 +396,6 @@ struct AcceptState {
 
 type AcceptView = Box<dyn AnyView<AcceptState, (), GenetCtx, GenetElement>>;
 
-/// A counter pane as a `Component`: its bump count is local view state, its
-/// note comes in as a prop from the host's shared store.
 #[derive(Clone, PartialEq)]
 struct CounterProps {
     tile: u64,
@@ -454,8 +430,6 @@ fn counter(tile: u64, note: String) -> AcceptView {
 }
 
 fn accept_state() -> AcceptState {
-    // Projection 0: two stacks so the drag has somewhere to land and
-    // neither stack empties. Projection 1: a lone tile, the other window.
     let primary = Workspace::new(TileTree::Split {
         axis: SplitAxis::Row,
         children: vec![
@@ -482,7 +456,6 @@ fn accept_state() -> AcceptState {
     }
 }
 
-/// One projection's view: its own workspace, filled from the shared state.
 fn projection(index: usize) -> impl FnMut(&AcceptState) -> AcceptView {
     move |state: &AcceptState| {
         let notes = state.notes.clone();

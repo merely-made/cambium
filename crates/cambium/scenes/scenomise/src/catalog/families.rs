@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl Family {
@@ -28,7 +22,6 @@ impl Family {
         }
     }
 
-    /// Older ids that saved recipes carry.
     pub fn aliases(self) -> &'static [&'static str] {
         match self {
             Self::Grid => &[GRID_ARRANGEMENT_ID, "grid.ordered"],
@@ -37,14 +30,12 @@ impl Family {
         }
     }
 
-    /// The family an authored id or alias names, if it is built in.
     pub fn resolve(id: &str) -> Option<Self> {
         FAMILIES
             .into_iter()
             .find(|family| family.id() == id || family.aliases().contains(&id))
     }
 
-    /// Placed forms this family can realize from disclosed relationships.
     pub fn placed_forms(self, options: &BTreeMap<String, String>) -> Vec<sceno::RelationForm> {
         use sceno::RelationForm;
         match self {
@@ -57,7 +48,6 @@ impl Family {
         }
     }
 
-    /// Frame kinds realized by this family, shared by validation and pickers.
     pub fn frames(self) -> &'static [sceno::FrameKind] {
         use sceno::FrameKind::*;
         match self {
@@ -84,8 +74,6 @@ impl Family {
         }
     }
 
-    /// The extent this family imposes on every item (primitive
-    /// representations plan, M1): the families that write the footprint.
     pub fn extent(self) -> Extent {
         match self {
             Self::Partition | Self::Mosaic | Self::Crystal | Self::Table => Extent::Assigned,
@@ -93,8 +81,6 @@ impl Family {
         }
     }
 
-    /// The mark the family draws its items as when a recipe names none; the
-    /// class registry decides for the rest.
     pub fn default_mark(self) -> Option<scenograph::presentation::NodeMark> {
         match self {
             Self::Table => Some(scenograph::presentation::NodeMark::row()),
@@ -102,8 +88,6 @@ impl Family {
         }
     }
 
-    /// What the family advertises to pickers. Every built-in family is closed
-    /// form, so every one replays.
     pub fn capability(self) -> SolverCapability {
         let (name, description, tags): (&str, &str, &[&str]) = match self {
             Self::Spiral => ("Spiral", "Items wind outward in order.", &["organic"]),
@@ -191,7 +175,6 @@ impl Family {
         capability
     }
 
-    /// Build the typed arrangement from authored options and measured items.
     pub fn arrangement(
         self,
         options: &BTreeMap<String, String>,
@@ -203,8 +186,6 @@ impl Family {
         Ok(arrangement)
     }
 
-    /// What each option is when the author leaves it out, for these items:
-    /// the declaration's measured defaults resolved to numbers (SE43).
     pub fn resolved_defaults(self, measure: &Measure) -> BTreeMap<String, String> {
         let empty = BTreeMap::new();
         let mut read = Options::new(&empty, self.options());
@@ -267,7 +248,6 @@ impl Family {
                     PENROSE_UNUSED_VERTICES,
                 ),
                 center: Vec2::ZERO,
-                // The tiling fills a disc: give each item a pitch-sized share of it.
                 tile_scale: read.positive(
                     "tile_scale",
                     measure.pitch() * (measure.count.max(1) as f32 / std::f32::consts::PI).sqrt(),
@@ -280,7 +260,6 @@ impl Family {
                     None => IterationDepth::Auto,
                 },
                 origin: Vec2::ZERO,
-                // The path fills a square with a pitch between neighbors.
                 size: read.positive("size", measure.side() * measure.pitch()),
                 rotation: read.finite("rotation", 0.0),
                 reverse_order: read.flag("reverse_order", false),
@@ -368,7 +347,6 @@ impl Family {
                     columns: vec![column; measure.columns.max(1)],
                     row_height,
                     header: read.finite("header", row_height).max(0.0),
-                    // The compiler places a grouped reading's headings.
                     headings: Vec::new(),
                 })
             },

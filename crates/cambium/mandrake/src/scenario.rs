@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Configuration and text receipt compatibility for the shared Mandrake lane.
-//! This module has no scenario pump; both receipt formats use `Lane`.
-
 use cambium::{FileEvent, FileRequest, OpenedFile};
 use cambium_rootstock::{FileAnswer, FileChooser};
 use std::{
@@ -15,7 +6,6 @@ use std::{
     rc::Rc,
 };
 
-/// Where a lane reads its scenario and writes its evidence.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaneConfig {
     pub scenario: PathBuf,
@@ -24,8 +14,6 @@ pub struct LaneConfig {
 }
 
 impl LaneConfig {
-    /// Read `<PREFIX>_SCENARIO`, `<PREFIX>_CAPTURE_DIR` and `<PREFIX>_RECEIPT`.
-    /// `None` when no scenario is named.
     pub fn from_env(prefix: &str) -> Option<Self> {
         let var = |suffix: &str| std::env::var_os(format!("{prefix}_{suffix}")).map(PathBuf::from);
         Some(Self {
@@ -35,7 +23,6 @@ impl LaneConfig {
         })
     }
 
-    /// The explicit receipt path, else `scenario.done` in the capture directory.
     pub fn receipt_path(&self) -> Option<PathBuf> {
         self.receipt.clone().or_else(|| {
             self.capture_dir
@@ -45,7 +32,6 @@ impl LaneConfig {
     }
 }
 
-/// One frame the lane read back.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CaptureRecord {
     pub name: String,

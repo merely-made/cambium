@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 use crate::{DomHandle, GenetAppRunner};
 use genet_scripted_dom::{NodeId, ScriptedDom};
@@ -193,8 +189,6 @@ fn width_mode_change_normalizes_an_open_menu() {
         move |state: &CommandMenuBarState| command_menu_bar(state, &items, false),
         state,
     );
-    // The wide view projects the stale compact disclosure closed. The
-    // next interaction commits wide mode before opening a group.
     assert!(find(&dom.borrow(), runner.root(), "data-key", "open").is_none());
     runner.set_focus(Some(runner.root()));
     runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::ArrowDown)));

@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Bounded, value-free input snapshots for retained composition scheduling.
-//!
-//! This module records named owner revisions and per-component local
-//! generations. It does not read providers, persist values, or schedule user
-//! commands. A captured snapshot is immutable for one synchronous composition
-//! rebuild; queue acknowledgements remove only the exact invalidation
-//! generation that was captured.
-
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
@@ -26,22 +12,17 @@ const MAX_COMPONENTS: usize = 256;
 const MAX_NAME_BYTES: usize = 64;
 const MAX_PUBLISHED_CAUSES: usize = crate::reactive_diagnostics::MAX_CAUSE_LIMIT;
 
-/// Upstream causal event reference. Values are numeric producer identity and
-/// sequence only; authored keys and setting values are never diagnostics.
 pub type CompositionCauseRef = ProducerRef;
 
-/// Latest nonempty DOM mutation range caused by one component update.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MutationRecord {
     pub reference: ProducerRef,
     pub subject: crate::reactive_diagnostics::Subject,
     pub mutation_cursor_start: u64,
     pub mutation_cursor_end: u64,
-    /// Current accepted visibility, updated on every retained reconciliation.
     pub visible: bool,
 }
 
-/// A committed revision of one named domain from one owner incarnation.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DependencyStamp {
     source_id: u64,
@@ -83,7 +64,6 @@ impl DependencyStamp {
     }
 }
 
-/// A named local editor generation for one component instance.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct LocalInputStamp {
     name: String,
@@ -107,7 +87,6 @@ impl LocalInputStamp {
     }
 }
 
-/// Sorted, immutable input identity for one live component.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InputVector {
     dependencies: Vec<DependencyStamp>,
@@ -144,10 +123,6 @@ impl InputVector {
         &self.local
     }
 
-    /// The dependencies of `self` that are new or changed since `previous`: an
-    /// axis (source id, owner incarnation and domain) absent from `previous`,
-    /// or present there with a different revision. An axis only `previous`
-    /// has is not reported.
     pub fn changed_since<'a>(
         &'a self,
         previous: &'a InputVector,
@@ -166,7 +141,6 @@ impl InputVector {
     }
 }
 
-/// One complete input table, captured from one coherent product flush.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CompositionInputs {
     by_component: BTreeMap<ComponentKey, InputVector>,
@@ -195,7 +169,6 @@ impl CompositionInputs {
     }
 }
 
-/// Input errors are deliberately static and contain no source payload.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CompositionInputError {
     InvalidName,
@@ -227,8 +200,6 @@ struct QueueState {
     producer: Producer,
 }
 
-/// Cloneable invalidation ingress. Repeated input publications merge by
-/// component; commands do not enter this queue.
 #[derive(Clone)]
 pub struct CompositionInputQueue(Rc<RefCell<QueueState>>);
 
@@ -241,7 +212,6 @@ struct CapturedInput {
     event_ref: Option<ProducerRef>,
 }
 
-/// Immutable input snapshot for one retained composition flush.
 #[derive(Clone)]
 pub struct CompositionInputSnapshot {
     inputs: CompositionInputs,
@@ -261,8 +231,6 @@ impl std::fmt::Debug for CompositionInputSnapshot {
 }
 
 impl CompositionInputSnapshot {
-    /// Create a filtering snapshot without a queue. This form has no pending
-    /// invalidation acknowledgements or coalescing evidence.
     pub fn detached(inputs: CompositionInputs) -> Self {
         Self {
             inputs,

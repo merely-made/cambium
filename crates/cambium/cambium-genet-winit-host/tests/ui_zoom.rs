@@ -1,23 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Interface zoom: one layout scale, and everything the host exchanges with
-//! the application expressed in it.
-//!
-//! The claims here are the ones the zoom plan makes. Layout runs at
-//! `window / zoom`, so `logical_size` shrinks as the interface grows. A point
-//! the platform reports is divided by the layout scale, so a click lands on the
-//! control the person actually saw. The accessibility root transform carries
-//! the same scale, so a screen reader is told where the control is on screen
-//! rather than where it would be unzoomed. And the keyboard ladder is the
-//! browser's, with the application's `key_intercept` able to veto it.
-//!
-//! The boxes below are absolute or in explicit pixels, so every coordinate in
-//! an assertion is arithmetic rather than a guess.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -27,24 +7,14 @@ use cambium_genet_winit_host::{
 };
 use taproot::Selector;
 
-// ---------------------------------------------------------------- the app
-
 #[derive(Default)]
 struct App {
     clicks: Vec<&'static str>,
-    /// When set, the wheel handler cancels the host's default — which now
-    /// includes the Ctrl+wheel zoom step.
     wheel_cancels: bool,
 }
 
 type Child = Box<dyn AnyView<App, (), GenetCtx, GenetElement>>;
 
-/// | element    | box (layout px)      | why it is here                    |
-/// |------------|----------------------|-----------------------------------|
-/// | `.target`  | (100, 100, 120, 40)  | a control to click through zoom   |
-/// | `.wheelbox`| (0, 300, 200, 60)    | the Ctrl+wheel veto               |
-/// | `.prose`   | full width, flowing  | text relaid out, never resampled  |
-/// | `.run`     | shrink-to-fit at 0,0 | one text run's advance width      |
 fn root(state: &App) -> Child {
     let cancels = state.wheel_cancels;
     Box::new(
@@ -114,7 +84,6 @@ fn init() -> Init<App, fn(&App) -> Child> {
     }
 }
 
-/// A harness at a chosen zoom, laid out for a 1200x800 window.
 fn harness_at(zoom: f32) -> Harness<App, fn(&App) -> Child, Child> {
     let mut h = Harness::with_hooks_and_options(init(), inert_hooks(), options(zoom, None));
     h.layout_at(1200.0, 800.0);
@@ -140,10 +109,6 @@ fn ctrl() -> Modifiers {
     }
 }
 
-// ------------------------------------------------------- Z0: one scale
-
-/// Layout runs at `window / zoom`, so a zoomed interface fits *less*. That
-/// division is the whole mechanism; everything else follows from it.
 #[test]
 fn logical_size_is_the_window_over_the_zoom() {
     let h = harness_at(1.0);
@@ -160,13 +125,6 @@ fn logical_size_is_the_window_over_the_zoom() {
     );
 }
 
-/// Zoom 1.0 is the identity, exactly: the layout scale is the device scale,
-/// the logical size is the window, and a platform point passes through
-/// unchanged.
-///
-/// This is the guard on the whole change. Every consumer that names no zoom
-/// runs down this path, and the plan's stop rule is that a behaviour change at
-/// zoom 1.0 stops the work.
 #[test]
 fn zoom_one_is_the_identity() {
     let h = harness_at(1.0);
@@ -174,20 +132,14 @@ fn zoom_one_is_the_identity() {
     assert_eq!(h.layout_scale(), 1.0);
     assert_eq!(h.logical_size(), (1200.0, 800.0), "the window, undivided");
     assert_eq!(h.layout_point(240.0, 180.0), (240.0, 180.0));
-    // And the boxes are where they were laid out, not where a scale put them.
     assert_eq!(painted(&h, "target"), (100.0, 100.0, 120.0, 40.0));
 }
 
-/// A point the platform reports is in window pixels; the control is drawn at
-/// `layout * zoom`. The host divides, so a click lands where the person aimed.
 #[test]
 fn a_click_in_window_coordinates_hits_the_scaled_element() {
     let mut h = harness_at(1.5);
-    // The target's layout box is (100, 100, 120, 40) at any zoom — layout
-    // coordinates do not move, the window's relation to them does.
     assert_eq!(painted(&h, "target"), (100.0, 100.0, 120.0, 40.0));
 
-    // On screen it is drawn at (150, 150)-(330, 210): its centre is (240, 180).
     h.click_at_window(240.0, 180.0);
     assert_eq!(h.state().clicks, vec!["target"], "the scaled centre hits");
     assert_eq!(
@@ -196,8 +148,6 @@ fn a_click_in_window_coordinates_hits_the_scaled_element() {
         "and arrives in the layout's own coordinates",
     );
 
-    // The unzoomed centre — where the control would have been drawn at zoom 1
-    // — is now empty space above and left of it.
     let mut h = harness_at(1.5);
     h.click_at_window(160.0, 120.0);
     assert!(
@@ -206,8 +156,6 @@ fn a_click_in_window_coordinates_hits_the_scaled_element() {
     );
 }
 
-/// A screen reader is told physical client coordinates. The transform that
-/// carries the projected boxes there is the layout scale, zoom included.
 #[test]
 fn the_accessibility_root_transform_carries_the_layout_scale() {
     use accesskit::{Affine, NodeId as A11yNodeId};
@@ -224,11 +172,6 @@ fn the_accessibility_root_transform_carries_the_layout_scale() {
     assert_eq!(node.transform(), Some(&Affine::scale(1.5)));
 }
 
-// ------------------------------------------------------- Z1: the knobs
-
-/// `fit_design` scales the interface until the design fits, on the binding
-/// axis. The other axis keeps its slack — that is what `min` means, and it is
-/// why the design is never cropped.
 #[test]
 fn fit_design_scales_the_interface_until_the_design_fits() {
     let mut h =
@@ -254,7 +197,6 @@ fn fit_design_scales_the_interface_until_the_design_fits() {
     assert!(lw > 1100.0, "which is more, not less: {lw}");
 }
 
-/// Resizing recomputes it, with no application involvement at all.
 #[test]
 fn resizing_recomputes_the_fit() {
     let mut h =
@@ -271,8 +213,6 @@ fn resizing_recomputes_the_fit() {
     );
 }
 
-/// Without a design the explicit knob is the whole answer. With one it is an
-/// offset multiplied onto the fit.
 #[test]
 fn the_explicit_knob_stands_alone_and_composes_with_the_fit() {
     let mut h = harness_at(1.0);
@@ -299,9 +239,6 @@ fn the_explicit_knob_stands_alone_and_composes_with_the_fit() {
     );
 }
 
-/// A zoom change reaches the application through the hook context, once —
-/// the edge, not the level, so a consumer persisting the preference writes on
-/// the change rather than every frame.
 #[test]
 fn a_hook_is_told_the_zoom_once_per_change() {
     let seen: Rc<RefCell<Vec<(f32, bool)>>> = Rc::new(RefCell::new(Vec::new()));
@@ -334,8 +271,6 @@ fn a_hook_is_told_the_zoom_once_per_change() {
     );
 }
 
-/// The setter is reachable from inside a hook, the way a stylesheet swap is:
-/// set the field, and the host applies it once the hook's borrows end.
 #[test]
 fn a_hook_can_ask_for_a_zoom_through_the_context() {
     let asked = Rc::new(RefCell::new(false));
@@ -355,14 +290,6 @@ fn a_hook_can_ask_for_a_zoom_through_the_context() {
     assert_eq!(h.ui_zoom(), 0.8);
 }
 
-// -------------------------------------------------- Z2: laid out, not scaled
-
-/// Text is *laid out* at the new logical size, not drawn small and stretched.
-///
-/// A bitmap scale cannot change where a line breaks. This paragraph is as wide
-/// as the window, so zooming in narrows it in CSS pixels, the same 16px text
-/// wraps sooner, and the block gets taller. That is layout, and nothing else
-/// produces it.
 #[test]
 fn text_is_relaid_out_at_the_new_logical_width() {
     let plain = painted(&harness_at(1.0), "prose").3;
@@ -374,15 +301,10 @@ fn text_is_relaid_out_at_the_new_logical_width() {
     );
 }
 
-/// One text run's advance: constant in layout pixels, and therefore scaling
-/// with zoom in the window the person is looking at.
 #[test]
 fn a_text_runs_advance_scales_with_zoom_on_screen() {
     let at_one = painted(&harness_at(1.0), "run").2;
     let at_zoom = painted(&harness_at(1.25), "run").2;
-    // Bounded rather than merely nonzero, so the box cannot have quietly
-    // become the containing block's width and passed the equality below by
-    // being wrong in both runs.
     assert!(
         (20.0..300.0).contains(&at_one),
         "the run shrink-wraps its own text rather than filling the 1200px \
@@ -400,9 +322,6 @@ fn a_text_runs_advance_scales_with_zoom_on_screen() {
     );
 }
 
-// -------------------------------------------------- Z3: keys and the wheel
-
-/// Ctrl+plus and Ctrl+minus walk the browser ladder; Ctrl+0 comes home.
 #[test]
 fn the_keyboard_walks_the_ladder_both_ways() {
     let mut h = harness_at(1.0);
@@ -427,7 +346,6 @@ fn the_keyboard_walks_the_ladder_both_ways() {
     );
 }
 
-/// The ladder clamps at both ends rather than wrapping or running away.
 #[test]
 fn the_ladder_clamps_at_its_ends() {
     let mut h = harness_at(1.0);
@@ -445,9 +363,6 @@ fn the_ladder_clamps_at_its_ends() {
     assert_eq!(h.ui_zoom(), ZOOM_LADDER[0]);
 }
 
-/// The application's `key_intercept` runs first, so consuming the chord vetoes
-/// the host's default — the same veto Escape and every other global shortcut
-/// already has.
 #[test]
 fn an_application_can_veto_the_zoom_chord() {
     let hooks = HostHooks {
@@ -468,13 +383,10 @@ fn an_application_can_veto_the_zoom_chord() {
     assert_eq!(h.ui_zoom(), 1.0);
 }
 
-/// Ctrl+wheel steps the same ladder, in the browser's direction: up enlarges.
 #[test]
 fn ctrl_wheel_steps_the_ladder() {
     let mut h = harness_at(1.0);
     h.set_modifiers(ctrl());
-    // A positive dy advances toward the end of the document — scrolling down,
-    // which shrinks.
     h.wheel(0.0, 30.0);
     assert_eq!(h.ui_zoom(), 0.9);
     h.wheel(0.0, -30.0);
@@ -483,26 +395,20 @@ fn ctrl_wheel_steps_the_ladder() {
     assert_eq!(h.ui_zoom(), 1.1);
 }
 
-/// It is a host *default*, so a view that wants Ctrl+wheel for itself keeps it
-/// by preventing the default — exactly as it already suppresses scrolling.
 #[test]
 fn a_wheel_handler_can_prevent_the_zoom_default() {
     let mut h = harness_at(1.0);
     h.update(|s| s.wheel_cancels = true);
     h.set_modifiers(ctrl());
-    // The wheel box's layout rect is (0, 300, 200, 60): put the cursor in it.
     h.move_to(100.0, 330.0);
     h.wheel(0.0, -30.0);
     assert_eq!(h.ui_zoom(), 1.0, "the handler consumed the notch");
 
-    // Away from the handler there is nothing to consume it.
     h.move_to(600.0, 600.0);
     h.wheel(0.0, -30.0);
     assert_eq!(h.ui_zoom(), 1.1);
 }
 
-/// With `fit_design` set, a keyboard step is a user offset on the fit factor,
-/// and Ctrl+0 clears the offset rather than forcing the interface to 1.0.
 #[test]
 fn a_step_under_fit_design_is_an_offset_and_ctrl_zero_clears_it() {
     let mut h =

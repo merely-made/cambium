@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The inspector's presentation of a reported validation finding and its evidence.
-
 use crate::{
     AnyView, DetailRow, DetailSection, GenetCtx, GenetElement, OptionalAction, View, button,
     detail_panel, el,
@@ -19,18 +11,12 @@ pub struct ValidationFinding {
     pub message: Option<String>,
 }
 
-/// Evidence offered by the host for this finding.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ValidationEvidence<Id> {
     pub id: Id,
     pub detail: DetailSection,
 }
 
-/// Show a finding alongside its evidence. A single match offers a direct
-/// action on the finding. Multiple matches offer a choice of evidence.
-///
-/// The host resolves the chosen handle within its current source scope and
-/// controls which evidence remains selected.
 pub fn validation_finding_panel<State, Action, Id, Output, Open>(
     finding: &ValidationFinding,
     evidence: &[ValidationEvidence<Id>],

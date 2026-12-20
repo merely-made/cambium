@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 use super::*;
 use crate::{
     A11yDispatch as D, A11yRejection as R, ProducerChildLifetime, ProducerChildToken,
@@ -141,7 +136,7 @@ fn activation_rechecks_after_the_last_admission_callback_for_raw_and_bound_reque
         } else {
             bind(&host)
         };
-        let old = life.borrow().clone(); // Retaining the old life cannot authorize the replacement.
+        let old = life.borrow().clone();
         replace_at.set(reads.get() + if raw { 3 } else { 2 });
         let hooks = Rc::new(Cell::new(0));
         let observed = hooks.clone();

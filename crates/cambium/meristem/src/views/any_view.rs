@@ -1,12 +1,3 @@
-// Copyright 2023 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Support for a type erased [`View`].
-
 use alloc::boxed::Box;
 use core::any::Any;
 
@@ -16,29 +7,11 @@ use crate::{
     ViewPathTracker,
 };
 
-/// A view which can have any view type where the [`View::Element`] is compatible with
-/// `Element`.
-///
-/// This is primarily used for type erasure of views, and is not expected to be implemented
-/// by end-users. Instead a blanket implementation exists for all applicable [`View`]s.
-///
-/// This is useful for a view which can be any of several view types, by using
-/// `Box<dyn AnyView<...>>`, which implements [`View`].
-// TODO: Mention `Either` when we have implemented that?
-///
-/// This is also useful for memoization, by storing an `Option<Arc<dyn AnyView<...>>>`,
-/// then [inserting](Option::get_or_insert_with) into that option at view tree construction time.
-///
-/// Libraries using `meristem` are expected to have a type alias for their own `AnyView`, which specifies
-/// the `Context` and `Element` types.
 pub trait AnyView<State: 'static, Action, Context, Element: ViewElement> {
-    /// Get an [`Any`] reference to `self`.
     fn as_any(&self) -> &dyn Any;
 
-    /// Type erased [`View::build`].
     fn dyn_build(&self, ctx: &mut Context, app_state: &mut State) -> (Element, AnyViewState);
 
-    /// Type erased [`View::rebuild`].
     fn dyn_rebuild(
         &self,
         dyn_state: &mut AnyViewState,
@@ -48,9 +21,6 @@ pub trait AnyView<State: 'static, Action, Context, Element: ViewElement> {
         app_state: &mut State,
     );
 
-    /// Type erased [`View::teardown`].
-    ///
-    /// Returns `Element::Mut<'el>` so that the element's inner value can be replaced in `dyn_rebuild`.
     fn dyn_teardown<'el>(
         &self,
         dyn_state: &mut AnyViewState,
@@ -58,7 +28,6 @@ pub trait AnyView<State: 'static, Action, Context, Element: ViewElement> {
         element: Element::Mut<'el>,
     ) -> Element::Mut<'el>;
 
-    /// Type erased [`View::message`].
     fn dyn_message(
         &self,
         dyn_state: &mut AnyViewState,
@@ -112,7 +81,6 @@ where
                 Some(dyn_state.generation),
                 None,
             );
-            // If we were previously of this type, then do a normal rebuild
             DynamicElement::with_downcast(element, |element| {
                 let state = dyn_state
                     .inner_state
@@ -129,14 +97,8 @@ where
                 Some(dyn_state.generation),
                 None,
             );
-            // Otherwise, teardown the old element, then replace the value
-            // Note that we need to use `dyn_teardown` here, because `prev`
-            // is of a different type.
             element = prev.dyn_teardown(dyn_state, ctx, element);
 
-            // Increase the generation, because the underlying widget has been swapped out.
-            // Overflow condition: Impossible to overflow, as u64 only ever incremented by 1
-            // and starting at 0.
             dyn_state.generation = dyn_state.generation.wrapping_add(1);
             let (new_element, view_state) = ctx.with_id(ViewId::new(dyn_state.generation), |ctx| {
                 self.build(ctx, app_state)
@@ -161,7 +123,6 @@ where
             .downcast_mut()
             .expect("build or rebuild always set the correct corresponding state type");
 
-        // We only need to teardown the inner value - there's no other state to cleanup in this widget
         DynamicElement::with_downcast(element, |element| {
             ctx.with_id(ViewId::new(dyn_state.generation), |ctx| {
                 self.teardown(state, ctx, element);
@@ -181,11 +142,9 @@ where
             .downcast_mut()
             .expect("build or rebuild always set the correct corresponding state type");
         let Some(first) = message.take_first() else {
-            // TODO: More info here (i.e. debug print message).
             unreachable!("Parent view of `AnyView` sent outdated and/or incorrect empty view path");
         };
         if first.routing_id() != dyn_state.generation {
-            // Do we want to log something here?
             reactive_trace::emit(
                 CoreTraceKind::GenerationRefused,
                 Some(dyn_state.generation),
@@ -205,7 +164,6 @@ where
     }
 }
 
-/// The state used by [`AnyView`].
 #[doc(hidden)]
 #[expect(
     unnameable_types,
@@ -214,7 +172,6 @@ where
 #[derive(Debug)]
 pub struct AnyViewState {
     inner_state: Box<dyn Any>,
-    /// The generation is the value which is shown
     generation: u64,
 }
 
@@ -222,7 +179,6 @@ impl<State, Action, Context, Element> ViewMarker for dyn AnyView<State, Action, 
 impl<State, Action, Context, Element> View<State, Action, Context> for dyn AnyView<State, Action, Context, Element>
 where
     State: 'static,
-    // Element must be `static` so it can be downcasted
     Element: ViewElement + 'static,
     Context: ViewPathTracker + 'static,
     Action: 'static,
@@ -266,8 +222,6 @@ where
     }
 }
 
-// TODO: IWBN if we could avoid this
-
 impl<State, Action, Context, Element> ViewMarker
     for dyn AnyView<State, Action, Context, Element> + Send
 {
@@ -276,7 +230,6 @@ impl<State, Action, Context, Element> View<State, Action, Context>
     for dyn AnyView<State, Action, Context, Element> + Send
 where
     State: 'static,
-    // Element must be `static` so it can be downcasted
     Element: ViewElement + 'static,
     Context: ViewPathTracker + 'static,
     Action: 'static,
@@ -328,7 +281,6 @@ impl<State, Action, Context, Element> View<State, Action, Context>
     for dyn AnyView<State, Action, Context, Element> + Send + Sync
 where
     State: 'static,
-    // Element must be `static` so it can be downcasted
     Element: ViewElement + 'static,
     Context: ViewPathTracker + 'static,
     Action: 'static,
@@ -380,7 +332,6 @@ impl<State, Action, Context, Element> View<State, Action, Context>
     for dyn AnyView<State, Action, Context, Element> + Sync
 where
     State: 'static,
-    // Element must be `static` so it can be downcasted
     Element: ViewElement + 'static,
     Context: ViewPathTracker + 'static,
     Action: 'static,

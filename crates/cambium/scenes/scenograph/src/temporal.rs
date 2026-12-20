@@ -1,22 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Dates and date-times as their standard lexical forms (table projection
-//! plan, T2).
-//!
-//! A value keeps the string it was disclosed as. What is accepted is the
-//! forms both standards agree on: a date is RFC 3339's `full-date`, which is
-//! an `xsd:date`; a date-time is RFC 3339's `date-time` written as
-//! `xsd:dateTime` allows it (upper-case `T` and `Z`, an offset within
-//! fourteen hours, no leap second). A date-time always carries its offset,
-//! so it names one instant.
-
 use std::cmp::Ordering;
 
-/// A parsed `xsd:date`: year, month, day.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub struct Date {
     pub year: u16,
@@ -24,13 +7,9 @@ pub struct Date {
     pub day: u8,
 }
 
-/// A parsed `xsd:dateTime`, reduced to the instant it names.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Instant {
-    /// Whole seconds since 1970-01-01T00:00:00Z.
     pub seconds: i64,
-    /// Fractional-second digits with trailing zeros removed, so that digit
-    /// strings compare in the same order as the fractions they write.
     pub fraction: String,
 }
 
@@ -48,10 +27,6 @@ impl PartialOrd for Instant {
     }
 }
 
-/// Read `YYYY-MM-DD`.
-///
-/// # Errors
-/// Says why the text is not such a date.
 pub fn parse_date(text: &str) -> Result<Date, String> {
     let bytes = text.as_bytes();
     if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
@@ -73,10 +48,6 @@ pub fn parse_date(text: &str) -> Result<Date, String> {
     })
 }
 
-/// Read `YYYY-MM-DDTHH:MM:SS[.fraction](Z|+HH:MM|-HH:MM)`.
-///
-/// # Errors
-/// Says why the text is not such a date-time.
 pub fn parse_date_time(text: &str) -> Result<Instant, String> {
     let bytes = text.as_bytes();
     let refuse = |what: &str| format!("{text:?} is not a date-time: {what}");
@@ -143,8 +114,6 @@ fn days_in_month(year: u32, month: u32) -> u32 {
     }
 }
 
-/// Days from 1970-01-01 in the proleptic Gregorian calendar (Howard
-/// Hinnant's `days_from_civil`).
 fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
     let year = if month <= 2 { year - 1 } else { year };
     let era = year.div_euclid(400);

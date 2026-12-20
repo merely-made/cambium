@@ -1,22 +1,10 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Concentric rings at radii the producer's ring index selects.
-
 use std::collections::BTreeMap;
 
 use sceno::{Radial, RadialAngularPolicy, RadialUnreachablePolicy, ScoreItem, Vec2};
 
 use super::{disclosed_position, numeric_axis, stable_hash};
 
-/// Group items by disclosed ring, then distribute each ring around its circle.
 pub(super) fn place(config: &Radial, items: &[&ScoreItem]) -> Vec<Vec2> {
-    // BTreeMap so rings are visited in ring order: the outer-ring fallback needs
-    // to know the deepest ring, and a reader comparing two runs needs the same
-    // traversal both times.
     let mut rings: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
     let mut unreachable: Vec<usize> = Vec::new();
     for (index, item) in items.iter().enumerate() {
@@ -52,7 +40,6 @@ pub(super) fn place(config: &Radial, items: &[&ScoreItem]) -> Vec<Vec2> {
     placed
 }
 
-/// Lay `members` around the circle at `ring`.
 fn distribute(
     config: &Radial,
     items: &[&ScoreItem],
@@ -61,8 +48,6 @@ fn distribute(
     placed: &mut [Vec2],
 ) {
     let radius = ring as f32 * config.ring_spacing;
-    // Ring zero is a single point; distributing around it would stack every
-    // member at the centre anyway, and the angle would be meaningless.
     if radius == 0.0 {
         for index in members {
             placed[*index] = config.center;
@@ -83,21 +68,12 @@ fn distribute(
     };
 
     match config.angular_policy {
-        // An even split, first slot exactly on `rotation_offset`. Not centred
-        // in its slot: that would rotate the whole ring by half a step, and
-        // `rotation_offset` is documented as putting the first slot on the +x
-        // axis.
         RadialAngularPolicy::Uniform | RadialAngularPolicy::HashSorted => {
             let step = std::f32::consts::TAU / order.len() as f32;
             for (slot, index) in order.iter().enumerate() {
                 placed[*index] = at_angle(config.rotation_offset + slot as f32 * step);
             }
         },
-        // Arc width in proportion to the disclosed weight, so a hub gets room
-        // for its satellites instead of the same slice as a leaf. Here the item
-        // *is* centred in its arc — a wide arc means room around the item, and
-        // anchoring it to the arc's leading edge would push it against its
-        // neighbour.
         RadialAngularPolicy::Weighted => {
             let weights: Vec<f32> = order
                 .iter()
@@ -106,8 +82,6 @@ fn distribute(
             let total: f32 = weights.iter().sum();
             let mut cursor = config.rotation_offset;
             for (slot, index) in order.iter().enumerate() {
-                // Every weight zero or absent leaves no proportion to honour, so
-                // an even split is the only non-degenerate reading.
                 let arc = if total > 0.0 {
                     std::f32::consts::TAU * weights[slot] / total
                 } else {
@@ -120,11 +94,6 @@ fn distribute(
     }
 }
 
-/// The disclosed ring, or `None` when the producer could not assign one.
-///
-/// A negative ring is not a ring. Rounding it toward zero would silently move an
-/// item to the centre, so it reads as unassigned and takes the configured
-/// unreachable path instead.
 fn ring_of(item: &ScoreItem) -> Option<u32> {
     let value = numeric_axis(item)?.round();
     (value >= 0.0).then_some(value as u32)
@@ -168,10 +137,6 @@ mod tests {
 
     #[test]
     fn the_first_uniform_slot_sits_exactly_on_the_rotation_offset() {
-        // `rotation_offset` is documented as putting the first slot on the +x
-        // axis. Centring each item in its slot instead would rotate the whole
-        // ring by half a step — invisible on a lone ring, and a mismatch against
-        // every stored layout the moment two rings are compared.
         let config = Radial {
             rotation_offset: 0.0,
             ..Radial::default()
@@ -192,7 +157,6 @@ mod tests {
             angular_policy: RadialAngularPolicy::Weighted,
             ..Radial::default()
         };
-        // One heavy item and three light ones on the same ring.
         let owned = vec![
             item_with_weight(0, 1.0, 9.0),
             item_with_weight(1, 1.0, 1.0),
@@ -201,8 +165,6 @@ mod tests {
         ];
         let placed = place(&config, &items(&owned));
         let angle = |at: Vec2| (at.y - config.center.y).atan2(at.x - config.center.x);
-        // The hub's slot spans from before its neighbours to well past them: the
-        // gap on either side of it exceeds the gap between two leaves.
         let hub_to_first_leaf = (angle(placed[1]) - angle(placed[0])).abs();
         let leaf_to_leaf = (angle(placed[2]) - angle(placed[1])).abs();
         assert!(
@@ -238,11 +200,6 @@ mod tests {
 
     #[test]
     fn a_negative_ring_is_unassigned_not_the_centre() {
-        // Rounding a negative ring toward zero would put a node the producer
-        // could not classify at the focus, which is the most emphatic spot on
-        // the canvas. `OuterRing` distinguishes the two readings: rounding to
-        // ring zero would put it at the centre, treating it as unassigned puts
-        // it outside everything.
         let config = Radial::default();
         let owned = vec![ring(0, 2.0), ring(1, -1.0)];
         let placed = place(&config, &items(&owned));

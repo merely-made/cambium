@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::BTreeMap;
 
 use super::*;
@@ -27,7 +21,6 @@ pub(super) fn compiler() -> ProjectionCompiler {
     })
 }
 
-/// Three rows; `rank` decides the reading order.
 pub(super) fn dataset(rank: [f64; 3]) -> ProjectionDataset {
     let row = |id: &str, rank: f64, score: f64| {
         ProjectionOccurrence::new(
@@ -132,7 +125,6 @@ fn one_row_per_occurrence_in_reading_order_in_a_flow_frame() {
     let compiled = compiler()
         .compile(&definition(FIELDS), &dataset([2.0, 0.0, 1.0]))
         .unwrap();
-    // Reading order is b, c, a: rows stack under the 24 px header.
     for (rank, occurrence) in ["b", "c", "a"].into_iter().enumerate() {
         assert_eq!(
             row_center(&compiled, occurrence),
@@ -234,7 +226,6 @@ fn picking_a_point_returns_the_row_and_the_field_under_it() {
         .compile(&definition, &dataset([2.0, 0.0, 1.0]))
         .unwrap();
     let layout = TableLayout::of(&compiled, &definition).unwrap();
-    // Second row (c), second column (score).
     let point = Vec2::new(ORIGIN.x + 150.0, ORIGIN.y + 24.0 + 25.0);
     assert_eq!(
         layout.pick(&compiled, point),
@@ -278,7 +269,6 @@ fn a_saved_selection_of_rows_and_cells_survives_a_sort() {
     selection.toggle(TableTarget::row("c"));
     let saved = serde_json::to_string(&selection).unwrap();
 
-    // The order reverses: a is now last and c first.
     let after = compiler()
         .compile(&definition, &dataset([2.0, 1.0, 0.0]))
         .unwrap();
@@ -304,7 +294,6 @@ fn a_saved_selection_of_rows_and_cells_survives_a_sort() {
         Vec2::new(ORIGIN.x, ORIGIN.y + 24.0)
     );
 
-    // Reordering the fields moves the column, not the selection.
     let reordered = super::tests::definition(&[("score", "Score"), ("title", "Title")]);
     let moved = compiler()
         .compile(&reordered, &dataset([2.0, 1.0, 0.0]))

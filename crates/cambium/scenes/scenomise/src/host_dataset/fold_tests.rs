@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::projection::{
     ProjectionFieldType, ProjectionOccurrence, ProjectionValue, RelationshipProvenance,
@@ -82,8 +76,6 @@ fn folds(
 ) -> Result<HostDatasetFolds, String> {
     let mut scene = Scene::new();
     let mut instances = BTreeMap::new();
-    // Deliberately reverse dataset order to check that membership follows the
-    // compiled mapping, not an independent occurrence sort.
     for item in dataset.occurrences.iter().rev() {
         let source = scene.intern_source(item.source.clone());
         instances.insert(
@@ -299,7 +291,7 @@ fn portable_facts_are_the_only_hiding_authority_and_survive_roundtrip() {
         })
     );
     let boundary = a.boundary.as_ref().unwrap();
-    assert_eq!(boundary.internal_relations, 4); // three membership assertions and d3
+    assert_eq!(boundary.internal_relations, 4);
     assert!(
         boundary
             .bundles
@@ -318,7 +310,7 @@ fn portable_facts_are_the_only_hiding_authority_and_survive_roundtrip() {
         serde_json::from_str(&serde_json::to_string(&scene).unwrap()).unwrap();
     assert_eq!(reopened, scene);
     reopened.folds.clear();
-    assert_eq!(reopened, host.scene); // unfolding restores the complete original scene
+    assert_eq!(reopened, host.scene);
 }
 
 #[test]
@@ -331,11 +323,11 @@ fn an_entered_child_unfolds_its_ancestors_without_overlapping_active_facts() {
     };
     let entered = host.project(&state).unwrap();
     assert_eq!(entered.scene.validate_folds(), Ok(()));
-    assert_eq!(entered.scene.folds.len(), 1); // only b remains folded
+    assert_eq!(entered.scene.folds.len(), 1);
     assert!(entered.visible.contains("a.one"));
     assert!(!entered.visible.contains("a"));
     assert!(entered.boundary.contains("b"));
-    assert_eq!(state.expanded, BTreeSet::new()); // entering did not overwrite remembered choices
+    assert_eq!(state.expanded, BTreeSet::new());
     let closed = host.scene(&FoldViewState::default()).unwrap();
     assert_eq!(closed.folds.len(), 2);
 }

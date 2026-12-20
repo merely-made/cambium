@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Physical hit-testing and reflow bounds for the shared rail/drawer frame.
-
 use cambium::{
     AnyView, FRISKET_CSS, GenetCtx, GenetElement, Slot, button, el, frisket_presented_with,
 };

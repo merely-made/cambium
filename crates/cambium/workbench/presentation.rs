@@ -1,14 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Controlled, transient workspace presentation, separate from the saved tree.
-//! The host decides which stacks give way, their minimum widths, and overlay
-//! geometry. No viewport threshold or document measure belongs in this contract.
-
 use crate::{TabStack, TileId, TilePath};
 
-/// Host-provided drawer geometry in the workspace root's coordinate space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DrawerGeometry {
     pub trigger: (f32, f32, f32, f32),
@@ -16,17 +7,14 @@ pub struct DrawerGeometry {
     pub bounds: (f32, f32, f32, f32),
 }
 
-/// A folded stack's rail and its controlled open state.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CollapsedStack {
     pub label: String,
     pub rail_width: f32,
     pub open: bool,
-    /// `Some` opens above the workspace; `None` opens in the original split.
     pub drawer: Option<DrawerGeometry>,
 }
 
-/// Presentation for the stack containing a stable, host-assigned tile anchor.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StackPresentation {
     pub anchor: TileId,
@@ -34,29 +22,23 @@ pub struct StackPresentation {
     pub collapsed: Option<CollapsedStack>,
 }
 
-/// Temporary split shares. Removing this entry restores the canonical shares.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SplitPresentation {
     pub path: TilePath,
     pub fractions: Vec<f32>,
 }
 
-/// A rail/drawer intent; it never mutates tabs, active selection, or split ratios.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PresentationEvent {
     Opened(TileId),
     Closed(TileId),
 }
 
-/// Non-destructive, host-controlled presentation of a canonical tile tree.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WorkbenchPresentation {
     pub stacks: Vec<StackPresentation>,
     pub splits: Vec<SplitPresentation>,
-    /// Optional source stack to focus after a close. Hosts may additionally
-    /// request focus on a particular editor inside that stack.
     pub return_focus: Option<TileId>,
-    /// An edge request, cleared when another rail opens.
     pub focus_return_requested: bool,
 }
 
@@ -67,7 +49,6 @@ impl WorkbenchPresentation {
             .find(|entry| stack.tabs.iter().any(|tile| tile.id == entry.anchor))
     }
 
-    /// Invalid paths, lengths, or fractions fall back to the canonical shares.
     pub fn fractions(&self, path: &[usize], count: usize) -> Option<&[f32]> {
         self.splits
             .iter()
@@ -83,8 +64,6 @@ impl WorkbenchPresentation {
             .map(|entry| entry.fractions.as_slice())
     }
 
-    /// Apply a controlled rail transition. Unknown or already-set states are
-    /// unchanged; the canonical tree is deliberately not an argument.
     pub fn apply(&mut self, event: PresentationEvent) -> bool {
         let (anchor, open) = match event {
             PresentationEvent::Opened(anchor) => (anchor, true),

@@ -1,21 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The multi-window desktop entry (stack seams S23 to S26), beside [`run`]:
-//! one application state, one forest document, one render core, and a native
-//! window per projection, each a lens over the state.
-//!
-//! Each window runs the single-window host's per-window pipeline in its turn
-//! (see [`MultiHost`]): events route to the window they arrived for, a window
-//! redraws and presents on its own requests at its own monitor's rate, and an
-//! idle window presents nothing. A change one window makes reaches the others
-//! in the same pass, and those it reached are asked to redraw.
-//!
-//! [`run`]: crate::run
-
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -35,16 +17,6 @@ use winit::window::WindowId;
 
 use crate::{WinitHost, WinitWindow, control_flow, env_ui_zoom};
 
-/// A window's frame as its host sees it under the multi-window entry: a
-/// redraw it asks for is noted, and the idle turn serves every noted window.
-///
-/// On Windows a frame arrives as `WM_PAINT`, and Win32 hands `WM_PAINT` to the
-/// first window needing paint, every time: a window that asks for its next
-/// frame from each frame, as an animating one does, starves every window
-/// behind it (F18). So there the idle turn draws each window that asked, in
-/// turn, through the same handler a delivered paint runs; `Fifo` presentation
-/// paces each to its monitor. Elsewhere it hands the requests to the platform,
-/// whose own frame delivery paces each window.
 struct PacedWindow {
     window: WinitWindow,
     wanted: Rc<Cell<bool>>,
@@ -76,27 +48,15 @@ impl HostWindow for PacedWindow {
     }
 }
 
-/// One window of a multi-window application: the winit host over that
-/// window's projection.
 pub type WindowHost<State, Logic, V> = WinitHost<State, Logic, V, WindowTree<State, Logic, V>>;
 
-/// A multi-window application's hooks. Each runs in one window's turn, and
-/// `ctx.runner` is that window's [`WindowTree`]: which window it is, the
-/// shared state, and `open` and `close` for windows.
 pub type WindowHooks<State, Logic, V> = HostHooks<State, Logic, V, WindowTree<State, Logic, V>>;
 
-/// What a multi-window application's init hands back.
 pub struct WindowsInit<State, Logic> {
-    /// The application state every window renders.
     pub state: State,
-    /// The stylesheet every window lays out under.
     pub sheet: String,
-    /// Host-supplied faces.
     pub fonts: Vec<HostFont>,
-    /// Host-supplied images.
     pub images: Vec<HostImage>,
-    /// The windows to open at launch, each a lens over the state with its own
-    /// options. The application ends when its last window closes.
     pub windows: Vec<(Logic, HostOptions)>,
 }
 
@@ -115,11 +75,6 @@ where
     }
 }
 
-/// Run a multi-window Cambium application to completion.
-///
-/// `init` receives the wake handle for application-owned workers. A window's
-/// close policy deciding [`Exit`](crate::CloseDisposition::Exit), or a hook
-/// setting `ctx.close`, closes that window.
 pub fn run_windows<State, Logic, V>(
     init: impl FnOnce(&HostWake) -> WindowsInit<State, Logic> + 'static,
     hooks: WindowHooks<State, Logic, V>,
@@ -137,7 +92,6 @@ where
 
 type WindowsInitFn<State, Logic> = Box<dyn FnOnce(&HostWake) -> WindowsInit<State, Logic>>;
 
-/// The multi-window event source.
 pub(crate) struct WinitWindows<State: 'static, Logic, V>
 where
     Logic: FnMut(&State) -> V,
@@ -181,8 +135,6 @@ where
         self.multi.as_mut().expect("the windows opened")
     }
 
-    /// A host for one window, under the receipt aid `CAMBIUM_UI_ZOOM` as
-    /// [`run`](crate::run) applies it.
     fn window_host(&self, mut options: HostOptions) -> WindowHost<State, Logic, V> {
         if let Some(zoom) = env_ui_zoom() {
             options.ui_zoom = zoom;
@@ -196,7 +148,6 @@ where
         ))
     }
 
-    /// Give window `id` its native window and first frame, in its turn.
     fn show(&mut self, event_loop: &dyn ActiveEventLoop, id: ProjectionId) {
         let native = self.multi().with_window(id, |window| {
             let (native, restored) = window.open_native_window(event_loop);
@@ -226,23 +177,14 @@ where
         }
     }
 
-    /// Ask window `id` for a frame, through its paced request, so the idle
-    /// turn serves it with every other window's.
     fn want_frame(&mut self, id: ProjectionId) {
         if let Some(wanted) = self.multi().slot(id).and_then(|w| w.paced.as_ref()) {
             wanted.set(true);
         }
     }
 
-    /// What turns leave for the event source: windows hooks opened, closed or
-    /// asked to redraw, windows whose close policy ended them, and windows a
-    /// change reached or a sheet swap left behind, which are asked for a frame.
-    /// `acting` are the windows whose turns these were: a change a window made
-    /// to itself is its own to show, as it is for a single window.
     pub(crate) fn after_turn(&mut self, event_loop: &dyn ActiveEventLoop, acting: &[ProjectionId]) {
         let mut closing = Vec::new();
-        // A window opened from another window's first frame is opened too, to
-        // a bound: a frame that opens a window every time would never end.
         for _ in 0..64 {
             let requests = self.multi().take_requests();
             closing.extend(requests.closed);
@@ -282,8 +224,6 @@ where
         }
     }
 
-    // Recovery participation cannot depend on a visible window receiving a
-    // redraw. Application worker draining remains first-window-only below.
     fn poll_shared_device_recovery(&mut self) {
         let multi = self.multi();
         for id in multi.windows().collect::<Vec<_>>() {
@@ -291,8 +231,6 @@ where
         }
     }
 
-    /// Application results share one drain; image completions belong to each
-    /// receiving window. A completion alone never fans out fresh frame demand.
     fn process_wake_turns(&mut self, event_loop: &dyn ActiveEventLoop) -> Vec<ProjectionId> {
         let first = self.multi().windows().next();
         let application = first
@@ -305,8 +243,6 @@ where
             for id in self.multi().windows().collect::<Vec<_>>() {
                 self.want_frame(id);
             }
-            // A shared application drain can close a different window. Honor
-            // those revocations before visiting its prepared presentation.
             self.after_turn(event_loop, &[]);
         }
         let mut collected = Vec::new();
@@ -378,7 +314,6 @@ where
         let Some(multi) = self.multi.as_mut() else {
             return;
         };
-        // Each window asks for its own frames; the loop wakes for the soonest.
         let mut policy = IdlePolicy::Wait;
         for id in multi.windows().collect::<Vec<_>>() {
             let Some(window_policy) = multi.with_window(id, |window| window.idle_turn()) else {
@@ -392,7 +327,6 @@ where
                 (IdlePolicy::Wait, IdlePolicy::Wait) => IdlePolicy::Wait,
             };
         }
-        // Every frame the windows asked for since the last idle turn.
         let asked = |multi: &MultiHost<State, Logic, V, WindowHost<State, Logic, V>>, id| {
             multi
                 .slot(id)
@@ -403,8 +337,6 @@ where
         let owed = {
             let mut drew = Vec::new();
             for id in multi.windows().collect::<Vec<_>>() {
-                // A hidden or minimized window gets no paint from the platform,
-                // and gets none here: its request waits for it to be shown.
                 let showing = multi.slot(id).is_some_and(|window| {
                     !window.s.hidden
                         && window
@@ -423,9 +355,6 @@ where
                 self.after_turn(event_loop, &drew);
             }
             let multi = self.multi();
-            // A frame drawn just now that asked for the next one: come straight
-            // back. Acquiring it waits on the swapchain, so this paces at the
-            // monitor's rate.
             multi.windows().any(|id| {
                 multi.slot(id).is_some_and(|window| {
                     !window.s.hidden && window.paced.as_ref().is_some_and(|wanted| wanted.get())
@@ -550,8 +479,6 @@ mod recovery_tests {
             wake,
             by_native: HashMap::new(),
         };
-        // This is the exact pre-drain method called by proxy_wake_up; no
-        // event loop, adapter, native window or frame is constructed.
         windows.poll_shared_device_recovery();
         assert!(matches!(owner.status(), RecoveryStatus::Failed { .. }));
         assert_eq!(calls.load(Ordering::SeqCst), 1);

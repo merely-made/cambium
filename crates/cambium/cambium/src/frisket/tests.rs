@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -12,7 +8,6 @@ use super::*;
 use crate::{DomHandle, GenetAppRunner, PointerClick};
 
 type TestView = Box<dyn AnyView<State, (), GenetCtx, GenetElement>>;
-/// A runner over one of the module's frames, plus the DOM it drew into.
 type Harness = (
     DomHandle,
     GenetAppRunner<State, fn(&State) -> TestView, TestView, ()>,
@@ -32,7 +27,6 @@ fn tile(id: u64, title: &str) -> Tile {
     }
 }
 
-/// A row split of two stacks; the left one holds two tabs, second active.
 fn sample() -> TileTree {
     TileTree::Split {
         axis: SplitAxis::Row,
@@ -94,7 +88,6 @@ fn hiding_singleton_strips_removes_their_close_and_activation_targets_only() {
     assert!(find_class(&dom, root, "slot-child").is_some());
 }
 
-/// A face the host gives a tile is drawn on that tile's tab only.
 #[test]
 fn a_host_face_reaches_the_tab_of_its_tile_only() {
     fn faced(state: &State) -> TestView {
@@ -128,7 +121,6 @@ fn a_host_face_reaches_the_tab_of_its_tile_only() {
     assert!(tab.contains("data-tabkey=\"2\""), "{tab}");
 }
 
-/// Only the tile the host marks shows a mark, on its own tab.
 #[test]
 fn a_host_mark_reaches_the_tab_of_its_tile_only() {
     fn marked(state: &State) -> TestView {
@@ -204,8 +196,6 @@ fn count_class(dom: &ScriptedDom, root: NodeId, class: &str) -> usize {
             .sum::<usize>()
 }
 
-/// A slot per tile id: 2 gets a child view, 3 a surface, everything else a
-/// hole. A plain `fn` so the fill is `Clone + 'static` without ceremony.
 fn fill_by_id(tile: &Tile) -> Slot<State, ()> {
     match tile.id.0 {
         2 => Slot::View(Box::new(
@@ -240,8 +230,6 @@ fn a_view_slot_inlines_its_child_and_the_empty_slots_stay_empty() {
     let root = runner.root();
     let dom = dom.borrow();
 
-    // Tile 2 is the left stack's active tab and fills with a view: the
-    // child is inside the content element, which says so.
     let view_slot = find_attr(&dom, root, FRISKET_TILE_ATTR, "2").expect("view content");
     assert_eq!(attr_of(&dom, view_slot, "data-slot"), Some("view"));
     assert_eq!(attr_of(&dom, view_slot, "class"), Some("frisket-content"));
@@ -249,13 +237,10 @@ fn a_view_slot_inlines_its_child_and_the_empty_slots_stay_empty() {
     assert!(has_class(&*dom, child, "slot-child"));
     assert_eq!(dom.dom_children(view_slot).count(), 1);
 
-    // Tile 3's stack asked for a surface: marked, and left empty for the
-    // host to composite into.
     let surface = find_attr(&dom, root, FRISKET_TILE_ATTR, "3").expect("surface content");
     assert_eq!(attr_of(&dom, surface, "data-slot"), Some("surface"));
     assert_eq!(dom.dom_children(surface).count(), 0);
 
-    // And the default frame is all holes, also empty.
     let (hole_dom, hole_runner) = harness();
     let hole_dom = hole_dom.borrow();
     let hole =
@@ -274,15 +259,12 @@ fn a_content_element_reports_its_slot_and_still_names_its_tile() {
     let surface = find_attr(&dom, root, FRISKET_TILE_ATTR, "3").expect("surface content");
     assert_eq!(slot_kind(&*dom, view_slot), Some(SlotKind::View));
     assert_eq!(slot_kind(&*dom, surface), Some(SlotKind::Surface));
-    // A descendant of a view slot answers for the element it is in.
     let child = dom.dom_children(view_slot).next().expect("the slot child");
     assert_eq!(slot_kind(&*dom, child), Some(SlotKind::View));
-    // The tab bar is not in any content element, and neither is the root.
     let bar = find_class(&dom, root, "frisket-tabbar").expect("tab bar");
     assert_eq!(slot_kind(&*dom, bar), None);
     assert_eq!(slot_kind(&*dom, root), None);
 
-    // The slot mark rides beside the tile mark; neither displaces the other.
     assert_eq!(content_target(&*dom, child), Some(TileId(2)));
     assert_eq!(content_target(&*dom, surface), Some(TileId(3)));
 
@@ -292,9 +274,6 @@ fn a_content_element_reports_its_slot_and_still_names_its_tile() {
     assert_eq!(slot_kind(&*hole_dom, hole), Some(SlotKind::Hole));
 }
 
-/// The tear-out contract, through the frame: a tile dragged into another
-/// stack takes its content child's DOM node with it, rather than the child
-/// being torn down here and rebuilt there. (`PortableKeyed`, moveBefore S5.)
 #[test]
 fn a_view_slot_keeps_its_element_when_its_tile_moves_to_another_stack() {
     fn every_tile(tile: &Tile) -> Slot<State, ()> {
@@ -310,8 +289,6 @@ fn a_view_slot_keeps_its_element_when_its_tile_moves_to_another_stack() {
         ))
     }
 
-    // Two stacks, both keeping a spare tab so neither empties and collapses
-    // the split out from under the move.
     let tree = TileTree::Split {
         axis: SplitAxis::Row,
         children: vec![
@@ -349,8 +326,6 @@ fn a_view_slot_keeps_its_element_when_its_tile_moves_to_another_stack() {
         (left, right, moved)
     };
 
-    // Drag tile 1 into the right-hand stack. The left stack rebuilds first
-    // in tree order, so it parks the child and the right stack adopts it.
     runner.update(|state| {
         state.tree.apply(&TileEvent::Dragged {
             tile: TileId(1),
@@ -405,17 +380,14 @@ fn the_frame_draws_splits_dividers_stacks_and_one_content_hole_per_stack() {
     let dom = dom.borrow();
 
     assert_eq!(count_class(&dom, root, "frisket-stack"), 2);
-    // N children means N-1 dividers, never one per child.
     assert_eq!(count_class(&dom, root, "frisket-divider"), 1);
     assert_eq!(count_class(&dom, root, "frisket-tabbar"), 2);
     assert_eq!(count_class(&dom, root, "frisket-content"), 2);
     assert_eq!(count_class(&dom, root, "frisket-tab"), 3);
 
-    // The content hole names the ACTIVE tile, the second tab here.
     let hole = find_attr(&dom, root, FRISKET_TILE_ATTR, "2").expect("active content hole");
     assert!(has_class(&*dom, hole, "frisket-content"));
 
-    // Fractions ride on the branch as flex-grow, so layout sizes the panes.
     let split = find_class(&dom, root, "frisket-split").expect("split");
     let branch = dom
         .dom_children(split)
@@ -443,21 +415,16 @@ fn a_tab_is_an_aria_tab_and_only_the_active_one_is_selected() {
     assert_eq!(attr_of(&dom, first, "aria-selected"), Some("false"));
     assert_eq!(attr_of(&dom, second, "aria-selected"), Some("true"));
     assert_eq!(attr_of(&dom, first, "aria-label"), Some("First"));
-    // The divider announces itself as a separator with an orientation.
     let divider = find_class(&dom, root, "frisket-divider").expect("divider");
     assert_eq!(attr_of(&dom, divider, "role"), Some("separator"));
     assert_eq!(attr_of(&dom, divider, "aria-orientation"), Some("vertical"));
 }
 
-/// The current tile marks the bar of the stack that holds it, and only
-/// that one; the plain doors mark nothing.
 #[test]
 fn the_current_tile_marks_its_stack_s_bar_and_no_other() {
     fn current_view(state: &State) -> TestView {
         Box::new(frisket_with_current(
             &state.tree,
-            // Tile 1 is the left stack's FIRST tab, not its active one:
-            // the mark is about the stack, not the tab.
             Some(TileId(1)),
             |state: &mut State, event| state.events.push(event),
             |_: &Tile| Slot::Hole,
@@ -482,7 +449,6 @@ fn the_current_tile_marks_its_stack_s_bar_and_no_other() {
     assert_eq!(attr_of(&dom, right, "aria-current"), None);
     assert!(!has_class(&*dom, right, "current"));
 
-    // `frisket` and `frisket_with` are unchanged: no bar is current.
     let (plain_dom, plain_runner) = harness();
     let plain_dom = plain_dom.borrow();
     let plain = find_attr(&plain_dom, plain_runner.root(), ATTR_STACK, "0").expect("bar");
@@ -500,8 +466,6 @@ fn gestures_report_events_and_never_mutate_the_tree() {
     runner.dispatch_click(first, PointerClick::at((2.0, 2.0)));
     assert_eq!(runner.state().events, [TileEvent::Activated(TileId(1))]);
 
-    // The close x reports a close and stops propagation, so the tab's own
-    // activate handler must not also fire.
     let close = find_attr(&dom.borrow(), root, "aria-label", "Close Second").expect("close");
     runner.dispatch_click(close, PointerClick::at((2.0, 2.0)));
     assert_eq!(
@@ -544,7 +508,6 @@ fn a_hit_inside_a_tab_resolves_to_its_tile_but_the_close_does_not() {
     let root = runner.root();
     let dom = dom.borrow();
 
-    // The label is a child of the tab, so the walk has to climb.
     let tab = find_attr(&dom, root, ATTR_TABID, "3").expect("third tab");
     let label = dom
         .dom_children(tab)
@@ -580,8 +543,6 @@ fn a_tab_bar_hit_resolves_to_its_stack_and_a_drop_index() {
     let bar = find_class(&dom, root, "frisket-tabbar").expect("first tab bar");
     assert_eq!(stack_target(&*dom, bar), Some(TilePath(vec![0])));
 
-    // Two tabs 100 wide at x=0 and x=100, so centres at 50 and 150. The
-    // rects arrive through the closure: no layout engine in this crate.
     let rect_of = |node: NodeId| -> Option<(f32, f32, f32, f32)> {
         match attr_of(&dom, node, ATTR_TABID) {
             Some("1") => Some((0.0, 0.0, 100.0, 40.0)),

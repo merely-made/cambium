@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Ignored headless GPU gate: upload CPU production pixels, drop every owned
-//! GPU handle, boot a second core and explicitly rehydrate a fresh session.
-//! This is orderly device recreation, not forced driver loss or swapchain
-//! presentation. Caller must also impose a finite process timeout for boot.
-
 #![cfg(all(not(target_arch = "wasm32"), feature = "native-host"))]
 
 use genet_render_host::{PendingRgbaReadback, RenderCore, RgbaFrame};
@@ -23,9 +12,6 @@ const PREVIEW_HEIGHT: u32 = 120;
 const PREVIEW_KEY: u64 = 0x7461_6272_6573_0001;
 const ALPHA_KEY: u64 = PREVIEW_KEY + 1;
 
-/// CPU sparse pixels are premultiplied encoded-sRGB RGBA8. ImageData consumed
-/// by Netrender is straight-alpha RGBA8; dividing RGB by coverage is required.
-/// Fully transparent RGB is canonical zero. All arithmetic fits in u32.
 fn straight_rgba(premultiplied: &[u8]) -> Vec<u8> {
     assert_eq!(premultiplied.len() % 4, 0);
     premultiplied
@@ -77,8 +63,6 @@ fn pixel(frame: &RgbaFrame, x: u32, y: u32) -> &[u8] {
 fn semantic_pixels(frame: &RgbaFrame) {
     assert_eq!((frame.width, frame.height), (WIDTH, HEIGHT));
     assert!(!frame.is_blank());
-    // Exact interior samples avoid glyph/edge antialiasing and distinguish
-    // correct straight-alpha upload from silently reusing premultiplied bytes.
     for (x, expected) in [
         (4, [128u8, 0, 127, 255]),
         (20, [96, 64, 95, 255]),
@@ -125,8 +109,6 @@ fn release_headless_cpu_upload_survives_orderly_new_device_and_session_rehydrati
         straight_rgba(preview.data_as_u8_slice()),
     );
 
-    // An explicit translucent source-over fixture gives upload alpha its own
-    // acceptance control, independent of cross-renderer image comparisons.
     let mut alpha = Scene::new(32, 32);
     alpha.push_image(
         0.0,
@@ -182,8 +164,6 @@ fn release_headless_cpu_upload_survives_orderly_new_device_and_session_rehydrati
         .expect("existing session owns these sources");
     drop(cpu);
 
-    // Only CPU-owned source bytes and application state cross this boundary.
-    // Pending readback owns a device clone, so it is consumed inside the scope.
     let first = {
         let core = RenderCore::boot(NetrenderOptions {
             enable_vello: true,

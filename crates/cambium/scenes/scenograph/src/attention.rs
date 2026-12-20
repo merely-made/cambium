@@ -1,26 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Attention over a view's occurrences (Scenograph editor plan SE91; graph
-//! grammar, Merely Design System DECISIONS 2026-10-16).
-//!
-//! Four states. Forward: selected, or held there by a foreground pin.
-//! Retained: was forward, then deselected; it stays until dismissed.
-//! Ambient: untouched. Suggestion: offered by the scene rather than the
-//! person's content. Attention is not keeping: nothing here writes durable
-//! state, moves anything or implies a position pin. A foreground pin is
-//! not a position pin, and recency alone never retains.
-
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
 use crate::presentation::ViewState;
 
-/// Ordered by prominence, so `max` picks the most prominent state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Attention {
@@ -30,7 +13,6 @@ pub enum Attention {
     Forward,
 }
 
-/// One view's attention, keyed by whatever identifies an occurrence there.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AttentionBook<K: Ord> {
     selected: BTreeSet<K>,
@@ -51,8 +33,6 @@ impl<K: Ord> Default for AttentionBook<K> {
 }
 
 impl<K: Ord + Clone> AttentionBook<K> {
-    /// Replace the working selection. Whatever leaves it without a
-    /// foreground pin is retained; whatever enters it stops being retained.
     pub fn select(&mut self, selection: impl IntoIterator<Item = K>) {
         let selection: BTreeSet<K> = selection.into_iter().collect();
         for key in self.selected.difference(&selection) {
@@ -66,9 +46,6 @@ impl<K: Ord + Clone> AttentionBook<K> {
         self.selected = selection;
     }
 
-    /// Hold `key` forward while the selection moves, or let it go. A released
-    /// pin on an unselected occurrence leaves it retained, as a deselection
-    /// would.
     pub fn set_foreground_pin(&mut self, key: K, pinned: bool) {
         if pinned {
             self.retained.remove(&key);
@@ -78,23 +55,18 @@ impl<K: Ord + Clone> AttentionBook<K> {
         }
     }
 
-    /// Return a retained occurrence to ambient. Forward ones are refused.
     pub fn dismiss(&mut self, key: &K) -> bool {
         self.retained.remove(key)
     }
 
-    /// Dismiss every retained occurrence, returning how many there were.
     pub fn dismiss_all(&mut self) -> usize {
         std::mem::take(&mut self.retained).len()
     }
 
-    /// The scene's current offers. The person's attention outranks them: a
-    /// suggestion that is selected or retained reads as such.
     pub fn set_suggested(&mut self, keys: impl IntoIterator<Item = K>) {
         self.suggested = keys.into_iter().collect();
     }
 
-    /// Keep only the occurrences `live` still holds.
     pub fn retain(&mut self, mut live: impl FnMut(&K) -> bool) {
         for set in [
             &mut self.selected,
@@ -110,8 +82,6 @@ impl<K: Ord + Clone> AttentionBook<K> {
         self.attention_with(key, self.selected.contains(key))
     }
 
-    /// The attention `key` will have once a host's live selection, which may
-    /// have moved since the last [`Self::select`], is folded in.
     pub fn attention_with(&self, key: &K, selected_now: bool) -> Attention {
         if selected_now || self.foreground_pins.contains(key) {
             Attention::Forward
@@ -124,8 +94,6 @@ impl<K: Ord + Clone> AttentionBook<K> {
         }
     }
 
-    /// The presentation-rule states this book supplies for `key`. Position
-    /// pins, inspection and overview belong to other owners.
     pub fn view_states(&self, key: &K) -> BTreeSet<ViewState> {
         let mut states = BTreeSet::new();
         if self.selected.contains(key) {

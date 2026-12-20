@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::HashSet;
 
 use layout_dom_api::{DomMutation, LayoutDom};
@@ -20,8 +14,6 @@ pub(crate) fn take_discovery_visits() -> usize {
     DISCOVERY_VISITS.with(|visits| visits.replace(0))
 }
 
-/// Leaf tags in this window's light and shadow DOM, including hidden and
-/// unassigned nodes. Only the flat-tree geometry pass decides which keys render.
 #[derive(Default)]
 pub(crate) struct LeafPresence {
     scanned: Option<Snapshot>,
@@ -60,7 +52,6 @@ impl LeafPresence {
             {
                 self.patch(dom, mutations);
             },
-            // A new mount or an incomplete batch requires a fresh observation.
             _ => {
                 self.nodes.clear();
                 self.shadow_roots.clear();
@@ -73,8 +64,6 @@ impl LeafPresence {
 
     fn patch(&mut self, dom: &WindowDom<'_>, mutations: &[DomMutation<NodeId>]) {
         self.nodes.retain(|&node| in_window(dom, node));
-        // Declarative realization can attach a new shadow root and its contents
-        // without routing any layout mutation. Revisit only newly seen roots.
         let shadows: HashSet<_> = dom
             .shadow_roots()
             .into_iter()
@@ -92,8 +81,6 @@ impl LeafPresence {
             .chain(shadows.difference(&self.shadow_roots).copied())
             .collect();
         self.shadow_roots = shadows;
-        // An inserted parent and its separately recorded inserted children
-        // share a single scan of their final subtree.
         let roots = changed.iter().copied().filter(|&node| {
             !std::iter::successors(physical_parent(dom, node), |&parent| {
                 physical_parent(dom, parent)

@@ -1,16 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Owned surface/output adapter reusing the existing same-device presenter.
 use super::*;
 use crate::{CaptureFrame, CaptureRefusal, FrameProfile, PresentedFrame, Surface};
 use genet_render_host::{RecoveryStatus, RenderCore, SharedRenderCore};
 use std::sync::Arc;
 pub type WgpuSurfaceFactory = Box<dyn Fn(Arc<RenderCore>) -> Result<Box<dyn Surface>, String>>;
-/// Expands a complete portable capture into one physical-pixel scene at the
-/// given extent and scale, composing producer scenes in painter order.
 pub type PortableMaterializer = Box<
     dyn Fn(
         &crate::PortablePaintCapture,
@@ -51,10 +43,6 @@ impl WgpuDriver {
             captures: crate::CaptureOwner::default(),
         }
     }
-    /// Present the same portable scene a direct WebGL2 route draws: producer
-    /// scenes are composed in the page pass, never rasterized to an
-    /// intermediate texture and resampled. Same-device texture producers are
-    /// not called on this route.
     pub fn with_portable_scene(mut self, materialize: PortableMaterializer) -> Self {
         self.portable = Some(materialize);
         self

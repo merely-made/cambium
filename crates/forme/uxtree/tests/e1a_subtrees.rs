@@ -1,32 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Experiment E1a, the tree half: two guests joined under one host as
-//! AccessKit subtrees, read back through the consumer layer under each pinned
-//! adapter (app composition brief §8 and AC3, ruled 2026-10-07).
-//!
-//! The guests here are small models that emit their own trees and take their
-//! own actions, so this file checks the join itself: one tree in host reading
-//! order, focus through the graft chain, actions routed by tree, bounds offset
-//! by the pane origin, and a retired guest leaving nothing behind. The two
-//! guests number their nodes alike, as two fresh document arenas do, so every
-//! check also proves the subtrees' id spaces stay apart. Running Cambium
-//! sessions, Tab handing focus across, a caught panic and the leaf key
-//! namespace are the session half of E1a.
-//!
-//! Each check runs against `accesskit_consumer` 0.39.1, shared by
-//! `accesskit_windows` 0.35.1, `accesskit_unix` 0.24.0 and
-//! `accesskit_macos` 0.27.1.
-
 use accesskit::{Action, ActionRequest, Node, NodeId, Rect, Role, TreeId, TreeInfo, TreeUpdate};
 use uxtree::{
     ActionTarget, Composition, GraftError, GraftTable, Grafts, graft_node, tree_id_for_path,
 };
 
-/// Guest A: a document with one editable field.
 struct FieldGuest {
     text: String,
 }
@@ -52,8 +28,6 @@ impl FieldGuest {
     }
 }
 
-/// Guest B: a list with one item and a counting button. Its ids coincide
-/// with A's.
 struct CounterGuest {
     count: u32,
 }
@@ -211,8 +185,6 @@ impl Host {
     }
 }
 
-/// The guests' raw trees spliced into the host's one id space, with no graft:
-/// what a host gets if it publishes each session's ids as they are.
 fn unjoined(host: &Host) -> TreeUpdate {
     let mut update = host.host_update();
     update
@@ -242,7 +214,6 @@ macro_rules! e1a_against {
                 fn node_removed(&mut self, _: &Read<'_>) {}
             }
 
-            /// Activation takes the host alone; the first frame follows.
             fn open(host: &Host) -> (ConsumerTree, Grafts) {
                 let composition = host.composition();
                 let mut grafts = Grafts::new();
@@ -257,7 +228,6 @@ macro_rules! e1a_against {
                 }
             }
 
-            /// Records where the consumer says focus moved.
             #[derive(Default)]
             struct FocusLog(Vec<Option<String>>);
 
@@ -297,8 +267,6 @@ macro_rules! e1a_against {
                 tree.state().focus().and_then(|node| node.label())
             }
 
-            /// Done-condition 1: one tree, in host reading order, with both
-            /// guests' coinciding ids kept apart.
             #[test]
             fn one_tree_in_host_reading_order() {
                 let (tree, _) = open(&Host::new());
@@ -319,8 +287,6 @@ macro_rules! e1a_against {
                 );
             }
 
-            /// Done-condition 2: host focus on a graft, guest focus on its
-            /// node, gives the guest's node as the effective focus.
             #[test]
             fn focus_follows_the_graft_chain() {
                 let mut host = Host::new();
@@ -340,8 +306,6 @@ macro_rules! e1a_against {
                 assert_eq!(focus.locate(), (NodeId(2), host.b_tree));
             }
 
-            /// A guest grafted and focused in the same frame gets the focus
-            /// in one move, with no stop at the host's root on the way.
             #[test]
             fn focus_into_a_new_guest_is_one_move() {
                 let mut host = Host::new();
@@ -359,9 +323,6 @@ macro_rules! e1a_against {
                 assert_eq!(log.0, [Some("B count 0".to_string())]);
             }
 
-            /// Focus moving from one held guest to another, whose own focus
-            /// changes in the same frame, is one move: no stop at the
-            /// destination's stale focus, and none at the guest being left.
             #[test]
             fn focus_between_held_guests_is_one_move() {
                 let mut host = Host::new();
@@ -384,8 +345,6 @@ macro_rules! e1a_against {
                 assert_eq!(log.0, [Some("host".to_string())]);
             }
 
-            /// Done-condition 3: a Click addressed to B's tree reaches B's
-            /// button; A's node with the same id is untouched.
             #[test]
             fn actions_route_by_tree() {
                 let mut host = Host::new();
@@ -412,8 +371,6 @@ macro_rules! e1a_against {
                 );
             }
 
-            /// Done-condition 4: a guest node's bounds are its own rectangle
-            /// offset by its pane's origin.
             #[test]
             fn bounds_offset_by_the_pane_origin() {
                 let (tree, _) = open(&Host::new());
@@ -431,8 +388,6 @@ macro_rules! e1a_against {
                 );
             }
 
-            /// Done-condition 5, tree half: a retired guest's graft leaves
-            /// with its whole subtree, and the host and A carry on.
             #[test]
             fn a_retired_guest_leaves_nothing_behind() {
                 let mut host = Host::new();
@@ -465,8 +420,6 @@ macro_rules! e1a_against {
                 );
             }
 
-            /// Control: the guests' raw ids published into the host's one
-            /// tree collide, and the consumer refuses the update.
             #[test]
             fn control_raw_ids_collide() {
                 let host = Host::new();
@@ -484,8 +437,6 @@ macro_rules! e1a_against {
                 }
             }
 
-            /// Control: a subtree pushed without its graft is refused by the
-            /// consumer, and by `Composition` before it gets there.
             #[test]
             fn control_graft_omitted() {
                 let host = Host::new();

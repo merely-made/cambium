@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shared host composition of DOM, Sprigging and producer semantics.
-//! AccessKit remains the existing contributor vocabulary. This copied read is
-//! not a presentation revision, target lease or operation-outcome authority.
 use crate::a11y_provenance::NodeTarget;
 use crate::document_projection::PaintedFacts;
 #[cfg(test)]
@@ -26,8 +17,6 @@ pub(crate) mod retained;
 pub use publication::{PublicationIssue, SemanticEnvelope, SemanticPublication};
 pub use retained::{ComposedSemantics, SemanticChanges};
 
-/// A producer contribution refused by this composition read. These identify
-/// ambiguous declarations, not producer generations or operation outcomes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProducerSemanticIssue {
     DuplicateChildKey { producer: u64, key: u64 },
@@ -41,8 +30,6 @@ pub struct SemanticProjection {
     pub dom_targets: HashMap<A11yNodeId, NodeId>,
     pub produced_targets: HashMap<A11yNodeId, ProducedAction>,
     pub producer_slots: HashMap<u64, NodeId>,
-    /// Refused contributions; their slot overrides, children and action routes
-    /// are absent. The underlying DOM observation remains available.
     pub producer_issues: Vec<ProducerSemanticIssue>,
 }
 #[derive(Clone)]
@@ -51,8 +38,6 @@ struct ProducedMetadata {
     domain_ref: Option<SourceRef>,
 }
 impl SemanticProjection {
-    /// Actual DOM membership, supplied by composition rather than inferred
-    /// from the numeric shape of a generated semantic ID.
     pub fn dom_node(&self, id: u64) -> Option<NodeId> {
         self.dom_targets.get(&A11yNodeId(id)).copied()
     }
@@ -66,8 +51,6 @@ impl SemanticProjection {
             Some(NodeTarget::Produced { slot, action: None, .. }) if *slot == list.key
         )
     }
-    /// Lower a DOM observation before optional contributions. The usual host
-    /// entry point is `project_semantics`, which binds the current providers.
     pub fn from_document(projection: DocumentA11yProjection) -> Self {
         let multiline: HashSet<_> = projection
             .nodes()
@@ -92,10 +75,6 @@ impl SemanticProjection {
     }
 }
 
-/// Compose once for a read, using the same fully seeded leaf callback in every
-/// consumer. Producers speak for their slots; otherwise an author's name wins
-/// over a leaf label. Host geometry, tree edges and restrictive states remain
-/// host-owned. Provider keys and generated IDs retain their existing lifetimes.
 pub fn project_semantics<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     layout: &OwnedLayout,
@@ -106,9 +85,6 @@ pub fn project_semantics<D: LayoutDom<NodeId = NodeId>>(
     compose_semantics(dom, layout, leaves, producers, focus, None)
 }
 
-/// Reproject the document while preserving a producer list's already
-/// published children. The browser verifies its retained slot and children
-/// before using this projection.
 pub fn project_semantics_retaining_list(
     dom: &crate::WindowDom<'_>,
     layout: &OwnedLayout,
@@ -134,8 +110,6 @@ fn compose_semantics<D: LayoutDom<NodeId = NodeId>>(
     compose_from(document, &facts, leaves, producers, retained_list)
 }
 
-/// Compose a host-adjusted DOM observation with leaf and producer semantics
-/// over the same walk, then place every node relative to its parent (D71).
 pub(crate) fn compose_from(
     document: DocumentA11yProjection,
     facts: &PaintedFacts<'_>,
@@ -164,8 +138,6 @@ pub(crate) fn compose_from(
         let Some(&index) = indices.get(&id) else {
             continue;
         };
-        // Rendering refuses a producer bound to multiple DOM owners. Do not
-        // publish actionable children or choose one arbitrary semantic owner.
         if let Some(key) = key.filter(|key| !producers.contains(*key) || slot_counts[key] == 1) {
             let semantics = if let Some((retained, label)) = retained_list
                 && retained.key == key
@@ -279,12 +251,6 @@ fn restrict_actions(node: &mut accesskit::Node) {
     }
 }
 
-/// Write a producer's own semantics onto its slot's node, and what it draws
-/// as child nodes in the host's current translated, scroll-adjusted content
-/// space. Full affine transforms and clipping remain a supplier mapping gate.
-/// A drawn node's actions become
-/// its Button children, each taking Click (`producer` is the slot's registry
-/// key, which a reader's click on one names in `produced_map`).
 fn add_producer_semantics(
     tree: &mut TreeUpdate,
     index: usize,
@@ -296,8 +262,6 @@ fn add_producer_semantics(
     reserved_ids: &mut HashSet<A11yNodeId>,
 ) -> Result<(), ProducerSemanticIssue> {
     let slot = tree.nodes[index].0;
-    // Reserve the complete contribution before changing the slot or any route.
-    // An invalid later child must not leave an actionable prefix behind.
     reserve_producer_ids(slot, producer, &semantics, reserved_ids)?;
     let (origin, disabled, hidden) = {
         let access = &mut tree.nodes[index].1;
@@ -442,12 +406,7 @@ fn reserve_producer_ids(
     Ok(())
 }
 
-/// A drawn node's id, or its action button's: stable for the slot, the
-/// node's key and the action, however the producer orders its nodes, in a
-/// high-bit range. Composition checks it against all current DOM and generated
-/// IDs. This hash is not a generation token or a collision-proof identity.
 pub(crate) fn produced_node_id(slot: A11yNodeId, key: u64, action: Option<&str>) -> A11yNodeId {
-    // FNV-1a: fixed, so an id is the same on every frame and every run.
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     let mut eat = |bytes: &[u8]| {
         for byte in bytes {

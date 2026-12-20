@@ -1,14 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// Parse and check a host-supplied history. A `scenomise.host-dataset/v2`
-/// envelope is checked revision by revision as strictly as v1 checks its
-/// one dataset; a v1 envelope is parsed as v1 and lifted to one revision.
 pub fn parse_host_history(json: &str) -> Result<HostDatasetV2, HostDatasetError> {
     if json.len() > MAX_HOST_HISTORY_BYTES {
         return Err(HostDatasetError::TooLarge {
@@ -132,9 +123,6 @@ pub(super) fn check_history(history: &HostDatasetV2) -> Result<(), HostDatasetEr
     Ok(())
 }
 
-/// Check that occurrence ids are nonblank and unique within this dataset.
-/// Returns one issue for each blank or repeated occurrence id; an empty
-/// vector means identities are valid.
 pub fn occurrence_identity_issues(dataset: &ProjectionDataset) -> Vec<CompileIssue> {
     let mut issues = Vec::new();
     let mut seen = HashSet::new();
@@ -181,7 +169,6 @@ pub(super) fn check_revisions(envelope: &HostDatasetV1) -> Result<(), HostDatase
     Ok(())
 }
 
-/// [`known_keys`] for a history envelope.
 pub(super) fn history_known_keys(root: &Value) -> Result<(), HostDatasetError> {
     object(root, "", HISTORY_KEYS)?;
     for (index, revision) in array(root.get("revisions")) {

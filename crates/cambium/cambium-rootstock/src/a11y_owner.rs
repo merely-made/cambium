@@ -1,17 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::cell::Cell;
 use std::rc::{Rc, Weak};
 
-/// Weak publication identity for one host lifetime. It retains no host.
-/// The host holds the marker strongly and sets it false when disposed. Use a
-/// fresh marker for each host lifetime; never reactivate a disposed marker.
-/// A custom host may supply its own marker; a different marker never authorizes an
-/// existing Rootstock host, even with the same document and mount.
 #[derive(Clone, Debug)]
 pub struct A11yOwner(Weak<Cell<bool>>);
 

@@ -1,38 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! [`PortableKeyed`]: a keyed sequence whose children survive **cross-parent
-//! moves** (moveBefore plan S5, the tear-out case).
-//!
-//! Where [`Keyed`](crate::Keyed) preserves children across membership changes
-//! and (for single-element children) same-parent reorders, `PortableKeyed`
-//! additionally lets a child leave one sequence and arrive in another within
-//! one rebuild pass, keeping its element, view state, and DOM node:
-//!
-//! - A key that **leaves** the list parks its child in the
-//!   [`GenetCtx`] nursery ([`park_portable`](crate::GenetCtx::park_portable))
-//!   instead of tearing it down. The DOM node stays attached under the old
-//!   parent for the moment.
-//! - A **new** key first checks the nursery: on a hit, the parked element is
-//!   adopted ([`adopt_pending`](meristem::ElementSplice::adopt_pending) — one
-//!   atomic `Moved`, the node never detaches) and the child **rebuilds** from
-//!   its parked view + state under the new position, which also re-registers
-//!   its event handlers at the new routing path.
-//! - Unclaimed parked children are torn down for real by the runner's
-//!   end-of-rebuild [`drain_nursery`](crate::GenetCtx::drain_nursery).
-//!
-//! **Ordering caveat**: preservation requires the source sequence to rebuild
-//! before the target within the pass (view tree order). Target-before-source
-//! degrades safely to fresh-build + parked-teardown — correct, no leak, no
-//! preservation. The multi-projection runner (one-state-N-windows design,
-//! step 2) makes this host-controllable by rebuilding the source window first.
-//!
-//! Children are single `View`s (`Count::One` by construction), which is the
-//! tile/card shape tear-out needs, and must be `Clone` (the parked previous
-//! view is what the adopting rebuild diffs against, and what a drain teardown
-//! runs with).
-
 use std::hash::Hash;
 
 use layout_dom_api::{LayoutDom, LayoutDomMut};
@@ -46,8 +11,6 @@ use crate::keyed::{
 };
 use crate::{GenetCtx, GenetElement};
 
-/// An ordered keyed sequence of portable single-`View` children. See the
-/// module docs for the movement contract.
 #[derive(Debug, Default)]
 pub struct PortableKeyed<K, V> {
     items: Vec<(K, V)>,
@@ -122,10 +85,6 @@ where
             let slot = alloc_slot(&mut state);
             let generation = state.generations[slot];
             let inner_state = ctx.with_id(create_generational_view_id(slot, generation), |ctx| {
-                // A nursery hit at build time is possible when a whole pane is
-                // rebuilt around a surviving portable child; adopt is not
-                // available on an AppendVec, so build claims degrade to fresh
-                // builds via the ordinary path below.
                 let (element, view_state) = view.build(ctx, app_state);
                 elements.push(element);
                 view_state
@@ -168,11 +127,6 @@ where
         let mut old_cursor = 0usize;
 
         for (key, child) in &self.items {
-            // 1. Skip out-of-order-consumed entries; park leading departures
-            //    (or tear them down when the splice cannot extract). A parked
-            //    child's view state and element stay alive, its DOM node stays
-            //    attached, ready for adoption elsewhere in this same pass.
-            //    (moveBefore S5, cross-parent.)
             loop {
                 match old_entries.get(old_cursor).map(Option::as_ref) {
                     Some(None) => old_cursor += 1,
@@ -212,7 +166,6 @@ where
                 }
             }
 
-            // 2. Direct match: rebuild in place.
             let direct = old_entries
                 .get(old_cursor)
                 .and_then(Option::as_ref)
@@ -237,7 +190,6 @@ where
                 continue;
             }
 
-            // 3. Later match in this sequence: hoist (same-parent move).
             if let Some(&match_index) = remaining_old.get(key) {
                 let offset = old_entries[old_cursor..match_index]
                     .iter()
@@ -261,8 +213,6 @@ where
                     new_entries.push(entry);
                     continue;
                 }
-                // Non-hoisting splice: Keyed's old contract — tear down the
-                // intervening entries, then consume the match directly.
                 while old_cursor < match_index {
                     let Some(mut removed) = old_entries[old_cursor].take() else {
                         old_cursor += 1;
@@ -303,7 +253,6 @@ where
                 continue;
             }
 
-            // 4. Cross-sequence arrival: claim from the nursery and adopt.
             if let Some((parked_view, parked_state, parked_element)) =
                 ctx.claim_portable::<State, Action, K, V>(key)
             {
@@ -313,10 +262,6 @@ where
                         let generation = seq_state.generations[slot];
                         let mut inner_state = parked_state;
                         ctx.with_id(create_generational_view_id(slot, generation), |ctx| {
-                            // The adopted element is the next pending one; the
-                            // ordinary mutate-based rebuild consumes it, and
-                            // the (node, path) handler reconciliation inside
-                            // re-registers its handlers at this new position.
                             child.seq_rebuild(
                                 &parked_view,
                                 &mut inner_state,
@@ -333,9 +278,6 @@ where
                         continue;
                     },
                     Err(mut element) => {
-                        // Non-adopting splice: the parked child cannot cross;
-                        // tear it down for real (its node is still attached
-                        // under the old parent) and build fresh below.
                         let mut state = parked_state;
                         let dom = ctx.dom();
                         let node = element.node;
@@ -351,7 +293,6 @@ where
                 }
             }
 
-            // 5. Fresh build.
             let slot = alloc_slot(seq_state);
             let generation = seq_state.generations[slot];
             let mut built_state = None;
@@ -371,9 +312,6 @@ where
             new_entries.push(built_state.expect("portable insert built state"));
         }
 
-        // Leftovers: every remaining unconsumed entry departed this list —
-        // park each (or tear down on a non-extracting splice), same as the
-        // leading-departure path above.
         while old_cursor < old_entries.len() {
             let Some(mut removed) = old_entries[old_cursor].take() else {
                 old_cursor += 1;
@@ -417,8 +355,6 @@ where
         ctx: &mut GenetCtx,
         elements: &mut impl ElementSplice<GenetElement>,
     ) {
-        // Parent-driven teardown is real teardown, never parking: the whole
-        // sequence is going away.
         for ((_, view), entry) in self.items.iter().zip(&mut seq_state.entries) {
             let generation = seq_state.generations[entry.slot];
             ctx.with_id(create_generational_view_id(entry.slot, generation), |ctx| {
@@ -452,7 +388,6 @@ where
         else {
             return MessageResult::Stale;
         };
-        // Single-element children: the entry's element offset is its index.
         elements.skip(index);
         self.items[index]
             .1

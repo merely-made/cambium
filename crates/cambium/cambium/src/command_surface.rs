@@ -1,9 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! One command model rendered as a palette, picker, or context menu.
-
 use meristem::AnyView;
 
 use crate::{
@@ -11,7 +5,6 @@ use crate::{
     on_click, on_key,
 };
 
-/// One entry in a command surface.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandItem {
     pub id: String,
@@ -22,7 +15,6 @@ pub struct CommandItem {
     pub children: Vec<CommandItem>,
 }
 
-/// A registered command drawn as a row.
 impl From<&::hest::menu::Command> for CommandItem {
     fn from(command: &::hest::menu::Command) -> Self {
         let mut item = CommandItem::new(command.label.clone()).with_id(command.id.clone());
@@ -79,13 +71,10 @@ impl CommandItem {
     }
 }
 
-/// Shared interaction state for every command-surface configuration.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandState {
     pub query: String,
-    /// Position in the currently visible root list.
     pub selected: usize,
-    /// Original root-item index whose submenu is open.
     pub submenu: Option<usize>,
     pub submenu_selected: usize,
     pub label: String,
@@ -117,7 +106,6 @@ impl CommandState {
     }
 }
 
-/// Named semantic configuration for the shared command engine.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CommandSurfaceKind {
     Palette,
@@ -125,8 +113,6 @@ pub enum CommandSurfaceKind {
     ContextMenu { x: f32, y: f32 },
 }
 
-/// Action emitted by a command surface. A one-element path addresses a root
-/// item; two elements address a child in a depth-one submenu.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CommandEvent {
     Activate(Vec<usize>),
@@ -137,15 +123,6 @@ impl Action for CommandEvent {}
 
 type CommandView = Box<dyn AnyView<CommandState, CommandEvent, GenetCtx, GenetElement>>;
 
-/// Render `items` through the shared command interaction engine.
-///
-/// The return advertises [`ElementView`] as well as [`View`], because the
-/// concrete type is an `OnKey<El<..>>` and callers need that fact. Without it a
-/// command surface cannot be wrapped by any of the element-preserving
-/// combinators: [`request_focus`](crate::request_focus) in particular, which is
-/// what a picker opened as an application's first screen needs, since nothing
-/// else is on screen to hold the caret and its arrow keys would otherwise wait
-/// on a Tab the user has no reason to press.
 pub fn command_surface(
     state: &CommandState,
     items: &[CommandItem],
@@ -370,14 +347,6 @@ fn command_row(
         ),
     )
     .attr("id", row_id)
-    // The item's own id, for targeting a row by identity. The DOM `id` above
-    // cannot serve: it is positional (`<surface>-item-3`), so it names where a
-    // row sits rather than which row it is, and it moves under filtering and
-    // reordering. Labels do not serve either, being neither unique nor stable
-    // against a rename. Emitted on every row rather than only when it differs
-    // from the label, so a driver never has to ask which kind of row it has.
-    // The twin of `graph_canvas`'s node key, and read the same way:
-    // `Selector::class("command-item").with_attr("data-key", ..)`.
     .attr("data-key", item.id.clone())
     .attr(
         "class",

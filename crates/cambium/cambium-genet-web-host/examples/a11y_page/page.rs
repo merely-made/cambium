@@ -1,12 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! The test page for the one-tree plan's phases 1 and 2: one of each control
-//! phase 1 names, a button that opens a file, and a status line that says what
-//! the last action did. The browser example mounts it, and the mirror's native
-//! tests lay it out.
-
 use cambium::{
     AnyView, FileEvent, FileFilter, GenetCtx, GenetElement, PointerClick, SelectState, TabStrip,
     TextInput, button, checkbox, el, lens, open_file, select, tab_strip, text_field_typed,
@@ -21,9 +12,7 @@ pub struct Page {
     pub subscribed: bool,
     pub colour: SelectState,
     pub tabs: TabStrip,
-    /// Whether the page is asking its host for a file.
     pub asking: bool,
-    /// The last file opened, with its size.
     pub opened: Option<String>,
 }
 
@@ -109,7 +98,6 @@ pub fn page(page: &Page) -> Child {
     ))
 }
 
-/// What the page says of itself, so a reader's action shows in the mirror.
 pub fn status(page: &Page) -> String {
     format!(
         "Pressed {} times. Subscribed: {}. Colour: {}. Tab: {}. File: {}.",

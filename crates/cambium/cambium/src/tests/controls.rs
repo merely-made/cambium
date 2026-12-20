@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -16,16 +12,12 @@ use crate::{
     slider, text_field,
 };
 
-/// The text data of the single text child under `node`, if any.
 fn text_child(dom: &ScriptedDom, node: NodeId) -> Option<String> {
     dom.dom_children(node)
         .find(|&c| dom.kind(c) == NodeKind::Text)
         .and_then(|c| dom.text(c).map(str::to_string))
 }
 
-/// All text in `node`'s subtree concatenated in document order. The field
-/// renders its content as `(before, preedit-span, after)`, so its rendered
-/// text is the concatenation, not a single child.
 fn field_text(dom: &ScriptedDom, node: NodeId) -> String {
     fn go(dom: &ScriptedDom, node: NodeId, out: &mut String) {
         if dom.kind(node) == NodeKind::Text
@@ -42,7 +34,6 @@ fn field_text(dom: &ScriptedDom, node: NodeId) -> String {
     out
 }
 
-/// The first element in `node`'s subtree (pre-order) named `name`.
 fn find_element_by_name(dom: &ScriptedDom, node: NodeId, name: &str) -> Option<NodeId> {
     if dom.kind(node) == NodeKind::Element
         && dom
@@ -55,7 +46,6 @@ fn find_element_by_name(dom: &ScriptedDom, node: NodeId, name: &str) -> Option<N
         .find_map(|c| find_element_by_name(dom, c, name))
 }
 
-/// The app-owned text control container, identified by its semantic role.
 fn find_textbox(dom: &ScriptedDom, node: NodeId) -> Option<NodeId> {
     if dom.kind(node) == NodeKind::Element
         && dom.attribute(node, &Namespace::from(""), &LocalName::from("role")) == Some("textbox")
@@ -73,12 +63,6 @@ fn named(k: NamedKey) -> KeyEvent {
     KeyEvent::new(Key::Named(k))
 }
 
-/// Type the canonical sequence into a focused field; the buffer progresses:
-///   "h", "i", Space, "y", "o", Backspace
-///     → "h", "hi", "hi ", "hi y", "hi yo", "hi y"
-/// Space goes through `Named(Space)` (the Stage 3b convention); the caret
-/// stays at the end throughout, so each char inserts there and Backspace
-/// removes the trailing "o". Callers assert the resulting buffer / DOM text.
 fn type_hi_y(runner: &mut impl FieldRunner) {
     runner.key(ch("h"));
     runner.key(ch("i"));
@@ -88,13 +72,9 @@ fn type_hi_y(runner: &mut impl FieldRunner) {
     runner.key(named(NamedKey::Backspace));
 }
 
-/// Minimal shim so `type_hi_y` drives either runner shape (the bare-`String`
-/// runner and the `lens`-composed struct runner) through one `dispatch_key`.
 trait FieldRunner {
     fn key(&mut self, ev: KeyEvent);
 }
-
-// --- bare String state ----------------------------------------------------
 
 impl<Logic, V> FieldRunner for GenetAppRunner<TextInput, Logic, V, ()>
 where
@@ -106,10 +86,6 @@ where
     }
 }
 
-// --- lens-composed struct field -------------------------------------------
-
-/// A larger app with an independently-edited text field plus a sibling field
-/// the edits must *not* touch — proving the `text_field` composes via `lens`.
 struct Form {
     name: TextInput,
     other: String,
@@ -125,14 +101,11 @@ where
     }
 }
 
-/// Read a null-namespace attribute of `node`.
 fn attr(dom: &ScriptedDom, node: NodeId, name: &str) -> Option<String> {
     dom.attribute(node, &Namespace::from(""), &LocalName::from(name))
         .map(str::to_string)
 }
 
-/// A `button(label, handler)`: renders a `<button>` with the label, and a
-/// click runs the handler.
 #[test]
 fn button_runs_its_handler() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -155,9 +128,6 @@ fn button_runs_its_handler() {
     assert_eq!(runner.state(), &3, "Enter and Space activate a button");
 }
 
-/// `button(label, h).attr("class", ..)`: the fluent `OnClick::attr` forwards
-/// to the wrapped `<button>`, so a class (or any attribute) can be set after
-/// wrapping. The handler still fires.
 #[test]
 fn button_attr_stamps_class_and_keeps_handler() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -182,9 +152,6 @@ fn button_attr_stamps_class_and_keeps_handler() {
     assert_eq!(runner.state(), &1);
 }
 
-/// `overlay_at(x, y, content)`: a `<div>` carrying its position in an inline
-/// `style` (`position: absolute` + the insets), wrapping the content. The
-/// inline style is what Genet's cascade reads to place the overlay.
 #[test]
 fn overlay_at_carries_inline_position() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -206,9 +173,6 @@ fn overlay_at_carries_inline_position() {
     );
 }
 
-/// `overlay_rect(x, y, w, h, content)`: a positioned `<div>` that also carries
-/// `width`/`height` in its inline `style`, so the host can size a surface (a card,
-/// the comms pane) from the view rather than re-stamping geometry each frame.
 #[test]
 fn overlay_rect_carries_inline_geometry() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -230,17 +194,8 @@ fn overlay_rect_carries_inline_geometry() {
     );
 }
 
-/// `Box<dyn AnyView>` whose inner view changes *type* across a rebuild
-/// (`<div>` → `<span>`): the element node is swapped in place via
-/// `AnyElement::replace_inner`, staying attached under the document. Proves
-/// erased/dynamic views work on Genet's uniform element type.
 #[test]
 fn any_view_swaps_node_on_type_change() {
-    // The two branches are *different concrete View types* (their children
-    // sequences differ: a single text vs a two-text tuple → `El<&str,…>` vs
-    // `El<(&str,&str),…>`), so `AnyView` sees a type change and must take the
-    // `replace_inner` path — not a same-type rebuild (which wouldn't even
-    // re-tag the element).
     fn view(on: &bool) -> Box<dyn AnyView<bool, (), GenetCtx, GenetElement>> {
         if *on {
             Box::new(el::<_, bool, ()>("span", ("on", "!")))
@@ -266,8 +221,6 @@ fn any_view_swaps_node_on_type_change() {
         assert!(dom.dom_children(dom.document()).any(|c| c == root0));
     }
 
-    // Flip → the boxed view switches <div> → <span>: a type change, so the
-    // node is replaced in place under the document.
     runner.update(|s| *s = true);
     let root1 = runner.root();
     assert_ne!(root0, root1, "a type change swaps the node");
@@ -293,9 +246,6 @@ fn any_view_swaps_node_on_type_change() {
     }
 }
 
-// --- selection (model + keyboard) -----------------------------------------
-
-/// A `Shift`-held key event (extends the selection).
 fn shift_named(k: NamedKey) -> KeyEvent {
     KeyEvent::with_mods(
         Key::Named(k),

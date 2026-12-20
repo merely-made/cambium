@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Controls section of Pelt's appearance drawer, without a window.
-//!
-//! One control sheet is selected at a time. A search box and a "Changed
-//! only" switch narrow its rows, and at most [`ROW_LIMIT`] rows are shown.
-//! A row is edited as text: empty text clears the token so it follows the
-//! theme again, and text the row's control does not admit is not applied
-//! and leaves the old value in place.
-
 use surface_api::settings::{
     SettingColor, SettingControl, SettingLength, SettingLengthUnit, SettingSpec, SettingValue,
 };
@@ -19,59 +5,46 @@ use workbench::SettingsRef;
 
 use crate::appearance_tokens::{TokenOverrideFile, token_references};
 
-/// The most rows built at once.
 pub const ROW_LIMIT: usize = 40;
 
-/// Shown in an empty field.
 pub const UNSET_HINT: &str = "Follows the theme";
 
-/// The text field a person is typing in.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ControlField {
     Search,
-    /// A row, by its place in the filtered list.
     Row(usize),
 }
 
-/// What Enter in a field asks the host to do.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ControlCommit {
     Nothing,
-    /// Hand this to `AppearanceSettingsProvider::apply`.
     Write {
         reference: SettingsRef,
         id: String,
         label: String,
         value: SettingValue,
     },
-    /// The text is not a value the row takes. Nothing is applied.
     Rejected(String),
 }
 
-/// One row as the drawer draws it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ControlRowView {
     pub label: String,
-    /// The text in the field, without a caret.
     pub text: String,
     pub changed: bool,
     pub focused: bool,
 }
 
-/// The whole section as the drawer draws it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ControlsView {
-    /// Sheet labels, and whether each is the selected one.
     pub sheets: Vec<(String, bool)>,
     pub query: String,
     pub search_focused: bool,
     pub changed_only: bool,
     pub rows: Vec<ControlRowView>,
-    /// A plain line under the rows: the cap, or that nothing matched.
     pub note: Option<String>,
 }
 
-/// The selection, search and typing state of the section.
 #[derive(Clone, Debug, Default)]
 pub struct ControlsState {
     open: bool,
@@ -88,7 +61,6 @@ impl ControlsState {
         self.open
     }
 
-    /// Open or close the section. Closing drops any half-typed text.
     pub fn toggle(&mut self) {
         self.open = !self.open;
         self.focus = None;
@@ -113,8 +85,6 @@ impl ControlsState {
         self.focus.is_some()
     }
 
-    /// Select another sheet. The search and "Changed only" stay as they
-    /// are; rows are named by place, so a half-typed edit is dropped.
     pub fn select_sheet(&mut self, index: usize) -> bool {
         if index >= token_references().len() {
             return false;
@@ -134,7 +104,6 @@ impl ControlsState {
         self.focus = Some(ControlField::Search);
     }
 
-    /// Start editing the row at `index` of the filtered list.
     pub fn focus_row(&mut self, index: usize, tokens: &TokenOverrideFile) -> bool {
         let Some(spec) = self.matching(tokens).into_iter().nth(index) else {
             return false;
@@ -144,8 +113,6 @@ impl ControlsState {
         true
     }
 
-    /// Leave the field. Typed search text stays as the query; text typed
-    /// in a row is dropped.
     pub fn blur(&mut self) {
         self.focus = None;
     }
@@ -172,7 +139,6 @@ impl ControlsState {
         }
     }
 
-    /// Finish typing. A row gives back the write to make.
     pub fn commit(&mut self, tokens: &TokenOverrideFile) -> ControlCommit {
         let Some(ControlField::Row(index)) = self.focus.take() else {
             return ControlCommit::Nothing;
@@ -199,8 +165,6 @@ impl ControlsState {
         }
     }
 
-    /// The rows of the selected sheet after the search and "Changed only",
-    /// all of them.
     pub fn matching(&self, tokens: &TokenOverrideFile) -> Vec<SettingSpec> {
         let Some((reference, _)) = token_references().into_iter().nth(self.sheet) else {
             return Vec::new();
@@ -209,8 +173,6 @@ impl ControlsState {
         filter_rows(rows, &self.query, self.changed_only)
     }
 
-    /// What the drawer draws; `None` while the section is closed. At most
-    /// [`ROW_LIMIT`] rows are built.
     pub fn view(&self, tokens: &TokenOverrideFile) -> Option<ControlsView> {
         if !self.open {
             return None;
@@ -250,7 +212,6 @@ impl ControlsState {
     }
 }
 
-/// The line under the rows when they are capped or absent.
 pub fn limit_note(total: usize) -> Option<String> {
     match total {
         0 => Some("No controls match.".to_owned()),
@@ -259,7 +220,6 @@ pub fn limit_note(total: usize) -> Option<String> {
     }
 }
 
-/// Whether a row holds a value of the person's own.
 pub fn is_set(value: &SettingValue) -> bool {
     match value {
         SettingValue::Unset => false,
@@ -268,8 +228,6 @@ pub fn is_set(value: &SettingValue) -> bool {
     }
 }
 
-/// The rows whose label or id holds `query` (any case), and, with
-/// `changed_only`, only those that have a value of the person's own.
 pub fn filter_rows(rows: Vec<SettingSpec>, query: &str, changed_only: bool) -> Vec<SettingSpec> {
     let query = query.trim().to_lowercase();
     rows.into_iter()
@@ -282,7 +240,6 @@ pub fn filter_rows(rows: Vec<SettingSpec>, query: &str, changed_only: bool) -> V
         .collect()
 }
 
-/// A value as it is typed in a field.
 pub fn value_text(value: &SettingValue) -> String {
     match value {
         SettingValue::Color(color) => color.to_string(),
@@ -303,8 +260,6 @@ fn expected(control: &SettingControl) -> &'static str {
     }
 }
 
-/// Reads a field back. `None` means the text is not a value the control
-/// admits, and the row keeps the value it had. Empty text is `Unset`.
 fn read_text(control: &SettingControl, text: &str) -> Option<SettingValue> {
     if text.trim().is_empty() {
         return Some(SettingValue::Unset);
@@ -411,7 +366,6 @@ mod tests {
         assert_eq!(view.rows.len(), 1);
         assert!(view.rows[0].changed);
         assert_eq!(view.rows[0].text, "44px");
-        // Clearing the field hands the token back to the theme.
         write(&mut state, &mut tokens, MIN_HEIGHT, "");
         assert!(state.matching(&tokens).is_empty());
         assert!(tokens.css().is_empty());

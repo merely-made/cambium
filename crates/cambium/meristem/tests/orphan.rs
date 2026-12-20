@@ -1,15 +1,3 @@
-// Copyright 2024 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Test for the behaviour of [`OrphanView<V, State, Action>`] where `V` is a view that suffers from the orphan rules.
-//! This is more of a showcase how to use the `OrphanView` than a real test, as its implementation is trivial.
-//!
-//! This is an integration test so that it can use the infrastructure in [`common`].
-
 #![expect(clippy::missing_assert_message, reason = "Deferred: Noisy")]
 
 use meristem::{MessageCtx, MessageResult, Mut, OrphanView, View, ViewPathTracker};
@@ -17,8 +5,6 @@ use meristem::{MessageCtx, MessageResult, Mut, OrphanView, View, ViewPathTracker
 mod common;
 use common::*;
 
-/// Simple string view that increments its "generation", when it has changed.
-/// This is more for documentation purposes then an actual test
 impl<State: 'static, Action> OrphanView<&'static str, State, Action> for TestCtx {
     type OrphanElement = TestElement;
 

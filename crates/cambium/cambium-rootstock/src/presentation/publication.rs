@@ -1,14 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Facts frozen with a picture, independent of the model at completion time.
 use crate::{CaptureFn, CaptureRefusal, PaintCaptureFn, PresentedFrame, StampedCaptureFn};
 
-/// An owned observation of a prepared frame. Source replacement can revoke it
-/// while ordinary model changes are free to coalesce behind that frame.
 pub struct PreparedPresentationObserver {
     publish: Box<dyn FnOnce(PresentedFrame)>,
     live: Box<dyn Fn() -> bool>,
@@ -28,7 +19,6 @@ impl PreparedPresentationObserver {
     pub fn is_live(&self) -> bool {
         (self.live)()
     }
-    /// Hosts check every guard before queue presentation, then publish facts.
     pub fn publish(self, frame: PresentedFrame) -> bool {
         if !self.is_live() {
             return false;
@@ -38,8 +28,6 @@ impl PreparedPresentationObserver {
     }
 }
 
-/// Requests belong to one prepared picture. New requests remain in the Host
-/// for its next preparation rather than being relabelled as this older image.
 #[derive(Default)]
 pub(crate) struct PreparedCaptures {
     pub capture: Option<CaptureFn>,

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shared model, layout and producer preparation, before either graphics route.
 use super::*;
 use crate::meristem_bounds::RootView;
 use crate::work_attribution::WorkTimer;
@@ -140,9 +133,6 @@ where
         let layout = measured.then(WorkTimer::start);
         let phase = crate::Instant::now();
         let anim_active = self.relayout(lw, lh);
-        // A frame hook, a timer or a view's focus request can move the focus
-        // outside the input paths that refresh `:focus`; the frame must not
-        // paint the old node as focused.
         if self.focus_style_is_stale() {
             self.hover();
         }

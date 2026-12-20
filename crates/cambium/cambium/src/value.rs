@@ -1,9 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A native numeric-value event view for accessible range controls.
-
 use core::marker::PhantomData;
 
 use genet_scripted_dom::NodeId;
@@ -14,21 +8,17 @@ use crate::{ElementView, GenetCtx, OptionalAction};
 
 const ON_VALUE_ID: ViewId = ViewId::new(0x5641_4C55);
 
-/// A finite numeric value requested by an accessibility host.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ValueEvent {
-    /// The requested value. Hosts must not route non-finite values.
     pub value: f64,
 }
 
-/// Wraps an element view with an accessible numeric-value handler.
 pub struct OnValue<V, State, Action, F> {
     child: V,
     handler: F,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
 
-/// Attach a handler for a finite numeric value requested through accessibility.
 pub fn on_value<V, State, Action, OA, F>(child: V, handler: F) -> OnValue<V, State, Action, F>
 where
     State: 'static,
@@ -44,7 +34,6 @@ where
     }
 }
 
-/// Retained state for [`OnValue`].
 pub struct OnValueState<S> {
     child_state: S,
     node: NodeId,

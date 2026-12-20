@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use cambium_genet_winit_host::Harness;
 use document_session_api::{
     A11yCapability, DocumentA11yBounds, DocumentA11yNode, DocumentA11yNodeId,
@@ -72,7 +68,6 @@ fn producer_plan_for(
         lowered, source,
         "ARIA preserves shared native IDs and action bindings"
     );
-    // Select the real slot without assuming the document's wrapper elements.
     vec![
         flat(&mirror)
             .into_iter()
@@ -92,7 +87,6 @@ use page::{Child, Page};
 
 type Logic = fn(&Page) -> Child;
 
-/// Every node, parents first.
 fn flat(nodes: &[MirrorNode]) -> Vec<&MirrorNode> {
     let mut out = Vec::new();
     let mut stack: Vec<&MirrorNode> = nodes.iter().rev().collect();
@@ -110,7 +104,6 @@ fn attr<'a>(node: &'a MirrorNode, name: &str) -> Option<&'a str> {
         .map(|(_, value)| value.as_str())
 }
 
-/// A node's name as a reader hears it: `aria-label`, else its own text.
 fn name(node: &MirrorNode) -> Option<&str> {
     attr(node, "aria-label").or(node.text.as_deref())
 }
@@ -247,7 +240,6 @@ fn a_box_sits_where_the_layout_painted_its_node() {
         .expect("the page has its button");
     let (x, y, width, height) = h.painted_rect(press).expect("the button paints");
 
-    // Walk down to the button, adding each ancestor's origin.
     fn absolute(nodes: &[MirrorNode], id: u64, origin: [f32; 2]) -> Option<[f32; 4]> {
         nodes.iter().find_map(|node| {
             let rect = node.rect.unwrap_or([0.0, 0.0, 0.0, 0.0]);
@@ -289,7 +281,6 @@ fn blank(id: u64, role: DocumentA11yRole) -> DocumentA11yNode {
     }
 }
 
-/// A projection whose root holds `top`, over `nodes`.
 fn projection(top: &[u64], nodes: Vec<DocumentA11yNode>) -> DocumentA11yProjection {
     let mut root = blank(1, DocumentA11yRole::Window);
     root.children = top.iter().copied().map(DocumentA11yNodeId::new).collect();
@@ -610,7 +601,6 @@ fn what_a_leaf_draws_lowers_to_named_boxes_under_it() {
     assert_ne!(first.id, second.id);
     assert!(first.id >= 1 << 63, "outside the DOM's id range");
 
-    // With nothing drawn, the producer still names its slot.
     let mirror = producer_plan(
         cambium_rootstock::ProducerSemantics {
             role: Some(cambium_rootstock::ProducerRole::List),
@@ -622,11 +612,6 @@ fn what_a_leaf_draws_lowers_to_named_boxes_under_it() {
     assert_eq!(name(&mirror[0]), Some("Remote board · 0 cards"));
 }
 
-/// A drawn node with actions is a group named by the node, its actions
-/// focusable buttons over its box, named by label, described by their
-/// description, each naming the producer's slot, the node's key and the
-/// action, which is what a reader's click on one routes as (dynamics
-/// grammar plan, F65 and F66). Ids hold whatever order the nodes come in.
 #[test]
 fn a_drawn_nodes_actions_lower_to_buttons_that_name_their_action() {
     let item = |key: u64, name: &str| cambium_rootstock::ProducerNode {
@@ -696,7 +681,6 @@ fn a_drawn_nodes_actions_lower_to_buttons_that_name_their_action() {
             .any(|(id, action)| *id == pin.id && action.key == 3)
     );
 
-    // Reordered, the same item and button keep their ids.
     let reordered = lower(vec![item(4, "Relay"), item(3, "Port notes")]);
     let moved = &reordered[0].children[1];
     assert_eq!(moved.id, notes.id);

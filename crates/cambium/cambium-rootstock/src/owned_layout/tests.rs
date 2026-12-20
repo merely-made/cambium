@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Nested scroll offsets across a layout rebuild.
-//!
-//! The boxes are sized in pixels and hold no text, so every figure below is
-//! arithmetic rather than a font metric: a 50px-tall `overflow: auto` box over
-//! a 200px child scrolls exactly 150.
-
 use super::*;
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::{LayoutDomMut, QualName};
@@ -17,7 +5,6 @@ use layout_dom_api::{LayoutDomMut, QualName};
 const VIEWPORT: (f32, f32) = (300.0, 400.0);
 
 impl OwnedLayout {
-    /// `rebuild` over whatever `dom` has logged, as the host's relayout drains it.
     pub(super) fn rebuild_drained(&mut self, dom: &mut ScriptedDom, width: f32, height: f32) {
         let mut mutations = Vec::new();
         dom.drain_mutations(&mut mutations);
@@ -44,8 +31,6 @@ fn div(dom: &mut ScriptedDom, parent: NodeId, declarations: &str) -> NodeId {
     node
 }
 
-/// Two independent scroll containers, each 50px over a 200px child.
-/// Returns the DOM, the layout, and `(box, content, other)`.
 fn fixture() -> (ScriptedDom, OwnedLayout, NodeId, NodeId, NodeId) {
     let mut dom = ScriptedDom::new();
     let root = dom.document();
@@ -120,7 +105,6 @@ fn element_reveal_notifies_each_two_axis_plane_once_and_keeps_start_vertical() {
     );
 }
 
-/// Wheel a container to its end, whatever its range is.
 fn scroll_to_end(dom: &ScriptedDom, layout: &mut OwnedLayout, x: f32, y: f32) {
     layout.scroll_at_target(dom, x, y, 0.0, 10_000.0);
 }
@@ -168,9 +152,6 @@ fn an_unrelated_container_keeps_the_offset_it_had() {
     assert_eq!(layout.element_scroll()[&other], (0.0, 150.0));
 }
 
-/// The rebuild path that builds a *fresh* session carries the plane across
-/// after that session has already laid out, so the clamp has to happen as the
-/// plane is set.
 #[test]
 fn a_plane_carried_onto_a_fresh_session_is_clamped_as_it_is_set() {
     let (mut dom, mut layout, scroller, content, other) = fixture();
@@ -193,9 +174,6 @@ fn a_plane_carried_onto_a_fresh_session_is_clamped_as_it_is_set() {
     assert_eq!(fresh.element_scroll().len(), 1);
 }
 
-/// A bounded workspace containing the recorder's three rows and transport.
-/// Both horizontal content and the transport extend beyond the recorder, but
-/// neither may enlarge the document after a wheel reaches the recorder end.
 #[test]
 fn document_extent_nested_recorder_repeated_wheel_stays_in_child() {
     let mut dom = ScriptedDom::new();
@@ -323,7 +301,6 @@ fn document_extent_preserves_visible_outer_overflow_and_boundary_border_box() {
             &[],
             &Default::default(),
         );
-        // Outside the element: real document overflow must still accept wheel.
         assert_eq!(
             layout.scroll_at_target(&dom, 20.0, 20.0, 10_000.0, 10_000.0),
             Some(ScrollTarget::Document),

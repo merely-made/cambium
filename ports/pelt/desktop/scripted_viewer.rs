@@ -1,15 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! The on-screen scripted document viewer (`pelt --engine scripted <url>`).
-//!
-//! The windowed half of the scripted profile: load a [`ScriptedDocument`] on the
-//! chosen JS engine and present it through Pelt's public controller and shared
-//! single-document shell. The controller retains document replacement and history;
-//! the shell drives script timers and the GC tick at frame cadence. Gated on both
-//! `present` (the present stack) and `scripted` (the runtime).
-
 use script_engine_api::ScriptEngine;
 
 use crate::scripted::ScriptedEngine;
@@ -22,10 +10,6 @@ use inker::{SessionRegistry, SurfaceEngineRegistry};
 use netrender::Scene;
 use pelt_core::{PeltController, PeltControllerConfig};
 
-/// Run the scripted viewer for `config` on `engine`: headed opens a window and
-/// presents the live, script-driven document; headless returns immediately with no
-/// window (the CI smoke shape). The engine selects the monomorphization — Nova
-/// requires the `scripted-nova` feature.
 pub fn run_scripted_viewer(
     config: StaticViewerConfig,
     engine: ScriptedEngine,

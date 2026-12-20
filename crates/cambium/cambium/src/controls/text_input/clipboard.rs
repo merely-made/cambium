@@ -1,16 +1,9 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Copy, cut and paste through the host's [`Clipboard`] (backstep's contract).
-
 use backstep::{Clipboard, ClipboardError};
 
 use crate::{Key, KeyEvent};
 
 use super::TextInput;
 
-/// A clipboard intent, applied by [`TextInput::apply_clipboard`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClipboardCommand {
     Copy,
@@ -18,7 +11,6 @@ pub enum ClipboardCommand {
     Paste,
 }
 
-/// Ctrl/Cmd+C/X/V as a [`ClipboardCommand`]; `None` for any other event.
 pub fn clipboard_command_from_key(event: &KeyEvent) -> Option<ClipboardCommand> {
     let primary = event.mods.ctrl || event.mods.meta;
     let Key::Character(value) = &event.key else {
@@ -36,10 +28,6 @@ pub fn clipboard_command_from_key(event: &KeyEvent) -> Option<ClipboardCommand> 
 }
 
 impl TextInput {
-    /// Apply a clipboard command through the host's `clipboard`. Returns
-    /// whether the buffer changed. Copy and cut with nothing selected do not
-    /// touch the clipboard; a cut whose write fails keeps the selection; a
-    /// paste is its own undo step.
     pub fn apply_clipboard(
         &mut self,
         command: ClipboardCommand,
@@ -70,7 +58,6 @@ mod tests {
     use super::*;
     use crate::{Modifiers, TextCommand};
 
-    /// An in-memory host clipboard.
     struct Memory(Option<String>);
 
     impl Clipboard for Memory {
@@ -132,7 +119,6 @@ mod tests {
             );
         }
         assert_eq!(input.text(), "hello worldhello world");
-        // Each paste is its own undo step.
         assert!(input.apply(TextCommand::Undo));
         assert_eq!(input.text(), "hello world");
     }

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Pending jobs belong to an appearance, even while its host is borrowed.
 use crate::{
     CaptureFrame, CaptureRefusal, ContextGeneration, Frame, PendingPresentationCapture,
     PresentationBackend, PresentedFrame,
@@ -22,8 +16,6 @@ impl Job {
         if self.refusal.borrow().is_none() {
             *self.refusal.borrow_mut() = Some(refusal);
         }
-        // A reentrant close can invalidate a job being polled. The wrapper
-        // checks the independent refusal after polling and releases it there.
         if let Ok(mut pending) = self.pending.try_borrow_mut() {
             pending.take();
         }
@@ -51,7 +43,6 @@ impl CaptureScope {
             }
         });
     }
-    /// Terminal and idempotent. This requires no Host RefCell loan.
     pub fn dispose(&self) {
         if self.0.disposed.replace(true) {
             return;
@@ -134,7 +125,6 @@ impl CaptureOwner {
                 generation,
             })
     }
-    /// Check appearance liveness before allocating or copying graphics data.
     pub fn begin(
         &self,
         backend: PresentationBackend,

@@ -1,16 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Typed colour and length values for settings rows.
-//!
-//! Both have one text form each, so a renderer can offer a plain text field
-//! and a provider can store the text. The forms are the CSS ones: `#rrggbb`
-//! or `#rrggbbaa` for a colour, a number followed by a unit for a length.
-
 use std::fmt;
 
-/// An sRGB colour with eight bits per channel and straight alpha.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct SettingColor {
     pub red: u8,
@@ -20,7 +9,6 @@ pub struct SettingColor {
 }
 
 impl SettingColor {
-    /// An opaque colour.
     #[must_use]
     pub const fn opaque(red: u8, green: u8, blue: u8) -> Self {
         Self {
@@ -31,8 +19,6 @@ impl SettingColor {
         }
     }
 
-    /// Reads `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`. Surrounding
-    /// whitespace is ignored; anything else is `None`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         let digits = text.trim().strip_prefix('#')?;
@@ -62,7 +48,6 @@ impl SettingColor {
     }
 }
 
-/// Writes `#rrggbb`, or `#rrggbbaa` when the colour is not opaque.
 impl fmt::Display for SettingColor {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "#{:02x}{:02x}{:02x}", self.red, self.green, self.blue)?;
@@ -73,7 +58,6 @@ impl fmt::Display for SettingColor {
     }
 }
 
-/// The units a length setting may carry.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum SettingLengthUnit {
     Px,
@@ -83,10 +67,8 @@ pub enum SettingLengthUnit {
 }
 
 impl SettingLengthUnit {
-    /// Every unit, in the order a renderer should list them.
     pub const ALL: [Self; 4] = [Self::Px, Self::Rem, Self::Em, Self::Percent];
 
-    /// The CSS suffix.
     #[must_use]
     pub const fn suffix(self) -> &'static str {
         match self {
@@ -98,7 +80,6 @@ impl SettingLengthUnit {
     }
 }
 
-/// A finite number with a unit.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SettingLength {
     pub value: f64,
@@ -106,12 +87,9 @@ pub struct SettingLength {
 }
 
 impl SettingLength {
-    /// Reads a number followed by a unit, such as `12px` or `0.5rem`. A bare
-    /// number takes `default_unit`. A value that is not finite is `None`.
     #[must_use]
     pub fn parse(text: &str, default_unit: SettingLengthUnit) -> Option<Self> {
         let text = text.trim();
-        // `rem` before `em`: the longer suffix has to be tried first.
         let units = [
             SettingLengthUnit::Px,
             SettingLengthUnit::Rem,

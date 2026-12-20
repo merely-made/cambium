@@ -1,22 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! How a cell shows its value: a field's viewer (table D6, D9, D11).
-//!
-//! A viewer is a registered id. The built-in four are the plain default for
-//! each value type, a chip, a bar in the cell and a check mark; a host adds
-//! its own with [`TableViewers::with`]. A viewer that does not fit a value
-//! (a bar over text) shows the plain default, so no value is ever hidden.
-
 use std::collections::BTreeMap;
 
 use scenograph::dataset::ProjectionValue;
 use scenograph::fields::DEFAULT_VIEWER;
 
-/// What a column's numbers span, for a bar.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ColumnFacts {
     pub min: f64,
@@ -24,7 +10,6 @@ pub struct ColumnFacts {
 }
 
 impl ColumnFacts {
-    /// The span of every finite number in `values`.
     pub fn of<'a>(values: impl Iterator<Item = Option<&'a ProjectionValue>>) -> Self {
         let mut span: Option<(f64, f64)> = None;
         for number in values.flatten().filter_map(ProjectionValue::number) {
@@ -38,7 +23,6 @@ impl ColumnFacts {
         Self { min, max }
     }
 
-    /// Where `value` sits in the span, from 0 to 1; a single value is full.
     pub fn fraction(&self, value: f64) -> f32 {
         if self.max > self.min {
             ((value - self.min) / (self.max - self.min)).clamp(0.0, 1.0) as f32
@@ -48,14 +32,11 @@ impl ColumnFacts {
     }
 }
 
-/// A cell's content, before it becomes a view.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CellContent {
-    /// No value.
     Empty,
     Text(String),
     Chip(String),
-    /// A bar filled to `fraction` of the column's span, with its value.
     Bar {
         fraction: f32,
         text: String,
@@ -64,7 +45,6 @@ pub enum CellContent {
 }
 
 impl CellContent {
-    /// The cell in words, for the frozen table and a reader.
     pub fn words(&self) -> String {
         match self {
             Self::Empty => "no value".into(),
@@ -75,15 +55,12 @@ impl CellContent {
     }
 }
 
-/// A viewer: a value and its column's facts to a cell.
 pub type Viewer = fn(Option<&ProjectionValue>, &ColumnFacts) -> CellContent;
 
-/// The viewers a host can draw, by id.
 #[derive(Clone, Debug)]
 pub struct TableViewers(BTreeMap<String, Viewer>);
 
 impl TableViewers {
-    /// Default, chip, bar and check: the first table's four (table D6).
     pub fn built_in() -> Self {
         Self(BTreeMap::from([
             (DEFAULT_VIEWER.to_owned(), plain as Viewer),
@@ -113,8 +90,6 @@ impl Default for TableViewers {
     }
 }
 
-/// A value in plain words: the default viewer for every type. A reference
-/// shows its source identity until reference cells show the entity (T7).
 pub fn plain_text(value: &ProjectionValue) -> String {
     scenograph::dataset::value_words(value)
 }

@@ -17,14 +17,11 @@
     await init();
     await mount_table('table', rows);
     document.body.dataset.mounted = 'yes';
-    // Post the page's own report once its script has run, if a sink listens.
     const poll = setInterval(async () => {
       const result = JSON.parse(report());
       if (!result.done) return;
       clearInterval(poll);
       result.columnheaders = document.querySelectorAll('[role="columnheader"]').length;
-      // What the accessibility mirror holds, by role: the grid roles are not
-      // lowered by the browser host yet, so count what is there.
       const mirror = document.querySelector('[data-cambium-mirror]');
       result.mirror_roles = {};
       for (const node of mirror ? mirror.querySelectorAll('[role]') : [])

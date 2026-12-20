@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::{RelayoutCause, RelayoutWork};
 
@@ -14,28 +8,7 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Bring the retained layout up to date at `(lw, lh)` logical px: drain the
-    /// runner's DOM mutations, rebuild the host-owned Livery frame when its
-    /// inputs changed, and re-render custom-paint leaves at their new boxes. No
-    /// GPU, no window. Returns whether an animation is still live.
-    /// Republish the Window-Controls-Overlay titlebar area when it changes.
-    ///
-    /// As a stylesheet rule rather than an inline style on the root: the root's
-    /// `style` attribute belongs to the application, and a host that
-    /// overwrites it each frame would silently drop whatever the app put
-    /// there. A `:root` rule declares the same inheriting custom properties
-    /// without touching the DOM at all.
-    ///
-    /// Returns whether the values moved, because a changed sheet has to force
-    /// the full relayout path — the incremental one applies DOM mutations, and
-    /// this is not one.
     pub(super) fn publish_titlebar_area(&mut self, lw: f32) -> bool {
-        // The platform reports what it reserved in *device*-logical pixels —
-        // macOS's traffic lights are a fixed size on screen, not a fixed
-        // number of CSS pixels — and the sheet declares CSS ones. Under zoom
-        // those are different units, so the strip is divided into layout space
-        // before it is published; otherwise the page's content would clear a
-        // gap of the wrong height at every zoom but 1.
         let zoom = self.ui_zoom();
         let insets = self
             .s
@@ -64,8 +37,6 @@ where
         let layout_update_started = crate::Instant::now();
         let now_s = self.s.anim_base.elapsed().as_secs_f64();
         let titlebar_moved = self.publish_titlebar_area(lw);
-        // Another window swapped the shared sheet: lay out afresh, as the
-        // window that swapped it does.
         let sheet_changed = self.s.layout_sheet_generation != self.s.shared.sheet_generation;
         if sheet_changed {
             self.s.layout = None;
@@ -134,12 +105,6 @@ where
                     &self.s.shared.images,
                     vectors,
                 );
-                // Carry BOTH scroll planes across rebuilds: element scroll and
-                // the document scroll. Dropping the latter snaps a scrolled
-                // page back to the top on structural re-render. Both setters
-                // clamp against the layout this session has already done, so a
-                // container that shrank or stopped scrolling cannot carry a
-                // stale offset in.
                 if let Some(prev) = self.s.layout.as_ref() {
                     layout.set_element_scroll(&view, prev.element_scroll().clone());
                     layout.set_viewport_scroll(prev.viewport_scroll());
@@ -149,15 +114,10 @@ where
                 rebuild_us = elapsed_us(phase.elapsed());
             },
         }
-        // A zoom or a move to another display changes the scale vector images
-        // draw at, not their boxes.
         let scale = self.layout_scale() as f32;
         if let Some(layout) = self.s.layout.as_mut() {
             layout.set_vector_scale(scale);
         }
-        // A caret that moved since the last relayout (an edit, a caret key, a
-        // click) is kept in view within its field, as a single-line input
-        // keeps it. One that has not moved stays where the user scrolled it.
         let caret = self.focused_overlay().map(|(node, caret, _)| (node, caret));
         match caret {
             Some((node, caret)) if self.s.caret_followed != Some((node, caret.byte)) => {
@@ -168,9 +128,6 @@ where
             Some(_) => {},
             None => self.s.caret_followed = None,
         }
-        // Scroll requests resolve against the layout just brought current, so
-        // a node the requesting dispatch created already has a box. Each
-        // resolves on its own: one that finds nothing drops only itself.
         if !self.s.pending_scroll.is_empty() {
             let layout = self.s.layout.as_mut().expect("layout just ensured");
             let now = crate::Instant::now();
@@ -243,8 +200,6 @@ where
         anim_active
     }
 
-    /// Include completed hover/focus layout since the last drain. A focus
-    /// refresh can run after the main pass, before a frame is submitted.
     pub(crate) fn collect_interaction_layout_work(&mut self) {
         self.s.last_layout_work.interaction_layouts +=
             std::mem::take(&mut self.s.interaction_layouts);
@@ -252,15 +207,6 @@ where
             std::mem::take(&mut self.s.interaction_fragments);
     }
 
-    /// Netrender roadmap E4 — reconcile the renderer's retained-fragment
-    /// registry with this frame's rendered leaves. Runs each redraw after
-    /// `relayout` (which refreshed `rendered`) and before `emit_scene`, so the
-    /// map the emitter consults is current by construction.
-    ///
-    /// Only Path-A splices free of per-frame state become fragments: a splice
-    /// carrying `DrawExternalTexture` or `DrawShadow` keeps the inline path,
-    /// because composite textures and blurred shadow masks are rebuilt per
-    /// frame by the host painter and cannot be retained in a lowering.
     pub(crate) fn sync_leaf_fragments(&mut self) -> Result<(), LeafFragmentAdmissionError> {
         use paint_list_api::PaintCmd;
 
@@ -270,14 +216,8 @@ where
                 .as_ref()
                 .and_then(|driver| driver.wgpu_surface())
         }) else {
-            // No surface this turn (suspended, or not yet booted). The
-            // renderer lives in the render core, which outlives the surface,
-            // so fragments registered before a suspend are still valid after
-            // the resume and are kept, not forgotten.
             return Ok(());
         };
-        // One operation over this window's leaves; nothing below rasterizes
-        // or calls a producer while the browser frame gate is held.
         let renderer = crate::try_renderer(surface.core())
             .map_err(LeafFragmentAdmissionError::RendererAccess)?;
 
@@ -330,8 +270,6 @@ where
                 },
             }
         }
-        // Sweep leaves that no longer render (removed from the registry or
-        // not laid out): their retained lowerings go with them.
         let stale: Vec<u64> = self
             .s
             .shared
@@ -348,9 +286,6 @@ where
         Ok(())
     }
 
-    /// Where the focused field's caret paints, `(x, y, width, height)`, in the
-    /// coordinates the cursor uses. `None` with no focused field, before a
-    /// layout, or while the caret is scrolled out of its field.
     pub fn focused_caret_rect(&self) -> Option<(f32, f32, f32, f32)> {
         if !self.input_layout_is_displayed() {
             return None;
@@ -365,8 +300,6 @@ where
         Some((rect.x, rect.y, rect.width, rect.height))
     }
 
-    /// Where the focused field's selection paints, one rect per line run, in
-    /// the same coordinates, clipped to the field. Empty with no selection.
     pub fn focused_selection_rects(&self) -> Vec<(f32, f32, f32, f32)> {
         if !self.input_layout_is_displayed() {
             return Vec::new();
@@ -387,7 +320,6 @@ where
             .collect()
     }
 
-    /// The focused text field's paint inputs, as the application maps them.
     pub(super) fn focused_overlay(&self) -> Option<FocusedOverlay> {
         let runner = self.s.runner.as_ref()?;
         let slot = (self.hooks.focused_text)(runner)?;
@@ -402,8 +334,6 @@ where
         Some((slot.node, caret, selection))
     }
 
-    /// Tell the platform IME where the caret is, so a candidate window opens
-    /// beside the text rather than at the window origin.
     pub(crate) fn sync_ime_area(&self) {
         if !self.input_layout_is_displayed() {
             return;
@@ -424,12 +354,6 @@ where
         let Some(rect) = layout.caret_rect_for_position(&view, node, caret, 2.0) else {
             return;
         };
-        // The seam takes the *platform's* logical coordinates (winit multiplies
-        // them by the device scale, a browser by nothing), and the caret rect
-        // is in layout coordinates. Those differ by exactly the zoom, so the
-        // rect is carried back across it here — a candidate window that opened
-        // at four fifths of the caret's position would be a zoom bug the user
-        // sees before any other.
         let zoom = f64::from(self.ui_zoom());
         window.set_ime_cursor_area(
             rect.x as f64 * zoom,

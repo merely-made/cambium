@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Accessibility receipts.
-//!
-//! The typed AccessKit action routes: focus and click, address `SetValue`,
-//! namespaced Livery children, nested scroll, clip-aware click, and the
-//! nested editor input and edit routes.
-
 use crate::workspace_viewer::*;
 
 impl WorkspaceApp {

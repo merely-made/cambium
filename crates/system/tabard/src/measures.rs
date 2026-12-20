@@ -1,21 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Theme measures: spacing, corner radius, control size and motion, derived
-//! from three seeds the way Tinct derives a palette from colour seeds.
-//!
-//! A person picks a density, a roundness and a motion level. Each seed drives
-//! one small scale, published as `--tabard-space-*`, `--tabard-radius-*`,
-//! `--tabard-control-*` and `--tabard-motion-*`. Controls never read a step
-//! by a pixel value; they name the step, so one seed moves every control.
-//! Font sizes stay with [`Typography`](crate::Typography).
-
 use serde::{Deserialize, Serialize};
 
-/// How much room controls and their gaps take.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Density {
@@ -25,7 +9,6 @@ pub enum Density {
     Roomy,
 }
 
-/// How round corners are.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Roundness {
@@ -35,7 +18,6 @@ pub enum Roundness {
     Round,
 }
 
-/// How much controls animate.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Motion {
@@ -105,17 +87,11 @@ impl Motion {
     }
 }
 
-/// Steps in the spacing scale (`--tabard-space-1` to `-7`).
 pub const SPACE_STEPS: usize = 7;
-/// Steps in the corner-radius scale (`--tabard-radius-1` to `-4`).
 pub const RADIUS_STEPS: usize = 4;
-/// Steps in the control-height scale (`--tabard-control-1` to `-3`).
 pub const CONTROL_STEPS: usize = 3;
-/// Steps in the motion scale (`--tabard-motion-1` and `-2`).
 pub const MOTION_STEPS: usize = 2;
 
-/// The measure seeds of a theme. Absent fields read as regular, so a theme
-/// file written before measures existed is unchanged.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Measures {
@@ -127,8 +103,6 @@ pub struct Measures {
     pub motion: Motion,
 }
 
-/// The measure seeds a person set for themselves. An unset seed follows the
-/// theme, so a choice stores only what the person changed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MeasureChoice {
@@ -145,7 +119,6 @@ impl MeasureChoice {
         *self == Self::default()
     }
 
-    /// The theme's measures with each seed this choice sets put over them.
     pub fn over(&self, theme: Measures) -> Measures {
         Measures {
             density: self.density.unwrap_or(theme.density),
@@ -160,7 +133,6 @@ impl Measures {
         *self == Self::default()
     }
 
-    /// Spacing steps in CSS pixels, smallest first.
     pub const fn space(&self) -> [u16; SPACE_STEPS] {
         match self.density {
             Density::Compact => [1, 2, 4, 6, 8, 12, 16],
@@ -169,7 +141,6 @@ impl Measures {
         }
     }
 
-    /// Corner radii in CSS pixels, smallest first.
     pub const fn radius(&self) -> [u16; RADIUS_STEPS] {
         match self.roundness {
             Roundness::Square => [0, 0, 0, 0],
@@ -178,7 +149,6 @@ impl Measures {
         }
     }
 
-    /// Control heights in CSS pixels: a small mark, a row, a bar.
     pub const fn control(&self) -> [u16; CONTROL_STEPS] {
         match self.density {
             Density::Compact => [18, 24, 30],
@@ -187,7 +157,6 @@ impl Measures {
         }
     }
 
-    /// Durations in milliseconds: a quick response, a longer move.
     pub const fn motion_ms(&self) -> [u16; MOTION_STEPS] {
         match self.motion {
             Motion::Full => [120, 240],
@@ -196,7 +165,6 @@ impl Measures {
         }
     }
 
-    /// Every measure as a custom-property name and value, in a fixed order.
     pub fn properties(&self) -> Vec<(String, String)> {
         let mut out = Vec::with_capacity(SPACE_STEPS + RADIUS_STEPS + CONTROL_STEPS + MOTION_STEPS);
         for (index, value) in self.space().into_iter().enumerate() {
@@ -214,7 +182,6 @@ impl Measures {
         out
     }
 
-    /// Custom-property declarations for an isolated specimen or host boundary.
     pub fn css_property_declarations(&self) -> String {
         let mut css = String::new();
         for (name, value) in self.properties() {
@@ -223,7 +190,6 @@ impl Measures {
         css
     }
 
-    /// A deterministic `:root` stylesheet of every measure.
     pub fn css_custom_properties(&self) -> String {
         format!(":root {{\n{}}}\n", self.css_property_declarations())
     }

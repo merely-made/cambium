@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 const WRAPPED: &str = "The paragraph now needs several lines of text, and each following paragraph must move down to make room.";
@@ -41,7 +35,6 @@ fn paint(layout: &mut OwnedLayout, dom: &ScriptedDom) -> (LiveryPaintList, (usiz
     (list, counted.traversal_requests())
 }
 
-// Exercise the independent full emitter even if Rootstock has a reusable paint list.
 fn fresh_paint(layout: &mut OwnedLayout, dom: &ScriptedDom) -> (LiveryPaintList, (usize, usize)) {
     let counted = crate::projection_tests::CountedDom::new(dom);
     let list = emit_paint_list_with_text_system_scrolled_with_images(
@@ -65,7 +58,6 @@ fn fresh_paint(layout: &mut OwnedLayout, dom: &ScriptedDom) -> (LiveryPaintList,
 
 fn assert_same_paint(actual: &LiveryPaintList, fresh: &LiveryPaintList, stage: &str) {
     assert_eq!(actual.commands(), fresh.commands(), "{stage} commands");
-    // Font and image payloads include the bytes. Keep them out of failure output.
     assert!(actual.fonts() == fresh.fonts(), "{stage} font resources");
     assert!(actual.images() == fresh.images(), "{stage} image resources");
 }
@@ -169,8 +161,6 @@ fn sidebar_label_and_wrapping_paragraph_match_fresh_layout_as_the_document_grows
                 (0.0, 0.0),
                 "short label clamps its offset"
             );
-            // Count the first paint after rebuild. The geometry equivalence helper
-            // below also paints, which would otherwise warm the cache first.
             let (list, (paint_parents, paint_children)) = paint(&mut layout, &document.dom);
             let paint_work = layout.paint_cache.work();
             let mut fresh = document.session();
@@ -187,8 +177,6 @@ fn sidebar_label_and_wrapping_paragraph_match_fresh_layout_as_the_document_grows
             let after = list.commands().to_vec();
             assert_ne!(before, after, "edited text must change paint");
             document.assert_equivalent(&mut layout, false, stage);
-            // Equal commands at the same index in these two emitted lists.
-            // Inserting a command can shift later ones out of matching slots.
             let equal_command_slots = before.iter().zip(&after).filter(|(a, b)| a == b).count();
             let restyle = layout.style.last_stats();
             let work = layout.borrowed_work;
@@ -217,8 +205,6 @@ fn sidebar_label_and_wrapping_paragraph_match_fresh_layout_as_the_document_grows
                 "{stage} paragraphs={paragraphs} viewport_scroll_max_y={}",
                 bottom.1
             );
-            // Paint from a cold reference at the bottom too. A bug in scroll
-            // invalidation could otherwise be shared by both warm sessions.
             let mut fresh_bottom = document.session();
             assert_eq!(
                 bottom,
@@ -265,7 +251,6 @@ fn sidebar_label_and_wrapping_paragraph_match_fresh_layout_as_the_document_grows
                     bottom.1 > original_bottom.1,
                     "visible descendant overflow expands the scroll range"
                 );
-                // Leave the viewport at the new bottom for the subsequent shrink.
             } else {
                 assert_eq!(rects, original_rects);
                 assert_eq!(bottom, original_bottom);
@@ -296,8 +281,6 @@ fn check_scrolled_edits(
 ) {
     let paragraphs = document.rows.len();
     let original_bottom = layout.viewport_scroll();
-    // Keep the viewport transform live across consecutive edits. Its
-    // commands surround the document, including the retained article.
     assert!(original_bottom.1 > 0.0);
     drop(paint(layout, &document.dom));
     for replacement in ["Open", "Shut"] {
@@ -327,8 +310,6 @@ fn check_article_first(
     label: NodeId,
 ) -> PaintCounts {
     let paragraphs = document.rows.len();
-    // A higher stacking level paints the sidebar after the article. Shrinking
-    // the scrolled label now removes two commands at the other end of the list.
     layout.set_viewport_scroll((0.0, 0.0));
     document
         .dom
@@ -375,8 +356,6 @@ fn rebuild(document: &mut List, layout: &mut OwnedLayout) -> bool {
 }
 
 fn check_paint_invalidation(document: &mut List, layout: &mut OwnedLayout, label: NodeId) {
-    // Skip the paint of a wrapping article edit, then update the fixed label.
-    // Reusing the older article commands here would leave its text on one line.
     layout.set_viewport_scroll((0.0, 0.0));
     let _ = paint(layout, &document.dom);
     document.dom.set_text(document.rows[0].label, WRAPPED);
@@ -389,8 +368,6 @@ fn check_paint_invalidation(document: &mut List, layout: &mut OwnedLayout, label
         "unpainted article wrap before label edit",
     );
 
-    // Move a different element's scroll offset between paints. The label's
-    // geometry alone cannot account for the paragraph's new scroll transform.
     let paragraph = document.rows[1].node;
     document.dom.set_attribute(
         paragraph,

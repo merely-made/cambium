@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Pelt's application-owned appearance setting.
-//!
-//! This is deliberately a small host seam. The theme choice and its stores
-//! are tabard's (`tabard::theme::choice`); the store is injected so callers
-//! can choose durable storage (or an in-memory store in tests) without making
-//! the settings projection depend on a particular application or document
-//! engine. Pelt keeps how it presents the choice: its Dark and Light options,
-//! their labels, classes and action ids.
-
 use surface_api::settings::{
     SettingControl, SettingMovement, SettingMutability, SettingOption, SettingScope,
     SettingSecurity, SettingSpec, SettingValue, SettingsError, SettingsProvider,
@@ -67,7 +52,6 @@ impl AppearanceTheme {
         }
     }
 
-    /// The theme choice this option stores.
     pub fn choice(self) -> ThemeChoice {
         match self {
             Self::Dark => ThemeChoice::new(THEME_ID_DARK, Some(Mode::Dark)),
@@ -75,8 +59,6 @@ impl AppearanceTheme {
         }
     }
 
-    /// How a stored choice presents: light modes as Light, other modes as
-    /// Dark, and a choice without a mode by its theme.
     pub fn of(choice: &ThemeChoice) -> Self {
         match &choice.theme_mode {
             Some(Mode::Light | Mode::HcLight) => Self::Light,
@@ -102,7 +84,6 @@ impl<S> AppearanceSettingsProvider<S> {
         }
     }
 
-    /// Keep the person's control token values in `tokens`.
     #[cfg(feature = "livery")]
     pub fn with_tokens(mut self, tokens: crate::appearance_tokens::TokenOverrideFile) -> Self {
         self.tokens = tokens;
@@ -334,7 +315,6 @@ mod tests {
     }
 }
 
-/// Pelt keeps its application choice separately from the shared definitions.
 #[cfg(feature = "livery")]
 pub fn default_appearance_store_path() -> std::io::Result<std::path::PathBuf> {
     dirs::config_dir()
@@ -344,7 +324,6 @@ pub fn default_appearance_store_path() -> std::io::Result<std::path::PathBuf> {
         })
 }
 
-/// The standalone workshop and applications share this authored library.
 #[cfg(feature = "livery")]
 pub fn default_theme_library_path() -> std::io::Result<std::path::PathBuf> {
     dirs::data_local_dir()
@@ -404,8 +383,6 @@ impl ThemeCatalog {
         }
     }
 
-    /// Only roles bound to ordinary Pelt chrome can report application font
-    /// fallback here. Reading remains owned by loaded document sessions.
     pub fn application_font_css(&self, fonts: &tabard::FontPreferences) -> String {
         if fonts.is_empty() {
             return String::new();
@@ -508,8 +485,6 @@ impl ThemeCatalog {
         modes
     }
 
-    /// Validation precedes writing the application choice. Preview drafts never
-    /// enter this path: the ID must name a registered definition read from disk.
     pub fn apply_choice(
         &mut self,
         store: &mut dyn ThemeChoiceStore,

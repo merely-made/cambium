@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl<State, Logic, V, T> Host<State, Logic, V, T>
@@ -13,12 +7,6 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Detach an independent host's rendering lifetime, including an installed
-    /// presentation driver and its owned captures. The application runner
-    /// and CPU authority remain inspectable. Drop the returned guard only after
-    /// releasing the host borrow. This is disposal, not a recovery transition.
-    /// The registry and fragment map must belong to this independent host;
-    /// disposing a window while lending a shared forest is not qualified.
     pub fn take_disposal(&mut self) -> HostDisposal {
         self.s.hidden = true;
         self.s.raster_cache.clear();
@@ -48,8 +36,6 @@ where
         self.s.needs_recovery_surface = false;
         self.s.last_redraw_presentation = None;
         self.s.pending_presentation_observer = None;
-        // Owned in-flight captures are refused now; this needs no host loan
-        // and keeps later frame preparation from presenting.
         self.s.capture_owner.scope().dispose();
         HostDisposal {
             #[cfg(not(target_arch = "wasm32"))]
@@ -71,12 +57,6 @@ where
         }
     }
 
-    /// Assemble a host and seed the runtime zoom from its options.
-    ///
-    /// The seeding is why this exists rather than a struct literal:
-    /// [`HostOptions::ui_zoom`] is an input and `HostState::user_zoom` is
-    /// where it lives afterwards, and a second event source that built the
-    /// struct by hand would silently launch at 1.0.
     pub fn new(
         options: HostOptions,
         init: Option<InitFn<State, Logic>>,
@@ -96,53 +76,26 @@ where
         host
     }
 
-    /// The application's handle on the window-verb queue. Core data: pushing a
-    /// verb is portable, honouring one is the event source's problem.
     pub fn commands(&self) -> WindowCommands {
         self.s.commands.clone()
     }
 
-    /// The **device** scale: physical pixels per device-logical pixel, and
-    /// nothing else. This is the window's truth — frame insets, the monitor
-    /// clamp, geometry persistence, the platform's own logical coordinates —
-    /// and it never carries zoom. Everything the *document* is measured in
-    /// goes through [`layout_scale`](Self::layout_scale) instead.
     pub fn scale_factor(&self) -> f64 {
         self.s.window.as_ref().map_or(1.0, |w| w.scale_factor())
     }
 
-    /// The effective interface zoom: the fit factor, if a design was named,
-    /// times the user's own zoom.
-    ///
-    /// One rule covers both knobs. Without `fit_design` the fit factor is
-    /// `1.0`, so this is the user's zoom exactly and the keyboard ladder walks
-    /// real rungs. With one, the user's zoom is an offset multiplied onto the
-    /// fit, so a step still means "a rung more than whatever fits".
     pub fn ui_zoom(&self) -> f32 {
         (self.s.fit_factor * self.s.user_zoom).clamp(MIN_ZOOM, MAX_ZOOM)
     }
 
-    /// The user's own zoom, before the fit factor: what `Ctrl+0` resets and
-    /// what [`set_ui_zoom`](Self::set_ui_zoom) writes.
     pub fn user_zoom(&self) -> f32 {
         self.s.user_zoom
     }
 
-    /// The one scale the frame is composed at: device scale times zoom.
-    ///
-    /// Layout runs at `window_physical / layout_scale`, rasterization runs at
-    /// `layout_scale`, and every logical coordinate the host exchanges with
-    /// the application is in that post-zoom space.
     pub fn layout_scale(&self) -> f64 {
         self.scale_factor() * f64::from(self.ui_zoom())
     }
 
-    /// The surface in **device-logical** pixels — the pre-zoom size, and what
-    /// [`HostOptions::fit_design`] is measured against.
-    ///
-    /// Windowless, this is whatever the event source last stated (the
-    /// `cambium_genet_winit_host::Harness` states it as it lays out), falling
-    /// back to the size the retained layout was built at.
     pub fn available_size(&self) -> (f32, f32) {
         match self.s.window.as_ref() {
             Some(window) => {
@@ -154,14 +107,10 @@ where
         }
     }
 
-    /// CPU timings from the most recently presented frame. Windowless
-    /// harnesses use [`Self::relayout_profile`] instead.
     pub fn frame_profile(&self) -> Option<FrameProfile> {
         self.s.last_frame_profile
     }
 
-    /// Timings from the most recent retained relayout, including windowless
-    /// harness relayouts that never enter the presentation pipeline.
     pub fn relayout_profile(&self) -> RelayoutProfile {
         RelayoutProfile {
             layout_update_us: self.s.last_layout_update_us,
@@ -180,9 +129,6 @@ where
         }
     }
 
-    /// The logical size being laid out: the window's over the layout scale,
-    /// or — windowless, under `cambium_genet_winit_host::Harness` — the size the
-    /// retained layout was last built at.
     pub fn logical_size(&self) -> (f32, f32) {
         match self.s.window.as_ref() {
             Some(window) => {
@@ -194,32 +140,15 @@ where
         }
     }
 
-    /// A point the platform reported in **physical** window pixels, in the
-    /// layout's own coordinates.
-    ///
-    /// The one conversion every pointer path crosses, so an event source does
-    /// not divide by hand — and so the harness can drive the same arithmetic
-    /// the winit `CursorMoved` arm runs.
     pub fn layout_point(&self, x: f64, y: f64) -> (f32, f32) {
         let scale = self.input_scale();
         ((x / scale) as f32, (y / scale) as f32)
     }
 
-    /// State the surface size a windowless host stands in for, in
-    /// device-logical pixels.
-    ///
-    /// Ignored while there is a window, which knows better. This is how the
-    /// `cambium_genet_winit_host::Harness` gives `fit_design` something to measure
-    /// against without inventing a fake window.
     pub fn set_surface_size(&mut self, width: f32, height: f32) {
         self.s.surface_size = Some((width, height));
     }
 
-    /// Set the user's zoom and relayout under it.
-    ///
-    /// Returns whether the effective zoom actually moved. With `fit_design`
-    /// set this is the offset on the fit factor, not the whole zoom; see
-    /// [`ui_zoom`](Self::ui_zoom).
     pub fn set_ui_zoom(&mut self, zoom: f32) -> bool {
         let zoom = zoom.clamp(MIN_ZOOM, MAX_ZOOM);
         if zoom == self.s.user_zoom {
@@ -230,20 +159,14 @@ where
         true
     }
 
-    /// Step the user's zoom one rung of [`ZOOM_LADDER`], up or down.
     pub fn step_ui_zoom(&mut self, up: bool) -> bool {
         self.set_ui_zoom(ladder_step(self.s.user_zoom, up))
     }
 
-    /// Ctrl+0: clear the user's zoom. With `fit_design` set that leaves the
-    /// fit factor in place rather than forcing the interface to 1.0, because
-    /// "reset" there means "back to what fits", not "back to unscaled".
     pub fn reset_ui_zoom(&mut self) -> bool {
         self.set_ui_zoom(1.0)
     }
 
-    /// Recompute the fit factor against the surface as it is now. Returns
-    /// whether the effective zoom moved. A no-op without `fit_design`.
     pub fn refresh_fit_zoom(&mut self) -> bool {
         let Some(design) = self.options.fit_design else {
             return false;
@@ -257,13 +180,6 @@ where
         true
     }
 
-    /// A zoom change: the next frame lays out at the new logical size and
-    /// rasterizes at the new layout scale.
-    ///
-    /// Zeroing `layout_size` rather than dropping the layout is deliberate.
-    /// The rebuild branch carries both scroll planes across from the previous
-    /// layout, and dropping it would snap a scrolled interface back to the top
-    /// every time somebody pressed Ctrl+plus.
     pub(super) fn note_zoom_change(&mut self) {
         self.s.layout_size = (0.0, 0.0);
         if let Some(window) = self.s.window.as_ref() {
@@ -271,12 +187,6 @@ where
         }
     }
 
-    /// Run one application hook with the standard context, then apply any
-    /// host-owned requests it made (sheet swap → relayout, queued pointer
-    /// events → the real input path).
-    /// The zoom to report, and whether it moved since the application last
-    /// saw one. Consuming: the edge belongs to the first hook built after the
-    /// change, not to every hook that follows it.
     pub(crate) fn take_zoom_edge(&mut self) -> (f32, bool) {
         let zoom = self.ui_zoom();
         let changed = zoom != self.s.zoom_seen;
@@ -286,8 +196,6 @@ where
 
     pub fn with_ctx(&mut self, which: Hook) {
         {
-            // After publication, use the accepted frame's extent. A browser
-            // window read here would force layout of freshly changed proxies.
             let logical_size = match which {
                 Hook::AfterFrame => self
                     .s
@@ -352,10 +260,6 @@ where
         self.apply_pending();
     }
 
-    /// Apply requests a hook made after its temporary borrows of the runner and
-    /// view state ended. Shared by normal hooks and close negotiation.
-    /// Swap the application's stylesheet: this window lays out afresh under
-    /// it, and the generation tells every other window to.
     pub(crate) fn swap_sheet(&mut self, sheet: String) {
         self.s.shared.sheet = sheet;
         self.s.shared.sheet_generation += 1;
@@ -370,8 +274,6 @@ where
         if let Some(zoom) = self.s.pending_ui_zoom.take() {
             self.set_ui_zoom(zoom);
         }
-        // Scroll requests resolve at the next layout; a hook that runs after
-        // the frame (`after_frame`) would otherwise wait for an unrelated one.
         if !self.s.pending_scroll.is_empty()
             && let Some(window) = self.s.window.as_ref()
         {
@@ -380,13 +282,6 @@ where
         self.drain_pointer();
     }
 
-    /// Ask the application whether a close should keep the window visible,
-    /// hide it while its work continues, or terminate the event loop.
-    /// Run the application's close policy and record what the core can act on
-    /// itself ([`CloseDisposition::Exit`] sets the exit flag). `None` when there
-    /// is no runner yet, which also sets the flag: closing an app that never
-    /// booted should succeed. Reacting to `Hide` and `KeepVisible` needs a real
-    /// window, so that half lives with the event source.
     pub fn decide_close(&mut self, request: CloseRequest) -> Option<CloseDisposition> {
         let disposition = {
             let logical_size = self.logical_size();
@@ -445,17 +340,6 @@ where
         Some(disposition)
     }
 
-    /// Deliver the pointer events an application queued, in order, through the
-    /// same routing a real mouse takes. Drained outside the hook's borrow of
-    /// the runner, so the delivery can hit-test, capture, and dispatch exactly
-    /// as `window_event` does.
-    ///
-    /// `after_dispatch` is *not* re-entered from here for the hook that queued
-    /// the events — each delivery runs its own, and the queue is taken whole so
-    /// an event queued by that dispatch lands on the next drain rather than
-    /// looping.
-    // Pointer gestures retain their existing order. Semantic requests follow
-    // through the same admission/dispatch path used by platform accessibility.
     pub fn drain_pointer(&mut self) {
         for event in std::mem::take(&mut self.s.pending_pointer) {
             match event {
@@ -498,8 +382,6 @@ where
                 },
             }
         }
-        // Post-dispatch hooks may enqueue another request. Reentrant hook
-        // drains must not consume it recursively within this batch.
         if !self.s.draining_a11y {
             self.s.draining_a11y = true;
             for queued in std::mem::take(&mut self.s.pending_a11y) {
@@ -525,8 +407,6 @@ where
         }
     }
 
-    /// The tail of every input dispatch: the application hook, then the
-    /// host-owned IME and repaint policy.
     pub fn after_dispatch(&mut self) {
         self.s.native_dirty = true;
         self.with_ctx(Hook::AfterDispatch);

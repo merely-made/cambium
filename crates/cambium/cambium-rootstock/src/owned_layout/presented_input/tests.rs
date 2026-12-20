@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::owned_layout::FrozenDomCapture;
 use genet_scripted_dom::ScriptedDom;
@@ -121,8 +115,6 @@ fn d81_one_retained_row_shift_bounds_frozen_dom_work_as_the_window_grows() {
     let samples = [4, 8, 12].map(|window| (window, one_row_snapshot(window)));
     eprintln!("(visible rows, (copied nodes, removed nodes)): {samples:?}");
     for (window, (copied, removed)) in samples {
-        // The inserted subtree, the strip, and its two changed adjacency
-        // boundaries. The kept rows' descendants did not change.
         assert!(
             (NODES_PER_ROW..=NODES_PER_ROW + 3).contains(&copied),
             "{window} rows copied {copied} nodes"
@@ -137,8 +129,6 @@ const ROW_SHEET: &str = ".table-row:nth-child(odd) { background-color: #eee; }";
 fn row_window(window: usize) -> (ScriptedDom, NodeId, Vec<NodeId>, OwnedLayout) {
     let mut dom = ScriptedDom::new();
     let root = dom.document();
-    // A stable branch outside the shifting strip lets structural selector
-    // invalidation remain local, as it does with the table's header.
     element(
         &mut dom,
         root,
@@ -276,7 +266,6 @@ fn skipped_presentation_rejects_stale_input_planes_then_recovers() {
     let stale = layout.presented_input(&WindowDom::document(&dom));
     assert!(layout.take_input_full_plane_copies() > 0);
     shift_one_row(&mut layout, &mut dom, strip, &mut rows, 0, 1);
-    // The next layout supersedes the first shift before it is presented.
     shift_one_row(&mut layout, &mut dom, strip, &mut rows, 1, 2);
     let view = WindowDom::document(&dom);
     let displayed = layout.presented_input(&view);

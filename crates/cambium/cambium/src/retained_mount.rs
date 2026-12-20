@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A host-owned retained runner mounted inline in a shared forest document.
-//!
-//! Unlike an erased child reconstructed from props, the runner remains outside
-//! the projection. A slot owns only its presentation wrapper. Changing station
-//! reparents the actual owner container, preserving its DOM and widget tree.
-//! The owner alone dispatches input into its runner. Hosts must use window-
-//! scoped layout and validate current station custody before dispatch.
-
 use crate::{DomHandle, GenetCtx, GenetElement, attr_qual, html_qual};
 use genet_scripted_dom::NodeId;
 use layout_dom_api::{LayoutDom, LayoutDomMut};
@@ -27,12 +13,7 @@ struct Owner {
 }
 
 impl RetainedMount {
-    /// Create a parked owner container. Construct its runner with
-    /// `GenetAppRunner::new_at(dom, mount.node(), ...)`.
     pub fn new(dom: DomHandle) -> Self {
-        // Genet remove releases a subtree. Withdrawal must move a live
-        // runner somewhere owned, rather than remove its root. This hidden
-        // parking container stays outside each window's scoped layout.
         let mut document = dom.borrow_mut();
         let parking = document.create_element(html_qual("div"));
         document.set_attribute(parking, attr_qual("class"), "cambium-retained-parking");
@@ -57,9 +38,6 @@ impl RetainedMount {
     pub fn dom(&self) -> DomHandle {
         self.0.dom.clone()
     }
-    /// Withdraw only a presentation still under this source container. A
-    /// destination-first move cannot be pulled out by an old window teardown.
-    /// The runner's actual subtree remains parked in this shared forest.
     pub fn withdraw_from(&self, source: NodeId) -> bool {
         let mut dom = self.0.dom.borrow_mut();
         if !dom.is_live(self.node()) || !dom.is_live(source) {
@@ -75,7 +53,6 @@ impl RetainedMount {
         }
         false
     }
-    /// Mount in `Slot::View`. The owning runner remains the sole message owner.
     pub fn view<State: 'static, Action: 'static>(&self) -> RetainedMountView<State, Action> {
         RetainedMountView {
             owner: self.clone(),
@@ -157,9 +134,6 @@ impl<State: 'static, Action: 'static> View<State, Action, GenetCtx>
         }
     }
     fn teardown(&self, _: &mut (), _: &mut GenetCtx, element: Mut<'_, GenetElement>) {
-        // A destination can mount before the old projection tears down. Only
-        // detach a body still owned by this wrapper; old teardown cannot pull
-        // the body out of its current destination.
         self.owner.withdraw_from(*element.node);
     }
     fn message(

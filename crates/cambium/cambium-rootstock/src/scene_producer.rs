@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Retained application scenes on the host's existing renderer and device.
-
 use std::{
     cell::RefCell,
     rc::Rc,
@@ -28,18 +20,6 @@ fn source_identity() -> u64 {
         .expect("scene producer source identity exhausted")
 }
 
-/// Rasterize an application's scene through its host's render core. The
-/// application supplies its existing scene, revision and accessibility APIs;
-/// this adapter owns only the retained GPU output and producer lifecycle.
-///
-/// Give each independently rendered source a distinct raster key. A source
-/// revision must change whenever its visible content changes; resizing and
-/// the host's `needs_frame` flag also force rasterization. Callback functions
-/// operate on the currently bound source, including after a library/session
-/// reopen replaces an otherwise identically revisioned source.
-/// The arbitrary mutable source callback does not imply transactional native
-/// staging; this adapter retains the legacy path until its source explicitly
-/// supplies a staged publication contract.
 pub struct SceneProducer<T> {
     source: Rc<RefCell<T>>,
     source_identity: u64,
@@ -100,8 +80,6 @@ impl<T> SceneProducer<T> {
         }
     }
 
-    /// Use this constructor when the source can refuse a frame. The checked
-    /// result reaches portable capture and native presentation admission.
     pub fn new_checked(
         source: Rc<RefCell<T>>,
         raster_key: u64,
@@ -118,8 +96,6 @@ impl<T> SceneProducer<T> {
         )
     }
 
-    /// Retain the existing output when its source handle is unchanged. A new
-    /// source identity invalidates it even if the revision numbers coincide.
     pub fn set_source(&mut self, source: Rc<RefCell<T>>) -> bool {
         if Rc::ptr_eq(&self.source, &source) {
             return false;
@@ -164,8 +140,6 @@ impl<T> TextureProducer for SceneProducer<T> {
     }
 
     fn render(&mut self, cx: &ProducerContext<'_>) -> Option<ProducedTexture> {
-        // Legacy direct callers keep their unit/Option contract. Rootstock
-        // uses render_checked so a refusal cannot retain a stale image.
         self.render_checked(cx).ok().flatten()
     }
 

@@ -1,9 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Opt-in managed settings rows with explicit draft and request lifecycle.
-
 use std::fmt;
 
 #[path = "setting_row_managed_editor.rs"]
@@ -20,7 +14,6 @@ use crate::{
     button, el,
 };
 
-/// Row events translated by the product into its own command/owner vocabulary.
 #[derive(Clone, PartialEq)]
 pub enum SettingRowEvent {
     Edited {
@@ -83,7 +76,6 @@ enum ManagedControl {
     Number(Slider),
     Toggle(bool),
     Choice(RadioGroup),
-    /// A colour or a length, edited as text.
     Typed(TextInput),
     Unsupported,
 }
@@ -178,8 +170,6 @@ fn control_value(spec: &SettingSpec, control: &ManagedControl) -> SettingValue {
             ),
             _ => spec.value.clone(),
         },
-        // Text the control does not admit reads as the baseline value, so a
-        // half-typed colour is never recorded as an edit.
         ManagedControl::Typed(input) => {
             read_typed(&spec.control, input.text()).unwrap_or_else(|| spec.value.clone())
         },
@@ -356,9 +346,6 @@ fn row_body(
     )
 }
 
-/// Build an opt-in managed row. Keep `session` stable for this component
-/// instance; products call `observe`, `acknowledge`, `fail`, and `reset` at the
-/// provider boundary. The legacy [`crate::setting_row`] API is unchanged.
 pub fn setting_row_managed<State, A, Output, L, F>(
     session: &SettingRowSession,
     label: L,

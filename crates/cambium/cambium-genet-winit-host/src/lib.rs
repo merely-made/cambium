@@ -1,49 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The Cambium desktop host: one window through [`run`], or several over one
-//! application state through [`run_windows`].
-//!
-//! Every Cambium desktop application so far has hand-assembled the same
-//! machinery: a winit `ApplicationHandler` owning one window, a genet
-//! [`RenderCore`] and window surface presenting a `netrender` scene, a retained
-//! owned Livery/Buckram layout over the runner's `ScriptedDom`, logical-coordinate
-//! hit testing, pointer/keyboard/IME/wheel routing into a
-//! [`cambium::GenetAppRunner`], overlay-scrollbar fade policy, and the
-//! [`A11yHost`] install-before-show lifecycle. This crate is that machinery,
-//! extracted once, from the woodshed-genet donor.
-//!
-//! Deliberately **not** here, per the Signalman desktop scope (retinue,
-//! 2026-08-09): no async runtime, no application trait, docking, navigation,
-//! persistence, or command system. The application supplies plain closures
-//! ([`HostHooks`]) and keeps its own state in their environment; the host owns
-//! lifecycle, layout, paint, input routing, and accessibility synchronization,
-//! and nothing above them.
-//!
-//! That scope also ruled out multi-window. Mere's stack seams plan brought it
-//! in on 2026-10-05 (rulings S2 and S23 to S26) as an additive entry beside
-//! `run`: [`run_windows`] runs one state over a forest document, one render
-//! core and a native window per projection, each a lens over the state, every
-//! window through the same per-window pipeline `run` drives.
-//!
-//! Applications with an existing winit event loop and [`RenderCore`] can embed
-//! a tool window through [`WinitHost::with_shared_render_core`]. Call
-//! [`WinitHost::open`] from the active event loop, route events for its
-//! [`WinitHost::native_window`] through [`WinitHost::handle_window_event`],
-//! and forward wake, idle, suspend and resume turns to that host. Its wake
-//! callback must wake the owning event loop; it does not create another loop
-//! or render device. Close commands still pass through the supplied
-//! [`HostHooks`] close policy. The application retains its own window routing
-//! and removes the tool host after its close policy allows the native window to close.
-//!
-//! ```ignore
-//! let options = HostOptions { title: "App".into(), ..Default::default() };
-//! run(options, |window, commands, wake| Init { state, logic, sheet, fonts, images }, hooks)
-//! ```
-
 use std::sync::Arc;
 
 use cambium_winit_a11y::A11yHost;
@@ -98,7 +52,6 @@ pub use files::{DialogFileChooser, choose_save_path, read_file};
 pub use harness::{Harness, inert_hooks};
 pub use scene_producer::SceneProducer;
 pub use windows::{WindowHooks, WindowHost, WindowsInit, run_windows};
-// Scenario execution lives in Mandrake; applications implement mandrake::Product.
 
 pub use cambium_rootstock::Instant;
 use cambium_rootstock::meristem_bounds::RootView;
@@ -110,10 +63,6 @@ pub use cambium_rootstock::{
 };
 pub use decorations::{ClickCadence, frame_window_attributes};
 
-/// `CAMBIUM_HOST_FRAME_TRACE=1` publishes the platform's post-configure answer
-/// to the frame-policy request. This is deliberately a diagnostic rather than
-/// application state: both compositor SSD and winit CSD are a `Host` frame to
-/// the application, so it has no reason to branch between them.
 fn frame_trace() -> bool {
     std::env::var_os("CAMBIUM_HOST_FRAME_TRACE").is_some_and(|value| value != "0")
 }
@@ -131,7 +80,6 @@ fn trace_owned_macos_window(window: &dyn Window, stage: &str) {
     let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
         return;
     };
-    // Called by the event-loop thread while this owned winit handle is alive.
     let view: &objc2_app_kit::NSView = unsafe { handle.ns_view.cast().as_ref() };
     let Some(native) = view.window() else {
         return;
@@ -152,20 +100,10 @@ fn trace_owned_macos_window(window: &dyn Window, stage: &str) {
     );
 }
 
-/// Opt-in CPU-side frame attribution. Kept separate from the frame-policy
-/// trace because a performance run emits one line per presented frame.
 fn perf_trace() -> bool {
     std::env::var_os("CAMBIUM_HOST_PERF_TRACE").is_some_and(|value| value != "0")
 }
 
-/// `CAMBIUM_UI_ZOOM=1.25` overrides [`HostOptions::ui_zoom`] at launch.
-///
-/// A **receipt aid**, not a policy default: a headed capture at a chosen zoom
-/// otherwise needs a source change in the consumer, and a consumer whose source
-/// changed is not the consumer whose behaviour is being recorded. Read once,
-/// where the host is assembled, and applied before the window exists. Nothing
-/// reads it again, so a running application's zoom stays whatever the
-/// application and the person using it made it.
 fn env_ui_zoom() -> Option<f32> {
     std::env::var("CAMBIUM_UI_ZOOM")
         .ok()?
@@ -227,11 +165,6 @@ mod geometry_tests {
 #[cfg(test)]
 mod occlusion_tests;
 
-/// The winit window, as the neutral seam sees it.
-///
-/// A newtype for the same reason as [`WinitSurface`]: the trait is not local to
-/// this crate and neither is `Window`. It carries an `Arc` so the adapter keeps
-/// its own handle for the window management the seam deliberately omits.
 #[derive(Clone)]
 pub struct WinitWindow(pub Arc<dyn Window>);
 impl HostWindow for WinitWindow {
@@ -268,12 +201,6 @@ impl HostWindow for WinitWindow {
         crate::decorations::titlebar_insets(self.0.as_ref())
     }
 }
-/// The winit window's presentation surface, as the neutral seam sees it: the
-/// host's shared render core and this window's swapchain made from it.
-///
-/// The core is shared, not owned: every window's surface is made from the one
-/// core the host boots (stack seams S2), and a resume makes a new surface from
-/// that same core rather than booting another device.
 pub struct WinitSurface {
     core: Arc<RenderCore>,
     surface: WindowSurface,
@@ -301,10 +228,6 @@ impl Surface for WinitSurface {
         self.surface.acquire_status(&self.core)
     }
 }
-/// Convert a winit named key into the host's neutral vocabulary.
-///
-/// Keys this vocabulary does not special-case become [`NamedKey::Other`], the
-/// same way `cambium_winit`'s mapping treats them.
 fn named_from_winit(named: &winit::keyboard::NamedKey) -> NamedKey {
     use winit::keyboard::NamedKey as N;
     match named {
@@ -327,10 +250,6 @@ fn named_from_winit(named: &winit::keyboard::NamedKey) -> NamedKey {
         _ => NamedKey::Other,
     }
 }
-/// Winit's live modifier state, in the host's neutral vocabulary.
-///
-/// `super_key` is winit's name for the platform command key, which is `meta`
-/// here and in Cambium.
 pub(crate) fn modifiers_from_winit_state(state: ModifiersState) -> Modifiers {
     Modifiers {
         shift: state.shift_key(),
@@ -339,11 +258,6 @@ pub(crate) fn modifiers_from_winit_state(state: ModifiersState) -> Modifiers {
         meta: state.meta_key(),
     }
 }
-/// A winit key event as the host routes it.
-///
-/// The one place winit's keyboard vocabulary is read. `Dead` and `Unidentified`
-/// stay distinct: an unidentified key may still carry injected text and should
-/// type, a dead key is an accent awaiting composition and must not.
 pub(crate) fn key_from_winit(key: &winit::keyboard::Key) -> Key {
     use winit::keyboard::Key as W;
     match key {
@@ -381,48 +295,22 @@ mod menu_entry_key_tests {
         }
     }
 }
-/// The winit event source: the host, plus everything only a desktop window
-/// can answer.
-///
-/// Derefs to [`Host`], because the wrapper is not an abstraction boundary; it
-/// is the same host with a native window attached. Adapter code reads core
-/// state through the deref and its own state directly, and the split stays
-/// visible in the field list rather than in every call site.
 pub struct WinitHost<State: 'static, Logic, V, T = Runner<State, Logic, V>>
 where
     Logic: FnMut(&State) -> V,
     V: RootView<State>,
 {
     pub(crate) core: Host<State, Logic, V, T>,
-    /// Win32's `WM_NCHITTEST` bridge for the application-drawn maximize
-    /// control. Declared before the window so its subclass is removed first.
     #[cfg(target_os = "windows")]
     pub(crate) snap_layout: Option<windows_snap::SnapLayoutBridge>,
-    /// The native window, for the management the neutral seam omits. The one
-    /// thing a browser tab cannot supply.
     pub(crate) native_window: Option<Arc<dyn Window>>,
-    /// Last resize-edge the cursor was over (CSD), to dedup cursor sets.
     pub(crate) resize_hint: Option<winit::window::ResizeDirection>,
-    /// Double-click detection for the title bar, which winit does not provide.
     pub(crate) cadence: ClickCadence,
-    /// Last floating geometry. Maximized windows keep this rectangle and only
-    /// change its `maximized` bit, so persistence records the restore target.
     pub(crate) restored_geometry: Option<WindowGeometry>,
-    /// The layout scale the app frame's insets were last published at, so the
-    /// property is rewritten when its input moves and not otherwise. Zoom
-    /// became one of those inputs when the insets were ruled CSS pixels
-    /// (the zoom plan's §2 exception), and zoom moves without the window's
-    /// own scale ever changing.
     #[cfg(target_os = "linux")]
     pub(crate) published_frame_scale: Option<f64>,
-    /// Every window verb performed this run, for tests. The only way a
-    /// windowless harness can prove the frame did what the gesture asked.
     pub(crate) performed: Vec<WindowCommand>,
-    /// Initial cores booted by this host. Surface suspension adds none;
-    /// replacement attempts belong to the shared recovery owner's factory.
     pub(crate) core_boots: u32,
-    /// Under the multi-window entry, a redraw this window asked for, issued
-    /// at the next idle turn with every other window's (see `windows.rs`).
     pub(crate) paced: Option<std::rc::Rc<std::cell::Cell<bool>>>,
 }
 impl<State, Logic, V, T> std::ops::Deref for WinitHost<State, Logic, V, T>
@@ -452,7 +340,6 @@ where
     V: RootView<State>,
     T: HostTree<State>,
 {
-    /// Wrap a host for the desktop event loop.
     pub(crate) fn new(core: Host<State, Logic, V, T>) -> Self {
         Self {
             core,
@@ -470,9 +357,6 @@ where
         }
     }
 
-    /// The host's render core, booted on first use and kept for the host's
-    /// life. Booting from the options factory rather than a stashed value is
-    /// why `HostOptions::netrender` is a closure.
     fn render_core(&mut self) -> Result<Arc<RenderCore>, String> {
         if let Some(owner) = self.s.shared.render_recovery.clone() {
             self.core.attach_shared_recovery(owner.clone());
@@ -492,8 +376,6 @@ where
         #[cfg(not(target_arch = "wasm32"))]
         let options = native_diagnostics::with_gpu_timing(options, gpu_timing);
         let core = Arc::new(RenderCore::boot(options)?);
-        // CPU/quality observations do not depend on timestamp capability.
-        // Instrumentation refusal is diagnostic and cannot refuse an app boot.
         #[cfg(not(target_arch = "wasm32"))]
         if let Err(error) = core.enable_native_worker_diagnostics() {
             eprintln!("[cambium-host] native worker attribution unavailable: {error}");
@@ -513,7 +395,6 @@ where
         Ok(core)
     }
 
-    /// A surface for `window`, made from the host's one render core.
     fn boot_surface(
         &mut self,
         window: Arc<dyn Window>,
@@ -530,8 +411,6 @@ where
         Ok(WinitSurface { core, surface })
     }
 
-    /// Draw one frame, then project any application-owned native hit regions
-    /// from that exact retained layout.
     fn redraw(&mut self) {
         let status = self.core.poll_device_recovery();
         let genet_render_host::RecoveryStatus::Ready { generation } = status else {
@@ -575,10 +454,6 @@ where
                 &self.options.maximize_control_label,
             )
         })();
-        // The control rect came out of the retained layout, so it is in layout
-        // pixels; Win32 wants physical ones. That conversion is the layout
-        // scale, zoom included — the device scale alone would put the Snap
-        // Layout hit rectangle somewhere the maximize button is not.
         let scale = self.layout_scale();
         let Some(bridge) = self.snap_layout.as_ref() else {
             return;
@@ -599,11 +474,6 @@ where
     #[cfg(target_os = "linux")]
     fn publish_x11_frame_extents(&self, window: &dyn Window) {
         let insets = self.options.effective_app_frame_insets();
-        // The insets are CSS pixels and the application paints that margin out
-        // of its own stylesheet, so the region reserved must be the region
-        // drawn: `inset * layout_scale`, zoom included. This is §2's one stated
-        // exception — an app-drawn frame's insets are document geometry, while
-        // the window's own geometry stays on the device scale.
         let scale = self.layout_scale();
         match x11_frame::publish_gtk_frame_extents(window, insets, scale) {
             Ok(Some(extents)) if frame_trace() => eprintln!(
@@ -615,17 +485,6 @@ where
         }
     }
 
-    /// Rewrite the app frame's reserved region when the scale it is drawn at
-    /// has moved, and not otherwise.
-    ///
-    /// The insets are CSS pixels, so their input is the layout scale, and zoom
-    /// is half of that. A Ctrl chord, a Ctrl+wheel notch, a `fit_design`
-    /// recompute on resize and a hook writing `set_ui_zoom` all move zoom
-    /// without raising `ScaleFactorChanged`, which used to be the only thing
-    /// that republished — so the property would go on naming a boundary the
-    /// application had stopped drawing to. Every one of those reaches the host
-    /// through an event or a wake, so a call at the end of each covers them
-    /// all, and the comparison keeps it free at the turns that moved nothing.
     #[cfg(target_os = "linux")]
     fn sync_app_frame_extents(&mut self) {
         let scale = self.layout_scale();
@@ -639,13 +498,9 @@ where
         self.published_frame_scale = Some(scale);
     }
 
-    /// `_GTK_FRAME_EXTENTS` is an X11 property; nothing to keep in step here.
     #[cfg(not(target_os = "linux"))]
     fn sync_app_frame_extents(&mut self) {}
 
-    /// Run the application's close policy, then do what only a desktop window
-    /// can: hide on [`CloseDisposition::Hide`], repaint on
-    /// [`CloseDisposition::KeepVisible`].
     pub fn request_close(&mut self, request: CloseRequest) {
         match self.core.decide_close(request) {
             Some(CloseDisposition::KeepVisible) => {
@@ -671,10 +526,6 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Attach a retained Cambium window to another application's event loop
-    /// and render core. The caller routes this window's events and wake/idle
-    /// turns; this host retains the ordinary input, caption, accessibility,
-    /// chooser and presentation lifecycle. No device is booted here.
     pub fn with_shared_render_core(
         options: HostOptions,
         init: impl FnOnce(&dyn HostWindow, &WindowCommands, &HostWake) -> Init<State, Logic> + 'static,
@@ -688,9 +539,6 @@ where
         Self::new(Host::new(options, Some(Box::new(init)), hooks, state, wake))
     }
 
-    /// Open or resume the owned window within the caller's active event loop.
-    /// Initialization runs once, after a render core is available. Its state
-    /// survives suspension; only the drawing surface is recreated on resume.
     pub fn open(&mut self, event_loop: &dyn ActiveEventLoop) -> Result<Arc<dyn Window>, String> {
         if self.resume_surface() {
             return Ok(self.native_window.as_ref().expect("resumed window").clone());
@@ -722,12 +570,10 @@ where
         Ok(window)
     }
 
-    /// The owned native window, for routing by window ID in a composing host.
     pub fn native_window(&self) -> Option<&Arc<dyn Window>> {
         self.native_window.as_ref()
     }
 }
-/// Run a single-root Cambium application to completion.
 pub fn run<State, Logic, V>(
     options: HostOptions,
     init: impl FnOnce(&dyn HostWindow, &WindowCommands, &HostWake) -> Init<State, Logic> + 'static,
@@ -756,12 +602,6 @@ where
     let host = WinitHost::new(Host::new(options, Some(Box::new(init)), hooks, s, wake));
     event_loop.run_app(Box::new(host))
 }
-/// Which resize edge a point near the window border maps to, in logical
-/// coordinates with an 8px grab margin. `None` in the interior.
-/// The border resize direction for a cursor position in a CSD window,
-/// using the frame's 8px grab margin. Promoted for Pelt, the second
-/// CSD consumer, which owns its own event loop but wants the same
-/// border feel.
 pub fn resize_edge(x: f32, y: f32, w: f32, h: f32) -> Option<winit::window::ResizeDirection> {
     use winit::window::ResizeDirection as R;
     const M: f32 = 8.0;
@@ -781,8 +621,6 @@ pub fn resize_edge(x: f32, y: f32, w: f32, h: f32) -> Option<winit::window::Resi
         _ => None,
     }
 }
-/// The resize cursor icon for a border direction — an undecorated (CSD)
-/// window gets no OS resize cursors, so the host supplies the affordance.
 pub fn edge_cursor(dir: winit::window::ResizeDirection) -> winit::cursor::CursorIcon {
     use winit::{cursor::CursorIcon as C, window::ResizeDirection as R};
     match dir {
@@ -799,8 +637,6 @@ where
     V: RootView<State>,
     T: HostTree<State>,
 {
-    /// CSD only: the resize edge under the cursor, when the window is
-    /// floating.
     fn edge_under_cursor(&self) -> Option<winit::window::ResizeDirection> {
         if self.options.effective_window_frame() == WindowFrame::Host {
             return None;
@@ -810,11 +646,6 @@ where
             return None;
         }
         let size = window.surface_size();
-        // The border grab is the *window's* affordance, so its 8px margin is
-        // 8 device pixels at every zoom. The cursor arrives in layout space,
-        // so it is carried back across the zoom rather than the window's size
-        // being dragged into layout space — which would have made the grab
-        // margin grow and shrink with the interface.
         let s = window.scale_factor() as f32;
         let zoom = self.ui_zoom();
         resize_edge(
@@ -825,8 +656,6 @@ where
         )
     }
 
-    /// CSD only: show the matching resize arrow near the border, deduped on
-    /// transitions.
     fn update_resize_cursor(&mut self) {
         if self.options.effective_window_frame() == WindowFrame::Host {
             return;
@@ -844,10 +673,6 @@ where
         }
     }
 
-    /// Refresh the runner's viewport after a resize or DPI change, if the
-    /// application state tracks one. The host cannot know the state's shape,
-    /// so it routes through an ordinary update; applications that track the
-    /// viewport read the window inside `frame`.
     fn note_resize(&mut self) {
         if let Some(window) = self.s.window.as_ref() {
             window.request_redraw();
@@ -861,11 +686,6 @@ where
     V: RootView<State>,
     T: HostTree<State>,
 {
-    /// Resume after a suspend. The window, the tree, the retained layout, the
-    /// render core and every scrap of application state survived; only the
-    /// drawing surface was taken away, so make a new one from the same core
-    /// against the same window and repaint. No device is created. `false`
-    /// when the window was never opened, which is a first resume's job.
     pub fn resume_surface(&mut self) -> bool {
         let Some(window) = self.native_window.clone() else {
             return false;
@@ -882,8 +702,6 @@ where
                 Ok(surface) => {
                     self.s.surface = Some(Box::new(surface));
                     self.s.needs_recovery_surface = false;
-                    // The surface is new, so nothing is cached in it: force
-                    // a full repaint rather than an incremental one.
                     self.redraw();
                 },
                 Err(error) => {
@@ -900,15 +718,10 @@ where
         true
     }
 
-    /// Create this host's native window from its options, hidden until its
-    /// accessibility adapter is installed. Returns it with the restored
-    /// geometry it was placed at, if any.
     pub(crate) fn open_native_window(
         &mut self,
         event_loop: &dyn ActiveEventLoop,
     ) -> (Arc<dyn Window>, Option<WindowGeometry>) {
-        // Start comfortably on a large desktop, but never assume one. A
-        // receipt's explicit size wins over application-restored geometry.
         let size_overridden = self
             .options
             .size_env
@@ -975,13 +788,8 @@ where
                     attributes
                         .with_title(self.options.title.clone())
                         .with_transparent(self.options.app_frame_is_transparent())
-                        // Hidden until the a11y adapter is installed on the
-                        // first frame — the Windows AccessKit adapter must
-                        // attach before the window is shown. Revealed in
-                        // `sync_a11y`.
                         .with_visible(false)
                         .with_position(initial_pos)
-                        // Establish the floating frame before maximizing after reveal.
                         .with_surface_size(initial_size),
                 )
                 .expect("create window"),
@@ -1022,9 +830,6 @@ where
         (window, restored)
     }
 
-    /// Install a window just opened: its surface from the host's one core,
-    /// its accessibility adapter, file chooser, geometry, fit and frame
-    /// extents. The caller then gives it a tree and draws the first frame.
     pub(crate) fn install_window(
         &mut self,
         window: Arc<dyn Window>,
@@ -1040,20 +845,12 @@ where
         self.s.window = Some(Box::new(WinitWindow(window)));
         self.restored_geometry = restored;
         self.refresh_geometry();
-        // The window exists, so `fit_design` finally has a surface to measure
-        // against: seed the fit factor before the first frame lays anything
-        // out, or that frame is composed at the wrong size and replaced.
         self.refresh_fit_zoom();
-        // The fit factor just moved the layout scale off the device scale the
-        // extents were published at above, and no event will arrive to notice.
         self.sync_app_frame_extents();
         self.s.surface = Some(Box::new(surface));
         Ok(())
     }
 
-    /// Drive the first frame synchronously while the window is hidden: lay
-    /// out, install the a11y tree, then reveal. A hidden winit window may not
-    /// receive a deferred redraw.
     pub(crate) fn first_frame(&mut self, restored: Option<WindowGeometry>) {
         self.redraw();
         self.sync_a11y();
@@ -1061,11 +858,7 @@ where
         if let Some(window) = self.native_window.as_ref() {
             trace_owned_macos_window(window.as_ref(), "initial reveal");
         }
-        // The synchronous frame was attempted while hidden. Showing the
-        // window must owe a fresh attempt even on platforms that do not send
-        // another RedrawRequested for this visibility transition.
         if let Some(window) = self.native_window.as_ref() {
-            // Some window managers only accept a maximize request after the window is mapped.
             if restored.is_some_and(|geometry| geometry.maximized) && !window.is_maximized() {
                 window.set_maximized(true);
             }
@@ -1073,19 +866,11 @@ where
         }
     }
 
-    /// The platform is taking the drawing surface away (Android, iOS; never on
-    /// the desktop backends). Drop the surface and nothing else: the window
-    /// handle, the tree's state, the retained layout, the accessibility tree,
-    /// the leaf registry and the render core all survive, so a resume makes a
-    /// new surface from the same core and repaints the same application rather
-    /// than restarting it. The renderer's retained leaf fragments live in that
-    /// core, so they survive too.
     pub fn suspend_surface(&mut self) {
         self.suspend_producers();
         self.s.surface = None;
     }
 
-    /// This window's idle policy, with the redraw it asks for requested.
     pub fn idle_turn(&mut self) -> IdlePolicy {
         let policy = self.idle_policy(cambium_rootstock::Instant::now());
         if matches!(policy, IdlePolicy::A11yWake | IdlePolicy::Animate(_)) {
@@ -1096,12 +881,7 @@ where
         policy
     }
 
-    /// A worker woke the application: drain it, then run what the drain
-    /// queued for the window.
     pub fn wake_turn(&mut self) {
-        // Multi-window workers may share a coalesced wake flag. Every window
-        // must still acknowledge loss, including hidden windows that receive
-        // no redraw, before the single shared replacement can proceed.
         let recovery = self.core.poll_device_recovery();
         if matches!(recovery, genet_render_host::RecoveryStatus::Ready { .. })
             && self.s.needs_recovery_surface
@@ -1114,8 +894,6 @@ where
         self.presentation_wake_turn();
     }
 
-    /// One window event, through the host's routing, and the window verbs it
-    /// queued. Whether the window should now close is in `s.close_requested`.
     pub fn handle_window_event(&mut self, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => {
@@ -1124,9 +902,6 @@ where
             },
             WindowEvent::Moved(_) => self.refresh_geometry(),
             WindowEvent::Occluded(false) => {
-                // Acquisition can skip an occluded surface without scheduling
-                // another frame. Repaint on the platform's actual visibility
-                // transition, while application-hidden windows stay asleep.
                 if !self.s.hidden {
                     self.note_resize();
                 }
@@ -1140,8 +915,6 @@ where
                 self.note_resize();
             },
             WindowEvent::ScaleFactorChanged { .. } => {
-                // The frame extents follow at the end of this event, with every
-                // other cause of a layout-scale change.
                 self.refresh_geometry();
                 self.refresh_fit_zoom();
                 self.note_resize();
@@ -1156,8 +929,6 @@ where
             } => {
                 let (x, y) = self.layout_point(position.x, position.y);
                 self.pointer_moved(x, y);
-                // The resize-edge cursor is decoration, and reads only the
-                // pointer position, so it follows rather than interleaves.
                 self.update_resize_cursor();
             },
             WindowEvent::PointerButton {
@@ -1165,18 +936,12 @@ where
                 button: winit::event::ButtonSource::Mouse(MouseButton::Left),
                 ..
             } => {
-                // Edge grab beats content when a CSD window is floating.
                 match self.edge_under_cursor() {
                     Some(dir) => {
                         if let Some(w) = self.native_window.as_ref() {
                             let _ = w.drag_resize_window(dir);
                         }
                     },
-                    // Then the window frame: a press on an `--app-region: drag`
-                    // surface moves the window, and a double-click there
-                    // toggles maximize. Both still dispatch into the DOM first,
-                    // so a drag surface can also be a focus target and a
-                    // `no-drag` control inside it keeps its click.
                     None => self.press_left(),
                 }
             },
@@ -1207,12 +972,6 @@ where
             } => self.release_button(cambium::PointerButton::Secondary),
             WindowEvent::Focused(false) => self.cancel_pointer(),
             WindowEvent::MouseWheel { delta, .. } => {
-                // `Host::wheel` takes layout pixels, the same frame
-                // `CursorMoved` above is divided into. Winit reports a
-                // trackpad's `PixelDelta` in physical pixels, so it is scaled
-                // here by the layout scale — a flick must travel the same
-                // distance under the finger as the pointer does, at any zoom.
-                // A wheel's `LineDelta` is a count of lines and is not scaled.
                 let (dx, dy) =
                     genet_winit_host::wheel_delta_from_winit_logical(delta, self.input_scale());
                 self.wheel(dx, dy);
@@ -1232,8 +991,6 @@ where
                     let press = key_press_from_winit(&event, self.core.s.modifiers);
                     self.key(&press);
                 },
-                // Releases matter for exactly one thing: letting go of Tab
-                // leaves spatial focus navigation.
                 ElementState::Released => {
                     self.core.key_released(&key_from_winit(&event.logical_key));
                 },
@@ -1245,33 +1002,20 @@ where
                     return;
                 }
 
-                // The snapshot hooks read; refreshed here so a frame always
-                // sees where the window is now, as the live query used to.
                 self.refresh_geometry();
                 self.redraw();
-                // Layout and a11y still advance if acquiring a drawable failed.
-                // The hook receives this attempt's presentation identity (or
-                // None), so scenarios pause while async readback and bounded
-                // presentation waits keep receiving turns.
                 self.finish_redraw_attempt();
                 return;
             },
             _ => {},
         }
-        // Verbs queued during this event's dispatch run before the turn ends:
-        // after the state change that asked for them, and for `Drag`, while
-        // the press that requested it is still down. The queue is host data;
-        // performing a verb needs the native window, so the drain lives here.
         self.sync_app_frame_extents();
         self.run_window_commands();
     }
 }
 
-/// What an idle turn's policy asks of the event loop.
 pub(crate) fn control_flow(policy: IdlePolicy) -> ControlFlow {
     match policy {
-        // Come straight back: the flag was consumed, and the next idle turn
-        // settles on the real policy once the action is drained.
         IdlePolicy::A11yWake => ControlFlow::Poll,
         IdlePolicy::Animate(after) => ControlFlow::wait_duration(after),
         IdlePolicy::Wait => ControlFlow::Wait,
@@ -1316,10 +1060,6 @@ where
     }
 }
 
-/// Host-local named families from the same Fontique collection used by layout.
-/// This inventory is transient: family availability does not promise coverage,
-/// a particular face, or remote/frozen fidelity. Register the same font ledger
-/// in `Init`; invalid supplied bytes contribute no family.
 pub fn available_font_families(fonts: &[HostFont]) -> Vec<String> {
     let mut context = parley::FontContext::new();
     for font in fonts {
@@ -1343,7 +1083,6 @@ pub fn available_font_families(fonts: &[HostFont]) -> Vec<String> {
     families
 }
 
-/// Installed-only catalogue, reusing the shared system/bundled inventory owner.
 pub fn installed_font_families() -> Vec<String> {
     available_font_families(&[])
 }

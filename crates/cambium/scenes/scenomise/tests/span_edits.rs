@@ -1,12 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use sceno_backdrops::SceneInput;
 use scenomise::span_edit::{SpanEdit, SpanEditIntent};
-// Test inputs from Graphshell's Cartography backdrop templates.
 const METRE: &str =
     include_str!("fixtures/metre.json");
 const MUSIC: &str =

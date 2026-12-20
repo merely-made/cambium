@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A status bar switches popovers on one click: with one chip's popover open,
-//! a click on another chip opens that one. The click has to reach the chip
-//! through the open popover's click-outside layer, which covers the window.
-//!
-//! The bar is docked along the bottom of a 600 by 400 window, at the foot of
-//! a column as tall as the window, as Knot docks it.
-
 use cambium::{
     AnyView, GenetCtx, GenetElement, POPOVER_CSS, STATUS_BAR_CSS, StatusBar, StatusBarState,
     StatusChip, el, status_bar,
@@ -74,8 +61,6 @@ fn a_click_on_another_chip_opens_its_popover() {
         "one click switched the popover"
     );
 
-    // A click on the open chip still closes it, and a click elsewhere
-    // still dismisses.
     assert!(host.click_on(&Selector::role("button").containing("Saved")));
     assert_eq!(host.state().bar.open, None);
     assert!(host.click_on(&Selector::role("button").containing("Djot")));

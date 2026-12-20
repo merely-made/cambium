@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Host-chrome receipts.
-//!
-//! `Chrome`, `LoadingError`, `NarrowChrome`, `ChromeDpi`, `Appearance` and
-//! the developer-only `TabardPreview`: everything that drives Pelt's own
-//! shell rather than a document lane.
-
 use crate::workspace_viewer::*;
 
 impl WorkspaceApp {
@@ -525,9 +513,6 @@ impl WorkspaceApp {
                     .frisket
                     .close_rect(tile)
                     .ok_or("narrow Chrome receipt has no retained tab close target")?;
-                // The single fixed-height Chrome row: secondary toggles are
-                // deliberately shed at this width, and the address shares the
-                // one row with navigation instead of wrapping under it.
                 if self.frisket.chrome_rect("inspect").is_some()
                     || self.frisket.chrome_rect("appearance").is_some()
                 {
@@ -619,9 +604,6 @@ impl WorkspaceApp {
                     .frisket
                     .chrome_rect("engine-livery")
                     .ok_or("narrow Chrome receipt did not expose Livery")?;
-                // The menu is an overlay below the fixed-height bar; the
-                // content hole's own preservation is pinned at step 2, so the
-                // fetch above only proves the hole still exists.
                 let _ = content;
                 if !rect_fits_viewport(automatic, viewport)
                     || !rect_fits_viewport(livery, viewport)

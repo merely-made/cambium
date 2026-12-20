@@ -1,22 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The float layer: tiles presented outside the tiled tree, and the
-//! [`Workspace`] that holds both stations under one rule — every tile is in
-//! exactly one place. Ported from Turnstone's `SpaceBlueprint` (its A5 float
-//! layer) so the shared tree carries what its hosts had to keep beside it.
-//! Geometry stays proportional here; a host resolves a float against its own
-//! area with [`FloatingTile::resolve`].
-
 use crate::{
     DropTarget, Edge, Tile, TileEvent, TileId, TileTree, WorkbenchEffect, WorkbenchOutcome,
 };
 
-/// A float's rectangle as fractions of the host area, so a layout survives a
-/// window resize with its intent intact.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RelativeRect {
@@ -26,8 +11,6 @@ pub struct RelativeRect {
     pub height: f32,
 }
 
-/// Pixel bounds applied after a float's proportional rectangle is resolved,
-/// so a useful pane never shrinks below its controls or grows past its area.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct FloatSizeConstraints {
@@ -48,8 +31,6 @@ impl Default for FloatSizeConstraints {
     }
 }
 
-/// A tile at its floating station. The tile itself lives here while it
-/// floats, since it has left the tree.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct FloatingTile {
@@ -57,17 +38,12 @@ pub struct FloatingTile {
     pub rect: RelativeRect,
     #[cfg_attr(feature = "serde", serde(default))]
     pub constraints: FloatSizeConstraints,
-    /// Stacking order; higher is nearer. Normalized to `1..=n` after a raise.
     pub z: u32,
-    /// Stays present when the host hides the float layer.
     pub pinned: bool,
     pub visible: bool,
 }
 
 impl FloatingTile {
-    /// The float's pixel rectangle inside `area` (`x, y, w, h`): the
-    /// proportional rect scaled and clamped by the constraints, then kept
-    /// inside the area. Non-finite inputs read as zero.
     pub fn resolve(&self, area: (f32, f32, f32, f32)) -> (f32, f32, f32, f32) {
         let (ax, ay, aw, ah) = area;
         let c = &self.constraints;
@@ -90,24 +66,17 @@ fn finite(value: f32) -> f32 {
     if value.is_finite() { value } else { 0.0 }
 }
 
-/// Where a float docks back into the tree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum FloatDockTarget {
-    /// Become the tree. Refused when the tree already has tiles, because
-    /// replacing it would silently orphan them.
     TiledRoot,
-    /// Split out beside `target` on `edge`.
     Beside { target: TileId, edge: Edge },
-    /// Join `target`'s stack after it, and become the active tab.
     Tab { target: TileId },
 }
 
-/// A command against the float layer.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum FloatEvent {
-    /// Move a tiled tile to the float layer at `rect`, on top.
     Float {
         tile: TileId,
         rect: RelativeRect,
@@ -135,7 +104,6 @@ pub enum FloatEvent {
     },
 }
 
-/// A command against a [`Workspace`]: either station's vocabulary.
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorkspaceEvent {
     Tile(TileEvent),
@@ -154,7 +122,6 @@ impl From<FloatEvent> for WorkspaceEvent {
     }
 }
 
-/// The tiled tree plus the float layer, with each tile in exactly one place.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Workspace {
@@ -180,8 +147,6 @@ impl Workspace {
         &self.tiled
     }
 
-    /// Mutable tree access for host-owned restoration; the station rule is
-    /// the caller's to keep while it holds this.
     pub fn tiled_mut(&mut self) -> &mut TileTree {
         &mut self.tiled
     }
@@ -190,8 +155,6 @@ impl Workspace {
         &self.floating
     }
 
-    /// Floats to present, nearest last: the visible ones, or only the pinned
-    /// ones while the host hides the float layer.
     pub fn visible_floating(&self, layer_visible: bool) -> Vec<&FloatingTile> {
         let mut floats: Vec<_> = self
             .floating
@@ -215,22 +178,17 @@ impl Workspace {
         })
     }
 
-    /// Host-owned presentation updates at either station, preserving custody.
     pub fn tile_mut(&mut self,id:TileId)->Option<&mut Tile> {
         if self.tiled.find(id).is_some() {self.tiled.tile_mut(id)}
         else {self.floating.iter_mut().find(|float|float.tile.id==id).map(|float|&mut float.tile)}
     }
 
-    /// Every tile at either station.
     pub fn tiles(&self) -> Vec<&Tile> {
         let mut out = self.tiled.tiles();
         out.extend(self.floating.iter().map(|f| &f.tile));
         out
     }
 
-    /// Apply one command. Tile events reach the tree, with two float-aware
-    /// readings: closing a floating tile removes it, and activating one raises
-    /// it. An outside drop of any tile is the host's tear-out effect.
     pub fn apply(&mut self, event: &WorkspaceEvent) -> WorkbenchOutcome {
         let changed = match event {
             WorkspaceEvent::Tile(TileEvent::Dragged {
@@ -290,8 +248,6 @@ impl Workspace {
         }
     }
 
-    /// Move `id` from the tree (or re-place it if already floating) to the
-    /// float layer at `rect`, on top, keeping its constraints and pin.
     fn float(&mut self, id: TileId, rect: RelativeRect) -> bool {
         let (tile, prior) = if let Some(i) = self.floating.iter().position(|f| f.tile.id == id) {
             let prior = self.floating.remove(i);
@@ -357,14 +313,11 @@ impl Workspace {
         }
     }
 
-    /// Remove a floating tile with its station, for a move to another
-    /// workspace (a tear-out to a window). `None` when it is not floating.
     pub fn take_floating(&mut self, id: TileId) -> Option<FloatingTile> {
         let i = self.floating.iter().position(|f| f.tile.id == id)?;
         Some(self.floating.remove(i))
     }
 
-    /// Remove a tile from whichever station holds it.
     pub fn take_tile(&mut self, id: TileId) -> Option<Tile> {
         if let Some(float) = self.take_floating(id) {
             return Some(float.tile);
@@ -372,8 +325,6 @@ impl Workspace {
         self.tiled.take_tile(id)
     }
 
-    /// Place a tile that arrived from elsewhere at a floating station, keeping
-    /// its rect, constraints and pin, on top. Refused if the id is present.
     pub fn insert_floating(&mut self, mut float: FloatingTile) -> bool {
         if self.contains(float.tile.id) {
             return false;
@@ -383,8 +334,6 @@ impl Workspace {
         true
     }
 
-    /// Float a tile that arrived from elsewhere at `rect`. Refused if the id
-    /// is present.
     pub fn insert_tile_floating(&mut self, tile: Tile, rect: RelativeRect) -> bool {
         self.insert_floating(FloatingTile {
             tile,

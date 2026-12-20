@@ -1,22 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Target → condition → effect presentation rules (Scenograph editor R1).
-//!
-//! The host supplies disclosed facts and occurrence-local view state. Resolve
-//! these decisions before measuring representations and arranging the scene.
-//! Effects never mutate source authority, coordinates, pins or selection.
-//! The host fills the existing `sceno::Representation` slots, implements relation
-//! forms and overlays, and keeps hysteresis matches per view and occurrence.
-//! Conditions are declarative, plus `Condition::Script` (SE92). The condition
-//! is data and always present, so a rule set with a script validates and
-//! round-trips in any host. Running one needs the `scripts` feature, which adds
-//! the `ValueEngine` contract (Genet's `script-engine-api`) and
-//! `RuleSet::resolve_with_scripts`; without it `resolve` refuses such a set.
-
 use std::collections::{BTreeMap, BTreeSet};
 
 #[cfg(feature = "editor")]
@@ -36,8 +17,6 @@ mod scripts;
 #[cfg(feature = "scripts")]
 pub use scripts::SCRIPT_STEP_BUDGET;
 
-/// Without the `scripts` feature there is no engine to run: the same entry
-/// points as `scripts.rs`, doing nothing.
 #[cfg(not(feature = "scripts"))]
 mod scripts {
     use super::Context;
@@ -61,11 +40,9 @@ pub enum PrimitiveKind {
     Field,
 }
 
-/// IDs identify projected occurrences, not shared source resources.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Target {
     pub kind: PrimitiveKind,
-    /// Empty means every occurrence of this kind.
     #[serde(default)]
     pub ids: BTreeSet<String>,
 }
@@ -100,10 +77,7 @@ pub enum ViewState {
     LayoutUnlocked,
     Inspected,
     Overview,
-    /// Was forward, then deselected; stays until dismissed (SE91). Supplied
-    /// by [`crate::attention::AttentionBook`].
     Retained,
-    /// Offered by the scene rather than the person's content.
     Suggested,
 }
 
@@ -157,8 +131,6 @@ pub enum Condition {
         op: Comparison,
         value: f64,
     },
-    /// Enter compact at or below `enter_below`; exit at or above `exit_above`.
-    /// The gap prevents flicker. Missing measurements never match.
     ScreenSize {
         enter_below: f64,
         exit_above: f64,
@@ -172,12 +144,6 @@ pub enum Condition {
     Not {
         condition: Box<Condition>,
     },
-    /// A script that returns a bool (Scenograph editor plan, SE92). With the
-    /// `scripts` feature it runs through a `ValueEngine` under a fixed step
-    /// budget with the occurrence globals listed on `RuleSet::resolve_with_scripts`
-    /// and the functions registered by the host.
-    /// A script that fails, runs past its budget or returns anything else leaves
-    /// its rule unmatched, with the reason in the trace.
     Script {
         source: String,
     },
@@ -225,7 +191,6 @@ impl Effect {
             Self::DropPreviews { .. } => Property::DropPreviews,
         }
     }
-    /// These decisions must be resolved before representation measurement.
     pub fn affects_measurement(&self) -> bool {
         matches!(
             self,
@@ -247,7 +212,6 @@ pub struct Rule {
     pub id: String,
     pub label: String,
     pub enabled: bool,
-    /// Higher priority wins; the later authored rule wins an equal-priority tie.
     pub priority: i32,
     pub target: Target,
     pub condition: Condition,
@@ -260,7 +224,6 @@ pub struct RuleSet {
     pub rules: Vec<Rule>,
 }
 
-/// All view state is scoped to this occurrence in one host view.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Context {
     pub id: String,
@@ -269,18 +232,11 @@ pub struct Context {
     pub facts: BTreeMap<String, Scalar>,
     #[serde(default)]
     pub states: BTreeSet<ViewState>,
-    /// Measured detail size in screen pixels, supplied before choosing the rung.
     pub screen_size: Option<f64>,
-    /// Prior matching rule IDs for this view and occurrence only.
     #[serde(default)]
     pub previous_matches: BTreeSet<String>,
 }
 
-/// Inputs that a host has actually disclosed for one rule context.
-///
-/// A missing state is not necessarily false: hosts may not have a view input
-/// for every state. Screen measurements are likewise unavailable until the
-/// host supplies one.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InputAvailability {
     pub states: BTreeSet<ViewState>,
@@ -299,16 +255,13 @@ pub struct Trace {
     pub rule_id: String,
     pub matched: bool,
     pub reason: String,
-    /// Empty on a matched rule means its properties were overridden.
     pub winning_properties: Vec<Property>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Resolution {
-    /// Absent properties fall back to the host/scene's base presentation.
     pub winners: BTreeMap<Property, Decision>,
     pub traces: Vec<Trace>,
-    /// Feed back only to the same view and occurrence.
     pub matched_rules: BTreeSet<String>,
 }
 
@@ -328,7 +281,6 @@ impl Default for RuleSet {
 }
 
 impl RuleSet {
-    /// Validate atomically, including disabled rules so enabling one is safe.
     pub fn validate(&self) -> Result<(), Vec<Issue>> {
         let mut issues = Vec::new();
         if self.version != PRESENTATION_RULE_VERSION {
@@ -421,16 +373,10 @@ impl RuleSet {
         }
     }
 
-    /// Resolve with no script engine. A set that carries a script condition is
-    /// refused; the `scripts` feature adds `resolve_with_scripts`.
     pub fn resolve(&self, context: &Context) -> Result<Resolution, Vec<Issue>> {
         self.resolve_inner(context, None, None)
     }
 
-    /// Resolve after suppressing any matching rule that depends on an
-    /// unavailable host input. Unknown inputs suppress the whole rule,
-    /// including under `Not` and `Any`; a disclosed false state remains a
-    /// known false value in `context.states`.
     pub fn resolve_with_availability(
         &self,
         context: &Context,

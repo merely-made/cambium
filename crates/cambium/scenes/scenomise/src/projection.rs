@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Portable execution of disclosed projection readings and relationship recipes.
-//!
-//! This module deliberately accepts a resolved dataset rather than a product
-//! handle. A product adapter reads its own authority and supplies the source
-//! binding, revision, typed fields, and source references here. The compiler
-//! then checks the saved definition against that disclosure, emits a genuine
-//! [`sceno::Score`], and asks `scenomise` to make a scene. It does not infer
-//! fields, source meaning, or missing coordinates.
-
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use sceno::{
@@ -76,7 +61,6 @@ pub struct CompiledRelationshipProjection {
     pub selected_relationship: Option<String>,
 }
 
-/// Bounds checked before cloning datasets, building indices or solving scenes.
 #[derive(Clone, Debug)]
 pub struct RelationshipCompileLimits {
     pub max_occurrences: usize,
@@ -117,14 +101,10 @@ use scenograph::presentation::{
 };
 use scenograph::{Channel, ProjectionDefinition, PublicSourceRevision, SourceBinding};
 
-/// Arrangement ids saved recipes carry. The [`catalog`](crate::catalog) reads
-/// them as aliases of `grid` and `geographic`.
 pub const GRID_ARRANGEMENT_ID: &str = "grid.default";
 pub const SCATTER_ARRANGEMENT_ID: &str = "scatter.default";
 const COORDINATES_DIRECTION: &str = "coordinates";
 const NODES_READING_ID: &str = "nodes";
-/// Realization ids the compiler accepts. The canvas draws every family; the
-/// table realization is the data grid and draws only the table arrangement.
 pub const CANVAS_REALIZATION_ID: &str = "canvas";
 pub const TABLE_REALIZATION_ID: &str = "table";
 
@@ -132,13 +112,8 @@ pub use scenograph::dataset::{
     ProjectionDataset, ProjectionFieldType, ProjectionOccurrence, ProjectionValue,
 };
 
-/// Item sizes the host measured for the representations it realizes.
-///
-/// Presentation stays with the host: the compiler places what the host says it
-/// will draw, and writes in no size of its own.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ItemSizes {
-    /// The reference item footprint used by the solver.
     pub card: Size2,
 }
 
@@ -154,10 +129,6 @@ impl ItemSizes {
     }
 }
 
-/// One host's compiler: its measured item sizes and the solvers it registered.
-///
-/// A recipe's arrangement id resolves through the built-in
-/// [`catalog`](crate::catalog) first and this registry second.
 #[derive(Debug)]
 pub struct ProjectionCompiler {
     sizes: ItemSizes,
@@ -169,7 +140,6 @@ pub struct ProjectionCompiler {
 }
 
 impl ProjectionCompiler {
-    /// A compiler with no custom solvers.
     pub fn new(sizes: ItemSizes) -> Self {
         Self::with_registry(sizes, SolverRegistry::new())
     }
@@ -188,20 +158,17 @@ impl ProjectionCompiler {
         }
     }
 
-    /// Override the class-based mark for all items.
     pub fn with_mark(mut self, mark: NodeMark) -> Self {
         self.mark = mark;
         self.class_registry = None;
         self
     }
 
-    /// Conditional presentation over the recipe defaults at the reference size.
     pub fn with_presentation(mut self, rules: scenograph::presentation::RuleSet) -> Self {
         self.presentation = rules;
         self
     }
 
-    /// Declare the field viewers this host can realize.
     pub fn with_viewers(mut self, viewers: scenograph::ViewerCatalog) -> Self {
         self.viewers = viewers;
         self
@@ -211,7 +178,6 @@ impl ProjectionCompiler {
         self.sizes
     }
 
-    /// The explicit override or the mark for an unclassed occurrence.
     pub fn mark(&self) -> &NodeMark {
         &self.mark
     }
@@ -220,7 +186,6 @@ impl ProjectionCompiler {
         &self.registry
     }
 
-    /// Compile one saved definition against the current disclosed dataset.
     pub fn compile(
         &self,
         definition: &ProjectionDefinition,
@@ -229,10 +194,6 @@ impl ProjectionCompiler {
         compile_inner(self, definition, dataset, None, None, None)
     }
 
-    /// The order a table places `dataset`'s rows in under `definition`'s
-    /// reading, as dataset indices, without placing them: what a sort, a
-    /// filter or a grouping changes, checked as [`Self::compile`] checks it
-    /// (table plan, T4, T5).
     pub fn reading_order(
         &self,
         definition: &ProjectionDefinition,
@@ -241,13 +202,6 @@ impl ProjectionCompiler {
         Ok(self.table_reading(definition, dataset)?.rows)
     }
 
-    /// [`Self::reading_order`] with the group bands a compile places as
-    /// headings.
-    ///
-    /// # Errors
-    ///
-    /// The issues a compile would raise over the sort, the filter and the
-    /// grouping, each naming its field.
     pub fn table_reading(
         &self,
         definition: &ProjectionDefinition,
@@ -267,10 +221,6 @@ impl ProjectionCompiler {
         Ok(compilation::table_reading(definition, dataset, x_field))
     }
 
-    /// Revalidate a reading while retaining solved geometry when all solver
-    /// inputs are unchanged. The host's item sizes travel in the score's
-    /// footprints, so a resized card re-solves; labels and unrelated disclosed
-    /// values do not.
     pub fn refresh(
         &self,
         previous: &CompiledProjection,
@@ -280,9 +230,6 @@ impl ProjectionCompiler {
         compile_inner(self, definition, dataset, None, Some(previous), None)
     }
 
-    /// Compile a view of a bounded Partition, including its optional focus group.
-    /// A missing group, disabled zoom, or a different arrangement shows the whole.
-    /// Focus affects placement alone and does not modify the definition or score.
     pub fn compile_with_partition_focus(
         &self,
         definition: &ProjectionDefinition,
@@ -293,8 +240,6 @@ impl ProjectionCompiler {
         compile_inner(self, definition, dataset, None, previous, group)
     }
 
-    /// Reopen a saved definition and restore selection only when that exact
-    /// occurrence still exists in the resolved dataset.
     pub fn compile_snapshot(
         &self,
         snapshot: &ProjectionSnapshot,
@@ -310,9 +255,6 @@ impl ProjectionCompiler {
         )
     }
 
-    /// Compile current disclosed evidence; never infer relationships from
-    /// numeric fields, compare domain values, execute scripts or acquire an
-    /// authority.
     pub fn compile_relationship_snapshot(
         &self,
         snapshot: &RelationshipSnapshot,
@@ -335,7 +277,6 @@ impl ProjectionCompiler {
     }
 }
 
-/// Field-specific compiler feedback suitable for the authoring host.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CompileIssue {
     pub field: String,
@@ -351,7 +292,6 @@ impl CompileIssue {
     }
 }
 
-/// The scene and exact reverse mappings a host realization needs.
 #[derive(Debug)]
 pub struct CompiledProjection {
     pub marks: scenograph::MarkSlots,
@@ -368,7 +308,6 @@ pub struct CompiledProjection {
     pub instance_by_occurrence: BTreeMap<String, InstanceId>,
     pub selected: Option<InstanceId>,
     partition_focus: Option<String>,
-    /// True when a validated refresh reused placement from the preceding result.
     pub placement_reused: bool,
 }
 
@@ -378,22 +317,18 @@ impl CompiledProjection {
     }
 }
 
-/// The complete save/reopen payload for this proof. Pan and zoom do not belong
-/// here until the host implements their durable view state.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ProjectionSnapshot {
     pub definition: ProjectionDefinition,
     pub selected_occurrence: Option<String>,
 }
 
-/// Where a recipe's arrangement resolved.
 enum Target {
     Builtin(Family),
     Custom(String),
 }
 
 impl Target {
-    /// How the family reads x and y; a custom solver reads what they disclose.
     fn channels(&self) -> Option<ChannelUse> {
         match self {
             Self::Builtin(family) => Some(family.channels()),
@@ -401,8 +336,6 @@ impl Target {
         }
     }
 
-    /// The extent the arrangement imposes. A custom solver returns positions
-    /// only, so its items keep their measured size.
     fn extent(&self) -> Extent {
         match self {
             Self::Builtin(family) => family.extent(),
@@ -410,7 +343,6 @@ impl Target {
         }
     }
 
-    /// The mark the family draws its items as when the recipe names none.
     fn default_mark(&self) -> Option<NodeMark> {
         match self {
             Self::Builtin(family) => family.default_mark(),

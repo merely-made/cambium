@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! A failed geometry preparation cannot preserve a physically released gesture.
 use inker::{
     DocumentSession, PointerPhase, SessionButtonState, SessionClick, SessionEngine, SessionError,
     SessionInput, SessionInputResult, SessionModifiers, SessionRegistry,
@@ -309,8 +303,6 @@ fn failed_final_release(geometry: &'static str, eager_focus: bool) {
     let mut initial = workspace.pool().placement(&TileId(1)).unwrap().clone();
     initial.focused = eager_focus;
     workspace.pool_mut().set_placements([(TileId(1), initial)]);
-    // Direct production pool dispatch avoids workspace focus mutation in the
-    // lazy case; the eager case exercises set_placements -> sync_visibility.
     assert!(workspace.pool_mut().input_at(0, pointer(37, Down, Some(Left), 1, 35.0)).handled);
     assert_eq!(workspace.pool().captured_placement(37), Some(&TileId(1)));
     probe.lock().unwrap().failed_geometry = Some(geometry);
@@ -361,7 +353,6 @@ fn failed_final_release(geometry: &'static str, eager_focus: bool) {
         Call::Pointer(1, event) if event.phase == Cancel)).unwrap();
     let dropped = history.iter().position(|call| *call == Call::Drop(1)).unwrap();
     assert!(cancelled < dropped);
-    // A fresh gesture reaches the new document receiver after replacement.
     workspace.set_content_rects([(TileId(1), WorkspaceRect::new(40.0, 50.0, 200.0, 100.0))]);
     let mut down = pointer(37, Down, Some(Left), 1, 70.0);
     let mut up = pointer(37, Up, Some(Left), 0, 70.0);
@@ -435,7 +426,6 @@ fn review_capture_geometry_failed_partial_up_preserves_foreign_appearance() {
         Call::Pointer(1, event) if event.phase == Up && event.pointer_id == 49)));
     assert!(!workspace.has_active_pointer_capture());
 }
-// Avoid shadowing the fixture constructor inside the two-content case.
 fn workspace_fixture() -> (PeltWorkspace<String>, Arc<Mutex<Probe>>) {
     workspace(true)
 }

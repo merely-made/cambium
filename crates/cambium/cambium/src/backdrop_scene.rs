@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Semantic controls and inspection for an independently embedded scene.
-//! The stage and its input/renderer belong to the embedding host; this view
-//! emits occurrence selection and never obtains source-edit authority.
 use crate::{AnyView, GenetCtx, GenetElement, OptionalAction, View, button, el};
 use sceno_backdrops::BackdropScene;
 use std::collections::BTreeSet;
@@ -180,7 +171,6 @@ where
         .attr("aria-label", "Scene selection and occurrences")
 }
 
-/// Its colours and sizes are control tokens (`--cambium-<control>-<part>`).
 pub const BACKDROP_SCENE_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/backdrop_scene.css"));
 
 #[cfg(test)]
@@ -215,7 +205,6 @@ mod tests {
     }
     #[test]
     fn semantic_actions_keep_distinct_occurrences_and_never_mutate_source() {
-        // The design-study fixture is also packaged so registry tests are self-contained.
         let input = sceno_backdrops::SceneInput::parse(include_str!(
             "../tests/fixtures/fretboard.json"
         ))

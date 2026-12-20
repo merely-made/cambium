@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A bounded consumer of Cambium's graph canvas and Sprigging's paint leaf.
-//! Selection, hover and focus are specimen state; they never edit the theme.
-
 use cambium::{
     AnyView, GenetCtx, GenetElement, GraphCanvas, GraphCanvasEdge, GraphCanvasNode,
     GraphCanvasSubgraph, GraphCanvasSwatch, graph_canvas_swatch_with_focus,
@@ -17,7 +8,6 @@ use tabard::theme::registry::Mode;
 use tabard::theme::seed::{derive_from_def_for_mode, harmonized_seeds};
 use tinct::{ModeProfile, Srgb, derive_palette_with};
 
-// Host leaves and texture producers share the lower-62-bit key namespace.
 pub(crate) const GRAPH_LEAF_KEY: u64 = 0x0000_7461_6261_7264;
 const _: () = assert!(GRAPH_LEAF_KEY < (1_u64 << 62));
 
@@ -68,8 +58,6 @@ impl Default for GraphSpecimen {
                 ],
             },
         )
-        // Fits the smallest specimen card without shrinking the canvas below
-        // its hit-target projection. A larger pane can center this viewport.
         .with_size(210, 126)
         .with_label("Theme graph preview")
         .with_node_labels(true)
@@ -95,8 +83,6 @@ impl GraphSpecimen {
         ))
     }
 
-    /// Hosts refresh the registered leaf after dispatch so its emphasis and
-    /// theme colors match the retained targets produced by `view`.
     pub(crate) fn paint_leaf(&self, theme: &Theme, mode: &Mode) -> GraphCanvas {
         let tokens = derive_from_def_for_mode(theme, mode);
         let palette = derive_palette_with(

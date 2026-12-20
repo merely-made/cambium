@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! UI-turn wakes and finite shared-device replacement, independent of RAF.
-//! Hidden documents may stop receiving animation frames. They must still
-//! detach their lost surface before the shared owner can acquire a new device.
-
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -22,7 +12,6 @@ use crate::MountLifetime;
 use crate::surface::{WebSurface, WebWindow};
 
 thread_local! {
-    // JS/Rc values stay on this UI thread. HostWake carries only the ID.
     static WAKES: RefCell<BTreeMap<u64, Rc<dyn Fn()>>> = RefCell::new(BTreeMap::new());
 }
 static NEXT_WAKE: AtomicU64 = AtomicU64::new(1);
@@ -41,8 +30,6 @@ impl WakeBridge {
     pub(crate) fn signal(&self) -> Arc<dyn Fn() + Send + Sync> {
         let id = self.0;
         Arc::new(move || {
-            // Never borrow a Host synchronously: device-loss callbacks can
-            // arrive while a host is holding its RefMut during rasterization.
             wasm_bindgen_futures::spawn_local(async move {
                 let callback = WAKES.with(|wakes| wakes.borrow().get(&id).cloned());
                 if let Some(callback) = callback {
@@ -69,10 +56,6 @@ impl WakeBridge {
             wakes.borrow_mut().insert(
                 self.0,
                 Rc::new(move || {
-                    // Disposal revokes callback authority synchronously, even
-                    // before its cleanup microtask removes this bridge entry.
-                    // Use phase admission only: passive root liveness is an
-                    // acquisition checkpoint, not automatic wake disposal.
                     if !lifetime.admitted() {
                         return;
                     }
@@ -81,8 +64,6 @@ impl WakeBridge {
                         if !lifetime.admitted() {
                             return;
                         }
-                        // App wake hooks must never receive a detached/lost core.
-                        // Process after the same detach authority as native wake.
                         host.borrow_mut().process_wake();
                         if !lifetime.admitted() {
                             return;
@@ -101,7 +82,6 @@ impl Drop for WakeBridge {
     }
 }
 
-/// Detach/reattach under one host borrow, then claim/acquire outside it.
 pub(crate) fn drain<State, Logic, V>(host: &Rc<RefCell<Host<State, Logic, V>>>, window: &WebWindow)
 where
     State: 'static,
@@ -114,8 +94,6 @@ where
             RecoveryStatus::Ready { .. }
                 if host.s.needs_recovery_surface && host.s.presentation_driver.is_some() =>
             {
-                // An installed driver rebuilds its own surface from the ready
-                // core when the next frame is prepared; never attach a second.
                 host.s.needs_recovery_surface = false;
                 if !host.s.hidden {
                     window.request_redraw();
@@ -144,8 +122,6 @@ where
         }
     };
     let Some(owner) = owner else { return };
-    // Exactly one mount can claim this owner/generation/attempt. Other mounts
-    // wait for its completion wake without creating another acquisition task.
     let Ok(pending) = owner.begin_async_replacement() else {
         return;
     };
@@ -168,12 +144,9 @@ where
         return;
     };
     wasm_bindgen_futures::spawn_local(async move {
-        // The pending claim holds only a weak owner. Keep the authority alive
-        // through this finite task, with no host/surface/old-device handle.
         let _outcome = pending.await;
         browser.clear_timeout_with_handle(timer);
         drop(timeout);
         drop(owner);
-        // Genet wakes every subscriber after the completion transition.
     });
 }

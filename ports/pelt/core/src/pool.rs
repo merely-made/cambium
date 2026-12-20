@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Retained content custody independent of arrangement and window lifetime.
 use crate::content::PeltReceiverIdentity;
 use crate::{
     PeltContent, PeltHostEffect, PeltInput, PeltLane, PeltLayer, PeltSessionIdentity, WorkspaceRect,
@@ -12,8 +5,6 @@ use crate::{
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
-/// Work observed from one exact retained receiver, independent of its current
-/// window placement. A host anchors its relative timer at the actual turn.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PeltDocumentWork<K> {
     pub content: K,
@@ -62,9 +53,6 @@ struct Prepared<P> {
     identity: Option<PeltSessionIdentity>,
 }
 
-/// Content keys identify lifetimes; placement keys identify appearances. Two
-/// appearances sharing a content key share its scroll/history. Give independent
-/// Reader appearances their own content keys. The host remains arrangement authority.
 pub struct PeltControllerPool<K, P, F> {
     contents: HashMap<K, PeltContent<F>>,
     pub(crate) a11y: crate::pool_a11y::PoolA11yState<K, P>,
@@ -105,9 +93,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
             presentation: HashMap::new(),
         }
     }
-    /// Revision of host-observed visual mutations. A receiver scope identifies
-    /// lifetime; this value lets asynchronous presenters arrange a final redraw
-    /// when input/resource/timer work arrives during an older pending frame.
     pub fn paint_revision(&self, key: &K) -> Option<u64> {
         self.paint_revisions.get(key).copied()
     }
@@ -120,8 +105,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
             self.paint_revisions.insert(key.clone(), self.paint_epoch);
         }
     }
-    /// Drain control observations without granting visual/session mutation or
-    /// revoking document semantic publications on every event-loop wake.
     #[cfg(feature = "cue")]
     pub fn poll_cue_event(&mut self, key: &K) -> Option<inker::webcue::Envelope> {
         self.contents.get_mut(key)?.poll_cue_event()
@@ -218,9 +201,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         }
         self.contents.iter_mut()
     }
-    /// Mutable producer custody without invalidating unrelated document
-    /// publications. Hosts polling external surfaces should prefer this over
-    /// unrestricted mutable iteration.
     pub fn surfaces_mut(&mut self) -> impl Iterator<Item = (&K, &mut PeltContent<F>)> {
         if self
             .contents
@@ -246,10 +226,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         self.remove_content(key)
     }
 
-    /// Atomically replace arrangement observations in back-to-front paint
-    /// order: the last admitted placement is topmost for positional input.
-    /// Missing placements close; missing content keys are not fabricated,
-    /// retired, or respawned.
     pub fn set_placements(&mut self, values: impl IntoIterator<Item = (P, PeltPlacement<K>)>) {
         self.discard_stale_captures();
         let mut next = HashMap::new();
@@ -334,8 +310,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
                     .then(|| (id.clone(), p.generation))
             });
             let previous = self.presentation.get(&key).cloned();
-            // Focus loss and pointer cancellation belong to the admitted receiver,
-            // before its shared input plane becomes hidden.
             if !visible && previous.as_ref().is_some_and(|state| state.1.is_some()) {
                 self.contents.get_mut(&key).unwrap().focus(false);
             }
@@ -375,9 +349,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
                 && self.contents.contains_key(&p.value.content)
         })
     }
-    /// Published text-input geometry only when this exact appearance owns the
-    /// current prepared receiver layout. Another appearance of the same content
-    /// may have prepared a different viewport, even within the same native window.
     #[cfg(feature = "cue")]
     pub fn text_input_state(&self, id: &P) -> Option<&inker::webcue::TextInputState> {
         let placement = self.placements.get(id)?;
@@ -392,8 +363,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         content.text_input_state()
     }
 
-    /// Lend the exact prepared receiver for shared presentation. The same
-    /// placement admission and semantic revalidation apply as for legacy frames.
     #[cfg(feature = "cue")]
     pub fn cue_content_mut(&mut self, id: &P) -> Result<&mut PeltContent<F>, String> {
         self.prepare(id)?;
@@ -442,9 +411,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         }
         Ok(Some(layer))
     }
-    /// Prepare the addressed layout before input or semantic revalidation.
-    /// Preparation can change a document projection revision. Accessibility
-    /// callers must revalidate their captured target after this succeeds.
     pub fn prepare(&mut self, id: &P) -> Result<(), String> {
         let (p, generation) = self
             .placements
@@ -468,9 +434,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         }
         self.prepared.remove(&p.content);
         if let Err(error) = content.prepare_input(p.rect, p.scale_factor) {
-            // Failed preparation revokes this appearance's input admission,
-            // including preparation requested by focus/visibility projection.
-            // Retire with the last accepted envelope before focus can drop.
             self.cancel_placement(id);
             return Err(error);
         }
@@ -485,8 +448,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         self.a11y_after_layout(&p.content);
         Ok(())
     }
-    /// Pump all retained documents. Engines decide whether hidden work remains;
-    /// surfaces require polling only while an appearance is visible.
     pub fn pump(&mut self) -> bool {
         self.last_pump = None;
         let keys: Vec<K> = self.contents.keys().cloned().collect();
@@ -521,21 +482,15 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         }
         more
     }
-    /// Observe the most recent pump outcomes without advancing any session.
-    /// Hosts may schedule hidden pending work on idle turns while requesting
-    /// visual redraw only for admitted visible appearances with pending work.
     pub fn visible_needs_frame(&self) -> bool {
         self.placements
             .values()
             .any(|p| p.value.admits() && self.pending.contains(&p.value.content))
     }
-    /// Retained content that requested another turn at the last pump.
     pub fn pending_contents(&self) -> impl Iterator<Item = &K> {
         self.pending.iter()
     }
 
-    /// Observe actual engine work without invalidating prepared appearances,
-    /// semantic routes, or pump deduplication. Hidden documents remain schedulable.
     pub fn document_work(&mut self) -> impl Iterator<Item = PeltDocumentWork<K>> + '_ {
         self.contents.iter_mut().filter_map(|(key, content)| {
             let (identity, work) = content.document_pending_work()?;
@@ -547,9 +502,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         })
     }
 
-    /// Admit a scheduling observation only for its still-current receiver and
-    /// this window's current visible placement. Moving a receiver does not
-    /// rewrite its identity; replacing it refuses an old deadline's repaint.
     pub fn window_has_document_work(&self, window: u64, work: &PeltDocumentWork<K>) -> bool {
         self.contents
             .get(&work.content)
@@ -562,16 +514,12 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
             })
     }
 
-    /// Whether this window has admitted content awaiting another frame.
     pub fn window_needs_frame(&self, window: u64) -> bool {
         self.placements.values().any(|p| {
             p.value.window == window && p.value.admits() && self.pending.contains(&p.value.content)
         })
     }
 
-    /// Whether this window presents an admitted native surface producer.
-    /// Hosts without producer wake callbacks poll only these windows; a
-    /// retained document or component does not need that surface mailbox clock.
     pub fn window_has_surface(&self, window: u64) -> bool {
         self.placements.values().any(|placement| {
             placement.value.window == window
@@ -583,8 +531,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         })
     }
 
-    /// Share a host's clock epoch across windows, avoiding duplicate logical
-    /// ticks. The pool never creates clocks or substitutes wall-clock time.
     pub fn pump_at(&mut self, epoch_ms: f64) -> bool {
         if let Some((epoch, more)) = self.last_pump {
             if epoch == epoch_ms.to_bits() {
@@ -618,8 +564,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
     fn discard_stale_captures(&mut self) {
         let placements = &self.placements;
         let contents = &self.contents;
-        // Accepted replacement already cancelled the old receiver before
-        // destruction. Sending these envelopes to the new receiver is wrong.
         self.captures.retain(|_, capture| {
             placements.get(&capture.placement).is_some_and(|p| {
                 p.value.admits()
@@ -651,9 +595,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         }
         true
     }
-    /// Retire all retained pointer gestures owned by one host window.
-    /// Preserves logical content focus, physical button bookkeeping and other
-    /// windows; cancellation uses each capture's last receiver-local envelope.
     pub fn cancel_window_pointers(&mut self, window: u64) {
         let targets: Vec<P> = self
             .placements
@@ -676,8 +617,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
             self.cancel_pointer(pointer);
         }
     }
-    /// Select the same admitted receiver used by dispatch, before a caller
-    /// changes focus. Pointer ids, window custody and paint stacking stay here.
     pub(crate) fn input_target(&self, window: u64, input: &PeltInput) -> Option<P> {
         let capture = input
             .pointer()
@@ -701,8 +640,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
                     None => p.focused,
                 }
         });
-        // Positional input follows paint stacking. Nonpositional input keeps
-        // the existing first-admitted focused-placement contract.
         if position.is_some() {
             admitted.next_back()
         } else {
@@ -710,7 +647,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         }
         .cloned()
     }
-    /// Route host/window coordinates through authoritative placements.
     pub fn input_at(&mut self, window: u64, mut input: PeltInput) -> PeltHostEffect {
         self.discard_stale_captures();
         if matches!(
@@ -748,7 +684,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         input.translate(-p.rect.x, -p.rect.y);
         self.input(&id, input)
     }
-    /// Dispatch content-local input to one current, visible appearance.
     pub fn input(&mut self, id: &P, input: PeltInput) -> PeltHostEffect {
         self.discard_stale_captures();
         let Some(p) = self.placement(id).cloned().filter(|p| p.admits()) else {

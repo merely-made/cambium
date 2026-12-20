@@ -1,11 +1,3 @@
-/* SPDX-License-Identifier: MPL-2.0 */
-
-/* The catalog page's own layout: the container, the `.catalog-*` classes and
- * the specimen widths. The widgets themselves are styled by Cambium's
- * `controls.css`, which the page loads first. Where a rule here needs a colour
- * it reads a Tabard role, with the old literal for a host that publishes none.
- */
-
 .component-catalog {
     background-color: var(--tabard-color-bg, #f4f6fa);
     color: var(--tabard-color-text, #202733);
@@ -373,7 +365,6 @@
     max-width: 100%;
 }
 
-/* The catalog frames its graph swatch its own way, over Cambium's graph sheet. */
 .graph-canvas-swatch { background-color:var(--tabard-color-bg, #f4f6fa); border:1px solid var(--tabard-color-border, #cdd3de); border-radius:var(--tabard-radius-4, 7px); }
 .graph-canvas-swatch-node { background-color:transparent; border:0; border-radius:999px; cursor:pointer; padding:0; }
 .graph-canvas-swatch-expand { background-color:var(--tabard-color-surface, #ffffff); border:1px solid var(--tabard-color-border, #cdd3de); border-radius:var(--tabard-radius-2, 4px); color:var(--tabard-color-text-dim, #5d6879); cursor:pointer; font-size:10px; padding:var(--tabard-space-1, 2px) var(--tabard-space-3, 5px); }

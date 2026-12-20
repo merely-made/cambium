@@ -1,22 +1,13 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use scenograph::{ProjectionInputBinding, RevisionEvidence};
 use std::collections::BTreeSet;
 
-/// The 164 by 68 card the compiler wrote in before hosts supplied sizes.
 fn compiler() -> ProjectionCompiler {
     ProjectionCompiler::new(ItemSizes {
         card: Size2::new(164.0, 68.0),
     })
 }
 
-// Adapter-shaped fixtures, not domain computations. Actual Mora/Working Set
-// calculations belong to their consumer integration tests, not this compiler.
 fn disclosed(owner: &str, kind: &str) -> RelationshipDataset {
     let source = SourceBinding {
         authority: owner.into(),
@@ -330,7 +321,6 @@ fn bounds_precede_binding_cloning_and_solving_and_all_numbers_are_finite() {
     refuses(&saved, &invalid, "dataset.values");
 }
 
-/// The relationship compile refuses a degenerate card the same way (S32).
 #[test]
 fn a_relationship_compile_refuses_a_degenerate_card() {
     let data = disclosed("sound-adapter", "sound.rhyme");

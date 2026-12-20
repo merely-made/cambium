@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Additional receiver-transition controls through the public workspace API.
 use inker::{
     DocumentSession, SessionButtonState, SessionClick, SessionEffect, SessionEngine, SessionError,
     SessionFormMethod, SessionFormSubmission, SessionInput, SessionInputResult, SessionModifiers,
@@ -223,8 +217,6 @@ fn assert_old_gesture_rejected(
     assert!(cancels[0] < drop, "old Cancel must precede receiver drop");
     assert!(!workspace.has_active_pointer_capture());
     assert_eq!(workspace.pool().captured_placement(0), None);
-    // Terminal rejection is checked INSIDE the current rect too. An outside
-    // coordinate alone could conceal accidental re-admission to the new session.
     assert!(
         !workspace
             .input(button(SessionButtonState::Released, 35.0))
@@ -334,7 +326,6 @@ fn review_workspace_retirement_pending_then_accepted_outcome() {
     let before = identity(&workspace);
     let request = start_pending(&mut workspace);
     assert_retained(&workspace, &probe, before, 1);
-    // Pump, preparation and frame are normal mutable work, not replacement.
     workspace.pump_at(2.0);
     let _ = workspace.frame();
     assert_retained(&workspace, &probe, before, 1);
@@ -353,8 +344,6 @@ fn review_workspace_retirement_pending_then_accepted_outcome() {
         .accept_outcome(page(request, "new body"), 3);
     assert!(effect.navigated);
     assert_ne!(identity(&workspace), before);
-    // Query capture before sync_tile to prove direct mutable replacement
-    // cannot borrow its old gesture even while its placement is unchanged.
     assert!(!workspace.has_active_pointer_capture());
     assert_old_gesture_rejected(&mut workspace, &probe, 1);
     workspace.sync_tile(TileId(1));

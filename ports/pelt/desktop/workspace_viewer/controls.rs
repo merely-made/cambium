@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Clicks and keys for the Controls section of the appearance drawer.
-//!
-//! The selection and typing state is `ControlsState`; this is the host side
-//! that routes input to it and sends a finished edit through
-//! `AppearanceSettingsProvider::apply`.
-
 use super::*;
 use crate::appearance_controls::{ControlCommit, is_set, value_text};
 
@@ -52,7 +40,6 @@ impl WorkspaceApp {
         changed
     }
 
-    /// Leave a Controls field without applying what was typed in a row.
     pub(super) fn blur_controls(&mut self) {
         if self.chrome_controls.has_focus() {
             self.chrome_controls.blur();
@@ -88,7 +75,6 @@ impl WorkspaceApp {
         true
     }
 
-    /// Enter in a field: a row's text is applied, or refused and left out.
     fn commit_controls(&mut self) {
         let commit = self.chrome_controls.commit(self.appearance.tokens());
         self.set_chrome_ime_allowed(false);
@@ -105,8 +91,6 @@ impl WorkspaceApp {
                 let shown = value_text(&value);
                 match self.appearance.apply(&reference, &id, value) {
                     Ok(()) => {
-                        // The chrome stylesheet carries the new value now,
-                        // not at some later frame.
                         self.refresh_chrome();
                         let kept = if self.appearance.tokens().is_persistent() {
                             "saved"
@@ -236,7 +220,6 @@ mod tests {
         );
         let view = app.chrome_appearance().controls.unwrap();
         assert!(view.rows[row].changed && view.rows[row].text == "44px" && !view.rows[row].focused);
-        // Empty text hands the token back to the theme.
         assert!(app.apply_chrome_action(ChromeAction::ControlRow(row)));
         for _ in 0..4 {
             assert!(app.handle_chrome_key(&Key::Named(NamedKey::Backspace), ElementState::Pressed));
@@ -258,7 +241,6 @@ mod tests {
         assert!(matches!(&app.chrome_status, ChromeStatus::Error(text) if text.contains("\"tall\"")));
         assert!(app.appearance.tokens().overrides().is_empty());
         assert!(!directory.join(TOKEN_STORE_FILE).exists());
-        // A save that cannot happen keeps the values in effect.
         std::fs::create_dir(directory.join("control-tokens.txt.new")).unwrap();
         assert!(app.apply_chrome_action(ChromeAction::ControlRow(row)));
         type_text(&mut app, "44");

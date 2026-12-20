@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use serde_json::{Value, json};
 
 use super::*;
@@ -81,9 +75,6 @@ fn envelope_comparing(
     parse_host_history(&value.to_string()).unwrap()
 }
 
-/// a's link to c moves to d and its link to b goes; b is renamed; c is
-/// removed; d is added; e is untouched; f's note changes and nothing else
-/// does.
 fn history(compared: Option<&[&str]>) -> HostDatasetV2 {
     envelope(
         vec![
@@ -152,7 +143,6 @@ fn every_occurrence_is_added_updated_stable_or_removed() {
     assert!(a.fields.is_empty());
     let b = &changes.occurrences[1];
     assert_eq!(b.fields, ["label"]);
-    // a-b went, so b's incident relationships differ too.
     assert!(b.relationships_differ);
     let f = &changes.occurrences[4];
     assert_eq!(f.fields, ["note"]);
@@ -176,9 +166,6 @@ fn a_removed_relationship_is_reported_only_between_current_endpoints() {
         .iter()
         .map(|entry| (entry.id.as_str(), entry.change))
         .collect::<Vec<_>>();
-    // e-f was disclosed again at r2; its new provenance revision is not a
-    // change. a-b went while both ends remain, so it is removed; a-c went
-    // with c, whose removal already tells it (Ruling 147b).
     assert_eq!(
         relationships,
         [
@@ -194,7 +181,6 @@ fn a_host_may_narrow_the_compared_fields() {
     let narrowed = history(Some(&["label"])).changes();
     assert_eq!(narrowed.occurrence("f"), Some(Change::Stable));
     assert_eq!(narrowed.occurrence("b"), Some(Change::Updated));
-    // A relationship change still updates its endpoints.
     assert_eq!(narrowed.occurrence("a"), Some(Change::Updated));
     assert_eq!(
         history(None).changes().occurrence("f"),
@@ -288,10 +274,6 @@ fn in_memory_classification_rejects_invalid_current_and_predecessor_ids() {
     assert!(invalid_current.changes_at(1).is_none());
 }
 
-/// A site graph at one checkpoint as a history revision. Besides the fields
-/// the site's checkpoint slider compares, each occurrence discloses its
-/// position in the site's canonical id order, as the site exporter does, so
-/// that adding or removing a repository moves its neighbours.
 fn site_revision(sequence: u64, graph: &Value, revision: &str) -> Value {
     let text = |value: &Value, key: &str| value[key].as_str().unwrap().to_owned();
     let mut ids = graph["nodes"]
@@ -420,13 +402,6 @@ fn the_sites_narrowed_fields_reproduce_its_checkpoint_classes_exactly() {
         ])
     );
 
-    // The site lists current edges unmarked and appends removed ones. This
-    // deliberately diverges from the site's diff_graphs as written, which
-    // checked endpoints against current-plus-removed nodes and so kept every
-    // removed edge (8 for this pair, all of them touching a removed
-    // repository). Ruling 147b reports a removed relationship only between
-    // endpoints that still exist, as the site's comment intended; the
-    // fixture's expectations follow the ruling, so none remain here.
     let expected_edges = fixture["expected"]["edges"]
         .as_array()
         .unwrap()
@@ -456,8 +431,6 @@ fn comparing_every_field_reads_the_same_checkpoints_more_broadly() {
     let (_, everything) = site_history(None);
     let narrowed = narrowed.changes();
     let everything = everything.changes();
-    // The canonical order moved when repositories came and went, so every
-    // field finds updates the narrowed set does not, and never fewer.
     assert!(everything.counts()[&Change::Updated] > narrowed.counts()[&Change::Updated]);
     for (wide, narrow) in everything.occurrences.iter().zip(&narrowed.occurrences) {
         assert_eq!(wide.occurrence_id, narrow.occurrence_id);
@@ -473,8 +446,6 @@ fn comparing_every_field_reads_the_same_checkpoints_more_broadly() {
     );
 }
 
-/// a and b at two revisions with one relationship between them, whose
-/// label names b and whose explanation dates its verification.
 fn renamed_and_reverified(parts: Option<&[&str]>) -> RevisionChanges {
     let link = |revision: &str, b_label: &str, verified: &str| {
         let mut value = relationship("a-b", "a", "b", "links", revision);
@@ -520,8 +491,6 @@ fn by_default_a_rename_or_reverification_updates_the_relationship() {
 #[test]
 fn a_host_may_narrow_what_counts_in_a_relationship() {
     let changes = renamed_and_reverified(Some(&["endpoints", "kind"]));
-    // b was renamed, so b alone is updated; its neighbour a is stable, and
-    // the relationship's new label and verification date do not count.
     assert_eq!(
         classes(&changes),
         [("a", Change::Stable), ("b", Change::Updated)]

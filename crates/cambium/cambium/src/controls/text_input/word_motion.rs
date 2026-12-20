@@ -1,28 +1,12 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Word motion (Ctrl/Alt + ←/→, Backspace, Delete).
-//!
-//! Word boundaries are UAX#29 (`genet-text`), computed over the buffer
-//! here — the buffer owns segmentation; the host only routes the modified key. A
-//! "word" is any non-whitespace segment, so motion stops at the edges of words and
-//! of punctuation runs (e.g. djot `**`, backticks), skipping the whitespace between.
-
 use genet_text::{BoundaryKind, segments};
 
 use super::TextInput;
 
 impl TextInput {
-    /// The grapheme index at byte offset `byte` (clamped) — inverse of
-    /// [`byte_of`](super::core::TextInput::byte_of), mapping a word boundary back
-    /// to the editing model.
     fn word_grapheme_of_byte(&self, byte: usize) -> usize {
         self.grapheme_of_byte(byte)
     }
 
-    /// Byte offset one word right of byte `from`: skip whitespace at/after `from`, then
-    /// land at the end of the next non-whitespace segment. Buffer end when none remains.
     fn word_boundary_right(&self, from: usize) -> usize {
         for segment in segments(&self.text, BoundaryKind::Word) {
             let start = segment.start.utf8_bytes;
@@ -36,8 +20,6 @@ impl TextInput {
         self.text.len()
     }
 
-    /// Byte offset one word left of byte `from`: the start of the nearest non-whitespace
-    /// segment beginning before `from`. `0` when none precedes it.
     fn word_boundary_left(&self, from: usize) -> usize {
         let mut target = 0;
         for segment in segments(&self.text, BoundaryKind::Word) {
@@ -53,7 +35,6 @@ impl TextInput {
         target
     }
 
-    /// Move the caret one word left (Ctrl/Alt+←). `extend` grows the selection.
     pub fn move_word_left(&mut self, extend: bool) {
         self.reset_goal();
         self.caret = self.word_grapheme_of_byte(self.word_boundary_left(self.byte_of(self.caret)));
@@ -62,7 +43,6 @@ impl TextInput {
         }
     }
 
-    /// Move the caret one word right (Ctrl/Alt+→). `extend` grows the selection.
     pub fn move_word_right(&mut self, extend: bool) {
         self.reset_goal();
         self.caret = self.word_grapheme_of_byte(self.word_boundary_right(self.byte_of(self.caret)));
@@ -71,8 +51,6 @@ impl TextInput {
         }
     }
 
-    /// Delete to the previous word boundary (Ctrl/Alt+Backspace): the selection if one
-    /// exists, else the word before the caret. No-op at the buffer start.
     pub fn delete_word_left(&mut self) {
         self.reset_goal();
         if self.has_selection() {
@@ -88,8 +66,6 @@ impl TextInput {
         }
     }
 
-    /// Delete to the next word boundary (Ctrl/Alt+Delete): the selection if one exists,
-    /// else the word after the caret. No-op at the buffer end.
     pub fn delete_word_right(&mut self) {
         self.reset_goal();
         if self.has_selection() {
@@ -100,7 +76,7 @@ impl TextInput {
         let target = self.word_boundary_right(from);
         if target > from {
             self.text.replace_range(from..target, "");
-            self.anchor = self.caret; // the caret stays; the text after it shrank
+            self.anchor = self.caret;
         }
     }
 }
@@ -109,8 +85,6 @@ impl TextInput {
 mod tests {
     use super::TextInput;
 
-    /// A `TextInput` with the caret at char index `caret`. Fixtures are ASCII, so a
-    /// char index equals a byte offset for [`TextInput::set_caret_byte`].
     fn at(text: &str, caret: usize) -> TextInput {
         let mut t = TextInput::new(text);
         t.set_caret_byte(caret, false);
@@ -121,24 +95,22 @@ mod tests {
     fn word_motion_skips_whitespace_and_stops_at_word_edges() {
         let mut t = at("foo bar baz", 0);
         t.move_word_right(false);
-        assert_eq!(t.caret(), 3); // end of "foo"
+        assert_eq!(t.caret(), 3);
         t.move_word_right(false);
-        assert_eq!(t.caret(), 7); // skip the space, end of "bar"
+        assert_eq!(t.caret(), 7);
         t.move_word_left(false);
-        assert_eq!(t.caret(), 4); // back to the start of "bar"
+        assert_eq!(t.caret(), 4);
         t.move_word_left(false);
-        assert_eq!(t.caret(), 0); // start of "foo"
+        assert_eq!(t.caret(), 0);
     }
 
     #[test]
     fn dotted_token_is_one_word_uax29() {
-        // UAX#29 joins a period between letters (URLs, filenames, `foo.bar()` in code),
-        // so Ctrl+→ jumps the whole token rather than stopping at each '.'.
         let mut t = at("see foo.bar end", 0);
         t.move_word_right(false);
-        assert_eq!(t.caret(), 3); // "see"
+        assert_eq!(t.caret(), 3);
         t.move_word_right(false);
-        assert_eq!(t.caret(), 11); // "foo.bar" as one token, not split at '.'
+        assert_eq!(t.caret(), 11);
     }
 
     #[test]
@@ -151,7 +123,7 @@ mod tests {
 
     #[test]
     fn kill_word_left_removes_the_preceding_word() {
-        let mut t = TextInput::new("foo bar baz"); // caret at the end
+        let mut t = TextInput::new("foo bar baz");
         t.delete_word_left();
         assert_eq!(t.text(), "foo bar ");
         assert_eq!(t.caret(), 8);
@@ -167,15 +139,13 @@ mod tests {
 
     #[test]
     fn word_motion_handles_multibyte_utf8() {
-        // "héllo wörld": multi-byte é/ö, so byte offsets != char indices. Word motion must
-        // return grapheme indices and never split a codepoint.
         let mut t = at("héllo wörld", 0);
         t.move_word_right(false);
-        assert_eq!(t.caret(), 5); // end of "héllo" (5 chars), past the 2-byte é
+        assert_eq!(t.caret(), 5);
         t.move_word_right(false);
-        assert_eq!(t.caret(), 11); // end of "wörld" (11 chars total)
+        assert_eq!(t.caret(), 11);
         t.move_word_left(false);
-        assert_eq!(t.caret(), 6); // back to the start of "wörld"
+        assert_eq!(t.caret(), 6);
     }
 
     #[test]
@@ -190,10 +160,10 @@ mod tests {
     #[test]
     fn kill_word_deletes_the_selection_when_one_exists() {
         let mut t = at("foo bar baz", 0);
-        t.move_word_right(true); // select "foo"
-        t.move_word_right(true); // select "foo bar"
+        t.move_word_right(true);
+        t.move_word_right(true);
         assert_eq!(t.selection(), (0, 7));
-        t.delete_word_left(); // the selection wins; it is not a word-find beyond it
+        t.delete_word_left();
         assert_eq!(t.text(), " baz");
         assert_eq!(t.caret(), 0);
     }

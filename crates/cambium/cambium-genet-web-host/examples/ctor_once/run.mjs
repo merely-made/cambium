@@ -1,17 +1,3 @@
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-//
-// The one-run test for run_static_constructors_once: load the ctor_once
-// fixture's --target web glue in Node and require that the module's
-// constructors ran exactly once, after init, after ordinary export calls and
-// after a second call of the helper.
-//
-//   node run.mjs <pkg-dir> [--glue-also-runs-ctors]
-//
-// --glue-also-runs-ctors stands in for page glue that runs the constructors
-// itself (the fixture must then be linked with
-// -C link-arg=--export=__wasm_call_ctors); it must make this test fail.
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 

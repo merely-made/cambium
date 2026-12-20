@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Two-way native address translation for one window's complete forest.
-
 use std::collections::{HashMap, HashSet};
 
 use accesskit::{NodeId, TreeId, TreeUpdate};
@@ -15,8 +10,6 @@ use crate::{native_addresses::NativeAddresses, remap::try_map_node_ids};
 pub(super) struct ForestNamespace {
     nodes: NativeAddresses<Option<u64>>,
     replay: ForestReplay,
-    // The window root keeps one native ID for the window's life, so the
-    // provider a reader receives at activation survives the republication.
     host_root: Option<NodeId>,
 }
 
@@ -107,8 +100,6 @@ impl ForestNamespace {
     }
 }
 
-/// The first update for each tree is a complete snapshot. The only subsequent
-/// update for that tree is the focus move that follows its focused guest.
 fn validate_forest(ordered: &[TreeUpdate]) -> Result<(), String> {
     if ordered
         .first()

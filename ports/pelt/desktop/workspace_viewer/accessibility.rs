@@ -1,34 +1,10 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Pelt's composite accessibility projection.
-//!
-//! The workspace owns one AccessKit tree. Chrome nodes are authored here;
-//! each focused document lane contributes a namespaced child subtree through
-//! its content aperture, so a typed action routes to exactly one tile.
-
 use super::*;
 use std::sync::atomic::AtomicU64;
 use uxtree::envelope::{Address, Envelope};
 
-// ---------------------------------------------------------------------
-// The accessibility vocabulary: the focus and action-target model, the
-// per-lane action and child records, the namespaced document sessions,
-// and the composite projection that owns them. Moved here from the
-// parent on 2026-09-01; `pub(super)` is the ceiling because nothing
-// outside `workspace_viewer` names any of it.
-// ---------------------------------------------------------------------
-
-/// One stable virtual focus target in the composite workspace tree.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) enum WorkspaceA11yFocus {
     Frisket(FrisketA11yTarget),
-    /// A virtual focus target in an engine-owned child subtree. The child
-    /// engine remains responsible for its semantics; Pelt owns only its
-    /// one-tree namespace and host focus state.
     Document(AccessNodeId),
 }
 
@@ -207,16 +183,12 @@ impl WorkspaceApp {
     }
 }
 
-/// A Pelt-owned action target for one node in the composite tree.
 #[derive(Clone, Debug)]
 pub(super) enum WorkspaceA11yActionTarget {
     Frisket(genet_scripted_dom::NodeId),
     Document(DocumentA11yActionTarget),
 }
 
-/// The session identity and action snapshot for a renderer-neutral document
-/// semantic node. The document owns semantic truth; Pelt owns namespacing,
-/// tile/session validation, and its ordinary pointer route.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct DocumentA11yActionTarget {
     pub(super) tile: TileId,
@@ -262,11 +234,6 @@ impl DocumentA11yActionTarget {
     }
 }
 
-/// One tile-local namespace inside Pelt's root AccessKit tree.
-///
-/// AccessKit node IDs are only local-tree unique. Pelt owns these assignments
-/// so independently constructed `ScriptedDom`s cannot collide when their
-/// retained trees become siblings below Frisket's content apertures.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) struct DocumentA11ySession {
     pub(super) identity: PeltSessionIdentity,
@@ -297,7 +264,6 @@ type DocumentEnvelope = Envelope<DocumentProducer, DocumentA11yActionTarget, Til
 type DocumentEnvelopes = HashMap<AccessNodeId, DocumentEnvelope>;
 type FrisketRoutes = HashMap<AccessNodeId, genet_scripted_dom::NodeId>;
 
-/// The composite tree and the records used to route its platform requests.
 pub(super) struct WorkspaceA11yProjection {
     pub(super) tree: TreeUpdate,
     pub(super) root: AccessNodeId,
@@ -305,8 +271,6 @@ pub(super) struct WorkspaceA11yProjection {
     pub(super) documents: DocumentEnvelopes,
 }
 
-/// A completed renderer-neutral document projection ready to attach below one
-/// Frisket content aperture.
 pub(super) struct DocumentA11yChild {
     pub(super) tile: TileId,
     pub(super) session_identity: PeltSessionIdentity,
@@ -316,7 +280,6 @@ pub(super) struct DocumentA11yChild {
     pub(super) placement_generation: u64,
 }
 
-/// Per-window platform bridge and retained composite action map.
 pub(super) struct WorkspaceAccessibility {
     pub(super) bridge: AccessKitBridge,
     pub(super) window_revealed: bool,
@@ -351,9 +314,6 @@ impl WorkspaceAccessibility {
             focus: None,
             child_namespaces: HashMap::new(),
             assigned_child_ids: HashSet::new(),
-            // Keep Pelt-owned IDs in a distinct range while still checking
-            // every shell ID. The allocator never recycles an issued child ID,
-            // which makes a stale platform action inert rather than aliased.
             next_child_node_id: 1_u64 << 63,
             wake,
         }
@@ -376,9 +336,6 @@ impl WorkspaceAccessibility {
             tree.focus = *id;
         }
         if let Some((_, root)) = tree.nodes.iter_mut().find(|(id, _)| *id == projection.root) {
-            // Livery lays the retained shell out in logical CSS pixels. The
-            // platform tree needs physical client coordinates, matching the
-            // raster and pointer conversion paths below.
             root.set_transform(Affine::scale(scale_factor));
         }
         tree
@@ -408,9 +365,6 @@ impl WorkspaceAccessibility {
                     self.last_install_error = Some(error);
                 },
             }
-            // The Windows adapter has to attach before the first visible frame.
-            // An initial failure still leaves ordinary Pelt usable and is tried
-            // again on a later redraw instead of permanently disabling a11y.
             if !self.window_revealed {
                 window.set_visible(true);
                 self.window_revealed = true;
@@ -543,10 +497,6 @@ impl WorkspaceAccessibility {
     }
 }
 
-/// Append one engine-owned document projection beneath its Pelt content
-/// aperture. This is shared by the primary composite workspace and accepted
-/// tearout windows. The engine supplies semantic truth; each Pelt window owns
-/// its own namespace, action snapshot, focus, and platform bridge.
 fn append_document_child(
     accessibility: &mut WorkspaceAccessibility,
     tree: &mut TreeUpdate,
@@ -701,8 +651,6 @@ fn append_document_child(
     }
 }
 
-/// Build a composite tree for an already-laid-out tearout. The returned
-/// routes are local to this window and cannot route into the primary lane.
 pub(super) fn secondary_accessibility_projection(
     accessibility: &mut WorkspaceAccessibility,
     frisket: &FrisketSurface,
@@ -836,9 +784,6 @@ impl WorkspaceApp {
         self.frisket.set_content_accessibility(regions);
     }
 
-    /// Refresh Frisket's retained geometry before projecting its shell and
-    /// attached document subtrees. The visual renderer does this same first
-    /// phase before it asks each document session for a frame.
     pub(in crate::workspace_viewer) fn layout_accessibility_shell(&mut self) -> Result<(), String> {
         self.refresh_chrome();
         self.refresh_accessibility_content_regions();
@@ -860,9 +805,6 @@ impl WorkspaceApp {
         Ok(())
     }
 
-    /// Gather every engine-owned semantic projection through Pelt core's
-    /// neutral controller seam. A session that has not published a completed
-    /// projection remains an honest Frisket aperture.
     pub(in crate::workspace_viewer) fn document_accessibility_children(
         &self,
         shell: &FrisketA11yProjection,
@@ -974,9 +916,6 @@ impl WorkspaceApp {
         }
     }
 
-    /// Flatten every supported child projection into Pelt's one AccessKit
-    /// tree. Namespaces and action targets are host-global; semantic roles,
-    /// actions, coverage, and revisions remain engine-owned.
     pub(in crate::workspace_viewer) fn workspace_accessibility_projection(
         &mut self,
     ) -> Result<WorkspaceA11yProjection, String> {
@@ -1026,8 +965,6 @@ impl WorkspaceApp {
         })
     }
 
-    /// Build the currently retained composite tree without a window. This
-    /// keeps semantic projection and its action routes GPU-free and testable.
     pub(in crate::workspace_viewer) fn prepare_accessibility_tree(
         &mut self,
     ) -> Result<TreeUpdate, String> {
@@ -1087,10 +1024,6 @@ impl WorkspaceApp {
             })
     }
 
-    /// Send one accessibility-validated semantic activation through exactly
-    /// the physical primary-button route that ordinary content uses. Callers
-    /// provide a freshly revalidated point, but Pelt retains tile, session,
-    /// content-hole, and capture authority across both transitions.
     pub(in crate::workspace_viewer) fn route_accessibility_pointer_click(
         &mut self,
         tile: TileId,

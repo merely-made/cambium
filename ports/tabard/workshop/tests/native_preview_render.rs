@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Explicit real-adapter gate for the two production workshop previews.
-//! This is ignored during ordinary CPU testing: a boot failure is a failure,
-//! and the caller must impose a process timeout around GPU/driver execution.
-//! TABARD_PREVIEW_RENDER_OUTPUT optionally retains raw RGBA and JSON receipts.
-
 #![cfg(not(target_arch = "wasm32"))]
 
 use genet_render_host::{PendingRgbaReadback, RenderCore, RgbaFrame};
@@ -22,8 +11,6 @@ use std::{
 use tabard::theme::registry::Mode;
 use tabard_workshop::WorkshopState;
 
-// The same stable identities are reused across modes, authored edits and
-// resizes. Distinct previews share one core without sharing retained tiles.
 const READER_SURFACE: u64 = 0x7461_6261_7264_7201;
 const CSS_SURFACE: u64 = READER_SURFACE + 1;
 const COPY_DEADLINE: Duration = Duration::from_secs(5);
@@ -73,8 +60,6 @@ fn queue_scene(
         "rasterize {label}: {width}x{height}, {} glyph runs",
         glyph_colors.len()
     );
-    // Load means transparent base on Vello. The actual document scene must
-    // supply its selected background; a test-created clear cannot satisfy it.
     let (texture, _) = core.rasterize_for(surface, &scene, width, height, ColorLoad::Load);
     let armed = Instant::now();
     let pending = core
@@ -208,8 +193,6 @@ fn inspect(copy: &Copy, frame: &RgbaFrame, output: Option<&Path>) -> u64 {
                 })
         })
         .count();
-    // Persist successful mapping before assertions so a bad rendered image is
-    // available for diagnosis, rather than being replaced by a synthetic image.
     if let Some(output) = output {
         std::fs::write(output.join(format!("{}.rgba", copy.label)), &frame.rgba).unwrap();
         std::fs::write(output.join(format!("{}.json", copy.label)), format!(
@@ -218,8 +201,6 @@ fn inspect(copy: &Copy, frame: &RgbaFrame, output: Option<&Path>) -> u64 {
         )).unwrap();
     }
     assert!(!frame.is_blank(), "{}: transparent preview", copy.label);
-    // Both production documents have zero body margin and inset content; the
-    // top corners lie on their actual selected background, outside all text.
     for x in [0, copy.width - 1] {
         let offset = (x * 4) as usize;
         assert_eq!(
@@ -248,10 +229,6 @@ fn inspect(copy: &Copy, frame: &RgbaFrame, output: Option<&Path>) -> u64 {
     digest
 }
 
-// Parallel glyph coverage can round an antialiased channel one byte
-// differently. The first Metal repeat differed in one of 349,687 pixels.
-// This allowance applies only to same-image comparisons: backgrounds,
-// foreground presence, modes and capture deadlines retain their own gates.
 fn compare_pixel_precision(first: &[u8], repeat: &[u8]) -> Result<usize, String> {
     if first.len() != repeat.len() || first.len() % 4 != 0 {
         return Err("RGBA image dimensions/lengths differ".into());
@@ -306,8 +283,6 @@ fn render_case(
         authored_bg,
     ));
     state.set_mode(next_mode);
-    // These later production scenes reuse each stable raster identity before
-    // any earlier copy is collected. Earlier owned bytes must remain original.
     copies.extend(queue_pair(
         core,
         state,
@@ -315,8 +290,6 @@ fn render_case(
         &format!("{label}-changed"),
         None,
     ));
-    // Collect every owned copy first. Artifact I/O and pixel analysis must not
-    // consume another copy's GPU deadline or obscure its actual map latency.
     let mut frames: Vec<Option<RgbaFrame>> = (0..copies.len()).map(|_| None).collect();
     for index in (0..copies.len()).rev() {
         frames[index] = Some(collect(&mut copies[index]));

@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Compose complete portable sources in painter order without raster intermediates.
 use cambium_rootstock::PortablePaintCapture;
 use netrender::vello_backends::{
     SparseFragmentLimits, SparseFragmentRegistry, SparseResourceLimits, VelloBackend,
@@ -101,8 +94,6 @@ pub fn materialize(
             .insert(1, clip([0., 0., intrinsic[0], intrinsic[1]], [0.; 4], 0));
         scene.ops.push(SceneOp::PopLayer);
         scene.ops.push(SceneOp::PopLayer);
-        // Producer image identities are local. Allocate stable, disjoint keys
-        // in source/key order; never overwrite a parent's or sibling's pixels.
         let mut images = BTreeMap::new();
         for old in scene.image_sources.keys().copied().collect::<BTreeSet<_>>() {
             while reserved.contains(&next_key) {
@@ -191,8 +182,6 @@ pub fn materialize(
     let mut flattened = registry
         .resolve(&parent, VelloBackend::WebGl2, limits)
         .map_err(|error| failure(None, error))?;
-    // Applying one final placement also transforms device-space primitive
-    // clips through the existing resolver. Index zero remains identity.
     let alpha = flattened.root_alpha;
     let blend = flattened.root_blend_mode;
     flattened.root_alpha = 1.;

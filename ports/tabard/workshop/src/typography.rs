@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Retained font controls over Tabard's portable preferences.
 use crate::{WorkshopState, WorkshopView};
 use cambium::{PointerClick, TextInput, button, el};
 use tabard::workshop::Edit;
@@ -77,8 +70,6 @@ impl FontControls {
     }
 }
 impl WorkshopState {
-    /// A host-supplied catalogue from its existing discovery owner. `None`
-    /// means availability is unknown, rather than every family being missing.
     pub fn set_installed_font_families(&mut self, mut names: Vec<String>) {
         names.sort_by_key(|n| n.to_ascii_lowercase());
         names.dedup_by(|a, b| a.eq_ignore_ascii_case(b));

@@ -1,13 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Compatibility names for the original searchable action list.
-//!
-//! The implementation now delegates to the shared command-surface engine. New
-//! code can use [`crate::command_palette`] and the canonical `Command*` names;
-//! existing consumers retain their source-compatible API.
-
 use crate::{
     Action, CommandEvent, CommandItem, CommandState, GenetCtx, GenetElement, View, command_palette,
     map_action,
@@ -16,7 +6,6 @@ use crate::{
 pub type ActionItem = CommandItem;
 pub type ActionListState = CommandState;
 
-/// Compatibility event emitted by [`action_list`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActionListEvent {
     Activate(usize),
@@ -25,7 +14,6 @@ pub enum ActionListEvent {
 
 impl Action for ActionListEvent {}
 
-/// Render the original palette-shaped action list through [`command_palette`].
 pub fn action_list(
     state: &ActionListState,
     items: &[ActionItem],

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
@@ -32,18 +26,7 @@ mod legacy;
 #[path = "native.rs"]
 mod native;
 
-// Rootstock physical producer IDs use the upper half of Netrender's
-// lower-62-bit producer domain, below its generated shadow-mask range.
-// Full renderer keys are 0xE000_0000_0000_0000..0xFFFF_0000_0000_0000.
-// Direct external-image callers sharing a renderer must not register keys
-// in this physical binding range. Preserve the translator's mask keys: moving
-// them into the inline domain could leave a retained renderer override that
-// captures an unrelated inline image in a later frame.
-// Local DOM/paint/portable keys still admit the entire lower-62-bit domain:
-// every local reference is remapped, even if its number lies in this range.
 const LOCAL_PRODUCER_END: u64 = 1 << 62;
-// Matches the translator's generated mask band; real-translator tests guard
-// this supplier contract rather than inferring mask ownership from key alone.
 const SHADOW_MASK_IMAGE_KEY_BASE: u64 = 0xFFFF_0000_0000_0000;
 const PHYSICAL_PRODUCER_BASE: u64 = 1 << 61;
 const PHYSICAL_PRODUCER_END: u64 = SHADOW_MASK_IMAGE_KEY_BASE - netrender::EXTERNAL_IMAGE_KEY_BASE;
@@ -59,8 +42,6 @@ fn allocate_renderer_key(next: &AtomicU64) -> Result<u64, ProducerRegistrationEr
     .map_err(|_| ProducerRegistrationError::IdentityExhausted)
 }
 
-/// A complete local producer reference could not be bound for this GPU frame.
-/// Validation runs before rewriting the translated scene or touching a GPU.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProducerGpuRemapError {
     StampExhausted {
@@ -108,10 +89,6 @@ fn local_external_key(key: u64) -> Option<u64> {
     (key >= netrender::EXTERNAL_IMAGE_KEY_BASE).then(|| key - netrender::EXTERNAL_IMAGE_KEY_BASE)
 }
 
-/// Plan every rewrite before applying any of them. External image and pattern
-/// references are local here, never already-physical passthrough. A validated
-/// translator mask is identified by its ownership metadata, except at a
-/// recorded producer image boundary where the same numeric key can be local.
 fn remap_gpu_display_list(
     translated: &mut paint_list_render::TranslatedDisplayList,
     binding: impl Fn(u64) -> Result<GpuBinding, ProducerGpuRemapError>,
@@ -166,9 +143,6 @@ fn remap_gpu_display_list(
                 image.key
             },
             netrender::SceneOp::Pattern(pattern) => pattern.tile,
-            // Rootstock emits its custom leaves as complete ordinary commands.
-            // Opaque retained fragments cannot be inspected for local external
-            // references, so this boundary must not silently pass them through.
             netrender::SceneOp::Fragment(fragment) => {
                 return Err(ProducerGpuRemapError::UnsupportedRetainedFragment {
                     fragment_id: fragment.id,
@@ -200,12 +174,8 @@ struct Image {
     stamp: u64,
 }
 
-/// Copied identity of a currently staged producer image. It retains no GPU
-/// resource and permits presentation observers to attribute rehydrated views.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProducerImageIdentity {
-    /// Full physical renderer image key. Sample/unregister this key directly;
-    /// do not apply external_image_key to it again. Stable across device loss.
     pub renderer_key: u64,
     pub owner: Option<NodeId>,
     pub generation: u64,
@@ -215,7 +185,6 @@ pub struct ProducerImageIdentity {
 
 struct Entry {
     renderer_key: u64,
-    // Logical registration life, independent of image/device generations.
     action_lifetime: Arc<()>,
     producer: Box<dyn TextureProducer>,
     properties: Vec<String>,
@@ -230,12 +199,6 @@ struct Entry {
     accepted_semantics: Option<native::SemanticSnapshot>,
 }
 
-/// Registrations survive CSS hiding; removing a previously bound DOM node
-/// retires its registration. Register again when recreating an absent node.
-/// Whether another window owns the producer with this key and owner node: a
-/// key another window last laid out, or an owner node that now lives under
-/// another window's root (moved there since that window last laid out).
-/// Always false for a single window.
 pub(crate) type Elsewhere<'a> = &'a dyn Fn(u64, Option<NodeId>) -> bool;
 
 #[derive(Default)]
@@ -248,15 +211,12 @@ pub struct ProducerRegistry {
     next_stamp: u64,
     render_failure: Option<ProducerRenderFailure>,
     gpu_remap_failure: Option<ProducerGpuRemapError>,
-    // Cleanup may retire this registry's keys when other hosts retain the
-    // renderer. A weak handle never keeps the lost device/core alive.
     cleanup_core: Weak<genet_render_host::RenderCore>,
     pub(super) timestamp: Option<std::time::Duration>,
     #[cfg(not(target_arch = "wasm32"))]
     staged: Option<native::StagedPreparation>,
 }
 
-/// A published revision of the browser's sole registered producer.
 pub struct ProducerLabelRevision {
     pub(crate) key: u64,
     registration: u64,
@@ -267,7 +227,6 @@ pub struct ProducerLabelRevision {
 }
 
 impl ProducerLabelRevision {
-    /// Equal local keys cannot bridge a registration or DOM-owner lifetime.
     pub fn same_registration(&self, other: &Self) -> bool {
         self.key == other.key
             && self.registration == other.registration
@@ -330,8 +289,6 @@ fn suspend_entry(
     crate::retire_external_image(core, key);
 }
 
-// The same invalidation path is exercised by CPU registry controls and
-// actual GPU staging. Source bindings and portable bytes remain authoritative.
 fn refuse_render_entry(entry: &mut Entry) {
     entry.error = Some(ProducerError::RenderRefused);
     entry.image = None;

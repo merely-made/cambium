@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Actual retained Workshop keyboard routing, without GPU or a window.
 use cambium_genet_winit_host::Harness;
 use genet_scripted_dom::NodeId;
 use tabard_workshop::{WorkshopState, WorkshopView, workshop_stylesheet, workshop_view};
@@ -55,8 +48,6 @@ fn held_tab_arrow_steers_focus_but_released_tab_arrow_edits_actual_workshop_slid
     assert!(host.tab_held());
     let prior = host.state().draft_theme().seeds.primary;
     let focused = host.focus();
-    // There are real channel controls below Hue. The held arrow goes through
-    // production spatial navigation, rather than editing a slider value.
     host.key_named(NamedKey::ArrowDown);
     assert_ne!(
         host.focus(),

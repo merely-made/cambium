@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 fn builtin(id: &str) -> ThemeTokenSet {
@@ -27,8 +21,6 @@ fn theme_registry_resolves_builtin_themes_and_fallbacks() {
 
 #[test]
 fn all_seed_derived_builtins_pass_wcag_validation() {
-    // The derivation must clear the contrast gate for every built-in — the
-    // whole point of the seed engine being the single authoring path.
     for tokens in crate::theme::seed::builtin_token_sets() {
         let id = tokens.theme_id.clone();
         validate_theme_tokens(&tokens)
@@ -69,28 +61,23 @@ fn user_theme_crud_fork_rename_remove_add() {
     let mut reg = ThemeRegistry::default();
     let builtins = reg.list().len();
 
-    // Fork a built-in into a user theme (the non-destructive edit path).
     let forked = reg
         .fork(THEME_ID_DEFAULT, "user:test", "My Theme")
         .expect("fork succeeds");
     assert_eq!(forked.source, ThemeSource::User);
     assert_eq!(reg.list().len(), builtins + 1);
     assert!(reg.resolve_theme(Some("user:test")).matched);
-    // The built-in is untouched.
     assert!(reg.resolve_theme(Some(THEME_ID_DEFAULT)).matched);
 
-    // Rename a user theme in place; built-ins can't be renamed or removed.
     assert!(reg.rename_user_theme("user:test", "Renamed"));
     assert_eq!(reg.theme_def("user:test").unwrap().name, "Renamed");
     assert!(!reg.rename_user_theme(THEME_ID_DEFAULT, "Nope"));
     assert!(!reg.remove_user_theme(THEME_ID_DEFAULT));
 
-    // Remove the user theme; resolving it now falls back gracefully.
     assert!(reg.remove_user_theme("user:test"));
     assert_eq!(reg.list().len(), builtins);
     assert!(reg.resolve_theme(Some("user:test")).fallback_used);
 
-    // Add a fresh user theme from seeds — derivation must pass validation.
     let def = Theme {
         id: "user:green".into(),
         name: "Green".into(),
@@ -122,7 +109,6 @@ fn user_theme_crud_fork_rename_remove_add() {
 fn locked_harmony_rotates_accents_to_primary_plus_offset_and_validates() {
     use tinct::oklch::Oklch;
     use tinct::{Seeds, Srgb};
-    // Saturated seeds so OKLCH hue is well-defined (low-chroma greys have no hue).
     let def = Theme {
         id: "user:harmony".into(),
         name: "Harmony".into(),
@@ -149,8 +135,6 @@ fn locked_harmony_rotates_accents_to_primary_plus_offset_and_validates() {
         measures: Default::default(),
     };
 
-    // The accents' hue is the primary's hue plus the locked offset; each accent
-    // keeps its own chroma + lightness (only the hue is tied).
     let eff = crate::theme::seed::harmonized_seeds(&def);
     let norm = |d: f64| ((d % 360.0) + 360.0) % 360.0;
     let h = |c| Oklch::from_srgb(c).h.to_degrees();
@@ -166,14 +150,12 @@ fn locked_harmony_rotates_accents_to_primary_plus_offset_and_validates() {
         norm(h(eff.tertiary) - base)
     );
 
-    // A harmonized theme still derives + clears contrast validation.
     let mut reg = ThemeRegistry::default();
     reg.add_user_theme(def).expect("harmonized theme validates");
 }
 
 #[test]
 fn theme_def_round_trips_through_serde() {
-    // Theme files (T4) are serialized `Theme`s — confirm one round-trips.
     let def = crate::theme::seed::builtin_defs().swap_remove(0);
     let json = serde_json::to_string(&def).expect("serialize");
     let back: Theme = serde_json::from_str(&json).expect("deserialize");
@@ -219,9 +201,6 @@ fn mode_key_roundtrips() {
 
 #[test]
 fn mode_tokens_derive_four_distinct_palettes_from_one_theme() {
-    // Theme-modes T1: one theme (one seed set), four canonical modes, four
-    // distinct derivations; hc modes clear the 7:1 body-text gate and are
-    // wider than their normal-contrast counterpart.
     let registry = ThemeRegistry::default();
     let tokens = |mode: &Mode| {
         registry
@@ -261,8 +240,6 @@ fn mode_tokens_derive_four_distinct_palettes_from_one_theme() {
 
 #[test]
 fn default_mode_for_def_matches_legacy_builtins() {
-    // Activating a legacy built-in re-seeds the mode from its def, so the
-    // four pre-modes themes keep their meaning.
     let registry = ThemeRegistry::default();
     let mode_of = |id: &str| {
         crate::theme::seed::default_mode_for_def(registry.theme_def(id).expect("builtin def"))
@@ -275,9 +252,6 @@ fn default_mode_for_def_matches_legacy_builtins() {
 
 #[test]
 fn mode_sheets_roundtrip_and_gate_on_non_empty() {
-    // T4: per-mode custom sheets ride the Theme serde (the theme-file
-    // persistence path), old files without the field still parse, and an
-    // empty rule list counts as no override.
     let mut def = crate::theme::seed::builtin_defs().swap_remove(0);
     def.id = "user:t4-override".to_string();
     def.mode_sheets.insert(
@@ -296,14 +270,12 @@ fn mode_sheets_roundtrip_and_gate_on_non_empty() {
     );
     assert!(back.mode_sheet(&Mode::HcDark).is_none());
 
-    // A pre-T4 file (no mode_sheets field) parses with no overrides.
     let legacy: Theme = serde_json::from_str(
         &serde_json::to_string(&crate::theme::seed::builtin_defs().swap_remove(0)).unwrap(),
     )
     .unwrap();
     assert!(legacy.mode_sheets.is_empty());
 
-    // A fork carries the overrides.
     let mut registry = ThemeRegistry::default();
     registry.add_user_theme(def.clone()).unwrap();
     let fork = registry
@@ -314,8 +286,6 @@ fn mode_sheets_roundtrip_and_gate_on_non_empty() {
 
 #[test]
 fn a_theme_file_saved_before_the_merge_still_reads() {
-    // User theme files were saved as `ThemeDef` until it merged into `Theme`
-    // (2026-09-24); a file holding only the required fields must still read.
     let saved = r#"{"id":"user:saved","name":"Saved","seeds":{
         "primary":{"r":51,"g":102,"b":200,"a":255},
         "secondary":{"r":46,"g":157,"b":166,"a":255},

@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use inker::{Block, DocumentProvenance, DocumentTrustState, EngineDocument, InlineSpan};
 
@@ -183,7 +177,6 @@ fn to_tree_update_preserves_root_and_node_count() {
     assert_eq!(update.nodes.len(), 2);
     let tree_root = update.tree.as_ref().expect("tree present").root;
     assert_eq!(tree_root, root_id);
-    // No focus override → focus defaults to root.
     assert_eq!(update.focus, root_id);
 
     let with_focus = tree.to_tree_update(Some(child_id));

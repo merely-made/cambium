@@ -1,88 +1,43 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A read-only, source-borrowing projection for collapsed source regions.
-//!
-//! [`fold_projection`] borrows the caller's source and validates a byte-length
-//! witness before it derives DOM children. It deliberately has no [`TextInput`]
-//! dependency: the caller remains the authority for source storage and for any
-//! later editable coordinate map.
-//!
-//! [`FoldProjection::rows`] lays the same projection out one row per visible
-//! line, each with a gutter cell the host fills, such as fold controls beside
-//! the lines they fold.
-
 use std::cmp::Reverse;
 use std::ops::Range;
 
 use crate::{FieldChild, Keyed, StyleRange, el};
 
-/// The CSS class carried by a collapsed-region marker.
-///
-/// Hosts theme this plain class as appropriate for their source view.
 pub const FOLD_MARKER_CLASS: &str = "fold-marker";
 
-/// The CSS class of one row of [`FoldProjection::rows`].
 pub const FOLD_ROW_CLASS: &str = "fold-row";
 
-/// The CSS class of a row's gutter cell, which the host fills.
 pub const FOLD_GUTTER_CLASS: &str = "fold-gutter";
 
-/// The CSS class of a row's visible source text.
 pub const FOLD_LINE_CLASS: &str = "fold-line";
 
-/// Structural CSS for [`FoldProjection::rows`]: the gutter beside each line,
-/// and the line wrapping within its own column. Hosts set the gutter's width.
 pub const FOLD_ROWS_CSS: &str = "\
     .fold-row { display: flex; align-items: flex-start; } \
     .fold-gutter { flex: none; width: 1.5em; } \
     .fold-line { flex: 1 1 0px; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }";
 
-/// The accessible name on each collapsed-region marker.
-///
-/// The visible marker is `…`; this label makes its purpose available to
-/// assistive technology without claiming that the hidden source is absent.
 pub const FOLD_MARKER_ACCESSIBLE_LABEL: &str = "Folded content";
 
-/// A source interval that is replaced by one collapsed-region marker.
 pub type FoldRange = Range<usize>;
 
-/// A validated part of a [`FoldProjection`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FoldProjectionSegment {
-    /// Source bytes which remain visible. The range indexes [`FoldProjection::source`].
     Source(Range<usize>),
-    /// Source bytes replaced by a marker. The range indexes [`FoldProjection::source`].
     FoldMarker(Range<usize>),
 }
 
-/// Why [`fold_projection`] could not derive a safe source projection.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FoldProjectionError {
-    /// The caller's length witness did not describe the supplied source.
     SourceLengthMismatch { expected: usize, actual: usize },
-    /// A fold was empty, out of bounds, or cut through a UTF-8 code point.
     InvalidFoldRange(FoldRange),
-    /// Two folds overlap without either one containing the other.
     CrossingFoldRanges { first: FoldRange, second: FoldRange },
 }
 
-/// One visible line of a [`FoldProjection`].
-///
-/// A collapsed interval stays on the line it starts on, so the visible text
-/// after it continues that line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FoldProjectionLine {
-    /// Where the line's first visible segment begins in the source.
     pub start: usize,
-    /// The 1-based source line of `start`. Lines hidden inside a collapsed
-    /// interval leave a gap in the numbering.
     pub number: usize,
-    /// The line's visible source and markers, without its line break.
     pub segments: Vec<FoldProjectionSegment>,
-    /// The source bytes of the break that ends the line, `\n` or `\r\n`;
-    /// `None` on a last line with no break.
     pub line_break: Option<Range<usize>>,
 }
 
@@ -97,12 +52,6 @@ impl FoldProjectionLine {
     }
 }
 
-/// A read-only rendering plan over source owned by the caller.
-///
-/// The plan only borrows `source`. Its [`field_children`](Self::field_children)
-/// method turns the visible source intervals into text or styled spans and each
-/// collapsed interval into a semantic marker. It never allocates, changes, or
-/// synchronizes an editable source buffer.
 #[derive(Clone, Debug)]
 pub struct FoldProjection<'source> {
     source: &'source str,
@@ -110,18 +59,6 @@ pub struct FoldProjection<'source> {
     styles: Vec<StyleRange>,
 }
 
-/// Validate and derive a read-only source projection with collapsed intervals.
-///
-/// `expected_source_len` is a source-length witness held by the caller. A stale
-/// witness returns [`FoldProjectionError::SourceLengthMismatch`] rather than
-/// projecting ranges against a changed source. Every fold must be nonempty,
-/// in bounds, and begin and end at UTF-8 character boundaries. Nested folds are
-/// normalized to their outermost range; crossing or partial-overlap folds are
-/// rejected because neither has an unambiguous visible result.
-///
-/// `styles` use Cambium's existing [`StyleRange`] vocabulary. Valid styles are
-/// clipped to each visible source interval. Malformed style ranges are ignored,
-/// preserving read-only projection even when a highlighter result is stale.
 pub fn fold_projection<'source>(
     source: &'source str,
     expected_source_len: usize,
@@ -157,17 +94,14 @@ pub fn fold_projection<'source>(
 }
 
 impl<'source> FoldProjection<'source> {
-    /// The source borrowed from the caller. It remains the projection's authority.
     pub fn source(&self) -> &'source str {
         self.source
     }
 
-    /// The validated visible-source and collapsed-marker sequence.
     pub fn segments(&self) -> &[FoldProjectionSegment] {
         &self.segments
     }
 
-    /// The visible text, with each collapsed source interval represented by `…`.
     pub fn visible_text(&self) -> String {
         self.segments
             .iter()
@@ -178,10 +112,6 @@ impl<'source> FoldProjection<'source> {
             .collect()
     }
 
-    /// Render visible source as text or styled spans and folds as semantic markers.
-    ///
-    /// This takes no editable model. `State` and `Action` belong to the caller's
-    /// containing view, so a projection remains useful in any read-only surface.
     pub fn field_children<State: 'static, Action: 'static>(
         &self,
     ) -> Vec<FieldChild<State, Action>> {
@@ -192,11 +122,9 @@ impl<'source> FoldProjection<'source> {
         children
     }
 
-    /// The visible source split into lines, in order.
     pub fn lines(&self) -> Vec<FoldProjectionLine> {
         let mut lines = Vec::new();
         let mut open: Option<FoldProjectionLine> = None;
-        // Line breaks in the source before the segment being read.
         let mut breaks = 0;
         for segment in &self.segments {
             match segment {
@@ -243,11 +171,6 @@ impl<'source> FoldProjection<'source> {
         lines
     }
 
-    /// Render the projection one row per visible line, keyed by where the
-    /// line starts in the source. Each row holds a gutter cell with the
-    /// children `gutter` gives its line, then the line's text. The text keeps
-    /// its line break, so an empty line still takes a line's height and a
-    /// copied row carries its break.
     pub fn rows<State: 'static, Action: 'static>(
         &self,
         mut gutter: impl FnMut(&FoldProjectionLine) -> Vec<FieldChild<State, Action>>,

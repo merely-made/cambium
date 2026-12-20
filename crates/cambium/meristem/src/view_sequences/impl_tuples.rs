@@ -1,16 +1,7 @@
-// Copyright 2025 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::{
     AppendVec, Count, ElementSplice, MessageCtx, MessageResult, ViewElement, ViewId,
     ViewPathTracker, ViewSequence,
 };
-
-// --- MARK: for ()
 
 impl<State, Action, Context, Element> ViewSequence<State, Action, Context, Element> for ()
 where
@@ -58,8 +49,6 @@ where
         unreachable!("Messages should never be dispatched to an empty tuple {message:?}.");
     }
 }
-
-// --- MARK: for (Seq,)
 
 impl<State, Action, Context, Element, Seq> ViewSequence<State, Action, Context, Element> for (Seq,)
 where
@@ -113,12 +102,8 @@ where
     }
 }
 
-// --- MARK: for (Seq, ...)
-
 macro_rules! impl_view_tuple {
     (
-        // We could use the ${index} metavariable here once it's stable
-        // https://veykril.github.io/tlborm/decl-macros/minutiae/metavar-expr.html
         $($marker: ident, $seq: ident, $idx: tt);+
     ) => {
         impl<
@@ -130,7 +115,6 @@ macro_rules! impl_view_tuple {
             > ViewSequence<State, Action, Context, Element> for ($($seq,)+)
 
         {
-            /// The fields of the inner tuples are (number of widgets to skip, child state).
             type SeqState = ($((usize, $seq::SeqState),)+);
 
             const ELEMENTS_COUNT: Count = Count::combine([$($seq::ELEMENTS_COUNT,)+]);
@@ -198,8 +182,6 @@ macro_rules! impl_view_tuple {
                             self.$idx.seq_message(&mut seq_state.$idx.1, message, elements, &mut app_state)
                         },
                     )+
-                    // If we have received a message, our parent is (mostly) certain that we requested it
-                    // The only time that wouldn't be the case is when a generational index has overflowed?
                     _ => unreachable!("Unexpected id path {start:?} in tuple (wants to be routed via {message:?})"),
                 }
             }
@@ -207,7 +189,6 @@ macro_rules! impl_view_tuple {
     };
 }
 
-// We implement for tuples of length up to 15. 0 and 1 are special cased to be more efficient
 impl_view_tuple!(M0, Seq0, 0; M1, Seq1, 1);
 impl_view_tuple!(M0, Seq0, 0; M1, Seq1, 1; M2, Seq2, 2);
 impl_view_tuple!(M0, Seq0, 0; M1, Seq1, 1; M2, Seq2, 2; M3, Seq3, 3);

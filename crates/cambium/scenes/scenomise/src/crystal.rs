@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Pin and slide rectangular tiles using the disclosed one-step neighborhood.
 use std::collections::BTreeSet;
 
 use sceno::{Rect, Size2, Vec2};
@@ -156,7 +149,6 @@ fn distance(rect: Rect, target: Vec2) -> f64 {
         + (f64::from(at.y) - f64::from(target.y)).powi(2)
 }
 
-/// The segment of a common edge that meets the recipe's threshold.
 fn border(a: Rect, b: Rect, minimum: f32) -> Option<[Vec2; 2]> {
     let (top, foot) = (a.origin.y.max(b.origin.y), bottom(a).min(bottom(b)));
     if foot - top + EPSILON >= minimum {

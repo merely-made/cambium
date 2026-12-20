@@ -1,17 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A status note: a short live-region message beside the control it reports on.
-
 use crate::{El, el};
 
-/// A `role="status"` note (an implicit polite live region) carrying `text`.
-///
-/// The element is a `div` with the `status-note` class (which the shell sheet
-/// spaces) followed by `class` when it is non-empty, so a host styles its own
-/// notes without replacing the base class. Further attributes chain with
-/// [`El::attr`]; to name the region use [`status_note_labelled`].
 pub fn status_note<State: 'static, Action: 'static>(
     class: &str,
     text: impl Into<String>,
@@ -26,7 +14,6 @@ pub fn status_note<State: 'static, Action: 'static>(
         .attr("class", classes)
 }
 
-/// [`status_note`] with an accessible name for the live region.
 pub fn status_note_labelled<State: 'static, Action: 'static>(
     class: &str,
     label: impl Into<String>,

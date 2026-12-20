@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl ProducerRegistry {
@@ -45,7 +39,6 @@ impl ProducerRegistry {
         Ok(())
     }
 
-    /// No registration: nothing can contribute semantics.
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -70,8 +63,6 @@ impl ProducerRegistry {
         })
     }
 
-    /// Conservative complete snapshot after current producer binding succeeds.
-    /// Sorting removes HashMap iteration order from final-output retention.
     pub(crate) fn image_identities(&self) -> Vec<ProducerImageIdentity> {
         let mut identities: Vec<_> = self
             .entries
@@ -82,8 +73,6 @@ impl ProducerRegistry {
         identities
     }
 
-    /// Removal is immediate for the producer; the next host synchronization
-    /// unregisters its staged image before any reused key can be painted.
     pub fn remove(&mut self, key: u64) -> bool {
         let Some(mut entry) = self.entries.remove(&key) else {
             return false;
@@ -94,7 +83,6 @@ impl ProducerRegistry {
         true
     }
 
-    /// The registered producer's description of its slot, if it gives one.
     pub fn semantics(&self, key: u64) -> Option<ProducerSemantics> {
         let entry = self.entries.get(&key)?;
         #[cfg(not(target_arch = "wasm32"))]
@@ -120,8 +108,6 @@ impl ProducerRegistry {
         rect
     }
 
-    /// A narrow browser fast path. Every other contributor must be covered
-    /// by the ordinary full publication.
     pub fn producer_label_revision(
         &self,
         dom: &crate::WindowDom<'_>,
@@ -141,7 +127,6 @@ impl ProducerRegistry {
         })
     }
 
-    /// Resolve only names of known action-free children into mirror IDs.
     pub fn producer_label_changes(
         &self,
         previous: &ProducerLabelRevision,
@@ -182,16 +167,12 @@ impl ProducerRegistry {
         entry.producer.child_lifetime(child)
     }
 
-    /// Hand a reader's invoked action to the producer that drew the node.
-    /// Whether it carried it out; `false` for an unknown slot.
     pub fn act(&mut self, action: &super::super::ProducedAction) -> bool {
         self.entries
             .get_mut(&action.slot)
             .is_some_and(|entry| entry.producer.act(action.key, &action.id))
     }
 
-    /// The host uses this after semantic admission, preserving the captured
-    /// child token instead of acquiring a new life for an old request.
     pub fn act_checked(
         &mut self,
         action: &super::super::ProducedAction,
@@ -208,7 +189,6 @@ impl ProducerRegistry {
         self.entries.get(&key)?.error
     }
 
-    /// The first checked producer refusal from the latest preparation.
     pub fn render_failure(&self) -> Option<&ProducerRenderFailure> {
         self.render_failure.as_ref()
     }

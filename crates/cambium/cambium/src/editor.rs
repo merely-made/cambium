@@ -1,56 +1,20 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Host-agnostic editing helpers: the generic undo/redo [`History`] (from the
-//! `backstep` crate), the text field's [`EditHistory`] built on it,
-//! and an auto-pair [`wrap_selection`]. Any Genet host gets undoable editors
-//! and bracket-wrapping fields for free — the omnibar, a note editor, a form
-//! field, a projection editor. Prose- or grammar-specific editing (list
-//! continuation, structural selection over a djot container tree) stays with
-//! the host that knows the grammar.
-
 use crate::controls::TextInput;
 use crate::controls::TextSnapshot;
 
 pub use backstep::History;
 
-/// Undo/redo for a [`TextInput`]: a [`History`] of committed text, caret, and
-/// selection snapshots. Composition and completion text are transient and are
-/// cleared when a snapshot is restored. A run of consecutive character inserts
-/// coalesces into one entry, while a delete, newline, or caret move starts a
-/// fresh group.
-///
-/// This companion is for hosts that need transaction-level grouping and do not
-/// use [`TextInput::apply`](crate::TextInput::apply)'s built-in journal:
-///
-/// ```ignore
-/// // before a mutating edit:
-/// history.snapshot(&field, /* coalesce_insert = */ true);
-/// field.insert_str("x");
-/// // on Ctrl+Z / Ctrl+Y:
-/// history.undo(&mut field);
-/// history.redo(&mut field);
-/// ```
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EditHistory(History<TextSnapshot>);
 
 impl EditHistory {
-    /// A fresh history with the default depth cap (200 — a text field is short and
-    /// each entry is a whole-buffer clone, so a bounded stack keeps memory flat).
     pub fn new() -> Self {
         Self(History::new())
     }
 
-    /// A history with an explicit depth `cap` (`0` = unbounded).
     pub fn with_cap(cap: usize) -> Self {
         Self(History::new().with_cap(cap))
     }
 
-    /// Record `input`'s pre-edit state, to call *before* a mutating edit. `coalesce_insert`
-    /// is true for a character/space insert: a run of them coalesces into one entry (the
-    /// push is skipped while already coalescing). A non-insert edit (delete, newline) passes
-    /// `false`, so it is its own step and ends the run. Any push clears the redo stack.
     pub fn snapshot(&mut self, input: &TextInput, coalesce_insert: bool) {
         self.record_snapshot(input.snapshot(), coalesce_insert);
     }
@@ -59,14 +23,10 @@ impl EditHistory {
         self.0.record(snapshot, coalesce_insert.then_some(()), 0);
     }
 
-    /// End the current insert-coalescing run without snapshotting — for a caret move, so
-    /// the next insert starts a fresh group even though nothing was deleted.
     pub fn break_coalesce(&mut self) {
         self.0.break_run();
     }
 
-    /// Undo the last edit: restore the top undo snapshot into `input`, moving the current
-    /// buffer onto the redo stack. Returns whether anything was undone.
     pub fn undo(&mut self, input: &mut TextInput) -> bool {
         match self.undo_snapshot(input.snapshot()) {
             Some(previous) => {
@@ -81,8 +41,6 @@ impl EditHistory {
         self.0.undo(current)
     }
 
-    /// Redo the last undone edit: restore the top redo snapshot into `input`, moving the
-    /// current buffer back onto the undo stack. Returns whether anything was redone.
     pub fn redo(&mut self, input: &mut TextInput) -> bool {
         match self.redo_snapshot(input.snapshot()) {
             Some(next) => {
@@ -97,25 +55,19 @@ impl EditHistory {
         self.0.redo(current)
     }
 
-    /// Drop all history (on a field reset, so a fresh document never undoes into a prior one).
     pub fn clear(&mut self) {
         self.0.clear();
     }
 
-    /// Whether there is anything to undo.
     pub fn can_undo(&self) -> bool {
         self.0.can_undo()
     }
 
-    /// Whether there is anything to redo.
     pub fn can_redo(&self) -> bool {
         self.0.can_redo()
     }
 }
 
-/// The closing delimiter that pairs with `open` for an auto-pair wrap, or `None` if `open`
-/// is not a wrapping delimiter. Covers brackets, quotes, and the common markup emphasis /
-/// code delimiters.
 pub fn pair_close(open: char) -> Option<char> {
     Some(match open {
         '(' => ')',
@@ -132,10 +84,6 @@ pub fn pair_close(open: char) -> Option<char> {
     })
 }
 
-/// Auto-pair: wrap the current selection with the delimiter pair `open`…`close` and keep the
-/// inner text selected, so wraps nest (typing `*` then `_` over a word gives `*_word_*`).
-/// Returns whether it wrapped — `false` (no selection, or `open` is not a pair delimiter)
-/// means the caller should insert `open` normally. Snapshot for undo before calling.
 pub fn wrap_selection(input: &mut TextInput, open: char) -> bool {
     let Some(close) = pair_close(open) else {
         return false;
@@ -146,7 +94,6 @@ pub fn wrap_selection(input: &mut TextInput, open: char) -> bool {
     let (lo, hi) = input.selection_bytes();
     let inner = input.selected_text().to_owned();
     input.insert_str(&format!("{open}{inner}{close}"));
-    // Re-select the inner text (between the new delimiters), so a repeat wrap nests.
     let start = lo + open.len_utf8();
     let end = start + (hi - lo);
     input.set_caret_byte(start, false);
@@ -182,10 +129,9 @@ mod tests {
         let mut input = TextInput::new("");
         let mut h = EditHistory::new();
         for ch in ["h", "i"] {
-            h.snapshot(&input, true); // coalescing run
+            h.snapshot(&input, true);
             input.insert_str(ch);
         }
-        // One undo removes the whole run.
         assert!(h.undo(&mut input));
         assert_eq!(input.text(), "");
         assert!(!h.can_undo());
@@ -197,10 +143,10 @@ mod tests {
         let mut h = EditHistory::new();
         h.snapshot(&input, false);
         input.insert_str("b");
-        h.undo(&mut input); // back to "a", redo has "ab"
+        h.undo(&mut input);
         assert!(h.can_redo());
         h.snapshot(&input, false);
-        input.insert_str("c"); // a fresh edit
+        input.insert_str("c");
         assert!(!h.can_redo(), "a new edit drops the redo stack");
     }
 
@@ -208,10 +154,10 @@ mod tests {
     fn wrap_selection_wraps_and_nests() {
         let mut input = at("hello world", 0);
         input.set_caret_byte(0, false);
-        input.set_caret_byte(5, true); // select "hello"
+        input.set_caret_byte(5, true);
         assert!(wrap_selection(&mut input, '*'));
         assert_eq!(input.text(), "*hello* world");
-        assert!(wrap_selection(&mut input, '_')); // inner still selected → nests
+        assert!(wrap_selection(&mut input, '_'));
         assert_eq!(input.text(), "*_hello_* world");
     }
 

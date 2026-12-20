@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Receiver bookkeeping must follow admitted pool custody, including failed terminals.
 use inker::{
     DocumentSession, PointerPhase, SessionButtonState, SessionClick, SessionEngine, SessionError,
     SessionInput, SessionInputResult, SessionModifiers, SessionNavigationCommand, SessionRegistry,
@@ -397,8 +391,6 @@ fn review_capture_terminal_document_global_cancel_clears_nonzero_receivers() {
         .unwrap()
         .input(SessionInput::Cancel);
     assert_eq!(document_cancels(&probe), 1);
-    // This direct controller operation does not assert a new pool-wide Cancel
-    // policy. Replacement subsequently invalidates both captured identities.
     reload_document(&mut workspace);
     assert_dropped(&probe);
     assert_eq!(

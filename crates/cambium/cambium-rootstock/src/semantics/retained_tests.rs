@@ -1,18 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Each patched tree must equal a full composition of the same document,
-//! node for node (table plan D59, D66).
 use super::*;
 use crate::WindowDom;
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::{LayoutDomMut, LocalName, Namespace, QualName};
 
-/// The scroll-batch route's shape: one absolute strip translated by `top`,
-/// absolute rows entering and leaving it.
 const SHEET: &str = "
     .view { display: block; position: relative; width: 400px; height: 200px; overflow: hidden; }
     .strip { position: absolute; left: 0; top: 0; width: 400px; height: 4000px; }
@@ -23,7 +13,6 @@ fn name(local: &str) -> QualName {
     QualName::new(None, Namespace::from(""), LocalName::from(local))
 }
 
-/// The table's shape: a clipped view, a strip moved by `top`, and rows.
 struct Table {
     dom: ScriptedDom,
     strip: NodeId,
@@ -88,7 +77,6 @@ impl Table {
         table
     }
 
-    /// Lay out the drained batch and update the retained tree, as a frame does.
     fn frame(&mut self) -> Option<SemanticChanges> {
         let mut mutations = Vec::new();
         self.dom.drain_mutations(&mut mutations);
@@ -134,7 +122,6 @@ impl Table {
         assert_eq!(patched.dom_targets, full.dom_targets);
     }
 
-    /// One scroll step: the first row leaves, a row enters, the strip moves.
     fn scroll(&mut self) {
         let leaving = self.rows.remove(0);
         self.dom.remove(leaving);
@@ -173,7 +160,6 @@ fn a_scroll_batch_patches_the_rows_and_moves_only_the_strip() {
     for _ in 0..3 {
         table.scroll();
         let changes = table.frame().expect("a scroll batch patches");
-        // A row is the row and its three cells.
         assert_eq!(changes.added.len(), 4, "{changes:?}");
         assert_eq!(changes.removed.len(), 4, "{changes:?}");
         let strip = id(&table.dom, table.strip);

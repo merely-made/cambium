@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Authoring acceptance at the mounted retained surface boundary.
-
 use cambium_genet_winit_host::{Harness, KeyPress, Modifiers};
 use genet_livery::{Device, InteractionStates, StyleSet, resolve_styles};
 use tabard::{portable::theme_json, theme::registry::Mode};
@@ -50,8 +42,6 @@ fn replace_text(host: &mut Host, field: &str, value: &str) {
 }
 
 fn editor_colors(host: &Host) -> Vec<(Option<String>, Option<String>)> {
-    // Use the retained host sheet and real DOM through the shared style
-    // authority. An isolated specimen must never add CSS to this sheet.
     host.with_surfaces(|surfaces| {
         let surface = &surfaces[0];
         let styles = StyleSet::cambium(&[surface.sheet]);
@@ -75,9 +65,6 @@ fn editor_colors(host: &Host) -> Vec<(Option<String>, Option<String>)> {
     })
 }
 
-/// Cambium fields are `div[role=textbox]`, not native `<input>`/`<textarea>`,
-/// so the sheet must reach every field by class. An empty stylesheet field
-/// with no matching rule lays out at zero height.
 #[test]
 fn every_text_field_lays_out_at_its_authored_height() {
     let directory = tempfile::tempdir().unwrap();

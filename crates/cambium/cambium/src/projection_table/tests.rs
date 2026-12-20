@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -32,8 +26,6 @@ fn source() -> SourceBinding {
     }
 }
 
-/// `rows` books: a title, pages, read or not, a date, an author reference
-/// and a list of tags; every seventh book has no pages.
 pub(super) fn dataset(rows: usize) -> ProjectionDataset {
     let occurrences = (0..rows)
         .map(|i| {
@@ -213,7 +205,6 @@ fn a_table_recipe_opens_with_headers_from_field_names_and_only_visible_rows() {
     assert_eq!(names, ["Title", "Pages", "Read", "Added", "Author", "Tags"]);
     let mut rows = Vec::new();
     find_role(&d, runner.root(), "row", &mut rows);
-    // A 240 px body of 24 px rows is ten rows, plus overscan and the header.
     assert!(
         rows.len() <= 14,
         "only the window is drawn, got {}",
@@ -258,7 +249,6 @@ fn clicking_a_header_sorts_saves_on_the_recipe_and_is_one_undo_step() {
             text: "0".into()
         }
     );
-    // Missing pages sort last.
     assert_eq!(pages_of(table, table.row_count() - 1), CellContent::Empty);
     {
         let d = dom.borrow();
@@ -335,7 +325,6 @@ fn the_keyboard_reaches_every_header_and_cell() {
             },
         ));
     };
-    // Tab enters at the first header: the grid's one tab stop.
     runner.focus_traverse(true);
     let entered = runner.focus().expect("tab lands in the grid");
     let columns = runner.state().columns().len();
@@ -346,7 +335,6 @@ fn the_keyboard_reaches_every_header_and_cell() {
         for col in 0..columns {
             let focus = runner.state().focus();
             seen.insert((focus.row, focus.col));
-            // The focused node is the cell the state names.
             let node = runner.focus().expect("a focused node");
             let d = runner.dom();
             let d = d.borrow();
@@ -380,7 +368,6 @@ fn the_keyboard_reaches_every_header_and_cell() {
     key(&mut runner, NamedKey::End, true);
     let focus = runner.state().focus();
     assert_eq!((focus.row, focus.col), (Some(rows - 1), columns - 1));
-    // The last row is scrolled into the body.
     let table = runner.state();
     assert_eq!(
         table.scroll + table.body_height(),
@@ -403,7 +390,6 @@ fn enter_on_a_focused_header_sorts() {
 #[test]
 fn cells_show_each_type_plainly_and_the_three_viewers() {
     let table = open(10);
-    // Row order follows x, the id: b000000 first.
     assert_eq!(table.row_id(0), Some("b000000"));
     assert_eq!(table.cell(0, 0), CellContent::Text("Title 0".into()));
     assert!(matches!(table.cell(1, 1), CellContent::Bar { .. }));
@@ -455,7 +441,6 @@ fn the_frozen_form_is_a_captioned_table_with_one_header_per_field() {
     assert_eq!(html.matches("scope=\"col\"").count(), table.columns().len());
     assert!(html.contains("aria-sort=\"descending\">Pages</th>"));
     assert_eq!(frozen.rows.len(), 12);
-    // Same order as the grid: descending pages, missing last.
     assert_eq!(frozen.rows[0].source.id, table.row_id(0).unwrap());
     assert_eq!(frozen.rows[11].cells[1], "no value");
 }
@@ -520,7 +505,6 @@ fn a_several_key_sort_is_one_step_names_every_key_and_drives_the_frozen_form() {
         .map(|row| row.source.id.clone())
         .collect();
     assert_eq!(frozen_ids, ids);
-    // ARIA puts aria-sort on one header at a time: the lead key's.
     let html = frozen.to_html("shelf");
     assert_eq!(html.matches("aria-sort=").count(), 1);
     assert!(html.contains("aria-sort=\"descending\">Read</th>"));

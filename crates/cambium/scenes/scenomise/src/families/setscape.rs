@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Sets: fixed set regions as the backdrop; position means membership.
-//!
-//! Each set is a circle laid out from the count alone, so the regions never
-//! follow the items. An item goes inside every circle it belongs to and
-//! outside every other; its tier picks the core (forward) or the rim
-//! (background). Placement is rejection sampling from the item's stable hash,
-//! relaxing tier, then exclusion, when a region is too small to hit.
-
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use sceno::{SET_CORE_WEIGHT, SET_SEPARATOR, ScoreItem, Setscape, Vec2};
@@ -19,7 +5,6 @@ use sceno::{SET_CORE_WEIGHT, SET_SEPARATOR, ScoreItem, Setscape, Vec2};
 use super::{Shape, ShapedRegion, categorical_axis, stable_hash};
 use crate::math::sin_cos;
 
-/// A core's radius as a share of its set's.
 pub(crate) const CORE_SHARE: f32 = 0.62;
 const TRIES: usize = 400;
 
@@ -36,8 +21,6 @@ impl Circle {
     }
 }
 
-/// The circles for `count` sets inside `config.bounds`: up to four overlap
-/// pairwise about the centre, as the specimen draws them; more ring it.
 pub(crate) fn circles(config: &Setscape) -> Vec<Circle> {
     let b = config.bounds;
     let center = Vec2::new(b.origin.x + b.size.w / 2.0, b.origin.y + b.size.h / 2.0);
@@ -83,7 +66,6 @@ pub(crate) fn circles(config: &Setscape) -> Vec<Circle> {
         .collect()
 }
 
-/// The sets an item's axis names, as indices into `config.sets`.
 fn memberships(config: &Setscape, item: &ScoreItem) -> Vec<usize> {
     let Some(tags) = categorical_axis(item) else {
         return Vec::new();
@@ -142,7 +124,6 @@ fn place(config: &Setscape, circles: &[Circle], sets: &[usize], core: bool, seed
         )
     };
     if sets.is_empty() {
-        // Outside every set, somewhere in the bounds.
         for _ in 0..TRIES {
             let p = sample((b.origin, b.size.w, b.size.h));
             if circles.iter().all(|c| !c.holds(p, c.radius)) {
@@ -183,7 +164,6 @@ fn place(config: &Setscape, circles: &[Circle], sets: &[usize], core: bool, seed
     first.center
 }
 
-/// SplitMix64's next value as a float in [0, 1).
 fn unit(state: &mut u64) -> f32 {
     *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
     let mut z = *state;

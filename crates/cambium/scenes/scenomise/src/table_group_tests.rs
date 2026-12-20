@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The reading's filter and grouping and the table's heading bands (table
-//! projection plan, T5).
-
 use std::collections::BTreeMap;
 
 use super::tests::{compiler, definition};
@@ -23,7 +14,6 @@ use scenograph::filter::{Condition, FilterOp, FilterValue};
 
 const FIELDS: &[(&str, &str)] = &[("title", "Title"), ("shelf", "Shelf"), ("score", "Score")];
 
-/// Six books: shelf is art, sea or missing; score orders them.
 fn dataset() -> ProjectionDataset {
     let row = |id: &str, shelf: Option<&str>, score: f64| {
         let mut values = BTreeMap::from([
@@ -83,7 +73,6 @@ fn a_filter_keeps_the_rows_that_meet_every_condition() {
         ),
     ];
     let compiled = compiler().compile(&filtered, &dataset()).unwrap();
-    // By rank (= score) ascending; c has no shelf, so it is not sea.
     assert_eq!(order(&compiled), ["b", "c", "d"]);
     assert!(!compiled.instance_by_occurrence.contains_key("f"));
 }
@@ -106,7 +95,6 @@ fn groups_follow_the_field_with_no_value_last_and_rows_keep_the_sort() {
             heading(5, "Shelf: No value", 1),
         ]
     );
-    // Rows move down past the headings: d below one, a below two.
     let y = |id: &str| {
         compiled.scene.items[compiled.instance_by_occurrence[id].0 as usize]
             .transform
@@ -115,7 +103,6 @@ fn groups_follow_the_field_with_no_value_last_and_rows_keep_the_sort() {
     };
     assert_eq!(y("b") - y("d"), 20.0);
     assert_eq!(y("a") - y("f"), 40.0);
-    // Descending groups reverse the field's order; no value stays last.
     let mut down = grouped();
     down.reading.group = vec![SortKey::descending("shelf")];
     let compiled = compiler().compile(&down, &dataset()).unwrap();
@@ -241,7 +228,6 @@ fn a_heading_is_picked_as_a_heading_and_is_no_row() {
     let rect = layout.heading_rect(1).unwrap();
     let inside = Vec2::new(rect.origin.x + 5.0, rect.origin.y + rect.size.h / 2.0);
     assert_eq!(layout.pick(&compiled, inside), Some(TableHit::Heading(1)));
-    // The row just below it is the group's first row.
     let below = Vec2::new(inside.x, inside.y + rect.size.h);
     assert!(matches!(
         layout.pick(&compiled, below),

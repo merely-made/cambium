@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -126,7 +123,6 @@ fn inactive_adapter_does_not_consume_pending_activation() {
         .initial_host(host(&foreign, &visible, 10), &visible)
         .unwrap();
     let replay = AtomicBool::new(true);
-    // Early cadence inspection must leave the notification pending.
     assert!(replay.load(Ordering::Acquire));
     let mut called = false;
     let result = update_if_active(false, || {

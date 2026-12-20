@@ -1,36 +1,16 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A radio-button group with component-owned selection and keyboard behavior.
-//!
-//! State is which option is selected; clicking one selects it and (since the
-//! group is a single index) deselects the rest. The group owns the WAI-ARIA
-//! radio pattern's Space activation, wrapping Arrow-key movement, roving
-//! `tabindex`, and focus transfer. `Home` and `End` are retained as Cambium
-//! extensions. Options may be disabled ([`RadioOption`]); navigation skips
-//! them. The indicator is its own element, drawn by the shell sheet. ARIA roles expose the component's semantics; the generic runner
-//! does not infer behavior from them.
-
 use std::rc::Rc;
 
 use crate::pod::GenetElement;
 use crate::{GenetCtx, Key, NamedKey, View, el, on_click, on_key, request_focus};
 
-/// The state of a radio group: the index of the selected option in the
-/// `options` slice passed to [`radio_group`]. Composable via [`lens`](crate::lens).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RadioGroup {
-    /// Index of the chosen option. Out of range renders all options unselected.
     pub selected: usize,
-    /// Accessible name announced for the group.
     pub label: String,
-    /// Retained target used to move DOM focus after keyboard navigation.
     pub focus_request: Option<usize>,
 }
 
 impl RadioGroup {
-    /// A group with `selected` chosen.
     pub fn new(selected: usize) -> Self {
         Self {
             selected,
@@ -39,7 +19,6 @@ impl RadioGroup {
         }
     }
 
-    /// Set the accessible name announced for the group.
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
         self.label = label.into();
         self
@@ -52,16 +31,10 @@ impl Default for RadioGroup {
     }
 }
 
-/// One option of a [`radio_options`] group.
-///
-/// A disabled option keeps its place and its saved selection but cannot be
-/// activated, focused or reached by arrow keys; it exposes
-/// `aria-disabled="true"`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RadioOption {
     pub label: String,
     pub disabled: bool,
-    /// Extra attributes for the option's element (host test hooks, ids).
     pub attrs: Vec<(String, String)>,
 }
 
@@ -85,9 +58,6 @@ impl RadioOption {
     }
 }
 
-/// A radio group over a [`RadioGroup`] and option labels: one row per option,
-/// clicking a row selects it (and only it). See [`radio_options`] for disabled
-/// options.
 pub fn radio_group<OptionLabel>(
     state: &RadioGroup,
     options: &[OptionLabel],
@@ -102,17 +72,6 @@ where
     radio_options(state, &options)
 }
 
-/// A radio group whose options may be disabled.
-///
-/// Each row is a `role="radio"` element (`radio`, `radio selected`,
-/// `radio disabled`) with `aria-checked` and `aria-disabled`, holding a
-/// `radio-indicator` span the shell sheet draws and a `radio-label` span with
-/// the text, inside a `role="radiogroup"` container. Arrow keys wrap over the
-/// enabled options; `Home` / `End` jump to the first / last enabled one; Space
-/// activates the focused one. Exactly one enabled option is a tab stop: the
-/// selected one, else the first enabled. A disabled selection stays selected
-/// (it is saved state) but is not focusable. `+ use<>` keeps the opaque type
-/// from borrowing `state` / `options` (the options are cloned in).
 pub fn radio_options(
     state: &RadioGroup,
     options: &[RadioOption],
@@ -129,8 +88,6 @@ pub fn radio_options(
     } else {
         enabled.first().copied()
     };
-    // One clickable row per option. The per-option closures share one type (one
-    // closure definition capturing a `usize`), so the `Vec` is homogeneous.
     let items: Vec<_> = options
         .iter()
         .enumerate()
@@ -148,8 +105,6 @@ pub fn radio_options(
                 ),
             )
             .attr("role", "radio")
-            // The text sits in the label span; naming the row keeps it findable
-            // by shallow class-and-text selectors as well as by role and name.
             .attr("aria-label", option.label.clone())
             .attr("aria-checked", if selected { "true" } else { "false" })
             .attr("aria-disabled", if disabled { "true" } else { "false" })
@@ -185,7 +140,6 @@ pub fn radio_options(
                     Key::Named(NamedKey::ArrowRight | NamedKey::ArrowDown) => {
                         enabled[(position + 1) % count]
                     },
-                    // Cambium extensions retained from the original runner behavior.
                     Key::Named(NamedKey::Home) => enabled[0],
                     Key::Named(NamedKey::End) => enabled[count - 1],
                     Key::Named(NamedKey::Space) => index,

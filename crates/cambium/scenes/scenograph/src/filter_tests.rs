@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::dataset::ProjectionItemType;
 
@@ -120,7 +114,6 @@ fn dates_order_by_the_calendar_and_lists_test_their_items() {
     assert_eq!(kept(&[between]), ["Harbour Lights", "Ember"]);
     let tagged = Condition::new("tags", FilterOp::ContainsItem, text("essay"));
     assert_eq!(kept(&[tagged]), ["Ember"]);
-    // An empty list is empty; a whole list can be asked for exactly.
     assert_eq!(
         kept(&[Condition::new("tags", FilterOp::IsEmpty, None)]),
         ["harbour"]

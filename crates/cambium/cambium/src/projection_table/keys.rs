@@ -1,23 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Keyboard reach: every header and cell, by the ARIA grid pattern. One tab
-//! stop; arrows move it, Home and End go to the row's ends (with Control, to
-//! the table's corners), Page Up and Page Down move a body's height. The
-//! header row sits above the first body band. A group heading is a band the
-//! arrows stop on; Enter or Space there collapses or expands it. The body
-//! scrolls to keep the focused band in view.
-
 use crate::grid::GridFocus;
 use crate::{Key, NamedKey};
 
 use super::{ProjectionTable, bands::Band};
 
 impl ProjectionTable {
-    /// Move the focus for `key`; `false` when the key is not the grid's.
     pub fn navigate(&mut self, key: &Key, control: bool) -> bool {
         let Key::Named(named) = key else {
             return false;
@@ -58,7 +44,6 @@ impl ProjectionTable {
         true
     }
 
-    /// Put the focus on a cell, as a click on it does.
     pub fn focus_cell(&mut self, row: Option<usize>, col: usize) {
         self.focus = GridFocus {
             row: row.filter(|r| *r < self.bands.len()),
@@ -68,7 +53,6 @@ impl ProjectionTable {
         self.reveal_focus();
     }
 
-    /// Scroll the least that shows the focused row whole.
     fn reveal_focus(&mut self) {
         let Some(row) = self.focus.row else {
             return;
@@ -82,8 +66,6 @@ impl ProjectionTable {
         }
     }
 
-    /// What the focus is on, by identity: a row's occurrence or a heading's
-    /// group path.
     pub(super) fn focus_anchor(&self) -> Option<FocusAnchor> {
         match self.bands.get(self.focus.row?)? {
             Band::Row(rank) => self
@@ -96,9 +78,6 @@ impl ProjectionTable {
         }
     }
 
-    /// Put the focus back on what it was on before the bands changed and
-    /// show it (table D47). What is no longer shown leaves the focus where
-    /// the bands' rebuild put it.
     pub(super) fn restore_focus(&mut self, anchor: Option<FocusAnchor>) {
         let Some(anchor) = anchor else {
             return;
@@ -118,7 +97,6 @@ impl ProjectionTable {
     }
 }
 
-/// The focused band's identity across a change to the bands.
 pub(super) enum FocusAnchor {
     Row(String),
     Heading(scenograph::group::GroupPath),

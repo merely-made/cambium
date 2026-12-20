@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A flat retained owner table for composition children inside one pane runner.
-//!
-//! Authored placement is only a presentation tree. Each component's erased
-//! view, state and DOM element live in the table and survive wrapper rebuilds.
-//! This view never creates a runner or mount per component.
-
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::marker::PhantomData;
@@ -49,19 +37,13 @@ pub type RetainedComponentFactory<State: 'static, Action: 'static> =
 pub(super) type ErasedComponentState<State: 'static, Action: 'static> =
     <dyn AnyView<State, Action, GenetCtx, GenetElement> as View<State, Action, GenetCtx>>::ViewState;
 
-/// Stable routing identity for a live table entry at one placement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ComponentRoute {
-    /// Table slot; it is never persisted as the authored component key.
     pub slot: u64,
-    /// Changes when the binding/kind incarnation or route is replaced.
     pub route_generation: u64,
-    /// Changes when placement or visibility custody changes.
     pub placement_generation: u64,
 }
 
-/// Local, bounded lifecycle evidence. It deliberately excludes config and
-/// binding payloads; a product collector may project it into its own schema.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LifecycleEvent {
     Created {
@@ -93,7 +75,6 @@ pub enum LifecycleEvent {
     },
 }
 
-/// Why an admitted candidate could not be committed to the retained DOM.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LifecycleRefusal {
     ForeignDocument,
@@ -104,7 +85,6 @@ pub enum LifecycleRefusal {
     SlotExhausted,
 }
 
-/// Bounded local sink for P2 lifecycle evidence.
 #[derive(Default)]
 struct LifecycleState {
     events: VecDeque<LifecycleEvent>,
@@ -117,27 +97,22 @@ struct LifecycleState {
 pub struct LifecycleEventSink(Rc<RefCell<LifecycleState>>);
 
 impl LifecycleEventSink {
-    /// Drain events in occurrence order.
     pub fn drain(&self) -> Vec<LifecycleEvent> {
         self.0.borrow_mut().events.drain(..).collect()
     }
 
-    /// Current route for one authored component key.
     pub fn route(&self, key: &ComponentKey) -> Option<ComponentRouteSnapshot> {
         self.0.borrow().routes.get(key).cloned()
     }
 
-    /// Current route table. A hidden entry remains present with `visible=false`.
     pub fn routes(&self) -> Vec<ComponentRouteSnapshot> {
         self.0.borrow().routes.values().cloned().collect()
     }
 
-    /// Last fail-closed reconciliation refusal, if any.
     pub fn last_refusal(&self) -> Option<LifecycleRefusal> {
         self.0.borrow().last_refusal
     }
 
-    /// Number of lifecycle events evicted from the bounded queue.
     pub fn dropped_events(&self) -> u64 {
         self.0.borrow().dropped_events
     }
@@ -172,8 +147,6 @@ impl LifecycleEventSink {
         );
     }
 
-    /// Point every published route at its entry's current element, once a
-    /// reconciliation has finished building, moving, revealing or replacing.
     fn sync_nodes<State: 'static, Action: 'static>(
         &self,
         entries: &BTreeMap<ComponentKey, Entry<State, Action>>,
@@ -192,18 +165,14 @@ impl LifecycleEventSink {
     }
 }
 
-/// One retained component entry's current route, if the accepted model owns it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ComponentRouteSnapshot {
     pub key: ComponentKey,
     pub route: ComponentRoute,
     pub visible: bool,
-    /// The component's current DOM node: what a walk of the document for its
-    /// element finds. `None` until the element has been built.
     pub node: Option<NodeId>,
 }
 
-/// Immutable view props built from an admitted composition transaction.
 pub struct RetainedComposition<State: 'static, Action: 'static> {
     model: Composition,
     factory: RetainedComponentFactory<State, Action>,
@@ -227,8 +196,6 @@ impl<State: 'static, Action: 'static> Clone for RetainedComposition<State, Actio
 }
 
 impl<State: 'static, Action: 'static> RetainedComposition<State, Action> {
-    /// Create a view from the already admitted snapshot. All product binding
-    /// validation belongs to the transaction's `CompositionValidator`.
     pub fn new(
         transaction: &CompositionTransaction,
         factory: RetainedComponentFactory<State, Action>,
@@ -243,29 +210,21 @@ impl<State: 'static, Action: 'static> RetainedComposition<State, Action> {
         }
     }
 
-    /// Start with groups/drawers collapsed. Their children remain live and
-    /// parked until they are shown again.
     pub fn with_collapsed(mut self, collapsed: BTreeSet<ContainerKey>) -> Self {
         self.collapsed = collapsed;
         self
     }
 
-    /// Share the bounded lifecycle trace sink across successive view props.
     pub fn with_lifecycle_sink(mut self, sink: LifecycleEventSink) -> Self {
         self.lifecycle = sink;
         self
     }
 
-    /// Reconcile only components whose named inputs changed. The snapshot is
-    /// immutable for this rebuild; callers should capture all owner snapshots
-    /// before constructing it. Omitting this opts into legacy full rebuilding.
     pub fn with_inputs(mut self, inputs: CompositionInputSnapshot) -> Self {
         self.inputs = Some(inputs);
         self
     }
 
-    /// Read current routes after construction/rebuild. Messages are validated
-    /// against the route generation and placement generation internally.
     pub fn lifecycle_sink(&self) -> LifecycleEventSink {
         self.lifecycle.clone()
     }

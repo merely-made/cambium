@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Resolve relation requests through the arrangement, then route their drawn forms.
-
 use sceno::{
     Footprint, InstanceId, Rect, RelationConstraint, RelationConstraintReport, RelationForm, Scene,
     Size2, Vec2,
@@ -14,8 +6,6 @@ use std::collections::BTreeMap;
 
 mod placement;
 
-/// Arrange placed forms. The caller validates declared capabilities before
-/// calling this pass. Pins and occurrence identities remain authoritative.
 pub fn arrange(
     score: &sceno::Score,
     registry: &crate::SolverRegistry,
@@ -39,8 +29,6 @@ pub fn arrange(
     Ok(())
 }
 
-/// Route changed positions and refresh the outcomes of placed requests.
-/// Matrix cells use the existing two-reading matrix pitch and occurrence order.
 pub fn refresh_scene(scene: &mut Scene) {
     let rank = ranks(scene);
     let node_bounds = content_bounds(scene);
@@ -141,8 +129,6 @@ pub fn refresh_scene(scene: &mut Scene) {
             .iter()
             .any(|r| r.form == RelationForm::MatrixCell)
         {
-            // Include headings and empty rows/columns, so a sparse matrix has
-            // stable dimensions and every occurrence label stays in view.
             bounds = bounds.union(Rect::new(
                 Vec2::new(origin.x - pitch, origin.y - pitch),
                 Size2::new(
@@ -155,7 +141,6 @@ pub fn refresh_scene(scene: &mut Scene) {
     }
 }
 
-/// Row and column heading positions for a scene's relation matrix.
 pub fn matrix_headings(scene: &Scene) -> Vec<(InstanceId, Vec2, Vec2)> {
     if !scene
         .relations

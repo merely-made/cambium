@@ -1,17 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use genet_livery::StatePseudoClass;
 
-/// A conservative absence proof, not a selector parser. In comment-free,
-/// unescaped selector source a state pseudo must contain its literal name.
-/// Anything ambiguous keeps the full cascade path, including escapes inside
-/// identifiers or comments between the colon and the name. Attribute strings
-/// may produce false positives; those only cost an unnecessary style pass.
 pub(super) struct Dependencies {
     hover: bool,
     focus: bool,
@@ -34,14 +23,6 @@ impl Dependencies {
 }
 
 impl OwnedLayout {
-    /// Report whether the interaction changed the rendered result. The state
-    /// still advances when the cascade is equal, so a later move or rebuild
-    /// starts from the correct hovered/focused node.
-    ///
-    /// `dom` must be the document this session last rebuilt: the cascade runs
-    /// with no mutations, so a node inserted since then would be laid out
-    /// without a style. A host holding undrained mutations calls
-    /// [`Self::note_interaction`] instead.
     pub(crate) fn set_interaction<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -59,16 +40,12 @@ impl OwnedLayout {
         let before = self.style.styles().clone();
         self.update_style(dom, &[]);
         if *self.style.styles() == before {
-            // Keep fragments, shaped text, scroll offsets and their generation.
             return false;
         }
         self.layout_resolved(dom);
         true
     }
 
-    /// Record the hovered and focused nodes without restyling, reporting
-    /// whether a rule depends on the change. The next `rebuild` cascades the
-    /// recorded state together with the mutations it drains.
     pub(crate) fn note_interaction(
         &mut self,
         hovered: Option<NodeId>,

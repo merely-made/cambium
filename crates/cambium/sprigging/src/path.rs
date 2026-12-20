@@ -1,27 +1,11 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A small builder over [`PathData`] so leaves author geometry fluently, plus
-//! the arc/circle math (`PathData` has no arc verb; arcs are lowered to cubic
-//! Beziers here, in the leaf's local coordinates).
-
 use paint_list_api::LayoutPoint;
 use paint_list_api::items::{PathCommand, PathData};
 
-/// Fluent [`PathData`] builder.
-///
-/// ```ignore
-/// let p = Path::new().move_to(0.0, 8.0).line_to(4.0, 2.0).line_to(8.0, 6.0).build();
-/// ```
 #[derive(Clone, Debug, Default)]
 pub struct Path {
     cmds: Vec<PathCommand>,
 }
 
-/// Max sweep per cubic segment when flattening an arc (quarter turn).
 const MAX_SEG_SWEEP: f32 = std::f32::consts::FRAC_PI_2;
 
 impl Path {
@@ -61,11 +45,6 @@ impl Path {
         self
     }
 
-    /// Append a circular arc around `(cx, cy)` with radius `r` from
-    /// `start` to `end` (radians; screen convention, y-down, `0` = +x,
-    /// increasing = clockwise on screen). Starts with a `MoveTo` onto the
-    /// arc if the path is empty, else a `LineTo` (pen joins the arc).
-    /// The sweep is split into cubic segments of at most a quarter turn.
     pub fn arc(mut self, cx: f32, cy: f32, r: f32, start: f32, end: f32) -> Self {
         let sweep = end - start;
         let (sx, sy) = (cx + r * start.cos(), cy + r * start.sin());
@@ -76,7 +55,6 @@ impl Path {
         }
         let segments = (sweep.abs() / MAX_SEG_SWEEP).ceil().max(1.0) as u32;
         let delta = sweep / segments as f32;
-        // Control-point distance for a cubic approximating a `delta` sweep.
         let k = 4.0 / 3.0 * (delta / 4.0).tan();
         let mut a0 = start;
         for _ in 0..segments {
@@ -102,8 +80,6 @@ impl Path {
         }
     }
 
-    /// An open polyline through `points` (empty/1-point input builds an
-    /// empty/move-only path, which paints nothing).
     pub fn polyline(points: &[(f32, f32)]) -> PathData {
         let mut p = Self::new();
         let mut iter = points.iter();
@@ -116,7 +92,6 @@ impl Path {
         p.build()
     }
 
-    /// A full circle around `(cx, cy)` with radius `r`, closed.
     pub fn circle(cx: f32, cy: f32, r: f32) -> PathData {
         Self::new()
             .arc(cx, cy, r, 0.0, std::f32::consts::TAU)
@@ -156,7 +131,6 @@ mod tests {
 
     #[test]
     fn arc_endpoints_land_on_the_circle() {
-        // Quarter arc from 0 to 90 deg (y-down: +x around to +y).
         let pd = Path::new()
             .arc(0.0, 0.0, 10.0, 0.0, std::f32::consts::FRAC_PI_2)
             .build();

@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! One host observation of a retained document, scoped to its engine revision.
-
 use std::collections::HashMap;
 
 use inker::{
@@ -17,10 +9,8 @@ use uxtree::envelope::{Address, Envelope, Stability};
 
 use crate::{PeltController, PeltSessionIdentity};
 
-/// The typed address of a node in one retained session's observation.
 pub type ScopedDocumentEnvelope = Envelope<PeltSessionIdentity, PeltSessionIdentity, ()>;
 
-/// A retained semantic read whose node addresses and actions use the same scope.
 pub struct DocumentSemanticLookup {
     projection: DocumentA11yProjection,
     entries: Vec<Entry>,
@@ -104,13 +94,10 @@ impl SemanticLookup for DocumentSemanticLookup {
 }
 
 impl<F: 'static> PeltController<F> {
-    /// Observe the engine projection and qualify it with the current session.
     pub fn document_semantic_lookup(&self) -> Option<DocumentSemanticLookup> {
         DocumentSemanticLookup::new(self.session_identity(), self.accessibility_projection()?)
     }
 
-    /// Deliver a retained semantic action. The controller checks the session
-    /// identity and forwards the captured revision for the engine to admit.
     pub fn dispatch_document_semantic_action(
         &mut self,
         observed: &DocumentSemanticLookup,

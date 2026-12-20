@@ -1,31 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A table recipe in a desktop window (table projection plan, T4), and the
-//! receipt for its speed gate (table D5, D8, D10).
-//!
-//! ```text
-//! TABLE_SCENARIO=crates/cambium/cambium-genet-winit-host/examples/table.scn \
-//! TABLE_CAPTURE_DIR=<dir> TABLE_ROWS=10000 \
-//!   cargo run --release -p cambium-desktop --example table
-//! ```
-//!
-//! The scenario clicks a header and turns the wheel through the host's own
-//! routing, then times two things: `autoscroll <px> <frames>` moves the body
-//! by `px` at the top of each frame and records each frame's UI time, and
-//! `sort-next <column>` sorts at the top of one frame and records the time
-//! until that frame is drawn. `TABLE_STALL_MS` adds a sleep to every timed
-//! frame: the positive control that shows the gate can fail. `TABLE_FRAME_LOG`
-//! logs every scrolled frame's stages and whole profile, not one in a hundred.
-//!
-//! The reading's other parameters (T5) have verbs too, each one undo step on
-//! the recipe: `filter <field> <op> [value]` adds a condition, `filter-clear`
-//! drops them all, `group <field>[:desc] ...` sets the grouping and
-//! `group-clear` drops it. `table_t5.scn` drives them.
-
 #[path = "../../cambium/examples/support/table_fixture.rs"]
 mod table_fixture;
 
@@ -39,20 +11,14 @@ use cambium_genet_winit_host::{AppCtx, HostHooks, HostOptions, Init, Runner, run
 use mandrake::{CaptureRecord, LaneConfig};
 use taproot::ProbeSnapshot;
 
-/// One 60 Hz frame (table D8).
 const FRAME_BUDGET_US: u64 = 16_700;
-/// A sort or filter shows its result within this (table D8).
 const SORT_BUDGET_US: u64 = 100_000;
 
 struct TableApp {
     table: ProjectionTable,
-    /// Receipt phase, pixels per frame and frames left.
     autoscroll: Option<(usize, f32, u32)>,
-    /// A column to sort at the top of the next frame.
     pending_sort: Option<usize>,
-    /// When the frame carrying a sort began.
     sort_started: Option<Instant>,
-    /// Frames left to draw with nothing changed: the control.
     idle: u32,
     stall: Duration,
     events: Vec<String>,
@@ -74,7 +40,6 @@ fn root(_: &TableApp) -> Child {
     )
 }
 
-/// The p95 by nearest rank, as mandrake's cost receipt takes it.
 fn p95(values: &[u64]) -> u64 {
     let mut sorted = values.to_vec();
     sorted.sort_unstable();
@@ -92,12 +57,9 @@ struct ScrollPhase {
 
 #[derive(Default)]
 struct Timings {
-    /// UI time of each autoscrolled frame, in µs.
     scroll_frames: Vec<u64>,
     scroll_phases: Vec<ScrollPhase>,
-    /// Sort start to its frame drawn, in µs.
     sorts: Vec<u64>,
-    /// UI time of frames drawn with nothing changed, in µs.
     idle_frames: Vec<u64>,
 }
 
@@ -292,8 +254,6 @@ impl mandrake::Product for TableLane {
         lines
     }
 
-    /// The gate (table D8): scrolling holds 16.7 ms at the 95th percentile
-    /// and a sort shows within 100 ms. Gated only where `TABLE_GATE=1`.
     fn receipt_checks(&self, captures: &[CaptureRecord]) -> Vec<String> {
         let timings = self.timings.borrow();
         let mut failures = Vec::new();
@@ -380,13 +340,10 @@ fn main() {
         opened.elapsed().as_millis()
     );
 
-    // The native host can collect the submitted frame on a later redraw. Keep
-    // the phase of the actual step until presentation, including its last step.
     let timed_scroll = Rc::new(Cell::new(None));
     let prepared_scroll = timed_scroll.clone();
     let hooks: HostHooks<TableApp, Logic, Child> = HostHooks {
         prepare_presentation: Box::new(|_, _| None),
-        // The timed work starts at the top of the frame.
         frame: Box::new(move |ctx: &mut AppCtx<'_, TableApp, Logic, Child>| {
             prepared_scroll.set(None);
             let mut live = false;
@@ -414,7 +371,6 @@ fn main() {
         }),
         after_dispatch: Box::new(|_ctx| {}),
         after_frame: Box::new(move |ctx: &mut AppCtx<'_, TableApp, Logic, Child>| {
-            // A frame that scrolled or sorted is timed once it is drawn.
             let idling = ctx.runner.state().idle > 0;
             let total = ctx.frame_profile.map(|profile| profile.total_us);
             if ctx.presentation.is_some() {

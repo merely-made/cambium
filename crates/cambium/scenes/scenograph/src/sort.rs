@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A reading's sort (table projection plan, T4): field keys in priority
-//! order, each ascending or descending.
-//!
-//! The sort is a reading parameter and never changes the source. A missing
-//! value sorts last in either direction, so flipping a column does not bring
-//! its empty cells to the top.
-
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
@@ -19,11 +6,9 @@ use serde::{Deserialize, Serialize};
 use crate::dataset::{ProjectionValue, compare_values};
 use crate::temporal;
 
-/// One sort key: a dataset field and its direction.
 #[derive(Clone, Debug, Eq, PartialEq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SortKey {
-    /// The field's path, the dataset key.
     pub field: String,
     #[serde(default, skip_serializing_if = "is_false")]
     pub descending: bool,
@@ -49,8 +34,6 @@ impl SortKey {
     }
 }
 
-/// The sort after a click on `field`'s header: that field alone, ascending,
-/// or flipped when it already leads the sort.
 pub fn header_click(current: &[SortKey], field: &str) -> Vec<SortKey> {
     let descending = current
         .first()
@@ -61,7 +44,6 @@ pub fn header_click(current: &[SortKey], field: &str) -> Vec<SortKey> {
     }]
 }
 
-/// Order two values under one key; a missing value stays last.
 fn compare_key(
     key: &SortKey,
     a: Option<&ProjectionValue>,
@@ -73,7 +55,6 @@ fn compare_key(
     }
 }
 
-/// Order two value maps by `keys`, in the dataset's per-type order.
 pub fn compare(
     keys: &[SortKey],
     left: &BTreeMap<String, ProjectionValue>,
@@ -85,8 +66,6 @@ pub fn compare(
         .unwrap_or(Ordering::Equal)
 }
 
-/// The sort after a Shift+click on `field`'s header (table D26): the field
-/// added as the next key, ascending, or flipped where it already is a key.
 pub fn header_add(current: &[SortKey], field: &str) -> Vec<SortKey> {
     let mut keys = current.to_vec();
     match keys.iter_mut().find(|key| key.field == field) {
@@ -96,8 +75,6 @@ pub fn header_add(current: &[SortKey], field: &str) -> Vec<SortKey> {
     keys
 }
 
-/// A row's value under one key, with a date or date-time parsed once before
-/// sorting rather than on every comparison. Orders as [`compare_values`].
 struct Prepared<'a> {
     value: Option<&'a ProjectionValue>,
     parsed: Parsed,
@@ -121,7 +98,6 @@ impl<'a> Prepared<'a> {
         Self { value, parsed }
     }
 
-    /// Well-formed values in their parsed order, then malformed ones by text.
     fn order(&self, other: &Self) -> Ordering {
         fn parsed<T: Ord>(
             a: &Option<T>,
@@ -150,7 +126,6 @@ impl<'a> Prepared<'a> {
     }
 }
 
-/// [`compare_key`] over prepared values; a missing value stays last.
 fn compare_prepared(key: &SortKey, a: &Prepared<'_>, b: &Prepared<'_>) -> Ordering {
     match (a.value.is_some(), b.value.is_some()) {
         (true, true) if key.descending => b.order(a),
@@ -161,9 +136,6 @@ fn compare_prepared(key: &SortKey, a: &Prepared<'_>, b: &Prepared<'_>) -> Orderi
     }
 }
 
-/// The permutation that sorts `rows` by `keys`, as indices into `rows`.
-/// Stable: rows that tie keep their given order. Each row's keyed values
-/// are looked up, and its dates parsed, once, not once per comparison.
 pub fn order<'a>(
     keys: &[SortKey],
     rows: impl IntoIterator<Item = &'a BTreeMap<String, ProjectionValue>>,
@@ -242,7 +214,6 @@ mod tests {
             row(Some(5.0), "c"),
         ];
         let keys = [SortKey::descending("score")];
-        // The two 2.0 rows tie and keep their given order.
         assert_eq!(order(&keys, rows.iter()), [3, 0, 2, 1]);
         let mut by_compare: Vec<usize> = (0..rows.len()).collect();
         by_compare.sort_by(|&l, &r| compare(&keys, &rows[l], &rows[r]));
@@ -262,7 +233,6 @@ mod tests {
             header_add(&two, "score"),
             [SortKey::descending("score"), SortKey::ascending("name")]
         );
-        // A plain click still replaces the whole sort.
         assert_eq!(header_click(&two, "name"), [SortKey::ascending("name")]);
     }
 

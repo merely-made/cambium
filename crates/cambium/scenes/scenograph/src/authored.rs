@@ -1,14 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl AuthoredProjectionDefinition {
-    /// Validate the recipe and every source it declares without contacting an
-    /// authority. A bad dormant source is still a bad durable definition.
     pub fn validate(&self) -> Result<(), AuthoredDefinitionError> {
         let mut issues = Vec::new();
         if let Some(slot) = &self.dynamics {
@@ -74,9 +66,6 @@ impl AuthoredProjectionDefinition {
         Ok(())
     }
 
-    /// Select one named source and optionally apply an authored arrangement
-    /// variant. The result retains the recipe id and records the selected input
-    /// public generation for the executable host path.
     pub fn bind(
         &self,
         source_name: &str,
@@ -89,8 +78,6 @@ impl AuthoredProjectionDefinition {
         })
     }
 
-    /// Bind with the host's preset catalog. The portable recipe never
-    /// interprets or silently substitutes a physics preset.
     pub fn bind_with_dynamics(
         &self,
         source_name: &str,
@@ -115,9 +102,6 @@ impl AuthoredProjectionDefinition {
             .map_err(AuthoredDefinitionError::Invalid)
     }
 
-    /// Bind a host-selected source whose only freshness evidence is an opaque
-    /// runtime witness. This does not verify source authority or interpret the
-    /// witness; both remain host-owned.
     pub fn bind_runtime<W>(
         &self,
         source_name: &str,
@@ -165,8 +149,6 @@ impl AuthoredProjectionDefinition {
         })
     }
 
-    /// Serialize in declaration and sorted-map order for a host-readable
-    /// receipt or a durable authoring store.
     pub fn to_json_bytes(&self) -> Result<Vec<u8>, serde_json::Error> {
         serde_json::to_vec(self)
     }

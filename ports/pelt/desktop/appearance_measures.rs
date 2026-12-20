@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The person's own density, roundness and motion as appearance settings.
-//!
-//! Each row offers "Theme's own" plus the seed's steps. "Theme's own" clears
-//! the person's seed, so the chosen theme's measure applies again.
-
 use surface_api::settings::{
     SettingControl, SettingMovement, SettingMutability, SettingOption, SettingScope,
     SettingSecurity, SettingSpec, SettingValue, SettingsError,
@@ -19,7 +8,6 @@ pub const DENSITY_SETTING: &str = "measures.density";
 pub const ROUNDNESS_SETTING: &str = "measures.roundness";
 pub const MOTION_SETTING: &str = "measures.motion";
 
-/// The option value that follows the theme.
 pub const FOLLOW_THEME: &str = "theme";
 
 fn row(id: &str, label: &str, steps: &[(&str, &str)], chosen: Option<&str>) -> SettingSpec {
@@ -43,7 +31,6 @@ fn row(id: &str, label: &str, steps: &[(&str, &str)], chosen: Option<&str>) -> S
     }
 }
 
-/// The three measure rows for `choice`.
 pub fn measure_specs(choice: &MeasureChoice) -> Vec<SettingSpec> {
     let density = Density::ALL.map(|step| (step.key(), step.label()));
     let roundness = Roundness::ALL.map(|step| (step.key(), step.label()));
@@ -78,8 +65,6 @@ fn pick<T: Copy>(
         })
 }
 
-/// Apply a write to one measure row. `None` when `setting_id` is not a
-/// measure row, so the caller can try its other settings.
 pub fn apply_measure(
     choice: &mut MeasureChoice,
     setting_id: &str,

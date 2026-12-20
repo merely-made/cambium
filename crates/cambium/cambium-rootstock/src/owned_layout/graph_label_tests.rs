@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Resolve the actual graph label DOM through the host's retained text layout.
-//! Box separation is independent of whether a clipped name is readable in full.
-
 use std::{cell::RefCell, rc::Rc};
 
 use cambium::{
@@ -74,7 +65,6 @@ fn radial_view(state: &State) -> TestView {
     .with_size(SIZE.0 as u32, SIZE.1 as u32)
     .with_expand(false)
     .with_node_labels(true);
-    // Exercise the default collision policy, including mutual emphasis.
     swatch.selected = Some(0);
     swatch.focus = state.focus;
     swatch.hovered = state.hover;
@@ -111,7 +101,6 @@ fn target(dom: &ScriptedDom, id: usize) -> NodeId {
 }
 
 fn overlaps(a: Rect, b: Rect) -> bool {
-    // Permit subpixel rounding at a shared edge, but no positive-area overlap.
     const EPS: f32 = 0.01;
     a.0 < b.0 + b.2 - EPS && b.0 < a.0 + a.2 - EPS && a.1 < b.1 + b.3 - EPS && b.1 < a.1 + a.3 - EPS
 }
@@ -119,8 +108,6 @@ fn overlaps(a: Rect, b: Rect) -> bool {
 fn assert_radial_geometry(dom: &ScriptedDom, layout: &OwnedLayout) -> Vec<String> {
     let roots = by_class(dom, "graph-canvas-swatch");
     assert_eq!(roots.len(), 1);
-    // The swatch has a border outside its declared 300x210 content area.
-    // Labels are positioned within this actual retained overlay rectangle.
     let layers = by_class(dom, "graph-canvas-swatch-labels");
     assert_eq!(layers.len(), 1);
     let canvas = layout.painted_rect(dom, layers[0]).unwrap();
@@ -217,7 +204,6 @@ fn radial_graph_labels_stay_disjoint_inside_retained_layout_after_emphasis() {
             .iter()
             .any(|class| class.split_whitespace().any(|c| c == "selected"))
     );
-    // Discard initial construction mutations before testing the retained update.
     dom.borrow_mut().drain_mutations(&mut Vec::new());
     let focused = target(&dom.borrow(), 6);
     runner.set_focus(Some(focused));
@@ -322,6 +308,4 @@ fn oversized_ahem_graph_label_has_a_retained_clip_boundary() {
     assert_eq!(rect.3, 14.0);
     assert_eq!(layout.content_clip(&*dom, labels[0]), Some(rect));
     assert_eq!(node_text(&*dom, labels[0]), "XXXXX");
-    // This proves the retained clipping boundary, not full-name visibility or
-    // the particular glyphs an ellipsis implementation chooses to paint.
 }

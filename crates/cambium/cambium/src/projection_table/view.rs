@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The table's view: a caption, the data grid over only the visible rows
-//! and headings, and a status line that says how many rows are read, which
-//! conditions keep them, how they group and how they sort.
-
 use sprigging::{GridColumn, GridSpec};
 
 use crate::grid::{GridBand, GridCell, GridHeading, GridOptions, GridView, data_grid_banded};
@@ -15,14 +5,10 @@ use crate::{KeyEvent, Modifiers, PointerClick, WheelEvent, el, on_click, on_whee
 
 use super::{CellContent, ProjectionTable, TableBandView};
 
-/// Rows drawn beyond the body on each side.
 const OVERSCAN: usize = 2;
 
-/// Structural styles for the table; colour belongs to the host's sheet.
-/// Its colours and sizes are control tokens (`--cambium-<control>-<part>`).
 pub const PROJECTION_TABLE_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/projection_table.css"));
 
-/// What one cell's view reads: equal inputs keep its row unbuilt (D82).
 #[derive(Clone, Debug, PartialEq)]
 struct TableCell {
     content: CellContent,
@@ -88,7 +74,6 @@ fn cell_view<Action: 'static>(
     ))
 }
 
-/// A field's name, by its column, else its path.
 fn name_of<'a>(table: &'a ProjectionTable, field: &'a str) -> &'a str {
     table
         .columns()
@@ -97,7 +82,6 @@ fn name_of<'a>(table: &'a ProjectionTable, field: &'a str) -> &'a str {
         .map_or(field, |column| column.name.as_str())
 }
 
-/// Keys in words: "Read, descending, then Pages, ascending".
 fn keys_words(table: &ProjectionTable, keys: &[scenograph::SortKey]) -> String {
     keys.iter()
         .map(|key| {
@@ -112,7 +96,6 @@ fn keys_words(table: &ProjectionTable, keys: &[scenograph::SortKey]) -> String {
         .join(", then ")
 }
 
-/// What the status line says.
 fn status(table: &ProjectionTable) -> String {
     if let Some(notice) = &table.notice {
         return notice.clone();
@@ -123,7 +106,6 @@ fn status(table: &ProjectionTable) -> String {
     let mut words = if reading.filter.is_empty() {
         format!("{rows} {noun}")
     } else {
-        // Of how many, and the conditions that keep them.
         let conditions: Vec<String> = reading
             .filter
             .iter()
@@ -141,8 +123,6 @@ fn status(table: &ProjectionTable) -> String {
             keys_words(table, &reading.group)
         ));
     }
-    // Under a grouping, only the keys that still order rows inside the
-    // groups (table D40).
     let sorting: Vec<scenograph::SortKey> = reading
         .sort
         .iter()
@@ -155,8 +135,6 @@ fn status(table: &ProjectionTable) -> String {
     words
 }
 
-/// The table on the data grid. Embed it with a lens onto the host's
-/// [`ProjectionTable`].
 pub fn projection_table<Action: 'static>(
     table: &ProjectionTable,
 ) -> GridView<ProjectionTable, Action> {
@@ -194,8 +172,6 @@ pub fn projection_table<Action: 'static>(
                 col,
             }
         },
-        // A row is kept by its occurrence id, so a sort, a filter or a
-        // collapse moves it rather than rewriting it (table D41).
         |band| match table.band(band) {
             Some(TableBandView::Heading(heading)) => GridBand::Heading(GridHeading {
                 key: heading.key,
@@ -209,7 +185,6 @@ pub fn projection_table<Action: 'static>(
             },
             None => GridBand::Row(band),
         },
-        // A sort never joins an undo run, so the clock does not matter here.
         |table: &mut ProjectionTable, col, mods: Modifiers| table.press_header(col, mods.shift, 0),
         |table: &mut ProjectionTable, band| {
             table.focus_cell(Some(band), table.focus().col);

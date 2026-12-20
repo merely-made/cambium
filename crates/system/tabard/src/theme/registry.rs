@@ -1,27 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Theme registry — [`ThemeRegistry`] keeps the derived token sets and the
-//! authored defs behind them, keyed by lowercased `theme:*` id: built-ins
-//! first, then user themes, with resolution, forks and modes. Token
-//! validation delegates to `crate::theme::edge_style::validate_theme_edge_tokens`
-//! (the bundled-in vocabulary, see [`crate::theme`] for the bundling rationale).
-//!
-//! Cross-crate retargets vs. the original shell-side `theme.rs`:
-//! - `crate::theme::graph::edge_style_registry::*` → `crate::theme::edge_style::*`
-//! - `crate::theme::registries::atomic::lens::*` → `registry::lens::*`
-//! - the dead `#[cfg(feature = "egui-host")] pub use egui::Color32;`
-//!   alias was dropped per the "remove egui" half of the bundle decision —
-//!   `egui-host` is an empty no-op feature in root `Cargo.toml:96` and egui
-//!   is no longer in the dep graph
-//! - `pub` → `pub` throughout (items are now this crate's public API)
-//!
-//! Moved from mere-registry into tabard on 2026-09-24; lens's theme items are
-//! now `crate::theme::data`.
-
 use std::collections::HashMap;
 
 pub use tinct::Srgb;
@@ -34,10 +10,6 @@ use crate::theme::edge_style::{
     validate_theme_edge_tokens,
 };
 
-/// Color tokens for graph-node chrome (badges, pinned fill, rings, default stroke).
-///
-/// Moved inline here from the retired `graph::egui_adapter` module; themes are
-/// the sole consumer.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GraphNodeChromeTheme {
     pub workspace_badge_background: Srgb,
@@ -73,9 +45,7 @@ pub const THEME_ID_DEFAULT: &str = "theme:default";
 pub const THEME_ID_LIGHT: &str = "theme:light";
 pub const THEME_ID_DARK: &str = "theme:dark";
 pub const THEME_ID_HIGH_CONTRAST: &str = "theme:high_contrast";
-/// The Merely brand seed set (oxblood, lake, ember over parchment), light.
 pub const THEME_ID_MERELY: &str = "theme:merely";
-/// Graphshell's own night palette, re-expressed as seeds (2026-10-16).
 pub const THEME_ID_GRAPHSHELL_NIGHT: &str = "theme:graphshell_night";
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -109,17 +79,12 @@ pub struct ThemeTokenSet {
     pub graph_node_focus_ring: Srgb,
     pub graph_node_hover_ring: Srgb,
     pub graph_node_chrome: GraphNodeChromeTheme,
-    /// Tokens for the host's shell chrome (toolbar / omnibar / palette / panes).
     pub chrome: ChromeTheme,
     pub status_success: Srgb,
     pub status_warning: Srgb,
     pub status_error: Srgb,
     pub status_neutral: Srgb,
     pub workbench_panel_background: Srgb,
-    /// Highlight background for selection chrome over dense panels
-    /// (dropdowns, toast strips). Paired with `selection_highlight_text`
-    /// + `selection_highlight_stroke` to form a three-token trio that
-    /// maintains contrast on any theme.
     pub selection_highlight_background: Srgb,
     pub selection_highlight_text: Srgb,
     pub selection_highlight_stroke: Srgb,
@@ -146,12 +111,6 @@ pub struct ThemeResolution {
     pub tokens: ThemeTokenSet,
 }
 
-/// A presentation MODE: a derivation profile applied to the active theme's
-/// seeds (theme-modes plan, decision record 2026-07-05). The canonical four
-/// pick a ladder direction + contrast spread; `Custom` names a registered
-/// custom mode (a calculator producing a stylesheet from the seeds — T5, not
-/// yet wired). A THEME stays a seed set; light/dark/high-contrast are no
-/// longer distinct themes but derivations of the current one.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Mode {
     Light,
@@ -162,18 +121,14 @@ pub enum Mode {
 }
 
 impl Mode {
-    /// Ladder direction: dark surfaces + light text. `Custom` reports dark so
-    /// an unresolved custom mode degrades to the dark canonical derivation.
     pub fn dark(&self) -> bool {
         matches!(self, Mode::Dark | Mode::HcDark | Mode::Custom(_))
     }
 
-    /// Whether this is a high-contrast derivation.
     pub fn high_contrast(&self) -> bool {
         matches!(self, Mode::HcLight | Mode::HcDark)
     }
 
-    /// The tinct derivation profile this mode selects.
     pub fn profile(&self) -> tinct::ModeProfile {
         tinct::ModeProfile {
             dark: self.dark(),
@@ -181,7 +136,6 @@ impl Mode {
         }
     }
 
-    /// The canonical mode for a `(dark, high_contrast)` flag pair.
     pub fn from_flags(dark: bool, high_contrast: bool) -> Self {
         match (dark, high_contrast) {
             (false, false) => Mode::Light,
@@ -191,8 +145,6 @@ impl Mode {
         }
     }
 
-    /// Stable settings key (`light` / `dark` / `hc_light` / `hc_dark` /
-    /// `custom:<id>`).
     pub fn as_key(&self) -> String {
         match self {
             Mode::Light => "light".to_string(),
@@ -203,7 +155,6 @@ impl Mode {
         }
     }
 
-    /// Parse a settings key back to a mode. `None` for an unknown key.
     pub fn from_key(key: &str) -> Option<Self> {
         match key {
             "light" => Some(Mode::Light),
@@ -216,7 +167,6 @@ impl Mode {
         }
     }
 
-    /// The user-facing label.
     pub fn label(&self) -> String {
         match self {
             Mode::Light => "Light".to_string(),
@@ -228,23 +178,13 @@ impl Mode {
     }
 }
 
-/// Where a theme came from.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ThemeSource {
-    /// A code-defined built-in. Immutable in place; editing forks a user copy.
     BuiltIn,
-    /// A user-authored theme (created in-app, or loaded from a theme file).
     #[default]
     User,
 }
 
-/// How the secondary + tertiary accents relate to the primary. `Custom` keeps
-/// them independent (each its own seed); `Locked` ties their **hue** to the
-/// primary by a fixed offset in degrees (keeping each accent's own saturation +
-/// lightness), so editing the base rotates the whole triad and the derived
-/// activity accents stay coordinated. Presets (triadic / analogous / …) are
-/// just `Locked` with a known offset pair; "lock current" captures the triad's
-/// present hue gaps. (Seed-palette harmony.)
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Harmony {
     #[default]
@@ -257,13 +197,8 @@ pub enum Harmony {
 
 #[derive(Clone, PartialEq)]
 pub struct ThemeRegistry {
-    /// Derived, resolvable token sets (built-ins + user themes), keyed by
-    /// lowercased id.
     themes: HashMap<String, ThemeTokenSet>,
-    /// The authored def behind each theme — enables listing, forking, and
-    /// re-deriving after an edit.
     defs: HashMap<String, Theme>,
-    /// Listing order: built-ins first (registration order), then user themes.
     order: Vec<String>,
     active: String,
     fallback_id: String,
@@ -289,8 +224,6 @@ impl Default for ThemeRegistry {
 }
 
 impl ThemeRegistry {
-    /// Derive + validate a def, then register it (or replace an existing entry
-    /// of the same id, preserving its order slot).
     fn insert_def(&mut self, def: Theme) -> Result<(), String> {
         let tokens = crate::theme::seed::derive_from_def(&def);
         validate_theme_tokens(&tokens)?;
@@ -303,17 +236,12 @@ impl ThemeRegistry {
         Ok(())
     }
 
-    /// Add (or replace) a user theme from its def. Forces `source = User` and
-    /// validates the derived tokens (a malformed seed set is rejected, not
-    /// registered).
     pub fn add_user_theme(&mut self, mut def: Theme) -> Result<(), String> {
         def.typography.validate()?;
         def.source = ThemeSource::User;
         self.insert_def(def)
     }
 
-    /// Remove a user theme by id. Built-ins + the fallback can't be removed.
-    /// Returns whether anything was removed.
     pub fn remove_user_theme(&mut self, theme_id: &str) -> bool {
         let key = theme_id.trim().to_ascii_lowercase();
         if key == self.fallback_id {
@@ -331,7 +259,6 @@ impl ThemeRegistry {
         true
     }
 
-    /// Rename a user theme in place. Built-ins can't be renamed (fork instead).
     pub fn rename_user_theme(&mut self, theme_id: &str, name: &str) -> bool {
         let key = theme_id.trim().to_ascii_lowercase();
         match self.defs.get_mut(&key) {
@@ -346,9 +273,6 @@ impl ThemeRegistry {
         }
     }
 
-    /// Fork any theme (built-in or user) into a new **user** theme seeded from
-    /// the source's seeds. The non-destructive "edit a built-in" path. Returns
-    /// the new def, or `None` if `source_id` is unknown / the new id collides.
     pub fn fork(&mut self, source_id: &str, new_id: &str, new_name: &str) -> Option<Theme> {
         let src = self
             .defs
@@ -365,8 +289,6 @@ impl ThemeRegistry {
             seeds: src.seeds,
             high_contrast: src.high_contrast,
             harmony: src.harmony,
-            // A fork carries the source's per-mode custom sheets (they are
-            // part of the theme's look; remove them by editing the fork).
             mode_sheets: src.mode_sheets,
             typography: src.typography,
             categories: src.categories,
@@ -376,12 +298,10 @@ impl ThemeRegistry {
         Some(def)
     }
 
-    /// All themes in listing order (built-ins first, then user).
     pub fn list(&self) -> Vec<&Theme> {
         self.order.iter().filter_map(|k| self.defs.get(k)).collect()
     }
 
-    /// The authored def for a theme id (for editing / export).
     pub fn theme_def(&self, theme_id: &str) -> Option<&Theme> {
         self.defs.get(&theme_id.trim().to_ascii_lowercase())
     }
@@ -437,9 +357,6 @@ impl ThemeRegistry {
         }
     }
 
-    /// The active-or-named theme's tokens derived under an explicit [`Mode`]
-    /// (theme-modes plan): the def's seeds re-derived with the mode's ladder
-    /// direction + contrast spread. `None` when the id resolves to no def.
     pub fn mode_tokens(&self, theme_id: &str, mode: &Mode) -> Option<ThemeTokenSet> {
         self.theme_def(theme_id)
             .map(|def| crate::theme::seed::derive_from_def_for_mode(def, mode))
@@ -456,7 +373,6 @@ impl ThemeRegistry {
     }
 }
 
-/// Toggle a user theme's light/dark mode in place. Returns whether the edit applied.
 pub fn toggle_user_theme_mode(def: &mut Theme) -> bool {
     if def.source != ThemeSource::User {
         return false;
@@ -465,8 +381,6 @@ pub fn toggle_user_theme_mode(def: &mut Theme) -> bool {
     true
 }
 
-/// Set one HSL channel of one seed of a user theme to `fraction` of its range.
-/// Returns whether the edit applied.
 pub fn set_user_theme_seed_channel(
     def: &mut Theme,
     seed: &str,
@@ -495,7 +409,6 @@ pub fn set_user_theme_seed_channel(
     true
 }
 
-/// Set a user theme's accent harmony by key. Returns whether the edit applied.
 pub fn set_user_theme_harmony(def: &mut Theme, key: &str) -> bool {
     use tinct::oklch::Oklch;
 

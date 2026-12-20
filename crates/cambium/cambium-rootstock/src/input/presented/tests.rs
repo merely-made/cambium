@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::HostTree as _;
 use cambium::{
@@ -96,7 +90,6 @@ fn node(host: &TestHost, id: &str) -> NodeId {
     found
 }
 
-// CPU fixture publication exercises the exact accepted-snapshot field.
 fn publish(host: &mut TestHost) {
     host.s.displayed_input = Some(host.prepare_input_snapshot().0);
 }
@@ -162,7 +155,6 @@ fn pending_layout_keeps_hit_hover_click_capture_and_wheel_in_displayed_coordinat
     assert_eq!(app.wheels, vec![(30.0, 20.0)]);
     host.release();
 
-    // Promote the same snapshot we prepared before dispatching the old click.
     host.s.displayed_input = Some(prepared);
     host.pointer_moved(30.0, 20.0);
     host.click();

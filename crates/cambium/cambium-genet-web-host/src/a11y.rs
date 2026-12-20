@@ -1,36 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The browser's accessibility: the tree mirrored into DOM elements with ARIA.
-//!
-//! Cambium presents onto a `<canvas>`, which a screen reader sees as one
-//! graphic, so the browser needs what the desktop needs: a parallel tree kept
-//! in step with the layout. Here it is made of DOM elements. Each sync lowers
-//! Rootstock's composed host projection to ARIA ([`crate::mirror`]) and writes only what
-//! changed onto an element per node, positioned over the canvas where the
-//! node painted. The elements are transparent and let the pointer through to
-//! the canvas; they exist for a reader, whose Tab, virtual cursor and touch
-//! exploration all find them where the controls are drawn.
-//!
-//! **Focus follows the tree.** When the application's focus moves while it
-//! holds the page's focus, DOM focus moves to that node's element, so a
-//! reader announces it. Keys that reach a focused element are handled as the
-//! canvas's are, and the canvas hands focus on to the mirror when it gets it.
-//!
-//! **A reader's actions route at once.** `mount` listens on the mirror: a
-//! click on an element activates its node and a focus on one focuses it,
-//! through the host's own activation and focus paths, and the frame is drawn
-//! and mirrored before the listener returns. So [`Accessibility::sync`]
-//! drains nothing, and a page whose frame callback never runs, as in a
-//! background tab, still answers.
-//!
-//! **Contributions follow shared host policy.** Rootstock seeds leaf callbacks
-//! with DOM semantics and composes producer children and action targets before
-//! platform lowering. ARIA consumes that same AccessKit-shaped observation.
-
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -48,32 +15,23 @@ use cambium_rootstock::{
 mod labels;
 use labels::{LabelPublication, SyncInputs};
 
-/// The attribute naming each element's node, which the listeners route by.
 pub(crate) const NODE_ATTR: &str = "data-node";
 
-/// What the mirror shares with the listeners `mount` installs on it.
 #[derive(Clone)]
 pub(crate) struct MirrorHandle {
     pub root: HtmlElement,
-    /// Set while the mirror moves DOM focus itself, so the focus listener does
-    /// not route the move back as a reader's request.
     pub moving: Rc<Cell<bool>>,
     shared: Rc<RefCell<Shared>>,
 }
 
 #[derive(Default)]
 struct Shared {
-    /// Frozen publication requests, shared with native/queue admission.
     requests: HashMap<u64, A11yRequest>,
-    /// Exact proxy elements: a numeric attribute alone cannot impersonate one.
     elements: HashMap<u64, HtmlElement>,
-    /// The tree's focus as of the last sync, and its element when mirrored.
     focused: Option<HtmlElement>,
 }
 
 impl MirrorHandle {
-    /// What a reader's request on the mirror element an event reached lands
-    /// on: its DOM node, or the drawn node's action its button stands for.
     pub fn request_of(
         &self,
         event_target: Option<web_sys::EventTarget>,
@@ -81,8 +39,6 @@ impl MirrorHandle {
     ) -> Option<A11yRequest> {
         let element = event_target?.dyn_into::<Element>().ok()?;
         let element = element.closest(&format!("[{NODE_ATTR}]")).ok()??;
-        // Resolve only elements still belonging to this mirror. Detached or
-        // foreign elements can carry a numeric ID that the current map reuses.
         if !self.root.contains(Some(element.as_ref())) {
             return None;
         }
@@ -100,8 +56,6 @@ impl MirrorHandle {
         Some(request)
     }
 
-    /// Put DOM focus in the mirror: on the focused node's element, or on the
-    /// mirror itself when the focus is on nothing mirrored.
     pub fn take_focus(&self) {
         let element = self
             .shared
@@ -117,7 +71,6 @@ impl MirrorHandle {
     }
 }
 
-/// The last attributes, text and box written onto one element.
 #[derive(Clone, Default, PartialEq)]
 struct Written {
     attrs: Vec<(&'static str, String)>,
@@ -132,13 +85,11 @@ struct Mirrored {
     written: Written,
 }
 
-/// The browser accessibility seam: a DOM mirror of the tree, with ARIA.
 pub struct DomAccessibility {
     canvas: HtmlCanvasElement,
     document: Document,
     handle: MirrorHandle,
     elements: HashMap<u64, Mirrored>,
-    /// The focus id the last sync saw, to move DOM focus only on a change.
     focus: Option<u64>,
     labels: Option<LabelPublication>,
 }
@@ -154,8 +105,6 @@ impl Drop for DomAccessibility {
 }
 
 impl DomAccessibility {
-    /// Attach to the canvas the application presents onto. `label` names the
-    /// mirror's region, which stands for the application.
     pub fn new(canvas: HtmlCanvasElement, label: impl Into<String>) -> Result<Self, String> {
         let document = canvas
             .owner_document()
@@ -172,9 +121,6 @@ impl DomAccessibility {
             .map_err(|_| "could not configure the mirror")?;
         root.set_attribute("data-cambium-mirror", "")
             .map_err(|_| "could not configure the mirror")?;
-        // Transparent and pointer-blind: the canvas draws and takes the
-        // pointer, the mirror is there for a reader. Clip without a scrolling
-        // box: browser focus must not shift its controls away from the canvas.
         let _ = root.style().set_css_text(
             "position:absolute;margin:0;padding:0;border:0;overflow:clip;\
              pointer-events:none;opacity:0;",
@@ -185,7 +131,6 @@ impl DomAccessibility {
         parent
             .insert_before(&root, canvas.next_sibling().as_ref())
             .map_err(|_| "could not place the mirror")?;
-        // The mirror speaks for the canvas now.
         if canvas.set_attribute("aria-hidden", "true").is_err() {
             root.remove();
             return Err("could not configure the canvas accessibility".into());
@@ -204,12 +149,10 @@ impl DomAccessibility {
         })
     }
 
-    /// What the listeners on the mirror need.
     pub(crate) fn handle(&self) -> MirrorHandle {
         self.handle.clone()
     }
 
-    /// Keep the mirror's box on the canvas's, wherever the page has put it.
     fn clear_publication(&mut self) {
         self.labels = None;
         for (_, old) in self.elements.drain() {
@@ -243,7 +186,6 @@ impl DomAccessibility {
         Ok(())
     }
 
-    /// Write `nodes` as the children of `parent`, in order, after its text.
     fn write(
         &mut self,
         parent: &HtmlElement,
@@ -286,7 +228,6 @@ impl DomAccessibility {
     }
 }
 
-/// The element mirroring node `id`, made on first sight.
 fn mirrored<'a>(
     elements: &'a mut HashMap<u64, Mirrored>,
     document: &Document,
@@ -307,7 +248,6 @@ fn mirrored<'a>(
     Ok(elements.get_mut(&id).expect("inserted mirror element"))
 }
 
-/// Bring one element to `wanted`, touching only what differs.
 fn update(
     document: &Document,
     mirrored: &mut Mirrored,
@@ -413,8 +353,6 @@ impl Accessibility for DomAccessibility {
                 ),
             };
         }
-        // Read browser geometry before any label or proxy writes can dirty
-        // the mirror. Align once for every publication path.
         if self.cover_canvas().is_err() {
             self.clear_publication();
             return A11ySync {
@@ -470,15 +408,10 @@ impl Accessibility for DomAccessibility {
             },
         };
         let root = self.handle.root.clone();
-        // Removing a focused proxy (for example a dismissed search field)
-        // makes Chrome focus body. Remember ownership before that mutation,
-        // while still leaving genuinely external page focus alone.
         let active_before = self.document.active_element();
         let held_before = active_before.as_ref().is_some_and(|active| {
             active.is_same_node(Some(self.canvas.as_ref())) || root.contains(Some(active.as_ref()))
         });
-        // Reusing an element would let an old event handle acquire the new
-        // contributor's authority. Ordinary updates retain the same element.
         let mut focused_proxy_replaced = false;
         {
             let shared = self.handle.shared.borrow();
@@ -544,8 +477,6 @@ impl Accessibility for DomAccessibility {
         }
         if focus != self.focus || focused_proxy_replaced {
             self.focus = focus;
-            // Only while the application holds the page's focus: a reader
-            // elsewhere on the page is not pulled back into it.
             let active = self.document.active_element();
             let holds = active.as_ref().is_some_and(|active| {
                 active.is_same_node(Some(self.canvas.as_ref()))

@@ -1,13 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Focus transitions routed through Cambium's retained message cycle.
-//!
-//! [`on_focus`] records its view path against the child element. The runner
-//! emits [`FocusPhase::Gained`] and [`FocusPhase::Lost`] whenever pointer,
-//! keyboard, or programmatic focus changes.
-
 use core::marker::PhantomData;
 
 use genet_scripted_dom::NodeId;
@@ -18,16 +8,12 @@ use crate::{ElementView, GenetCtx, OptionalAction};
 
 const ON_FOCUS_ID: ViewId = ViewId::new(0x464F_4355);
 
-/// Which side of a focus transition an event represents.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FocusPhase {
-    /// The element became the runner's focused node.
     Gained,
-    /// The element stopped being the runner's focused node.
     Lost,
 }
 
-/// A platform-neutral focus transition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FocusEvent {
     pub phase: FocusPhase,
@@ -39,14 +25,12 @@ impl FocusEvent {
     }
 }
 
-/// A view wrapper that registers one focus handler on its child element.
 pub struct OnFocus<V, State, Action, F> {
     child: V,
     handler: F,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
 
-/// Attach a focus-transition handler to `child`.
 pub fn on_focus<V, State, Action, OA, F>(child: V, handler: F) -> OnFocus<V, State, Action, F>
 where
     State: 'static,
@@ -62,7 +46,6 @@ where
     }
 }
 
-/// Retained state for an [`OnFocus`].
 pub struct OnFocusState<S> {
     child_state: S,
     node: NodeId,

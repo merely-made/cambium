@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 #![cfg(feature = "cue")]
 use inker::webcue::*;
 use inker::{SessionSpawnRequest, SurfaceEngineRegistry};
@@ -319,8 +313,6 @@ fn two_genet_producers_render_on_one_host_device_without_sharing_quality_state()
     let cx = host.context(viewport).unwrap();
     assert!(matches!(a.render(&cx, true).unwrap(), Rendered::Pending));
     assert!(matches!(b.render(&cx, true).unwrap(), Rendered::Pending));
-    // The shell may render independently and consume its own quality result.
-    // Neither producer consults that renderer's observation queue.
     let scene = controller().try_frame(128, 96).unwrap();
     core.try_rasterize_scaled_for(
         99,
@@ -729,15 +721,13 @@ fn pool_visual_mutations_have_revisions_independent_of_layout_admission() {
         .unwrap();
     let after_extension = pool.paint_revision(&1).unwrap();
     assert!(after_extension > after_input);
-    pool.invalidate_paint(&1); // Exact due timer work is observed by the host.
+    pool.invalidate_paint(&1);
     assert!(pool.paint_revision(&1).unwrap() > after_extension);
     pool.remove_content(&1);
     assert!(pool.paint_revision(&1).is_none());
 }
 
 
-/// Exercise the real retained producer with semantic publication disabled.
-/// Hosts may read the published observation without consuming events twice.
 #[test]
 fn retained_text_input_geometry_publishes_without_semantics_and_retires_in_order() {
     fn drain(controller: &mut PeltController<netrender::Scene>) -> Vec<Envelope> {
@@ -790,13 +780,10 @@ fn retained_text_input_geometry_publishes_without_semantics_and_retires_in_order
     assert!(controller.text_input_state().is_none());
     assert!(drain(&mut controller).iter().any(|e| matches!(e.event, Event::TextInput(None))));
     controller.cue_surface_mut().set_visible(true).unwrap();
-    // A hidden receiver's old geometry cannot reappear without a new frame.
     assert!(controller.text_input_state().is_none());
     controller.cue_surface_mut().try_frame(300, 200).unwrap();
     drain(&mut controller);
     let scope = controller.cue_surface().scope();
-    // Focus is retained by this producer's visibility operation; if usable,
-    // retirement must clear it before settling accepted requests.
     let had_editor = controller.text_input_state().is_some();
     let pending = controller.cue_surface_mut().request(RequestId(2), Command::Reload).unwrap();
     controller.cue_surface_mut().retire().unwrap();
@@ -850,7 +837,6 @@ fn unclaimed_legacy_observations_expire_but_accepted_requests_keep_their_final_s
         controller.open(SessionSpawnRequest::new(address).with_body(HTML).with_content_type("text/html"));
     }
     let mut controller = controller();
-    // The legacy host has neither requested a control nor polled an event.
     for n in 0..20 {
         focus(&mut controller);
         assert!(!controller.cue_surface().shared_stream_claimed());
@@ -860,7 +846,6 @@ fn unclaimed_legacy_observations_expire_but_accepted_requests_keep_their_final_s
     focus(&mut controller);
     let scope = controller.cue_surface().scope();
     let request = controller.cue_surface_mut().request(RequestId(1), Command::Reload).unwrap();
-    // Acceptance claims the stream even before the caller's first poll.
     replace(&mut controller, "https://held.example/claimed");
     let events: Vec<_> = std::iter::from_fn(|| controller.poll_cue_event()).collect();
     assert!(events.iter().all(|event| event.scope == scope));

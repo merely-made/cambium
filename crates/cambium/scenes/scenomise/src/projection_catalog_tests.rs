@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::sync::Arc;
 
 use super::*;
@@ -53,7 +47,6 @@ fn disclosed_classes_round_trip_and_set_detail_per_occurrence() {
     assert_eq!(detail(&refreshed, "b"), Representation::Card);
 }
 
-/// Three occurrences carrying every kind of value a family might read.
 pub(super) fn dataset() -> ProjectionDataset {
     let occurrence = |id: &str, x: f64, y: f64, lane: &str, layer: f64| {
         ProjectionOccurrence::new(
@@ -140,7 +133,6 @@ pub(super) fn definition(kind: &str, x: &str) -> ProjectionDefinition {
     }
 }
 
-/// The x field a family reads in this fixture.
 fn x_for(family: Family) -> &'static str {
     match family.channels() {
         ChannelUse::CategoricalAxis => "lane",
@@ -239,7 +231,6 @@ fn ids_and_aliases_resolve_to_their_families() {
 
 #[test]
 fn grid_pitch_follows_the_host_card() {
-    // c and b differ by one column (x ranks 0 and 1) and one row.
     let pitch = |w: f32, h: f32| {
         let compiled = ProjectionCompiler::new(sizes(w, h))
             .compile(&definition("grid", "x"), &dataset())
@@ -248,7 +239,6 @@ fn grid_pitch_follows_the_host_card() {
         (b.x - c.x, b.y - c.y)
     };
     assert_eq!(pitch(164.0, 68.0), (180.0, 84.0));
-    // The control: a different card moves the grid, so the cell is measured.
     assert_eq!(pitch(200.0, 100.0), (216.0, 116.0));
 }
 
@@ -293,12 +283,10 @@ fn unknown_ids_and_options_are_typed_issues() {
 #[test]
 fn a_wrongly_typed_channel_is_a_typed_issue() {
     let compiler = ProjectionCompiler::new(sizes(164.0, 68.0));
-    // Kanban buckets by text; a numeric x is refused by name.
     let issues = compiler
         .compile(&definition("kanban", "x"), &dataset())
         .unwrap_err();
     assert!(fields(&issues).contains(&"encoding.x"));
-    // Stack layers must be whole.
     let mut data = dataset();
     data.occurrences[0]
         .values
@@ -314,13 +302,11 @@ fn order_families_follow_x() {
     let compiled = ProjectionCompiler::new(sizes(164.0, 68.0))
         .compile(&definition("spiral", "x"), &dataset())
         .unwrap();
-    // x is c 0, b 1, a 2: the reverse of b and a in id order.
     assert_eq!(compiled.occurrence_by_instance[&InstanceId(0)], "c");
     assert_eq!(compiled.occurrence_by_instance[&InstanceId(1)], "b");
     assert_eq!(compiled.occurrence_by_instance[&InstanceId(2)], "a");
 }
 
-/// Places items along a line, one host-chosen step apart.
 struct Line;
 
 impl Solver for Line {
@@ -367,15 +353,12 @@ fn a_registered_solver_compiles_through_the_registry() {
         Vec2::new(50.0, 0.0)
     );
 
-    // The control: without the registration the id names nothing.
     let issues = ProjectionCompiler::new(sizes(164.0, 68.0))
         .compile(&recipe, &dataset())
         .unwrap_err();
     assert!(fields(&issues).contains(&"arrangement.kind"));
 }
 
-/// A registered solver's options are judged against its declaration when the
-/// projection compiles, before it solves (SE8).
 #[test]
 fn a_solvers_options_are_judged_against_its_declaration() {
     let mut registry = SolverRegistry::new();
@@ -425,8 +408,6 @@ fn two_hosts_compile_one_recipe_to_one_score() {
     assert_eq!(first.scene, second.scene);
 }
 
-/// A degenerate card is a typed issue (S32), and a usable one compiles (the
-/// control).
 #[test]
 fn a_degenerate_card_is_a_typed_issue() {
     for (w, h) in [
@@ -486,7 +467,6 @@ fn a_recipe_with_fields_compiles_to_the_same_scene_and_bad_fields_are_named() {
     assert_eq!(fields(&issues), ["fields[1].path", "fields[2].viewer"]);
     assert!(issues[0].message.contains("\"Owner\"") && issues[0].message.contains("\"owner\""));
 
-    // A host that declares the viewer takes the same recipe.
     let wider = ProjectionCompiler::new(sizes(40.0, 20.0))
         .with_viewers(ViewerCatalog::built_in().with("sparkline"));
     bad.fields.remove(1);

@@ -1,13 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use sceno_backdrops::SceneInput;
 use scenomise::document::{LinkedScene, SceneDocument};
 fn document() -> SceneDocument {
-    // Snapshots of Graphshell's Cartography backdrops; product templates stay there.
     let primary = SceneInput::parse(include_str!("fixtures/progression.json")).unwrap();
     let board = SceneInput::parse(include_str!("fixtures/fretboard.json")).unwrap();
     SceneDocument::new(

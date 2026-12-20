@@ -1,31 +1,12 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Running `Condition::Script` (Scenograph editor plan, SE92, SE98): the
-//! `scripts` feature, which brings in Genet's `script-engine-api` and nothing
-//! of any engine behind it.
-
 use script_engine_api::{Budget, ScriptValue, ValueEngine, ValueError};
 
 use super::*;
 
-/// The budget one script condition runs under, in the engine's own steps.
 pub const SCRIPT_STEP_BUDGET: u64 = 100_000;
 
-/// What the resolver holds while it runs scripts: the host's engine, if any.
 pub(super) type Engine<'a> = Option<&'a mut dyn ValueEngine>;
 
 impl RuleSet {
-    /// Resolve with script conditions run on `engine` (SE92). Before each
-    /// script rule the engine's globals are set to the occurrence:
-    /// `id` and `kind` (text), `facts` (a map; numbers are floats), `states`
-    /// (a set: each held state's name maps to true, so a script reads
-    /// `states.selected`), `screen_size` (a float, or unit when unmeasured) and
-    /// `previously_matched` (a bool, for a script's own hysteresis). What a
-    /// script may call is whatever the host registered on `engine`.
     pub fn resolve_with_scripts(
         &self,
         context: &Context,
@@ -35,7 +16,6 @@ impl RuleSet {
     }
 }
 
-/// Set the occurrence's globals on the engine, before a script rule runs.
 pub(super) fn bind(
     engine: &mut Engine<'_>,
     context: &Context,
@@ -49,9 +29,6 @@ pub(super) fn bind(
     }
 }
 
-/// Evaluate one script condition, preserving failure until the rule boundary.
-/// Boolean composition must not turn an engine failure into a match. No value
-/// (Lua's `nil`, say from a guarded missing fact) is no match, as `false` is.
 pub(super) fn run(source: &str, engine: &mut Engine<'_>) -> Result<(bool, String), String> {
     match engine {
         None => Err("script: no script engine".into()),
@@ -64,8 +41,6 @@ pub(super) fn run(source: &str, engine: &mut Engine<'_>) -> Result<(bool, String
     }
 }
 
-/// The occurrence as a script sees it. Facts keep their types; states are a set
-/// keyed by the snake_case names `ViewState` serializes to (scenograph-editor D1).
 fn bind_globals(
     engine: &mut dyn ValueEngine,
     context: &Context,

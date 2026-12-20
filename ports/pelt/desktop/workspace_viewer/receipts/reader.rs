@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Reader-lane receipts.
-//!
-//! Reader reuses a focused tile's already-held response; these receipts
-//! assert that reuse, its partial accessibility tree, and the restoration
-//! back to the original Livery route.
-
 use crate::workspace_viewer::*;
 
 impl WorkspaceApp {
@@ -139,11 +127,6 @@ impl WorkspaceApp {
         }
     }
 
-    /// Prove the bounded Reader accessibility contract without pretending that
-    /// Reader can fetch a link destination from an accessibility action. The
-    /// existing navigation route must receive a new held body from the host,
-    /// so this receipt keeps Reader link activation virtual until that source
-    /// handoff has its own evidence.
     #[cfg(feature = "reader")]
     pub(in crate::workspace_viewer) fn drive_reader_accessibility_workspace_receipt_step(
         &mut self,
@@ -168,9 +151,6 @@ impl WorkspaceApp {
                     Role::Link,
                 ) {
                     Ok(link) => link,
-                    // The first receipt render deliberately runs before
-                    // `workspace.frame`; wait for Reader's completed frame
-                    // rather than deriving semantics early.
                     Err(_) => return Ok(None),
                 };
                 let sibling_link = reader_a11y_node_for_tile(

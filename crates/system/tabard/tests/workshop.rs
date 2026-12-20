@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use tabard::theme::registry::{Mode, THEME_ID_DEFAULT, ThemeRegistry};
 use tabard::theme::seed::derive_from_def_for_mode;
 use tabard::workshop::{Edit, Preview, ThemeDraft, WorkshopError};
@@ -53,7 +47,6 @@ fn undo_redo_branching_and_discard_return_to_save_point() {
     assert!(draft.redo());
     assert_eq!(draft.theme().name, "Second");
     draft.undo();
-    // A no-op does not destroy the redo branch.
     assert!(!draft.edit(Edit::Name("First".into())));
     assert!(draft.redo());
     draft.undo();

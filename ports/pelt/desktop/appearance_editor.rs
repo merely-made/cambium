@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The application-owned workshop window. Pelt supplies its existing render
-//! core and routes window IDs; the shared host owns every native lifecycle,
-//! caption, input, accessibility and presentation operation inside this window.
-
 use cambium::{Key, KeyEvent, NamedKey};
 use cambium_genet_winit_host::{
     AppCtx, CaptionLabels, CloseDisposition, HostHooks, HostOptions, WindowFrame, WinitHost,
@@ -65,9 +55,6 @@ impl EditorWindow {
     ) -> Result<Self, String> {
         let mut state = WorkshopState::load(library).map_err(|error| error.to_string())?;
         protect_application_files(&mut state, appearance_store);
-        // Resolve against the editor's freshly read library, including visible
-        // fallback for missing identities/modes. Application selection remains
-        // unchanged until the host's explicit saved-choice controls apply it.
         let resolved = tabard::resolve_theme_choice(state.registry(), choice)
             .map_err(|error| error.to_string())?;
         state.edit_definition(&resolved.theme, resolved.resolved.theme_mode)?;

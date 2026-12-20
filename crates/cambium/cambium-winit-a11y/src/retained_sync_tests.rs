@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A patched native publication must equal a whole one of the same tree: id
-//! map, envelopes, routes and nodes (table plan D64).
 use super::*;
 use crate::publication::Prepared;
 use cambium_rootstock::{OwnedLayout, SemanticProjection};
@@ -93,7 +85,6 @@ impl Fixture {
         cambium_rootstock::project_semantics(&view, &layout, &self.leaves, &self.producers, None)
     }
 
-    /// A whole publication against `ids`, as `publish_whole` prepares it.
     fn prepare(&self, projection: &SemanticProjection, ids: &publication::NativeIds) -> Prepared {
         let view = cambium_rootstock::WindowDom::document(&self.dom);
         let bindings = projection
@@ -107,7 +98,6 @@ impl Fixture {
     }
 }
 
-/// The exact change set between two whole compositions.
 fn diff(before: &SemanticProjection, after: &SemanticProjection) -> SemanticChanges {
     let old: HashMap<_, _> = before.tree.nodes.iter().cloned().collect();
     let new: HashMap<_, _> = after.tree.nodes.iter().cloned().collect();
@@ -138,7 +128,6 @@ fn diff(before: &SemanticProjection, after: &SemanticProjection) -> SemanticChan
 
 use cambium_rootstock::SemanticChanges;
 
-/// A publication in source ids, so freshly allocated native ids compare.
 #[derive(Debug, PartialEq)]
 struct Published {
     nodes: HashMap<A11yNodeId, accesskit::Node>,
@@ -234,7 +223,6 @@ fn a_patched_publication_equals_a_whole_one() {
                 &whole.requests
             ),
         );
-        // Kept sources keep their native ids, as a whole publication would.
         for (source, native) in kept {
             if let Some(now) = whole.namespace.get(source) {
                 assert_eq!(host.namespace.get(source), Some(now));

@@ -1,17 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! L-system fractal path: items take positions along a turtle walk.
-//!
-//! Grammar expansion and the walk are carried over from `arrangements`
-//! unchanged; only the frame around them was tied to a stepper.
-
 use sceno::{IterationDepth, LSystem, LSystemGrammar, ScoreItem, Vec2};
 
-/// Walk a path long enough for the items, then hand out positions in order.
 pub(super) fn place(config: &LSystem, items: &[&ScoreItem]) -> Vec<Vec2> {
     if items.is_empty() {
         return Vec::new();
@@ -38,11 +26,8 @@ pub(super) fn place(config: &LSystem, items: &[&ScoreItem]) -> Vec<Vec2> {
 }
 
 struct GrammarDef {
-    /// Starting symbol string.
     axiom: &'static str,
-    /// Production rules: a symbol, and what replaces it.
     rules: &'static [(char, &'static str)],
-    /// Turn angle for `+` and `-`, in radians.
     angle: f32,
 }
 
@@ -66,9 +51,6 @@ const DRAGON: GrammarDef = GrammarDef {
     angle: 90.0 * DEG_TO_RAD,
 };
 
-/// A named grammar the host has not supplied rules for walks as Hilbert. The
-/// alternative — placing nothing — would make a typo in a grammar name look
-/// like an empty score.
 fn resolve_grammar(grammar: &LSystemGrammar) -> &'static GrammarDef {
     match grammar {
         LSystemGrammar::Hilbert | LSystemGrammar::Named(_) => &HILBERT,
@@ -92,8 +74,6 @@ fn expand(grammar: &GrammarDef, depth: u8) -> String {
     current
 }
 
-/// Turtle walk over the expansion. `A`/`B` (Hilbert) and `X`/`Y` (Dragon) are
-/// non-drawing by the usual convention; only `F` advances.
 fn walk(grammar: &GrammarDef, depth: u8) -> Vec<Vec2> {
     let symbols = expand(grammar, depth);
     let (mut x, mut y, mut heading) = (0.0f32, 0.0f32, 0.0f32);
@@ -121,8 +101,6 @@ fn walk(grammar: &GrammarDef, depth: u8) -> Vec<Vec2> {
     positions
 }
 
-/// Smallest depth whose walk yields at least as many positions as there are
-/// items. Capped at 10 to bound memory (Hilbert reaches ~1M steps there).
 fn choose_auto_depth(grammar: &GrammarDef, item_count: usize) -> u8 {
     (0u8..=10)
         .find(|depth| {
@@ -136,8 +114,6 @@ fn choose_auto_depth(grammar: &GrammarDef, item_count: usize) -> u8 {
         .unwrap_or(10)
 }
 
-/// Fit the walked path into the configured extent, centred on the origin and
-/// rotated.
 fn normalize_path(raw: &[Vec2], config: &LSystem) -> Vec<Vec2> {
     let Some(first) = raw.first() else {
         return Vec::new();
@@ -149,7 +125,6 @@ fn normalize_path(raw: &[Vec2], config: &LSystem) -> Vec<Vec2> {
         min_y = min_y.min(point.y);
         max_y = max_y.max(point.y);
     }
-    // A single-point path has no extent to divide by.
     let extent = (max_x - min_x).max(max_y - min_y).max(1.0);
     let scale = config.size / extent;
     let (center_x, center_y) = ((min_x + max_x) * 0.5, (min_y + max_y) * 0.5);

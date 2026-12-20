@@ -1,19 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Settings rows built from control token tables.
-//!
-//! A token table is already the list of what a person can change, so the
-//! rows are derived from it and nothing is listed twice. One row per token:
-//! a colour token gets a colour control, a single length a length control,
-//! and anything else (a number, a font stack, a shadow, a padding of several
-//! lengths) a text field. An unset row follows the theme.
-//!
-//! [`ControlTokenOverrides`] holds what was set. The owner keeps it wherever
-//! it keeps its settings ([`ControlTokenOverrides::to_text`]) and appends
-//! [`ControlTokenOverrides::css`] after its stylesheets.
-
 use std::collections::BTreeMap;
 
 use control_tokens::{ControlSheet, ControlToken, ControlTokenKind};
@@ -22,17 +6,12 @@ use surface_api::settings::{
     SettingMutability, SettingScope, SettingSecurity, SettingSpec, SettingValue, SettingsError,
 };
 
-/// Every token row's id starts with this, followed by the token's custom
-/// property without its leading dashes: `token.cambium-shell-popup-radius`.
 pub const TOKEN_SETTING_PREFIX: &str = "token.";
 
-/// Values set for control tokens, by custom property. A token that is not
-/// here is unset and follows the theme.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ControlTokenOverrides(BTreeMap<String, String>);
 
 impl ControlTokenOverrides {
-    /// The value set for `property` (`--cambium-shell-popup-radius`).
     pub fn get(&self, property: &str) -> Option<&str> {
         self.0.get(property).map(String::as_str)
     }
@@ -41,17 +20,10 @@ impl ControlTokenOverrides {
         self.0.is_empty()
     }
 
-    /// Each property and its value, in property order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
         self.0.iter().map(|(property, value)| (property.as_str(), value.as_str()))
     }
 
-    /// Set `property`, or clear it with `None`.
-    ///
-    /// # Errors
-    ///
-    /// When `property` is not a custom property or `value` is not a single
-    /// CSS value.
     pub fn set(&mut self, property: &str, value: Option<&str>) -> Result<(), String> {
         if !is_custom_property(property) {
             return Err(format!("{property:?} is not a custom property"));
@@ -70,8 +42,6 @@ impl ControlTokenOverrides {
         Ok(())
     }
 
-    /// One rule that sets every override for everything under `selector`.
-    /// Empty when nothing is set, so it can be appended unconditionally.
     pub fn css(&self, selector: &str) -> String {
         if self.0.is_empty() {
             return String::new();
@@ -84,14 +54,10 @@ impl ControlTokenOverrides {
         css
     }
 
-    /// The stored form: one `property: value` line per override.
     pub fn to_text(&self) -> String {
         self.0.iter().map(|(property, value)| format!("{property}: {value}\n")).collect()
     }
 
-    /// Read the stored form. Tokens of owners that are not loaded are kept,
-    /// so a round trip loses nothing. Lines that are not `property: value`
-    /// with a single CSS value are returned as the second item, unread.
     pub fn from_text(text: &str) -> (Self, Vec<String>) {
         let mut overrides = Self::default();
         let mut unread = Vec::new();
@@ -120,18 +86,14 @@ fn is_single_value(value: &str) -> bool {
     !value.is_empty() && !value.contains([';', '{', '}', '<', '\\', '\n']) && !value.contains("/*")
 }
 
-/// The settings reference for one sheet's rows under `base`:
-/// `pelt/appearance/tokens/cambium/shell`.
 pub fn token_sheet_reference(base: &str, sheet: &ControlSheet) -> String {
     format!("{base}/tokens/{}/{}", sheet.prefix.trim_matches('-'), sheet.name)
 }
 
-/// The row id for `token` of `sheet`.
 pub fn token_setting_id(sheet: &ControlSheet, token: &ControlToken) -> String {
     format!("{TOKEN_SETTING_PREFIX}{}", sheet.property(token).trim_start_matches('-'))
 }
 
-/// The sheet and token a row id names.
 pub fn token_for_setting<'a>(
     sheets: &[&'a ControlSheet],
     setting_id: &str,
@@ -143,7 +105,6 @@ pub fn token_for_setting<'a>(
     })
 }
 
-/// The literal a default ends in: `8px` for `var(--tabard-space-4, 8px)`.
 fn default_literal(default: &str) -> &str {
     let mut value = default.trim();
     while let Some(inner) = value.strip_prefix("var(").and_then(|rest| rest.strip_suffix(')')) {
@@ -174,9 +135,6 @@ fn length_control() -> SettingControl {
     }
 }
 
-/// The control a token is edited with and the value it shows. A stored
-/// value the typed control could not show (a colour written as `oklch(...)`,
-/// say) is shown as text, so the row never claims to be unset when it is not.
 fn control_and_value(token: &ControlToken, stored: Option<&str>) -> (SettingControl, SettingValue) {
     let text = || (SettingControl::Text, SettingValue::Text(stored.unwrap_or_default().to_owned()));
     match token.kind {
@@ -211,7 +169,6 @@ fn label(token: &ControlToken) -> String {
     label
 }
 
-/// One row per token of `sheet`, in table order, showing `overrides`.
 pub fn token_setting_specs(sheet: &ControlSheet, overrides: &ControlTokenOverrides) -> Vec<SettingSpec> {
     sheet
         .tokens
@@ -232,9 +189,6 @@ pub fn token_setting_specs(sheet: &ControlSheet, overrides: &ControlTokenOverrid
         .collect()
 }
 
-/// Apply a write to one token row. `None` when `setting_id` is not a token
-/// row, so the caller can try its other settings. `Unset` and empty text
-/// clear the token.
 pub fn apply_token_setting(
     sheets: &[&ControlSheet],
     overrides: &mut ControlTokenOverrides,
@@ -310,7 +264,6 @@ mod tests {
         assert_eq!(height.label, "Title bar min height");
         assert!(matches!(height.control, SettingControl::Length { .. }));
         assert_eq!(height.value, SettingValue::Unset);
-        // Two lengths in one value cannot be one length control.
         let padding = spec(&title, "token.cambium-title-bar-caption-padding");
         assert_eq!(padding.control, SettingControl::Text);
         assert_eq!(padding.value, SettingValue::Text(String::new()));
@@ -399,7 +352,6 @@ mod tests {
         assert_eq!(unread, vec!["not a line".to_owned(), "--bad: a; b".to_owned()]);
         assert_eq!(overrides.get("--turnstone-omni-radius"), Some("8px"));
         assert_eq!(ControlTokenOverrides::from_text(&overrides.to_text()).0, overrides);
-        // A colour the colour control cannot show stays visible as text.
         let title = token_setting_specs(&TITLE_BAR, &overrides);
         let hover = spec(&title, "token.cambium-title-bar-caption-hover-background");
         assert_eq!(hover.control, SettingControl::Text);

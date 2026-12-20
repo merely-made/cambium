@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The tree is republished when something its projection reads moved, and
-//! not otherwise (table plan D33).
-
 use super::*;
 use crate::{
     A11yAdapterState as Adapter, A11yPublication as Publication, A11yPublicationOutcome as Outcome,
@@ -14,13 +5,11 @@ use crate::{
 };
 use std::cell::Cell;
 
-/// A publisher that drains on its own and reports what each sync projected.
 struct Counting {
     syncs: Rc<Cell<usize>>,
     drains: Rc<Cell<usize>>,
     state: Rc<Cell<Adapter>>,
     outcome: Rc<Cell<Outcome>>,
-    /// Every label, value and role of the last projected tree.
     texts: Rc<RefCell<Vec<String>>>,
 }
 
@@ -145,7 +134,6 @@ fn rows_host(probe: &Probe, count: usize) -> RowsHost {
     host
 }
 
-/// Sync once and report whether the adapter was asked to publish.
 fn published(host: &mut RowsHost, probe: &Probe) -> bool {
     let before = probe.syncs.get();
     host.sync_a11y();
@@ -178,7 +166,6 @@ fn each_input_the_projection_reads_republishes() {
     assert!(published(&mut host, &probe));
     assert!(!published(&mut host, &probe));
 
-    // A DOM change, before and after layout has drained it.
     host.s
         .runner
         .as_mut()
@@ -190,12 +177,10 @@ fn each_input_the_projection_reads_republishes() {
     assert!(published(&mut host, &probe), "the layout that drained it");
     assert!(!published(&mut host, &probe));
 
-    // Layout alone: a new viewport.
     host.relayout(300.0, 200.0);
     assert!(published(&mut host, &probe), "a relayout");
     assert!(!published(&mut host, &probe));
 
-    // Scroll alone moves every box without a relayout.
     host.s
         .layout
         .as_mut()
@@ -204,23 +189,19 @@ fn each_input_the_projection_reads_republishes() {
     assert!(published(&mut host, &probe), "a document scroll");
     assert!(!published(&mut host, &probe));
 
-    // Focus.
     let target = host.s.runner.as_ref().unwrap().focusables()[2];
     host.s.runner.as_mut().unwrap().set_focus(Some(target));
     assert!(published(&mut host, &probe), "a focus move");
     assert!(!published(&mut host, &probe));
 
-    // The window scale the boxes ride into physical pixels.
     host.s.user_zoom = 1.5;
     assert!(published(&mut host, &probe), "a scale change");
     assert!(!published(&mut host, &probe));
 
-    // The adapter's own attachment.
     probe.state.set(Adapter::Detached);
     assert!(published(&mut host, &probe), "an adapter state change");
     assert!(!published(&mut host, &probe));
 
-    // A publication that did not reach the platform is retried.
     probe.outcome.set(Outcome::Refused {
         reason: Refusal::InvalidTree,
     });
@@ -235,7 +216,6 @@ fn each_input_the_projection_reads_republishes() {
     assert!(published(&mut host, &probe));
     assert!(!published(&mut host, &probe));
 
-    // A replaced adapter has seen nothing.
     host.s.a11y = Some(probe.adapter());
     assert!(published(&mut host, &probe), "a new adapter");
     assert!(!published(&mut host, &probe));
@@ -262,8 +242,6 @@ impl crate::TextureProducer for Blank {
     }
 }
 
-/// Contributors describe themselves through callbacks with no change signal,
-/// so while any is registered every frame is read again.
 #[test]
 fn registered_contributors_are_read_every_frame() {
     let probe = Probe::new();
@@ -316,8 +294,6 @@ fn grid_view(state: &Grid) -> GridChild {
     )
 }
 
-/// The published tree follows a window shift and a sort: what a reader hears
-/// after each is the rows on screen, not the rows before.
 #[test]
 fn the_grid_tree_is_current_after_a_scroll_and_a_sort() {
     let probe = Probe::new();
@@ -347,25 +323,21 @@ fn the_grid_tree_is_current_after_a_scroll_and_a_sort() {
         probe.syncs.get() > before
     };
     assert!(frame(&mut host));
-    // Genet lowers the grid roles (table plan D78).
     for role in ["Grid", "ColumnHeader", "Row", "GridCell", "Name"] {
         assert!(probe.has(role), "{role}: {:?}", probe.texts);
     }
     assert!(probe.has("r0c0") && probe.has("r5c1"), "{:?}", probe.texts);
     assert!(!frame(&mut host), "an unchanged grid is not republished");
 
-    // A strip move inside the window: geometry only.
     host.s.runner.as_mut().unwrap().update(|g| g.scroll = 10.0);
     assert!(frame(&mut host), "the strip moved");
     assert!(probe.has("r0c0"));
 
-    // A window shift: row 0 leaves, row 20 arrives.
     host.s.runner.as_mut().unwrap().update(|g| g.scroll = 240.0);
     assert!(frame(&mut host), "the window shifted");
     assert!(!probe.has("r0c0") && probe.has("r10c0") && probe.has("r20c1"));
     assert!(!frame(&mut host));
 
-    // A sort: the same window shows the mirrored rows.
     host.s
         .runner
         .as_mut()

@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Bounded native-host CPU wall-time receipts. No GPU-duration claims.
-//!
-//! Product-neutral: the per-frame totals, eligibility and populated flags
-//! arrive as a [`CostObservation`] the product computes from its own scenes.
 use cambium_rootstock::{BorrowedLayoutRoute, BoxSpliceRefusal, FrameProfile, RelayoutCause};
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -21,20 +11,14 @@ pub struct Totals {
     pub mesh_bytes: u64,
     pub instance_bytes: u64,
 }
-/// One frame's product-side reading for the cost receipt.
 #[derive(Clone, Copy)]
 pub struct CostObservation {
-    /// Cumulative redraw and upload counters across every scene the product owns.
     pub totals: Totals,
-    /// Whether no active producer reported an error this frame.
     pub valid: bool,
-    /// Whether any scene drew body geometry this frame.
     pub populated: bool,
 }
 
 impl Default for CostObservation {
-    /// An eligible, empty, unpopulated frame: a product that reports nothing
-    /// still gets honest frame timings rather than a receipt of invalid frames.
     fn default() -> Self {
         Self {
             totals: Totals::default(),
@@ -57,7 +41,6 @@ struct Sample {
     layout_attempt: LayoutLabel<BorrowedLayoutRoute>,
     #[serde(skip_serializing_if = "Option::is_none")]
     box_splice_refusal: Option<LayoutLabel<BoxSpliceRefusal>>,
-    /// Immutable product snapshot, taken outside the timed producer stages.
     #[serde(skip_serializing_if = "Option::is_none")]
     product_work: Option<serde_json::Value>,
     frame: u64,
@@ -67,7 +50,6 @@ struct Sample {
     counts: BTreeMap<&'static str, u64>,
 }
 
-/// Retain the layout enum in samples and render its label when writing the receipt.
 #[derive(Clone)]
 struct LayoutLabel<T>(T);
 
@@ -191,8 +173,6 @@ impl Phase {
         let mut all_counters = BTreeMap::<_, u64>::new();
         for sample in &self.samples {
             for (&key, &value) in &sample.counts {
-                // Host structural counters can be repeated on the final
-                // accepted profile. Only product cumulative deltas are unique.
                 if ![
                     "actual_scene_redraws",
                     "mesh_upload_bytes",
@@ -290,8 +270,6 @@ impl Costs {
     ) -> Result<(), String> {
         self.observe_attempt(frame, profile, totals, capture, valid, populated, true)
     }
-    /// Every redraw attempt, including submissions and polls that have not
-    /// published an image. Only accepted, non-pending samples are eligible.
     pub fn observe_attempt(
         &mut self,
         frame: u64,
@@ -306,9 +284,6 @@ impl Costs {
             frame, profile, totals, capture, valid, populated, presented, None,
         )
     }
-    /// As `observe_attempt`, preserving optional product-owned scalar readings.
-    /// Cumulative fields are not added here: their epochs and meaning belong
-    /// to the product. Snapshot acquisition is outside the UI stage clocks.
     pub fn observe_attempt_with_details(
         &mut self,
         frame: u64,

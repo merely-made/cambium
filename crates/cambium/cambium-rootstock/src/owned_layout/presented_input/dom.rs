@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Owned layout-DOM facts. No new identities or mutable-arena borrows survive.
-
 use super::{LayoutDom, NodeId, WindowDom};
 use layout_dom_api::{
     AttributeView, DoctypeView, FormControlState, LocalName, Namespace, NodeKind, QualName,
@@ -118,9 +110,6 @@ impl FrozenDom {
     pub(crate) fn capture(dom: &WindowDom<'_>) -> Self {
         let mut nodes = HashTrieMap::new();
         let mut pending = vec![(dom.document(), None, None)];
-        // DOM children retain unslotted light children and inactive slot
-        // fallback. Attached shadow roots add their separate node trees.
-        // A flat-only traversal would lose both categories of input facts.
         while let Some((id, previous, next)) = pending.pop() {
             if nodes.contains_key(&id) || !dom.is_live(id) || !dom.contains(id) {
                 continue;

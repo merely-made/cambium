@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shared list and Timeline compositions for an opened link reading.
-
 use std::collections::BTreeMap;
 
 use sceno::{
@@ -18,7 +10,6 @@ use scenograph::link::{
 };
 use scenograph::swatch::Scope;
 
-/// A named Timeline row. `Undated` is always explicit and sorts last.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpenedLinkLane {
     pub index: usize,
@@ -28,38 +19,28 @@ pub struct OpenedLinkLane {
     pub undated: bool,
 }
 
-/// One placed member, still addressable through its exact source reading.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OpenedLinkEntry {
     pub source: OpenedLinkEntryRef,
     pub instance: InstanceId,
-    /// Display label derived from the exact source member.
     pub label: String,
     pub lane_index: usize,
     pub lane_label: String,
     pub row: usize,
     pub direction: Option<(String, String)>,
-    /// Present for dated assertion records. `x_end == None` means the
-    /// interval end is unknown, not that the assertion is held.
     pub span: Option<LinkSpanGeometry>,
 }
 
-/// The original disclosure, a real Sceno scene, and a stable map from each
-/// scene item back to the exact bucket/member it depicts.
 #[derive(Clone, Debug, PartialEq)]
 pub struct OpenedLinkScene {
     pub reading: LinkPairReading,
     pub scene: Scene,
     pub entries: Vec<OpenedLinkEntry>,
     pub lanes: Vec<OpenedLinkLane>,
-    /// Inclusive domain used to map every dated start and known end onto the
-    /// same Timeline axis across all lanes.
     pub time_range_ms: Option<(u64, u64)>,
 }
 
 impl OpenedLinkScene {
-    /// Borrow the exact assertion, legacy member, or legacy summary represented
-    /// by one entry. Returned assertion IDs are the only assertion action keys.
     pub fn resolve(&self, entry: &OpenedLinkEntry) -> Option<OpenedLinkMember<'_>> {
         entry.source.resolve(&self.reading)
     }
@@ -69,7 +50,6 @@ impl OpenedLinkScene {
     }
 }
 
-/// Invalid finite layout geometry refused before any scene is returned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OpenedLinkCompileError {
     NonFiniteLayoutGeometry,
@@ -111,10 +91,6 @@ struct PendingEntry {
     group_index: usize,
 }
 
-/// Compile a disclosed link into list or Timeline placement while retaining
-/// the exact source reading. The compiler neither reads graph truth nor
-/// supplies a clock; callers pass `now_ms` explicitly when they want held
-/// spans to end at a known observation time.
 pub fn compile_opened_link(
     reading: &LinkPairReading,
     layout: &OpenedLinkLayout,
@@ -123,9 +99,6 @@ pub fn compile_opened_link(
     compile_opened_link_filtered(reading, layout, options, None)
 }
 
-/// Compile only the exact stratum link named by a swatch scope while retaining
-/// the complete disclosed reading as the authority for source and coverage.
-/// Entry references continue to use indexes into the original reading.
 pub fn compile_opened_link_scope(
     scope: &Scope,
     reading: &LinkPairReading,
@@ -181,8 +154,6 @@ fn compile_opened_link_filtered(
 
     let mut pending = collect_entries(reading, layout, options, link_filter);
     if matches!(layout, OpenedLinkLayout::List { .. }) {
-        // The accessible list is grouped first, then reads each group in time
-        // order with undated legacy/current records last.
         pending.sort_by_key(|item| {
             (
                 item.lane_label.clone(),
@@ -286,10 +257,6 @@ fn compile_opened_link_filtered(
                 let x_start = item.first_ms.map_or(timeline.origin.x, |start_ms| {
                     time_x_for_pending(start_ms, time_range_ms, *timeline)
                 });
-                // The shared Timeline solver positions dated score items on
-                // its own axis scale. Use the same integer-relative mapping as
-                // span geometry so renderers and entry geometry agree exactly,
-                // including when absolute clock values exceed f64 precision.
                 scene.items[index].transform.translate.x = x_start;
                 scene.items[index].transform.translate.y = y;
                 let span = item.first_ms.map(|start_ms| {

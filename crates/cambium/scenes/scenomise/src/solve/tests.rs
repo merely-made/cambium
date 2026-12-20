@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use sceno::{HeldPlacement, Representation, Size2, SourceRef};
 
@@ -26,11 +20,6 @@ fn card(id: u32, ordinal: u32) -> ScoreItem {
 
 #[test]
 fn a_hold_outranks_the_arrangement_in_every_family() {
-    // The audit that opened A6: Coordinate was honored by Geographic and
-    // Hulls and silently dropped by Spiral and Grid. A hold is honored by
-    // every family or it is not a hold — so this list is every family, and
-    // absorbing the `arrangements` catalog extended it rather than leaving
-    // seven new ways to quietly move a pin.
     let at = Vec2::new(140.0, -60.0);
     for arrangement in [
         Arrangement::Spiral(Spiral::default()),
@@ -67,9 +56,6 @@ fn a_hold_outranks_the_arrangement_in_every_family() {
 
 #[test]
 fn every_family_places_every_item() {
-    // Absorbing seven families is only done if each one actually places.
-    // A family that silently returned an empty plan would pass every
-    // hold test above and still lose the whole score.
     for arrangement in [
         Arrangement::Stack(sceno::Stack::default()),
         Arrangement::Penrose(sceno::Penrose::default()),
@@ -97,10 +83,6 @@ fn every_family_places_every_item() {
 
 #[test]
 fn a_custom_arrangement_places_nothing_here_and_says_which_pins_went_unmet() {
-    // Custom dispatches through the scenograph registry. This crate cannot
-    // name the solver, so it places nothing rather than inventing positions
-    // — and still reports the pins, so "I could not solve this" is
-    // distinguishable from "the score was empty".
     let mut score = Score::new(Arrangement::Custom {
         id: "nobody.registered.this".to_string(),
         config: serde_json::json!({}),
@@ -119,7 +101,6 @@ fn a_custom_arrangement_places_nothing_here_and_says_which_pins_went_unmet() {
 
 #[test]
 fn an_unheld_score_places_exactly_as_before() {
-    // Holds are additive: the empty case must not perturb any receipt.
     let mut score = Score::new(Arrangement::Spiral(Spiral::default()));
     for id in 0..5 {
         score.items.push(card(id, id));
@@ -136,7 +117,6 @@ fn an_unheld_score_places_exactly_as_before() {
 #[test]
 fn pinned_instances_finds_every_instance_of_a_pinned_source() {
     let mut score = Score::new(Arrangement::Spiral(Spiral::default()));
-    // One source, twice: legal by design, and both instances are pinned.
     score.items.push(card(0, 0));
     score.items.push(card(0, 1));
     score.items.push(card(1, 2));
@@ -152,7 +132,6 @@ fn pinned_instances_finds_every_instance_of_a_pinned_source() {
     let scene = solve(&score);
     let pinned = pinned_instances(&score, &scene);
     assert_eq!(pinned.len(), 2, "both instances of source 0 are pinned");
-    // Anchored returns rather than holds, so it is not immovable.
     for instance in &pinned {
         assert_eq!(
             scene.sources[scene.items[instance.0 as usize].source.0 as usize].id,
@@ -175,7 +154,6 @@ fn a_satisfied_pin_is_recorded_against_its_instance() {
     assert_eq!(scene.honored_holds.len(), 1);
     let honored = &scene.honored_holds[0];
     assert_eq!(honored.placement.source.id, "1");
-    // Bound to the instance, so a consumer never re-derives the mapping.
     let placed = scene.items[honored.instance.0 as usize].transform.translate;
     assert_eq!(placed, Vec2::new(9.0, -3.0));
     assert!(scene.unmet_holds.is_empty());
@@ -183,8 +161,6 @@ fn a_satisfied_pin_is_recorded_against_its_instance() {
 
 #[test]
 fn a_seeded_or_anchored_hold_is_not_recorded_as_honored() {
-    // Neither is binding. Recording one as honored would invite a later
-    // pass to treat it as a pin, which is the opposite of what both mean.
     for held in [HeldPlacement::seeded, HeldPlacement::anchored] {
         let mut score = Score::new(Arrangement::Spiral(Spiral::default()));
         score.items.push(card(0, 0));
@@ -220,8 +196,6 @@ fn an_unsatisfiable_pin_is_reported_on_the_scene() {
     assert_eq!(scene.items.len(), 1, "the ghost is not invented as an item");
     assert_eq!(scene.unmet_holds.len(), 1, "the violation is carried");
     assert_eq!(scene.unmet_holds[0].source.id, "ghost");
-    // The coordinate travels too, so a viewer without the score can say
-    // what was asked for, not merely that something failed.
     assert_eq!(scene.unmet_holds[0].at, Vec2::new(7.0, 7.0));
 }
 
@@ -240,8 +214,6 @@ fn a_satisfied_pin_reports_nothing() {
 
 #[test]
 fn an_unplaced_seed_or_anchor_is_not_a_violation() {
-    // Neither must be honored, so its absence is not reported; only a pin
-    // earns a violation.
     for held in [HeldPlacement::seeded, HeldPlacement::anchored] {
         let mut score = Score::new(Arrangement::Spiral(Spiral::default()));
         score.items.push(card(0, 0));
@@ -298,7 +270,6 @@ fn polygon_area(points: &[Vec2]) -> f32 {
 }
 
 fn contains(points: &[Vec2], p: Vec2) -> bool {
-    // Even-odd ray cast, good enough for convex cells in a test.
     let mut inside = false;
     for (index, a) in points.iter().enumerate() {
         let b = points[(index + 1) % points.len()];
@@ -321,8 +292,6 @@ fn one_site_owns_the_whole_bounds() {
 
 #[test]
 fn cells_tile_the_bounds() {
-    // Cover without overlap: the areas of the cells sum to the area of the
-    // bounds, which a halo arrangement could never promise.
     let scene = solve(&hulls_score(&[
         (-40.0, -40.0),
         (60.0, 10.0),
@@ -344,8 +313,6 @@ fn cells_tile_the_bounds() {
 
 #[test]
 fn a_cell_is_the_nearest_site_rule_made_visible() {
-    // The property that makes hulls over Mesocosm's places exact: any
-    // sampled point lies in the cell of the site it is nearest.
     let sites = [(-40.0, -40.0), (60.0, 10.0), (0.0, 55.0)];
     let scene = solve(&hulls_score(&sites));
 

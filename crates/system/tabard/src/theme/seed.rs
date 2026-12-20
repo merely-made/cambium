@@ -1,28 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Seed-palette derivation — a few seed colours to the full [`ThemeTokenSet`].
-//!
-//! A theme is authored as a [`tinct::Seeds`] set (a primary/secondary/
-//! tertiary brand triad + a neutral surface hue + a light/dark mode); this
-//! module derives Mere's full token set from it. The base palette (surface
-//! ladder, text hierarchy, contrast-picked `on_*`) comes from
-//! [`tinct::derive_palette`]; the long-tail (chrome surface tiers, radial
-//! menu, graph-node chrome) is refined from that base via the OKLCH
-//! primitives. Role intent (from the shared Merely theme doc):
-//!
-//! - **primary** — brand anchor: accent, primary actions, focus.
-//! - **secondary** — sympathetic support hue (badge/nav tints).
-//! - **tertiary** — "you are here": selection, hover markers, attention.
-//!
-//! The four built-ins are re-expressed as seeds here ([`builtin_token_sets`]),
-//! so the derivation engine is the single authoring path and is proven against
-//! them. Every derived set clears `validate_theme_tokens` (the contrast-gated
-//! pairs use [`ensure_contrast`]).
-
 use crate::theme::data::ThemeData;
 use tinct::oklch::Oklch;
 use tinct::{ModeProfile, Seeds, Srgb, best_on, contrast, derive_palette_with, mix};
@@ -37,24 +12,16 @@ use crate::theme::registry::{
     THEME_ID_HIGH_CONTRAST, THEME_ID_LIGHT, THEME_ID_MERELY, ThemeSource, ThemeTokenSet,
 };
 
-// =============================================================================
-// Colour helpers
-// =============================================================================
-
 fn rgb_tuple(s: Srgb) -> (u8, u8, u8) {
     (s.r, s.g, s.b)
 }
 
-/// `fg` if it already clears `target` contrast against `bg`, else `fg` stepped
-/// in OKLCH lightness away from `bg` until it does (or clamps to the extreme).
-/// Keeps the 4 validator-gated text pairs legible on any seed set.
 fn ensure_contrast(fg: Srgb, bg: Srgb, target: f64) -> Srgb {
     if contrast(fg, bg) >= target {
         return fg;
     }
     let o = Oklch::from_srgb(fg);
-    // Move toward whichever extreme increases contrast against `bg`.
-    let up = best_on(bg) == Srgb::rgb(0xF4, 0xF4, 0xF8); // bg is dark -> brighten fg
+    let up = best_on(bg) == Srgb::rgb(0xF4, 0xF4, 0xF8);
     for i in 1..=20 {
         let dl = 0.05 * i as f64;
         let cand = if up { o.lighten(dl) } else { o.darken(dl) }.to_srgb();
@@ -65,18 +32,10 @@ fn ensure_contrast(fg: Srgb, bg: Srgb, target: f64) -> Srgb {
     best_on(bg)
 }
 
-// =============================================================================
-// Theme profile (the non-colour config a theme carries alongside its seeds)
-// =============================================================================
-
-/// Config a theme carries that is not derivable from colour seeds.
 pub struct ThemeProfile {
     pub edge_tokens: ThemeEdgeTokens,
     pub font_scale: f32,
     pub stroke_width: f32,
-    /// High-contrast mode: force surfaces to the pure extreme + strokes/text to
-    /// max contrast, so the derived set clears the 7:1 gate and reads as the
-    /// canonical black-surface / white-text high-contrast theme.
     pub high_contrast: bool,
 }
 
@@ -96,23 +55,12 @@ fn standard_contract() -> ThemeContract {
     }
 }
 
-// =============================================================================
-// Derivation
-// =============================================================================
-
-/// Derive a full [`ThemeTokenSet`] from seeds + profile.
 pub fn derive_token_set(
     theme_id: &str,
     display_name: &str,
     seeds: &Seeds,
     profile: &ThemeProfile,
 ) -> ThemeTokenSet {
-    // The base palette derives mode-aware (tinct 0.1.1 `derive_palette_with`):
-    // hc modes widen the text/surface separation at the SOURCE, so the token
-    // tiers below start from hc-correct text/dim/disabled instead of forcing
-    // everything locally. The local hc branches that remain are the stricter
-    // meerkat choices (surfaces collapse to the pure extreme; disabled text
-    // keeps the old stroke treatment).
     let p = derive_palette_with(
         seeds,
         ModeProfile {
@@ -124,22 +72,18 @@ pub fn derive_token_set(
     let hc = profile.high_contrast;
     let dark = seeds.dark;
 
-    // Surface ladder: a perceptual lightness step off the neutral hue. In
-    // high-contrast mode every surface collapses to the pure extreme.
     let step = |dl: f64, ll: f64| -> Srgb {
         if hc {
             return neutral.with_l(if dark { 0.0 } else { 1.0 }).to_srgb();
         }
         neutral.with_l(if dark { dl } else { ll }).to_srgb()
     };
-    // A stroke / divider tone: a mid-neutral, or pure-contrast in HC.
     let stroke = |dl: f64, ll: f64| -> Srgb {
         if hc {
             return best_on(neutral.with_l(if dark { 0.0 } else { 1.0 }).to_srgb());
         }
         neutral.with_l(if dark { dl } else { ll }).to_srgb()
     };
-    // Body / header / dim / disabled text, contrast-forced in HC.
     let surface = p.surface;
     let text = if hc { best_on(step(0.0, 1.0)) } else { p.text };
     let header = if hc { text } else { p.text_header };
@@ -150,18 +94,15 @@ pub fn derive_token_set(
         p.text_disabled
     };
 
-    // Brand triad (used directly; secondary only tints badges, via `p.secondary`).
     let primary = p.primary;
     let tertiary = p.tertiary;
 
-    // A primary-tinted selection surface (active rows, focus fills).
     let active = if hc {
         primary
     } else {
         mix(p.surface, p.primary, 0.40)
     };
 
-    // --- Surface tiers -----------------------------------------------------
     let toolbar_bg = step(0.205, 0.945);
     let panel_bg = step(0.190, 0.965);
     let surface_bg = step(0.225, 0.975);
@@ -171,26 +112,22 @@ pub fn derive_token_set(
     let disabled_bg = step(0.185, 0.915);
     let hover_bg = step(0.300, 0.900);
 
-    // --- Radial menu -------------------------------------------------------
     let hub_fill = step(0.175, 0.975);
     let hub_text = ensure_contrast(text, hub_fill, 4.5);
     let command_disabled_fill = step(0.180, 0.930);
     let disabled_text = ensure_contrast(dim, command_disabled_fill, 4.5);
     let idle_fill = step(0.260, 0.900);
 
-    // --- Hover label (tooltip) --------------------------------------------
     let hover_label_bg = step(0.155, 0.985).with_alpha(235);
     let hover_label_txt = ensure_contrast(text, hover_label_bg, 4.5);
     let notice = ensure_contrast(p.tertiary, hover_label_bg, 4.5);
 
-    // --- Selection highlight (attention; theme-tinted but high-vis) -------
     let sel_bg = Oklch::from_srgb(p.tertiary)
         .with_l(if dark { 0.86 } else { 0.80 })
         .to_srgb();
     let sel_text = best_on(sel_bg);
     let sel_stroke = best_on(sel_text);
 
-    // --- Status ------------------------------------------------------------
     let success = p.success;
     let danger = p.danger;
     let warning = tertiary;
@@ -287,24 +224,16 @@ pub fn derive_token_set(
     }
 }
 
-// =============================================================================
-// Built-in themes (re-expressed as seeds). The derivation engine is the single
-// authoring path; bring over Woodshed's curated triad values where they map.
-// =============================================================================
-
-/// Slate triad (Woodshed's faithful cool-dark) — used for Default + Dark.
 fn slate_triad() -> (Srgb, Srgb, Srgb, Srgb, Srgb) {
     (
-        Srgb::rgb(0x33, 0x66, 0xC8), // primary
-        Srgb::rgb(0x2E, 0x9D, 0xA6), // secondary
-        Srgb::rgb(0xE0, 0xA8, 0x46), // tertiary
-        Srgb::rgb(0x4F, 0xB3, 0x6E), // success
-        Srgb::rgb(0xD5, 0x4E, 0x4E), // danger
+        Srgb::rgb(0x33, 0x66, 0xC8),
+        Srgb::rgb(0x2E, 0x9D, 0xA6),
+        Srgb::rgb(0xE0, 0xA8, 0x46),
+        Srgb::rgb(0x4F, 0xB3, 0x6E),
+        Srgb::rgb(0xD5, 0x4E, 0x4E),
     )
 }
 
-/// The non-colour profile for a theme, fully determined by its mode: edge
-/// tokens + type/stroke scale follow `(dark, high_contrast)`.
 fn profile_for(dark: bool, high_contrast: bool) -> ThemeProfile {
     let edge_tokens = if high_contrast {
         ThemeEdgeTokens::high_contrast_theme()
@@ -326,8 +255,6 @@ fn profile_for(dark: bool, high_contrast: bool) -> ThemeProfile {
     }
 }
 
-/// Derive a [`ThemeTokenSet`] from a [`Theme`] — the single path for both
-/// built-ins and user themes. The profile is computed from the def's mode.
 pub fn derive_from_def(def: &Theme) -> ThemeTokenSet {
     let seeds = harmonized_seeds(def);
     derive_token_set(
@@ -338,12 +265,6 @@ pub fn derive_from_def(def: &Theme) -> ThemeTokenSet {
     )
 }
 
-/// Derive a [`ThemeTokenSet`] from a [`Theme`] under an explicit
-/// [`Mode`](crate::theme::registry::Mode) — the theme-modes derivation entry point. The
-/// mode, not the def's own `seeds.dark` / `high_contrast`, decides the ladder
-/// direction + contrast spread, so one theme derives all four canonical modes.
-/// `Custom` modes are not derivable here (they are sheet calculators, T5);
-/// they fall back to the dark canonical derivation via [`Mode::dark`].
 pub fn derive_from_def_for_mode(def: &Theme, mode: &crate::theme::registry::Mode) -> ThemeTokenSet {
     let mut seeds = harmonized_seeds(def);
     seeds.dark = mode.dark();
@@ -351,27 +272,16 @@ pub fn derive_from_def_for_mode(def: &Theme, mode: &crate::theme::registry::Mode
     derive_token_set(&def.id, &def.name, &seeds, &profile_for(seeds.dark, hc))
 }
 
-/// The mode a def encodes as authored — what the pre-modes registry derived.
-/// Activating a theme re-seeds the presentation mode from this, so the four
-/// legacy built-ins (Default/Dark/Light/High Contrast) keep their meaning.
 pub fn default_mode_for_def(def: &Theme) -> crate::theme::registry::Mode {
     crate::theme::registry::Mode::from_flags(def.seeds.dark, def.high_contrast)
 }
 
-/// The def's seeds after applying its [`Harmony`] — the *effective* triad (the
-/// accents possibly hue-locked to the primary). The derivation and the editor's
-/// colour display both read this, so what you see matches what renders.
-/// (Seed-palette harmony.)
 pub fn harmonized_seeds(def: &Theme) -> Seeds {
     let mut seeds = def.seeds;
     apply_harmony(&mut seeds, def.harmony);
     seeds
 }
 
-/// Apply a [`Harmony`] to seeds in place. `Locked` sets the secondary +
-/// tertiary **hue** to the primary's hue plus the stored offset (in degrees),
-/// keeping each accent's own chroma + lightness, so editing the base rotates the
-/// whole triad. `Custom` leaves the accents untouched. (Seed-palette harmony.)
 fn apply_harmony(seeds: &mut Seeds, harmony: Harmony) {
     let Harmony::Locked {
         secondary_deg,
@@ -390,25 +300,14 @@ fn apply_harmony(seeds: &mut Seeds, harmony: Harmony) {
     seeds.tertiary = rot(seeds.tertiary, tertiary_deg);
 }
 
-/// The Default built-in's derived token set — the registry's fallback when a
-/// requested theme id is missing.
 pub fn default_token_set() -> ThemeTokenSet {
     derive_from_def(&builtin_defs().swap_remove(0))
 }
 
-/// Convenience: every built-in's derived token set (built-ins re-expressed as
-/// seeds, then derived). Used by tests + any consumer wanting the resolved sets
-/// without the registry.
 pub fn builtin_token_sets() -> Vec<ThemeTokenSet> {
     builtin_defs().iter().map(derive_from_def).collect()
 }
 
-/// The built-in theme definitions, re-expressed as seeds. Default + Dark
-/// share the Slate triad (Dark pulled toward black); Light is the triad shifted
-/// for light surfaces; High Contrast is a yellow accent over forced-black
-/// surfaces (high-contrast derivation mode). Merely is the brand seed set and
-/// Graphshell night the palette Graphshell's stylesheet hard-coded, so one host
-/// can prove two seed sets (Merely design system, 2026-10-16).
 pub fn builtin_defs() -> Vec<Theme> {
     let (pr, se, te, ok, no) = slate_triad();
     vec![

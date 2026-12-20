@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Accessibility focus follows the runner, independently of hover restyling.
-
 mod action_tails;
 mod activation_tests;
 mod outcome_tests;
@@ -112,8 +104,6 @@ fn accessibility_sync_tracks_focus_changes_and_clear_without_hover() {
             .collect::<Vec<_>>()
     };
 
-    // Prime the restyle cache, then change and clear focus as a scenario or
-    // programmatic request can, with no hover event to refresh that cache.
     host.s.runner.as_mut().unwrap().set_focus(Some(buttons[0]));
     host.hover();
     assert_eq!(host.s.last_focus, Some(ids[0]));
@@ -206,8 +196,6 @@ fn accessibility_bounds_follow_nested_and_document_scroll() {
     }
 }
 
-// The first activation disables the control. Admission of the second request
-// must use that new DOM, even though layout and platform maps are still retained.
 type CounterChild = Box<dyn AnyView<u32, (), GenetCtx, GenetElement>>;
 type CounterLogic = fn(&u32) -> CounterChild;
 fn counter_view(count: &u32) -> CounterChild {
@@ -376,8 +364,6 @@ fn selector_tests_post_dispatch_semantic_requests_wait_for_the_next_batch() {
     );
 }
 
-// Leave the actual hook queue pending, as when an after-dispatch hook enqueues
-// work for the next event. Mutations below happen before the real host drain.
 fn defer_lifetime_request(
     host: &mut Host<u32, CounterLogic, CounterChild>,
     request: A11yRequest,

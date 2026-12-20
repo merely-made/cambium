@@ -1,16 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Encoding borrows the host's native batch; acceptance belongs to its caller.
-
 use super::*;
 
 impl WgpuPresentation<'_> {
-    /// Encode a native candidate without waiting for qualification or adding
-    /// it to the accepted output cache. The caller seals the owning batch.
     pub fn encode_native(
         &self,
         packet: &PreparedFrame,
@@ -39,8 +29,6 @@ impl WgpuPresentation<'_> {
             cache.clear();
         }
         if let Some(output) = cache.lookup(surface.device(), packet, policy_allows_reuse) {
-            // The caller already owns native exclusive admission. Acquiring
-            // legacy checked admission here would reject our own batch.
             let output = output.clone();
             if let Some(loss) = surface.core().device_failure() {
                 cache.clear();
@@ -102,9 +90,6 @@ impl WgpuPresentation<'_> {
         })
     }
 
-    /// Accept retention only after the caller has qualified this candidate
-    /// and successfully presented the same packet/output. Never call on an
-    /// unavailable surface, cancellation or failed publication.
     pub fn commit_native_cache(
         &self,
         packet: &PreparedFrame,

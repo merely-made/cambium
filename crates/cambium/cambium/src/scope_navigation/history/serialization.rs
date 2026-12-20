@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 const OLD_HISTORY: &str =
@@ -34,8 +28,6 @@ impl<'de, P: ScopeValue, A: ScopeValue> Deserialize<'de> for ScopeNavigation<P, 
         let object = value
             .as_object()
             .ok_or_else(|| D::Error::custom("Expected scope navigation object"))?;
-        // The unversioned history written from 2026-10-23 to 10-24 is refused
-        // by name; current-format markers commit to current decoding.
         let current = ["version", "lineage", "bookmarks"]
             .iter()
             .any(|key| object.contains_key(*key));

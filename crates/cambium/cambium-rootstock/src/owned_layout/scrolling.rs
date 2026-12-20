@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 impl OwnedLayout {
@@ -16,9 +10,6 @@ impl OwnedLayout {
         Rc::make_mut(&mut self.element_scroll)
     }
 
-    /// Adopt a scroll plane taken against an older layout. A carried plane
-    /// arrives *after* the new session has laid out, so it is clamped here
-    /// rather than waiting for the next `layout_resolved`.
     pub(crate) fn set_element_scroll<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -78,18 +69,12 @@ impl OwnedLayout {
         (self.viewport_scroll != before).then_some(ScrollTarget::Document)
     }
 
-    /// Bring `node` into view through its ancestor scrollports and the document.
-    /// Horizontal planes reveal the nearest edge; the first vertical plane
-    /// with room moves by `align`, and outer vertical planes follow by nearest.
-    /// Returns each plane that moved once, innermost first, even when both axes
-    /// moved. A retired node or one without painted bounds moves no planes.
     pub(crate) fn scroll_into_view<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
         node: NodeId,
         align: ScrollAlign,
     ) -> Vec<ScrollTarget> {
-        // Before any walk: a retired node has no parent to ask for.
         if self.painted_rect(dom, node).is_none() {
             return Vec::new();
         }
@@ -132,11 +117,6 @@ impl OwnedLayout {
         moved
     }
 
-    /// Reveal only the part that can escape inner clips. In particular, a
-    /// hidden/clip box is not a scroll plane, and its invisible overflow must
-    /// not cause an outer plane to chase an unreachable target. Bounds are
-    /// re-read after every move, in the same painted coordinate space as the
-    /// scrollport; no additional viewport or nested-scroll subtraction applies.
     pub(super) fn reveal_horizontal<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -185,8 +165,6 @@ impl OwnedLayout {
         };
         let to_left = left - area_left;
         let to_right = right - (area_left + area_width);
-        // A target covering both edges already has its nearest visible part
-        // on screen. Leave it there rather than alternating between edges.
         let delta = if to_left < 0.0 && to_right > 0.0 {
             0.0
         } else if to_left < 0.0 {
@@ -209,12 +187,6 @@ impl OwnedLayout {
         true
     }
 
-    /// Walk the vertical planes out from `first`, a scroller or else the
-    /// document viewport: `first` moves by `align` to show the span `target`
-    /// reports (its painted top and height), then each plane outside it, out
-    /// to the viewport, moves only as far as the span needs, so a span in a
-    /// scroller that is itself out of sight comes into view. The span is read
-    /// again after every move. The planes that moved, innermost first.
     pub(super) fn follow_out<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -237,10 +209,6 @@ impl OwnedLayout {
         }
     }
 
-    /// Move one plane, `container` or else the document viewport, so the span
-    /// from `top` down `height` sits in its scrollport by `align`, clamped to
-    /// the plane's range. A container's scrollport is its padding box, inside
-    /// its border. `None` when the plane did not move.
     pub(super) fn move_plane<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -288,9 +256,6 @@ impl OwnedLayout {
         })
     }
 
-    /// The nearest ancestor of `node` that scrolls vertically and has room to,
-    /// with its range. An `overflow: auto` box that grows to its content has
-    /// none, so a request passes over it, as the wheel does.
     pub(super) fn vertical_scroll_container<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
@@ -320,11 +285,6 @@ impl OwnedLayout {
             .clamp(0.0, (self.content_extent.1 - self.viewport.1).max(0.0));
     }
 
-    /// A nested offset outlives the layout it was taken against. Drop the ones
-    /// whose node is gone or no longer scrolls â€” an absent computed overflow
-    /// reads the same as a non-scrolling one â€” and clamp the rest to the range
-    /// the current fragments give. The nested half of `clamp_viewport_scroll`,
-    /// and the same shape as genet-livery's nested clamp.
     pub(super) fn clamp_element_scroll<D: LayoutDom<NodeId = NodeId>>(&mut self, dom: &D) {
         let (styles, fragments) = (&self.styles, &self.fragments);
         let changes: Vec<_> = self
@@ -341,8 +301,6 @@ impl OwnedLayout {
             })
             .collect();
         if !changes.is_empty() {
-            // A clamped offset on the repainted owner is part of its new commands.
-            // Any other changed offset invalidates the saved document paint.
             if !self.borrowed_work.text_paint_edit.is_some_and(|edit| {
                 changes
                     .iter()
@@ -362,10 +320,6 @@ impl OwnedLayout {
     }
 }
 
-/// How far `node` can scroll per axis. As in CSS, its scrollable overflow
-/// ends past its content by its end padding and border, so content scrolled
-/// fully in stops at the content edge rather than under the border; that is
-/// where a single-line field's caret sits at the end of its text.
 pub(super) fn element_scroll_range<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     styles: &StylePlane<NodeId>,
@@ -406,9 +360,6 @@ pub(super) fn element_scroll_range<D: LayoutDom<NodeId = NodeId>>(
     )
 }
 
-/// Descendant border boxes contribute before their clipping boundary. Lines
-/// and deeper fragments contribute only on axes still visible to the caller.
-/// Shared by element and document extents, in layout coordinates.
 pub(super) fn extend_scroll_extent<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     styles: &StylePlane<NodeId>,

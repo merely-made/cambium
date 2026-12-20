@@ -1,15 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Cambium's click, key and focus listeners on the shared event layer (genet
-//! `docs/2026-10-17_native_event_dispatch_plan.md`, Phase 2).
-//!
-//! Three groups: the scenario table of the retired 2026-06-01 convergence plan,
-//! kept as a permanent test of the one dispatcher (genet's `dom_node_events_work`
-//! is its script column); listeners of two owners sharing one registry; and the
-//! queue for a native call that arrives while the runner is mid-walk.
-
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -36,13 +24,11 @@ fn seen(log: &Log) -> Vec<String> {
     log.borrow().clone()
 }
 
-/// A listener that records `name`, for any event.
 fn note<E: 'static>(log: &Log, name: &'static str) -> impl Fn(&mut (), E) + 'static + use<E> {
     let log = log.clone();
     move |_, _| log.borrow_mut().push(name.to_owned())
 }
 
-/// A click listener that records `name`, then calls `then` on the event.
 fn note_click_then(
     log: &Log,
     name: &'static str,
@@ -67,7 +53,6 @@ fn note_key_then(
     }
 }
 
-/// A runner over a fresh document and a registry the test also holds.
 fn start<S, L, V>(
     logic: L,
     state: S,
@@ -110,20 +95,6 @@ fn key() -> KeyEvent {
     KeyEvent::new(Key::Character("x".to_owned()))
 }
 
-// --- MARK: the scenario table -------------------------------------------------
-//
-// One row per scenario of the 2026-06-01 event-model convergence plan, now
-// asserted against the single dispatcher. The script column is genet's
-// `dom_node_events_work`, and `genet-events` runs the same rows on its own.
-//
-// | scenario                                  | expected firing order            | prevented |
-// | plain bubble (child + parent listen)      | child, parent                    | no        |
-// | non-bubbling event                        | the target only                  | no        |
-// | stopPropagation at child                  | the child's node, not the parent | no        |
-// | stopImmediatePropagation, node of two     | first listener only              | no        |
-// | preventDefault                            | handler fires                    | yes       |
-
-/// `<div on_click(parent)><button on_click(child)/></div>`.
 fn nested_clicks<C, P>(
     child: C,
     parent: P,
@@ -138,7 +109,6 @@ where
     )
 }
 
-/// The same with two listeners stacked on the button.
 fn stacked_clicks<F, S, P>(
     first: F,
     second: S,
@@ -293,7 +263,6 @@ fn table_prevent_default_marks_the_event_and_the_runner() {
     assert!(runner.default_prevented());
 }
 
-/// The same rows through the key walk, which shares the dispatcher.
 fn key_tree<F, S, P>(
     first: F,
     second: S,
@@ -315,7 +284,6 @@ where
 
 #[test]
 fn table_key_walk_bubbles_stops_and_prevents_like_the_click_walk() {
-    // Bubble to the parent, stop at the node, stop-immediate and prevent.
     let rows: [(&str, fn(&KeyEvent), &[&str], bool); 4] = [
         ("bubble", |_| {}, &["first", "second", "parent"], false),
         (
@@ -362,10 +330,6 @@ fn table_key_walk_bubbles_stops_and_prevents_like_the_click_walk() {
     }
 }
 
-// --- MARK: listeners of two owners on one registry ----------------------------
-
-/// Records which owner and token each listener belongs to, in the order the
-/// walk reaches them.
 struct Recorder(Rc<RefCell<Vec<(Owner, u64)>>>);
 
 impl Invoker for Recorder {
@@ -388,7 +352,6 @@ fn script_listener(event_type: &str, token: u64, capture: bool) -> ListenerSpec 
     }
 }
 
-/// A script's listener, as the runner's walk reaches it: records itself.
 struct Script(Log);
 
 impl Invoker for Script {
@@ -399,8 +362,6 @@ impl Invoker for Script {
         InvokeResult::default()
     }
 }
-
-// --- MARK: the token table ----------------------------------------------------
 
 #[test]
 fn a_non_focusable_key_listener_does_not_make_its_node_focusable() {
@@ -413,10 +374,6 @@ fn a_non_focusable_key_listener_does_not_make_its_node_focusable() {
     assert!(ctx.is_focusable(node));
 }
 
-// --- MARK: a native call that arrives mid-walk --------------------------------
-
-/// A script listener whose handler dispatches a click again, nested, over the
-/// same registry, handing Cambium's owner the runner's queue.
 struct Reentrant {
     log: Log,
     events: Rc<RefCell<Registry>>,
@@ -426,8 +383,6 @@ struct Reentrant {
     entered: Cell<bool>,
 }
 
-/// The nested dispatch's invoker: script listeners run, Cambium's go to the
-/// runner's queue.
 struct Nested<'a> {
     log: &'a Log,
     native: &'a mut NativeOwner,
@@ -492,7 +447,6 @@ fn a_nested_native_call_is_queued_and_runs_when_the_outer_walk_unwinds() {
         (),
     );
     let button = first_named(&dom, runner.root(), "button");
-    // A script listener after Cambium's on the button; its handler re-enters.
     events
         .borrow_mut()
         .add(TargetKey::Node(button), script_listener("click", 1, false));
@@ -507,10 +461,6 @@ fn a_nested_native_call_is_queued_and_runs_when_the_outer_walk_unwinds() {
 
     runner.dispatch_click(button, click());
 
-    // The outer walk runs to its end first: button, the script listener (whose
-    // nested walk only queues Cambium's two listeners), then the div. The
-    // queued pair runs after, in the order they were reached. A synchronous
-    // nested walk would have put "cambium button" before "script nested".
     assert_eq!(
         seen(&log),
         [

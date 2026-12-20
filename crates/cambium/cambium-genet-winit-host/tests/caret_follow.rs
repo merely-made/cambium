@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A multi-line field that grows with its text keeps a moved caret in view
-//! down the page: the host scrolls the nearest pane that scrolls, else the
-//! window, and a caret that has not moved leaves the reader's scroll alone.
-//!
-//! Sixty lines of 20px make the field 1200px tall, in a 300px window or a
-//! 200px pane. A lead block above the pane is empty unless a test gives it
-//! height.
-
 use cambium::{
     AnyView, CaretPosition, CaretSelection, GenetCtx, GenetElement, TextCommand, TextInput, el,
     lens, textarea_typed,
@@ -31,13 +17,10 @@ type Host = Harness<Doc, Logic, Child>;
 const FIELD: &str = "body { margin:0; } \
      [role=\"textbox\"] { display:block; width:300px; font-size:16px; line-height:20px; padding:0; border:none; white-space:pre-wrap; }";
 
-/// The field grows with its text and the window scrolls.
 const IN_WINDOW: &str = "";
 
-/// The field grows with its text inside a pane that scrolls.
 const IN_PANE: &str = "#pane { height:200px; overflow:auto; }";
 
-/// The same pane, itself below the 300px window.
 const IN_PANE_BELOW: &str = "#lead { height:400px; } #pane { height:200px; overflow:auto; }";
 
 fn source() -> String {
@@ -112,14 +95,12 @@ fn by_id(host: &Host, id: &str) -> NodeId {
     find(&dom, dom.document(), id).expect("the element is in the DOM")
 }
 
-/// Focus the field near its top, then put the caret at the end of its text.
 fn caret_to_end(host: &mut Host) {
     host.click_at(20.0, 10.0);
     assert!(host.focus().is_some(), "the click focused the field");
     caret_at(host, source().len());
 }
 
-/// Put the caret at `byte` of the field's text.
 fn caret_at(host: &mut Host, byte: usize) {
     let at = CaretPosition {
         byte,
@@ -167,15 +148,11 @@ fn a_moved_caret_scrolls_its_pane_and_not_the_window() {
     );
 }
 
-/// The pane is itself below the window: scrolling it alone would leave the
-/// caret out of sight, so the window follows.
 #[test]
 fn a_moved_caret_brings_a_pane_below_the_window_along() {
     let mut host = host(IN_PANE_BELOW);
     host.tab(true);
     assert!(host.focus().is_some(), "Tab focused the field");
-    // Tab leaves the caret at the end and follows it there; start again from
-    // the first line, with the window back at its top.
     caret_at(&mut host, 0);
     host.move_to(100.0, 50.0);
     host.wheel(0.0, -1000.0);

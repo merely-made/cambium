@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Native notifications collect existing work without an OS-redraw roundtrip.
-
 use super::*;
 
 fn collect_all(hosts: &mut [&mut Fixture]) {
@@ -68,8 +60,6 @@ fn pending_redraws_coalesce_without_hooks_and_completion_collects_without_redraw
 #[test]
 #[ignore = "actual GPU; execute the serialized shared-Core native wake gate"]
 fn completion_pass_visits_both_hosts_and_rearms_each_notification_across_cycles() {
-    // Independent receivers, one actual Core. Shared-forest routing and the
-    // platform event-source pass are qualified by their separate host gates.
     let mut a = fixture();
     let mut b = fixture_with_core(a.core.clone());
     assert!(Arc::ptr_eq(&a.core, &b.core));

@@ -1,7 +1,3 @@
-# Windows W4: the native maximize hit target and the semantic Cambium control
-# must name the same action. `scripts/windows-snap-receipt.ps1` holds this
-# scenario while it probes WM_NCHITTEST and captures the visible Snap flyout.
-
 log W4: opened the Cambium app frame for native Snap Layout inspection
 assert snap window_frame == app
 assert snap maximized == false

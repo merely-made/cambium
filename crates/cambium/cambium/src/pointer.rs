@@ -1,22 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! The native pointer-drag event view: [`on_pointer`]`(child, handler)`.
-//!
-//! The drag foundation under sliders (and, later, scrollbar-thumb dragging,
-//! resize handles, drag-tab-out). It is the [`on_click`](crate::on_click)
-//! pattern for a *press → move → release* cycle: the view records its routing
-//! path in [`GenetCtx`]'s pointer registry keyed by its DOM node, and the
-//! runner's `dispatch_pointer_*` routes a [`PointerEvent`] down that path.
-//!
-//! Unlike click, a drag has **capture**: the element that received the
-//! `Down` keeps receiving `Move`/`Up` until release, even if the cursor leaves
-//! it. The runner owns that capture state (see
-//! [`GenetAppRunner`](crate::GenetAppRunner)); a single registered handler per
-//! node receives all three phases (no capture/bubble split — drag routes
-//! straight to the captured target).
-
 use core::marker::PhantomData;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -27,76 +8,38 @@ use meristem::{MessageCtx, MessageResult, Mut, View, ViewId, ViewMarker, ViewPat
 use crate::pod::GenetElement;
 use crate::{ElementView, GenetCtx, OptionalAction, Propagation};
 
-// Distinctive marker id (randomly generated) so a stray message on a wrong path
-// is caught rather than silently matching. 0x504F_494E == "POIN".
 const ON_POINTER_ID: ViewId = ViewId::new(0x504F_494E);
 
-/// Which phase of a pointer drag a [`PointerEvent`] is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointerPhase {
-    /// Button pressed on the element; begins capture for
-    /// [`PointerButton::Primary`].
     Down,
-    /// Pointer moved while captured (the button is held).
     Move,
-    /// Button released; ends capture.
     Up,
-    /// The gesture lost capture or its host lost focus; it must not activate.
     Cancel,
 }
 
-/// Which button a [`PointerEvent`] came from.
-///
-/// Primary and Auxiliary start qualified capture automatically. Secondary
-/// is a one-shot press unless the handler calls [`PointerEvent::capture_pointer`].
-/// This preserves menu activation while allowing secondary canvas gestures. See
-/// [`GenetAppRunner::dispatch_pointer_down`](crate::GenetAppRunner::dispatch_pointer_down).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PointerButton {
-    /// The left button, or the platform's equivalent. Begins capture.
     #[default]
     Primary,
-    /// Right button. One-shot unless the handler explicitly requests capture.
     Secondary,
-    /// Middle-button gesture, with qualified capture and release.
     Auxiliary,
 }
 
-/// A native pointer-drag event payload.
-///
-/// `local` is the pointer position in the handling element's local coordinate
-/// space (its top-left is `(0, 0)`); `size` is that element's box size. Together
-/// they let a handler normalize without knowing layout — e.g. a slider value is
-/// `(local.0 / size.0).clamp(0.0, 1.0)`. The host computes both from the
-/// captured element's laid-out rect (the headless view layer has no layout).
 #[derive(Clone, Debug)]
 pub struct PointerEvent {
     pub phase: PointerPhase,
-    /// Which button produced this event. [`PointerButton::Primary`] unless the
-    /// host marked it otherwise with [`with_button`](PointerEvent::with_button).
     pub button: PointerButton,
     pub pointer_id: i32,
     pub modifiers: crate::Modifiers,
     pub local: (f32, f32),
     pub size: (f32, f32),
-    /// Clone-through cancellation state — the native twin of a JS event's
-    /// `preventDefault` / `stopPropagation` (every clone shares one cell, so a
-    /// handler's call is seen by the runner). A drag handler calls
-    /// `e.prop.prevent_default()` to suppress the host's default for this pointer
-    /// pass; the runner records it into [`default_prevented`] after routing, per
-    /// event — never the stale click/key value. See [`Propagation`].
-    ///
-    /// [`default_prevented`]: crate::GenetAppRunner::default_prevented
     pub prop: Propagation,
     rebuild_deferred: Rc<Cell<bool>>,
     capture_requested: Rc<Cell<bool>>,
 }
 
 impl PointerEvent {
-    /// A primary-button pointer event with a fresh [`Propagation`] cell. The
-    /// host builds one per winit pointer event from the captured element's
-    /// laid-out rect. Mark a right press with
-    /// [`with_button`](Self::with_button).
     pub fn new(phase: PointerPhase, local: (f32, f32), size: (f32, f32)) -> Self {
         Self {
             phase,
@@ -111,17 +54,11 @@ impl PointerEvent {
         }
     }
 
-    /// The same event, attributed to `button`. A host builds a right press as
-    /// `PointerEvent::new(PointerPhase::Down, local, size)
-    /// .with_button(PointerButton::Secondary)`.
     pub fn with_button(mut self, button: PointerButton) -> Self {
         self.button = button;
         self
     }
 
-    /// Request a qualified gesture for a secondary-button Down. Primary and
-    /// auxiliary presses capture automatically; one-shot menu handlers need
-    /// not opt in. Every event clone shares this request with the runner.
     pub fn capture_pointer(&self) {
         if self.phase == PointerPhase::Down {
             self.capture_requested.set(true);
@@ -141,12 +78,6 @@ impl PointerEvent {
         self
     }
 
-    /// Defer the retained view rebuild for this captured pointer pass.
-    ///
-    /// This is for a high-frequency paint projection whose handler updates the
-    /// model read by a custom leaf. Pointer capture remains on the original DOM
-    /// target; a later event, normally `Up`, must run an ordinary rebuild so
-    /// hit targets and accessibility geometry settle at the committed result.
     pub fn defer_rebuild(&self) {
         self.rebuild_deferred.set(true);
     }
@@ -156,18 +87,12 @@ impl PointerEvent {
     }
 }
 
-/// Wraps a [`View`] and registers a native pointer-drag handler on its element.
-/// Construct with [`on_pointer`].
 pub struct OnPointer<V, State, Action, F> {
     child: V,
     handler: F,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
 
-/// Attach a pointer-drag handler to `child`. `handler` runs for each
-/// [`PointerEvent`] (Down/Move/Up) the runner routes to this element during a
-/// drag it captured. It mutates app state and may return an
-/// [`OptionalAction`]; the runner rebuilds afterward.
 pub fn on_pointer<V, State, Action, OA, F>(child: V, handler: F) -> OnPointer<V, State, Action, F>
 where
     State: 'static,
@@ -183,13 +108,9 @@ where
     }
 }
 
-/// Retained state for an [`OnPointer`].
 pub struct OnPointerState<S> {
     child_state: S,
     node: NodeId,
-    /// The routing path this handler registered under — rebuild reconciles the
-    /// `(node, path)` pair (an adoption changes the path without recreating the
-    /// element; moveBefore plan S5).
     path: Vec<ViewId>,
 }
 
@@ -240,8 +161,6 @@ where
                 element.reborrow_mut(),
                 app_state,
             );
-            // Reconcile the `(node, path)` pair — the path changes when this
-            // subtree was adopted into a different position. (moveBefore S5.)
             let node = *element.node;
             if node != prev_node || ctx.view_path() != view_state.path.as_slice() {
                 ctx.unregister_pointer(prev_node);
@@ -294,8 +213,6 @@ where
     }
 }
 
-// Passes the child's element through, so a pointer-wrapped element is itself an
-// `ElementView` and composes with on_click / on_key.
 impl<V, State, Action, OA, F> ElementView<State, Action> for OnPointer<V, State, Action, F>
 where
     State: 'static,
@@ -326,15 +243,10 @@ mod tests {
 
     type KnobView = Box<dyn AnyView<KnobState, (), GenetCtx, GenetElement>>;
 
-    /// The catalog's composition rule 2 made concrete: `on_pointer` wraps the
-    /// leaf, the drag delta maps to a value **here in the view layer**, and the
-    /// leaf only paints (`Knob` implements no `Leaf::event`).
     fn knob_view(_s: &KnobState) -> KnobView {
         Box::new(on_pointer(
             custom_leaf::<KnobState, ()>(KNOB_KEY, 48, 48),
             |s: &mut KnobState, e: PointerEvent| {
-                // Normalize without knowing layout: `local` is element-local and
-                // `size` is the element's box, both supplied by the runner.
                 if matches!(e.phase, PointerPhase::Down | PointerPhase::Move) {
                     s.knob.set_value((e.local.0 / e.size.0).clamp(0.0, 1.0));
                 }
@@ -371,7 +283,6 @@ mod tests {
         );
         assert_eq!(runner.state().knob.value(), 0.0, "knob starts at zero");
 
-        // Down at the horizontal midpoint of a 48px box -> 0.5.
         runner.dispatch_pointer_down(root, drag(PointerPhase::Down, 24.0));
         assert_eq!(runner.state().knob.value(), 0.5, "press sets the value");
         assert_eq!(
@@ -380,7 +291,6 @@ mod tests {
             "the leaf captures the drag, so moves route to it even outside its box",
         );
 
-        // Move to three-quarters across -> 0.75.
         runner.dispatch_pointer_move(drag(PointerPhase::Move, 36.0));
         assert_eq!(
             runner.state().knob.value(),
@@ -388,7 +298,6 @@ mod tests {
             "the drag tracks the pointer"
         );
 
-        // A move past the edge clamps rather than overshooting.
         runner.dispatch_pointer_move(drag(PointerPhase::Move, 96.0));
         assert_eq!(
             runner.state().knob.value(),
@@ -396,7 +305,6 @@ mod tests {
             "past the edge clamps to full"
         );
 
-        // Up releases the capture and this handler ignores it, so the value holds.
         runner.dispatch_pointer_up(drag(PointerPhase::Up, 0.0));
         assert_eq!(
             runner.state().knob.value(),
@@ -421,10 +329,6 @@ mod tests {
         ))
     }
 
-    /// The whole of M4's cambium half: a right press reaches the same
-    /// `on_pointer` handler a left press would, tells the handler which button
-    /// it was, and starts no drag — so the release of an unrelated left press
-    /// cannot arrive at a capture that never began.
     #[test]
     fn a_secondary_press_routes_to_the_handler_without_capturing() {
         let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -451,8 +355,6 @@ mod tests {
             "a secondary press is one-shot: it begins no drag",
         );
 
-        // Nothing to route a move or a release to, so neither reaches the
-        // handler — the coherence the one-shot buys.
         runner.dispatch_pointer_move(drag(PointerPhase::Move, 20.0));
         runner.dispatch_pointer_up(drag(PointerPhase::Up, 20.0));
         assert_eq!(
@@ -461,7 +363,6 @@ mod tests {
             "no capture means no Move and no stray Up",
         );
 
-        // And the ordinary press still captures, with the default button.
         runner.dispatch_pointer_down(root, drag(PointerPhase::Down, 12.0));
         assert_eq!(
             runner.state().seen.last().copied(),
@@ -471,8 +372,6 @@ mod tests {
         assert_eq!(runner.pointer_capture(), Some(root));
     }
 
-    /// A right press during a drag is a bystander: it must not steal the
-    /// capture the left button is holding.
     #[test]
     fn a_secondary_press_leaves_an_active_capture_alone() {
         let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));

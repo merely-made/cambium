@@ -1,18 +1,8 @@
-// Copyright 2024 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use core::fmt::Debug;
 use core::marker::PhantomData;
 
 use crate::{MessageCtx, MessageResult, Mut, View, ViewMarker, ViewPathTracker};
 
-/// The View for [`map_state`].
-///
-/// See its documentation for more context.
 #[must_use = "View values do nothing unless provided to Xilem."]
 pub struct MapState<V, F, ParentState, ChildState, Action, Context> {
     map_state: F,
@@ -32,34 +22,6 @@ where
     }
 }
 
-/// A view that "extracts" state from a [`View<ParentState,_,_>`] to [`View<ChildState,_,_>`].
-/// This allows modularization of views based on their state.
-///
-/// See also [`lens`](crate::lens), for an alternative with a similar purpose.
-///
-/// # Examples
-///
-/// (From the Xilem implementation)
-///
-/// ```ignore
-/// #[derive(Default)]
-/// struct AppState {
-///     count: i32,
-///     other: i32,
-/// }
-///
-/// fn count_view(count: i32) -> impl WidgetView<i32> {
-///     flex((
-///         label(format!("count: {}", count)),
-///         button("+", |count| *count += 1),
-///         button("-", |count| *count -= 1),
-///     ))
-/// }
-///
-/// fn app_logic(state: &mut AppState) -> impl WidgetView<AppState> {
-///     map_state(count_view(state.count), |state: &mut AppState|  &mut state.count)
-/// }
-/// ```
 pub fn map_state<ParentState, ChildState, Action, Context: ViewPathTracker, V, F>(
     view: V,
     f: F,

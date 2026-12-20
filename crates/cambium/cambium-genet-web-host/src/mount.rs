@@ -1,17 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Putting an application on a canvas, and keeping it fed.
-//!
-//! The browser's answer to the winit source's `run`. It differs in shape for
-//! one reason worth stating: `run` owns the thread until the window closes,
-//! and nothing may own a browser's thread. So this returns as soon as the
-//! application is mounted, and the listeners and frame callback it installed
-//! keep it alive.
-
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -31,10 +17,6 @@ use crate::presentation::boot::{WebGpuFactory, default_factory};
 use crate::recovery::{self, WakeBridge};
 use crate::surface::{WebSurface, WebWindow};
 
-/// A mounted application, kept alive by the closures it installed.
-///
-/// Dropping this does not stop it: the listeners hold their own references,
-/// which is how a browser application stays running with nothing on the stack.
 pub struct Mounted<State: 'static, Logic, V>
 where
     Logic: FnMut(&State) -> V,
@@ -51,36 +33,25 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// The host, for a caller that wants to drive it directly.
     pub fn host(&self) -> &Rc<RefCell<Host<State, Logic, V>>> {
         &self.host
     }
 
-    /// Explicit lifetime authority. Dropping Mounted still leaves it running.
     pub fn lifetime(&self) -> &MountLifetime {
         &self.lifetime
     }
-    /// Request idempotent disposal. Observe lifetime.status() for completion.
     pub fn dispose(&self) -> bool {
         self.lifetime.dispose()
     }
-    /// Disposal has been requested; callbacks and frames no longer run.
     pub fn is_disposed(&self) -> bool {
         !self.lifetime.admitted()
     }
 
-    /// The canvas frame.
     pub fn window(&self) -> &WebWindow {
         &self.window
     }
 }
 
-/// Mount an application onto a canvas.
-///
-/// Mirrors what the winit source does on `resumed`: boot a surface, run the
-/// application's init against the frame it will present on, build the runner,
-/// attach accessibility, then draw once so the first frame exists before any
-/// event arrives.
 #[inline(never)]
 pub fn mount<State, Logic, V>(
     canvas: HtmlCanvasElement,
@@ -100,9 +71,6 @@ where
     mount_with_lifetime(canvas, options, MountLifetime::new(), init, hooks)
 }
 
-/// Mount an independent application onto another canvas on the same device.
-/// Application, DOM, resources and producer registry remain per mount; the
-/// existing core's recovery owner controls replacement for all its mounts.
 pub fn mount_with_render_core<State, Logic, V>(
     canvas: HtmlCanvasElement,
     options: HostOptions,
@@ -122,9 +90,6 @@ where
     mount_with_render_core_and_lifetime(canvas, options, core, MountLifetime::new(), init, hooks)
 }
 
-/// Mount with explicit startup cancellation and active disposal ownership.
-/// Create the lifetime before launching this future. Cancellation drops Rust
-/// acquisition state; JavaScript GPU requests themselves cannot be cancelled.
 pub fn mount_with_lifetime<State, Logic, V>(
     canvas: HtmlCanvasElement,
     options: HostOptions,
@@ -156,7 +121,6 @@ where
     })
 }
 
-/// Explicit lifetime for an independent mount on an existing shared core.
 pub fn mount_with_render_core_and_lifetime<State, Logic, V>(
     canvas: HtmlCanvasElement,
     options: HostOptions,
@@ -184,10 +148,6 @@ where
     )
 }
 
-/// Supply an actual core acquisition future through the same admission and
-/// activation path as ordinary mounting. A caller may impose its own finite
-/// acquisition deadline or hold a real candidate for lifecycle qualification.
-/// Disposal drops this future before init, listeners or drawing can activate.
 pub fn mount_with_core_future_and_lifetime<State, Logic, V>(
     canvas: HtmlCanvasElement,
     options: HostOptions,
@@ -222,9 +182,6 @@ where
     })
 }
 
-/// Mount with a caller-supplied WebGPU boot attempt. Backend policy still
-/// controls attempts, and application initialization follows selection once.
-/// The lifetime cancels startup and owns disposal as for `mount_with_lifetime`.
 pub fn mount_with_webgpu_factory<State, Logic, V>(
     canvas: HtmlCanvasElement,
     options: HostOptions,
@@ -286,20 +243,13 @@ where
     #[cfg(panic = "abort")]
     crate::lifetime::watch_for_panic();
     lifetime.check()?;
-    // A caller-supplied core is a shared WebGPU device: it presents through
-    // the host surface and the group recovery owner, never a private driver.
-    // Otherwise backend policy selects and boots a private presentation route.
     let (canvas, surface, driver, core) = match acquire {
         Some(acquire) => {
             let window = WebWindow::new(canvas.clone());
             let (width, height) = window.physical_size();
-            // The backing store is sized in physical pixels so a fragment lands
-            // on a device pixel, the contract a desktop surface is configured under.
             canvas.set_width(width.max(1));
             canvas.set_height(height.max(1));
             let core = acquire.await?;
-            // Caller-provided futures/cores can share a device and must never
-            // be destroyed here.
             lifetime.check()?;
             let surface = WebSurface::from_core(canvas.clone(), core, width, height)?;
             (canvas, Some(surface), None, None)
@@ -313,8 +263,6 @@ where
                 options.wgpu_portable_scene,
             )
             .await?;
-            // A selected route is a fresh private device or context, not yet
-            // lent to a host. Only that ownership permits explicit destruction.
             let refused = lifetime.check().err().or_else(|| {
                 (!selected.canvas.is_connected()).then(|| "appearance boot cancelled".into())
             });
@@ -332,10 +280,6 @@ where
     };
     let window = WebWindow::new(canvas.clone());
     let label = options.title.clone();
-    // The wake flag the host reads, and the signal that gets a frame drawn.
-    // Both are atomics: the host's wake handle is `Send + Sync` because a
-    // desktop worker thread may wake the UI, and that bound holds regardless
-    // of how many threads a browser has.
     let wake_pending = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let bridge = WakeBridge::new();
     let wake = HostWake::new(wake_pending.clone(), bridge.signal());
@@ -386,7 +330,7 @@ where
                 host.s.window.take(),
             )
         };
-        drop(guard); // producer retirement + capture refusals outside RefMut
+        drop(guard);
         cleanup_mirror.remove();
         drop((a11y, files, window));
     });
@@ -395,9 +339,6 @@ where
     bridge.attach(&host, &window, &lifetime);
     recovery::drain(&host, &window);
 
-    // A direct WebGL2 context reports loss and restoration on its canvas. Loss
-    // invalidates owned captures at once; the frame loop suspends GPU work and
-    // rebuilds at a new context generation after restoration.
     let restore_pending = Rc::new(Cell::new(false));
     let lost_pending = Rc::new(Cell::new(false));
     let generation = Rc::new(Cell::new(
@@ -480,8 +421,6 @@ where
         move || drop(visibility),
     )?;
 
-    // Visible mounts paint immediately. Hidden mounts still lay out and publish
-    // their accessibility mirror, without advancing texture producers.
     lifetime.check()?;
     draw(&mut host.borrow_mut());
     lifetime.check()?;
@@ -505,12 +444,6 @@ where
     })
 }
 
-/// The frame loop.
-///
-/// `requestAnimationFrame` unconditionally, but a frame is only *drawn* when
-/// one was asked for. That keeps a static application at zero GPU work while
-/// still noticing a resize, which the desktop gets from the window manager and
-/// the browser must observe for itself.
 fn schedule_frames<State, Logic, V>(
     host: &Rc<RefCell<Host<State, Logic, V>>>,
     window: &WebWindow,
@@ -553,8 +486,6 @@ where
         if !frame_lifetime.admitted() {
             return;
         }
-        // Keep the wake bridge alive for the same listener/RAF lifetime as
-        // the mounted application, even after Mounted itself is dropped.
         let _keep_bridge = &bridge;
         recovery::drain(&host, &window);
         if let Ok(mut host) = host.try_borrow_mut() {
@@ -577,9 +508,6 @@ where
                     },
                 }
             }
-            // A CSS-driven resize has no event of its own that also covers zoom
-            // and device-pixel-ratio changes, so the frame loop watches the one
-            // number that captures all three. A zero-size canvas defers.
             let size = window.physical_size();
             if size != last_size {
                 last_size = size;
@@ -595,8 +523,6 @@ where
                     && size.1 > 0
                     && let Some(driver) = host.s.presentation_driver.as_mut()
                 {
-                    // The WebGL2 session records its complete frame before it
-                    // resizes the canvas it owns.
                     if driver.backend() == cambium_rootstock::PresentationBackend::Wgpu {
                         window.canvas().set_width(size.0);
                         window.canvas().set_height(size.1);
@@ -654,19 +580,12 @@ where
     Ok(())
 }
 
-/// Drain the previous frame before admitting more GPU work. Browser device
-/// polling cannot synchronously complete map promises: a cold shader compile
-/// can take many animation frames. Keep the redraw request pending while the
-/// event loop makes progress, including for a final otherwise-static frame.
 fn poll_quality<State, Logic, V>(host: &mut Host<State, Logic, V>) -> bool
 where
     State: 'static,
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    // Presentation drivers own their pending-frame acceptance and must keep
-    // being polled while holding the Core. Only the retained legacy surface
-    // path needs this admission guard.
     if host.s.presentation_driver.is_some() {
         return true;
     }
@@ -687,7 +606,6 @@ where
     }
 }
 
-/// Draw a frame and mirror it for a reader.
 pub(crate) fn draw<State, Logic, V>(host: &mut Host<State, Logic, V>)
 where
     State: 'static,

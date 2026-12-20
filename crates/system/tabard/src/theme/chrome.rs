@@ -1,70 +1,26 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Chrome color tokens — the browser-shell band a host paints around the graph
-//! (toolbar / omnibar / suggestions / command palette / settings / context menu
-//! / comms pane). These were hardcoded in meerkat's `CHROME_SHEET` CSS; lifting
-//! them into a [`ChromeTheme`] makes the shell chrome theme-switchable the same
-//! way the graph chrome already is, and keeps one source of truth per theme.
-//!
-//! The token set is deliberately small (a handful of surfaces + text weights)
-//! and reused across the many CSS classes — the toolbar, dropdowns, palette, and
-//! comms pane all draw from the same dozen-and-change colors, so a theme reads as
-//! one coherent surface rather than a pile of one-off hex values.
-
 pub use tinct::Srgb;
 
-/// Color tokens for the host's chrome band (the shell around the graph canvas).
-///
-/// Surfaces step up in three tiers — `toolbar_bg` (the band) < `panel_bg`
-/// (dropdowns docked to it) < `surface_bg` (floated panels: palette / settings)
-/// — with `control_bg` / `field_bg` for the interactive widgets on top. Text
-/// comes in three weights (`body_text` / `strong_text` / `muted_text`) plus the
-/// `disabled_*` and `error_*` pairs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ChromeTheme {
-    /// The toolbar band itself (the chrome's base surface).
     pub toolbar_bg: Srgb,
-    /// Button background (back / forward / palette buttons, settings + comms btns).
     pub control_bg: Srgb,
-    /// Button label text.
     pub control_text: Srgb,
-    /// Text-field (omnibar / palette query) background.
     pub field_bg: Srgb,
-    /// Text-field text.
     pub field_text: Srgb,
-    /// Dropdown / docked-panel surface (suggestions, comms pane) — a step over the
-    /// toolbar band.
     pub panel_bg: Srgb,
-    /// Floated-panel surface (command palette, settings) — a step over `panel_bg`.
     pub surface_bg: Srgb,
-    /// Default row / body text on panels.
     pub body_text: Srgb,
-    /// Emphasized text (active rows, titles).
     pub strong_text: Srgb,
-    /// De-emphasized text (the sync chip, empty-state hints).
     pub muted_text: Srgb,
-    /// Selection / active-row fill (the highlighted suggestion or command).
     pub active_bg: Srgb,
-    /// Disabled control text.
     pub disabled_text: Srgb,
-    /// Disabled control background.
     pub disabled_bg: Srgb,
-    /// Small floating menus (the right-click context menu, incoming comms bubbles).
     pub menu_bg: Srgb,
-    /// Failure-banner text (a comms send/load failure).
     pub error_text: Srgb,
-    /// Failure-banner background.
     pub error_bg: Srgb,
 }
 
 impl ChromeTheme {
-    /// Mere's dark chrome — the exact palette `CHROME_SHEET` shipped, lifted into
-    /// tokens unchanged. Used by both the default and dark themes (both sit on a
-    /// near-black graph backdrop).
     pub fn mere_dark() -> Self {
         Self {
             toolbar_bg: Srgb::rgb(28, 31, 38),
@@ -86,10 +42,6 @@ impl ChromeTheme {
         }
     }
 
-    /// A deeper dark chrome for the Dark theme — surfaces pulled toward black so
-    /// Dark reads as *dark*, distinct from the Default theme's grayer slate (which
-    /// keeps [`mere_dark`](Self::mere_dark)) and a step above High Contrast's pure
-    /// black.
     pub fn mere_darker() -> Self {
         Self {
             toolbar_bg: Srgb::rgb(16, 18, 23),
@@ -111,8 +63,6 @@ impl ChromeTheme {
         }
     }
 
-    /// A light chrome — paper-toned surfaces with dark text, paired with the light
-    /// theme's light graph backdrop.
     pub fn mere_light() -> Self {
         Self {
             toolbar_bg: Srgb::rgb(238, 240, 244),
@@ -134,8 +84,6 @@ impl ChromeTheme {
         }
     }
 
-    /// A maximum-contrast chrome — black surfaces, white text, a muted-gray active
-    /// fill (a yellow fill would fail contrast against the white row text).
     pub fn high_contrast() -> Self {
         Self {
             toolbar_bg: Srgb::rgb(0, 0, 0),

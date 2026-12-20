@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::{cell::RefCell, rc::Rc};
 
 use genet_scripted_dom::{NodeId, ScriptedDom};

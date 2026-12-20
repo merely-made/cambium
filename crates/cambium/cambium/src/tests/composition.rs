@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -13,14 +9,12 @@ use crate::{
     on_click,
 };
 
-/// The text of the single text child under `node`, if any.
 fn text_child(dom: &ScriptedDom, node: NodeId) -> Option<String> {
     dom.dom_children(node)
         .find(|&c| dom.kind(c) == NodeKind::Text)
         .and_then(|c| dom.text(c).map(str::to_string))
 }
 
-/// Every element in `node`'s subtree (pre-order) named `name`.
 fn elements_named(dom: &ScriptedDom, node: NodeId, name: &str) -> Vec<NodeId> {
     let mut out = Vec::new();
     fn walk(dom: &ScriptedDom, node: NodeId, name: &str, out: &mut Vec<NodeId>) {
@@ -39,9 +33,6 @@ fn elements_named(dom: &ScriptedDom, node: NodeId, name: &str) -> Vec<NodeId> {
     out
 }
 
-// A reusable counter component over a bare `u32` sub-state; the canonical
-// `lens` component shape. `+ use<>` keeps the opaque type from capturing the
-// input lifetime (else it can't be a single `V` for `FnMut(&_) -> V`).
 fn counter_button(count: &mut u32) -> impl View<u32, (), GenetCtx, Element = GenetElement> + use<> {
     on_click(
         el::<_, u32, ()>("button", count.to_string()),
@@ -64,8 +55,6 @@ fn app_view(_s: &App) -> impl View<App, (), GenetCtx, Element = GenetElement> + 
     )
 }
 
-/// `lens` composes two independently-stateful counters: clicking the left
-/// button moves only `App::left`, and the rebuild updates only its text.
 #[test]
 fn lens_isolates_substate() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -116,8 +105,6 @@ fn parent_view(_s: &Parent) -> impl View<Parent, (), GenetCtx, Element = GenetEl
     )
 }
 
-/// `OptionalAction` + `map_action`: the child returns a `Bump` action, which
-/// `map_action` turns into the parent effect `count += 1`.
 #[test]
 fn map_action_applies_parent_effect() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));

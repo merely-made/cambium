@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! One window's view of a forest document (stack seams S28): the window-root
-//! element presented as the document, so layout, hit testing, paint and
-//! accessibility see that window's subtree and nothing else.
-//!
-//! Over a single-window document the root *is* the document and every answer
-//! passes straight through, so the host drives one path for both.
-
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{
     AttributeView, DoctypeView, FormControlState, LayoutDom, LocalName, Namespace, NodeKind,
@@ -27,23 +14,12 @@ pub(crate) fn take_membership_steps() -> usize {
     MEMBERSHIP_STEPS.with(|steps| steps.replace(0))
 }
 
-/// A window's subtree of `dom`, rooted at `root`.
-///
-/// The root answers as a document: no parent, no siblings, no element name or
-/// attributes, so a `:root` rule matches the window's top element and a
-/// stylesheet sees the window as its whole page. Everything below the root
-/// reads through unchanged. The tree-root walks (`node_tree_root` and the
-/// shadow ones built on it) are the trait's own, which walk `parent` and so
-/// stop at the window root.
 #[derive(Clone, Copy)]
 pub struct WindowDom<'a> {
     dom: &'a ScriptedDom,
     root: NodeId,
 }
 
-/// Current flat-tree membership, created only by a scoped window traversal.
-/// Publication can reuse this proof; later action admission checks fresh
-/// ancestry with `WindowDom::contains`.
 #[derive(Clone, Copy)]
 pub(crate) struct WindowMember<'a> {
     node: NodeId,
@@ -61,24 +37,18 @@ impl<'a> WindowMember<'a> {
 }
 
 impl<'a> WindowDom<'a> {
-    /// The subtree of `dom` under `root`, which is the document for a
-    /// single-window host and a window-root element under a forest.
     pub fn new(dom: &'a ScriptedDom, root: NodeId) -> Self {
         Self { dom, root }
     }
 
-    /// The whole document, unscoped.
     pub fn document(dom: &'a ScriptedDom) -> Self {
         Self::new(dom, dom.document())
     }
 
-    /// The document underneath, for the few reads that are not layout's.
     pub fn dom(&self) -> &'a ScriptedDom {
         self.dom
     }
 
-    /// Whether `node` lies in this window's subtree. A shadow root has no
-    /// parent; its host's place decides.
     pub fn contains(&self, node: NodeId) -> bool {
         ancestor_or_self(self.dom, node, self.root)
     }
@@ -90,8 +60,6 @@ impl<'a> WindowDom<'a> {
         })
     }
 
-    /// Whether `node` lives under another window: live, in the document, and
-    /// not in this window's subtree. Never true for a single window.
     pub fn elsewhere(&self, node: NodeId) -> bool {
         self.dom.is_live(node)
             && !self.contains(node)
@@ -247,8 +215,6 @@ impl LayoutDom for WindowDom<'_> {
     }
 }
 
-/// Whether `ancestor` is `node` or encloses it, through shadow hosts. A node
-/// retired along the way has no ancestors to read, so it is not enclosed.
 pub(crate) fn ancestor_or_self(dom: &ScriptedDom, node: NodeId, ancestor: NodeId) -> bool {
     let mut current = Some(node);
     while let Some(id) = current {
@@ -314,9 +280,6 @@ mod tests {
         );
     }
 
-    /// A shadow tree nested in another: the whole document passes every shadow
-    /// root straight through, and a window holds the nested one when it holds
-    /// the outer host.
     #[test]
     fn nested_shadow_trees_belong_to_the_window_holding_their_hosts() {
         let mut dom = ScriptedDom::new();

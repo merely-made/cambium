@@ -1,15 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Headed presentation smoke on Linux Wayland.
-//!
-//! Mirrors smoke_macos / smoke_windows in shape: winit window →
-//! raw handles → forced wgpu Vulkan backend → netrender Renderer
-//! → default_compositor_for_window → render_with_compositor per
-//! frame, with optional CompositorSurface declared at 50% opacity
-//! for the visual receipt.
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct WaylandPresentSmokeOutcome {
     pub width: u32,
@@ -36,8 +24,6 @@ impl Default for WaylandPresentSmokeConfig {
             title: "pelt — wayland-subsurface present smoke".into(),
             width: 800,
             height: 600,
-            // ~1s at 60Hz; long enough to confirm the basic smoke is
-            // doing real work before auto-exit.
             frames: 60,
             declare_subsurface: false,
         }
@@ -117,30 +103,6 @@ mod linux_impl {
         }
     }
 
-    /// Build a wgpu Vulkan device with the extra device extensions our
-    /// dmabuf-export path (`paint::compositor_wayland::dmabuf`) calls into.
-    ///
-    /// wgpu's public `Adapter::request_device` does NOT expose Vulkan
-    /// device-extension control, so the default device that ash's
-    /// `image_drm_format_modifier::Device::new` runs against is missing
-    /// `VK_EXT_image_drm_format_modifier`, which causes
-    /// `get_image_drm_format_modifier_properties_ext` to panic-load.
-    ///
-    /// To enable the extensions we drop to `wgpu-hal` and use
-    /// `wgpu_hal::vulkan::Adapter::open_with_callback`
-    /// (wgpu-hal 29.0.3 `src/vulkan/adapter.rs:2812`), which lets a
-    /// `CreateDeviceCallback` mutate the `&mut Vec<&'static CStr>` of
-    /// enabled extensions before `vkCreateDevice`. We then wrap the
-    /// resulting `OpenDevice<Vulkan>` into a wgpu `Device + Queue` via
-    /// `Adapter::create_device_from_hal`
-    /// (wgpu 29.0.3 `src/api/adapter.rs:77`).
-    ///
-    /// Extensions enabled on top of wgpu-hal's defaults:
-    /// - `VK_EXT_image_drm_format_modifier`
-    /// - `VK_EXT_external_memory_dma_buf`
-    /// - `VK_KHR_external_memory_fd`
-    /// - `VK_KHR_timeline_semaphore` (already Vulkan 1.2 core, explicit for safety)
-    /// - `VK_KHR_external_semaphore_fd`
     fn build_vulkan_handles() -> Result<netrender::WgpuHandles, String> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: wgpu::Backends::VULKAN,
@@ -169,7 +131,6 @@ mod linux_impl {
         let memory_hints = wgpu::MemoryHints::default();
         let features = wgpu::Features::empty();
 
-        // Drop to wgpu-hal to enable the dmabuf-export device extensions.
         let open_device = unsafe {
             let hal_adapter = adapter
                 .as_hal::<wgpu::wgc::api::Vulkan>()
@@ -198,9 +159,6 @@ mod linux_impl {
                 .map_err(|err| format!("hal Adapter::open_with_callback: {err}"))?
         };
 
-        // Wrap into wgpu Device + Queue. SAFETY: `open_device` was created
-        // from `adapter`'s hal handle just above; `features` is the same
-        // empty set we passed to `open_with_callback`.
         let (device, queue) = unsafe {
             adapter
                 .create_device_from_hal::<wgpu::wgc::api::Vulkan>(
@@ -343,7 +301,6 @@ mod linux_impl {
                     let backing_w = inner.width.max(1);
                     let backing_h = inner.height.max(1);
                     let mut scene = netrender::Scene::new(backing_w, backing_h);
-                    // Background red over the full viewport.
                     scene.push_rect(
                         0.0,
                         0.0,
@@ -352,7 +309,6 @@ mod linux_impl {
                         [1.0, 0.0, 0.0, 1.0],
                     );
                     if self.config.declare_subsurface {
-                        // Top-left quarter green; per-surface composes at 50% opacity.
                         let half_w = backing_w as f32 / 2.0;
                         let half_h = backing_h as f32 / 2.0;
                         scene.push_rect(0.0, 0.0, half_w, half_h, [0.0, 1.0, 0.0, 1.0]);
@@ -377,8 +333,6 @@ mod linux_impl {
                     match outcome {
                         Some(paint::PresentationOutcome::DisplayHandoff) => {}
                         Some(paint::PresentationOutcome::Pending { .. }) => {
-                            // Give winit a turn to read wl_buffer.release. Pace retries
-                            // if both buffers remain in use on subsequent turns.
                             event_loop.set_control_flow(winit::event_loop::ControlFlow::wait_duration(
                                 std::time::Duration::from_millis(16),
                             ));

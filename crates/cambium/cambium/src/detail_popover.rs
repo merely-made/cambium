@@ -1,9 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Hover-peek, click-pin detail popovers.
-
 use meristem::{AnyView, ViewSequence};
 
 use crate::{
@@ -11,7 +5,6 @@ use crate::{
     on_hover, overlay_surface, request_focus,
 };
 
-/// Visibility and interaction mode of a [`detail_popover`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum DetailPopoverMode {
     #[default]
@@ -20,15 +13,12 @@ pub enum DetailPopoverMode {
     Pinned,
 }
 
-/// Controlled state for a [`detail_popover`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DetailPopoverState {
     pub mode: DetailPopoverMode,
-    /// One-shot edge consumed by [`request_focus`] after a dismissal.
     pub return_focus: bool,
 }
 
-/// Interaction reported by a [`detail_popover`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DetailPopoverEvent {
     Hover(bool),
@@ -67,13 +57,6 @@ impl DetailPopoverState {
     }
 }
 
-/// Render a controlled detail popover with distinct preview and pinned content.
-///
-/// Hovering the trigger shows the informational `preview`. Activating its
-/// button pins the interactive `content`. Escape and an outside click dismiss a
-/// pinned panel and return focus to the trigger. The owner stores
-/// [`DetailPopoverState`] and normally handles events with
-/// [`DetailPopoverState::apply`].
 pub fn detail_popover<State, Action, Trigger, Preview, Content, Change>(
     state: DetailPopoverState,
     surface: &OverlaySurface,
@@ -120,15 +103,6 @@ where
     Box::new(el::<_, State, Action>("div", (trigger, panel)).attr("class", "detail-popover-root"))
 }
 
-/// The panel half of a [`detail_popover`], for a trigger the caller already
-/// renders: a graph-canvas node, a chip or a row whose own target reports
-/// [`DetailPopoverEvent::Hover`] and [`DetailPopoverEvent::TogglePinned`].
-///
-/// `surface.trigger` is that target's box in the positioned root's space.
-/// Peek shows `preview` as a tooltip; Pinned shows `content` as a dialog that
-/// Escape and an outside click dismiss. Hidden renders nothing. Returning
-/// focus to the trigger after a dismissal is the caller's, through
-/// [`DetailPopoverState::return_focus`] and its own [`request_focus`].
 pub fn detail_popover_panel<State, Action, Preview, Content, Change>(
     state: DetailPopoverState,
     surface: &OverlaySurface,

@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 use super::{OwnerInput, ScrollUnits};
 use backstep::{ClipboardError, ClipboardEvent, ClipboardRequest};
 use cambium::ClipboardCommand;
@@ -15,7 +10,6 @@ use iced_wgpu::core::{Event, clipboard, input_method, keyboard, mouse};
 pub struct Input {
     cursor: Option<[f32; 2]>,
     modifiers: SessionModifiers,
-    /// Clipboard requests this input made that iced has not answered yet.
     reads: usize,
     writes: usize,
 }
@@ -28,7 +22,6 @@ fn clipboard_error(error: &clipboard::Error) -> ClipboardError {
         },
     }
 }
-/// iced's answer as backstep's [`ClipboardEvent`]; non-text content reads as empty.
 fn clipboard_event(event: &clipboard::Event) -> ClipboardEvent {
     match event {
         clipboard::Event::Read(result) => ClipboardEvent::Read(match result {
@@ -76,7 +69,6 @@ fn key(v: &keyboard::Key) -> SessionKey {
     }
 }
 impl Input {
-    /// Ctrl/Cmd+C/X/V on `event` as a clipboard command; `None` otherwise.
     pub fn clipboard_command(event: &Event) -> Option<ClipboardCommand> {
         let Event::Keyboard(keyboard::Event::KeyPressed {
             key: keyboard::Key::Character(value),
@@ -96,12 +88,6 @@ impl Input {
             _ => None,
         }
     }
-    /// The request a clipboard `command` makes of iced's runtime; hand it over
-    /// with [`Self::carry`]. Paste reads, and its answer reaches the owner as
-    /// pasted text. Copy and Cut write `selection`, the document's selected
-    /// text, which the owner reads from the session's `selected_text()`;
-    /// `None` refuses with `Unavailable`. A Cut's deletion is the owner's, on
-    /// `ClipboardEvent::Written(Ok(()))`.
     pub fn clipboard_request(
         &mut self,
         command: ClipboardCommand,
@@ -119,15 +105,12 @@ impl Input {
         }
         Ok(request)
     }
-    /// Add `request` to iced's request set (`Shell::clipboard_mut`); iced
-    /// answers with an `Event::Clipboard` that [`Self::event`] maps.
     pub fn carry(request: ClipboardRequest, requests: &mut clipboard::Clipboard) {
         match request {
             ClipboardRequest::Read => requests.reads.push(clipboard::Kind::Text),
             ClipboardRequest::Write(text) => requests.write = Some(text.into()),
         }
     }
-    /// The answer to a request this input made; `None` for another widget's.
     fn complete(&mut self, event: &clipboard::Event) -> Option<ClipboardEvent> {
         let pending = match event {
             clipboard::Event::Read(_) => &mut self.reads,
@@ -136,7 +119,6 @@ impl Input {
         *pending = pending.checked_sub(1)?;
         Some(clipboard_event(event))
     }
-    /// Focus(true) belongs to the actual containing widget's focus owner.
     pub fn event(
         &mut self,
         event: &Event,

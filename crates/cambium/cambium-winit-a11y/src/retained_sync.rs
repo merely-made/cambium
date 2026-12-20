@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Partial publication from Rootstock's change set (table plan D64): the
-//! native id map, envelopes and routes are patched for the changed nodes and
-//! AccessKit is handed only those. Anything unproven publishes the whole tree.
-
 use std::collections::{HashMap, HashSet};
 
 use accesskit::{NodeId, TreeId, TreeUpdate};
@@ -19,12 +9,9 @@ use cambium_rootstock::{
 use super::synchronization::{Publish, scale_root};
 use super::*;
 
-/// The native tree as last submitted, kept whole so every publication can be
-/// linted entire (D73) and a partial one patched into it.
 pub(super) struct NativeTree {
     pub tree: TreeUpdate,
     index: HashMap<NodeId, usize>,
-    /// The Rootstock composition this tree publishes.
     pub sequence: u64,
     scale: f64,
 }
@@ -65,14 +52,10 @@ impl NativeTree {
     }
 }
 
-/// A partial publication, computed without touching the published maps.
 pub(super) struct Candidate {
-    /// Source nodes leaving, with their native ids.
     removed: Vec<(NodeId, NodeId)>,
-    /// Changed or new nodes: source id, native id, identity and remapped node.
     nodes: Vec<(NodeId, NodeId, SemanticNodeIdentity, accesskit::Node)>,
     envelopes: Vec<(NodeId, SemanticEnvelope)>,
-    /// Native ids whose route is replaced (`Some`) or withdrawn (`None`).
     routes: Vec<(NodeId, Option<A11yRequest>)>,
     focus: NodeId,
 }
@@ -111,9 +94,6 @@ impl A11yHost {
         self.publish_whole(publish, projection.tree.clone(), bindings)
     }
 
-    /// The partial publication for `changes`, or `None` when it cannot be
-    /// proven equal to a whole one: a kept envelope that no longer stands
-    /// (D77), a node whose identity changed, or a reference outside the map.
     pub(super) fn candidate(
         &self,
         owner: &A11yOwner,
@@ -132,7 +112,6 @@ impl A11yHost {
             .filter(|id| !removed.contains(id))
             .copied()
             .collect();
-        // D77: every kept envelope re-checks its owner and mount.
         if !self.namespace.sources().all(|(source, native)| {
             fresh.contains(&source)
                 || removed.contains(&source)
@@ -232,7 +211,6 @@ impl A11yHost {
             .native
             .as_ref()
             .expect("a partial publication patches a kept tree");
-        // D73: lint the whole retained tree every publication.
         let finding = uxtree::lint::structure(TreeId::ROOT, std::slice::from_ref(&native.tree))
             .into_iter()
             .next();
@@ -265,8 +243,6 @@ impl A11yHost {
         }
     }
 
-    /// Patch the published maps and the retained tree; returns the partial
-    /// update holding only the changed nodes.
     pub(super) fn apply(&mut self, candidate: Candidate, sequence: u64) -> TreeUpdate {
         let native = self
             .native

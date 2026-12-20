@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use sceno::{
     Backdrop, InstanceId, ProjectedItem, Representation, RoutedRelation, Size2, SourceRef,
@@ -53,9 +47,6 @@ fn zero_steps_leaves_the_scene_untouched() {
 
 #[test]
 fn plain_relax_no_longer_drags_a_recorded_pin() {
-    // The footgun this closes: a caller who reaches for `relax` rather than
-    // `relax_holding` used to move a pinned placement in silence, and
-    // nothing in the types objected.
     let mut scene = scene_with(&[(0.0, 0.0), (1.0, 0.0), (-1.0, 0.5)]);
     scene.honored_holds.push(sceno::HonoredHold {
         instance: InstanceId(0),
@@ -78,10 +69,6 @@ fn plain_relax_no_longer_drags_a_recorded_pin() {
 
 #[test]
 fn seeded_items_relax_and_anchored_items_end_home() {
-    // A seeded item is not in honored_holds, so it keeps moving; a scene
-    // where seeding silently pinned would be the silent-soft failure
-    // wearing the other face. An anchored item is drawn back while the
-    // scene loosens and ends exactly home (F45).
     let mut seeded = scene_with(&[(0.0, 0.0), (1.0, 0.0)]);
     let before = seeded.items[0].transform.translate;
     relax(&mut seeded, &Relaxation::default());
@@ -101,9 +88,6 @@ fn seeded_items_relax_and_anchored_items_end_home() {
     );
 }
 
-/// F22 at swatch scale: an item's role overrides the recipe's. The pinned
-/// item holds exactly and the anchored one ends home (F45), while the
-/// seeded one beside it stays where it relaxed.
 #[test]
 fn per_item_roles_override_the_recipe_role() {
     let points = [(0.0, 0.0), (10.0, 0.0), (20.0, 0.0), (30.0, 0.0)];
@@ -128,7 +112,6 @@ fn per_item_roles_override_the_recipe_role() {
 
 #[test]
 fn a_held_item_does_not_move_however_crowded() {
-    // Three items on top of each other: maximum pressure to displace.
     let mut scene = scene_with(&[(0.0, 0.0), (1.0, 0.0), (-1.0, 0.5)]);
     let anchored = scene.items[0].transform.translate;
     relax_holding(&mut scene, &Relaxation::default(), &[InstanceId(0)]);
@@ -140,8 +123,6 @@ fn a_held_item_does_not_move_however_crowded() {
 
 #[test]
 fn a_held_item_still_pushes_its_neighbours() {
-    // The asymmetry that makes a hold useful: the scene accommodates the
-    // pin rather than the pin being averaged into the crowd.
     let mut scene = scene_with(&[(0.0, 0.0), (1.0, 0.0)]);
     let before = separation(&scene, 0, 1);
     relax_holding(&mut scene, &Relaxation::default(), &[InstanceId(0)]);

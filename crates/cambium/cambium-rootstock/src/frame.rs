@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The frame pipeline: retained layout, paint emission, presentation, and
-//! accessibility synchronization. Extracted from the woodshed-genet donor.
-//!
-//! A frame is deliberately in two halves. [`Host::relayout`] brings the
-//! retained layout up to date and needs no GPU and no window; everything after
-//! it rasterizes and presents. The split is what lets [`Harness`](crate::Harness)
-//! run an application's real layout, hit testing, and input routing in an
-//! ordinary `cargo test`.
-
 use std::collections::HashMap;
 
 use crate::A11yAction;
@@ -71,8 +56,6 @@ impl std::fmt::Display for LeafFragmentAdmissionError {
 #[path = "frame/gpu_binding_controls.rs"]
 mod gpu_binding_controls;
 
-/// Opt-in startup attribution, including attempts that never present. Stores
-/// only CPU timing and host identity; it does not retain render resources.
 pub(crate) struct FrameTrace {
     started: crate::Instant,
     host: u64,
@@ -134,8 +117,6 @@ impl SpriggingSource<'_> {
     }
 }
 
-/// The focused text field's paint inputs for this frame: which node, where the
-/// caret is, and the selection byte range when one should be drawn.
 type FocusedOverlay = (NodeId, VisualCaret, Option<(usize, usize)>);
 
 impl<State, Logic, V, T> Host<State, Logic, V, T>
@@ -145,8 +126,6 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Run the application's per-frame hook. Returns `true` when it wants more
-    /// frames (an animation is live).
     pub fn prepare_frame(&mut self) -> bool {
         let animating = {
             let logical_size = self.logical_size();
@@ -203,9 +182,6 @@ where
         animating
     }
 
-    /// Emit this frame's paint list with selection and caret inside the text
-    /// field's CSS paint context, then any active overlay scrollbars, and
-    /// lower it to a netrender scene plus the GPU resources that scene names.
     pub(crate) fn emit_paint_list(
         &mut self,
         lw: f32,
@@ -228,24 +204,14 @@ where
             DeviceIntSize::new(lw as i32, lh as i32),
             focused_overlay,
             |key| source.leaf_commands(key),
-            // A retained fragment has no CSS clip or layer identity in the
-            // renderer yet. Keep custom leaves in the recorded Livery slot as
-            // ordinary commands until that composition boundary is real.
-            // This preserves their stacking relation to DOM overlays.
             |_| None,
         );
-        // Overlay scrollbar thumbs mid-hold/mid-fade: the engine draws the
-        // geometry, the shared fade clock supplies alpha.
         let now = crate::Instant::now();
         let fade = &self.s.scrollbar_fade;
         layout.append_scrollbars(&view, &mut list, &|t| fade.alpha(t, now));
         Some(list)
     }
 
-    /// Capture the current retained layout and actual producer callbacks without
-    /// acquiring a device. Call frame preparation and relayout before this, as
-    /// the host does for a presented frame. No cache/lifecycle commit precedes
-    /// complete envelope admission.
     pub fn capture_portable(
         &mut self,
     ) -> Result<crate::PortablePaintCapture, crate::PortableCaptureError> {
@@ -304,9 +270,6 @@ where
         Ok(capture)
     }
 
-    /// Translate a native frame once and bind its producer draws to this
-    /// registry's physical renderer identities. A refused binding refuses the
-    /// frame and its captures; it never presents unbound producer content.
     pub(crate) fn emit_native_scene(
         &mut self,
         lw: f32,
@@ -427,16 +390,12 @@ where
         let sequence = presented.sequence;
         self.s.last_redraw_presentation = Some(presented);
         trace!("presentation-recorded", "sequence={sequence}");
-        // Freeze product state before any capture callback, queued pointer
-        // dispatch or platform accessibility action can change the product.
         let _ = self.s.capture_owner.resume(
             crate::PresentationBackend::Wgpu,
             presented.context_generation,
         );
         self.observe_presentation(presented);
         let surface = self.s.surface.as_ref().expect("presented surface exists");
-        // A capture armed by the application: run it while the rasterized
-        // view is still alive.
         let phase = crate::Instant::now();
         if let Some(envelope) = paint_capture
             && let Some(capture) = self.s.pending_paint_capture.take()
@@ -463,9 +422,6 @@ where
         {
             window.request_redraw();
         }
-        // A `frame` hook runs before this frame's layout, so anything it queued
-        // is delivered here instead — hit-testing against the layout that was
-        // just built rather than the previous one.
         let phase = crate::Instant::now();
         self.drain_pointer();
         profile.pointer_us = elapsed_us(phase.elapsed());
@@ -473,7 +429,6 @@ where
         self.s.last_frame_profile = Some(profile);
     }
 
-    /// Whether the focus moved since `:focus` was last styled.
     pub(crate) fn focus_style_is_stale(&self) -> bool {
         let Some(runner) = self.s.runner.as_ref() else {
             return false;
@@ -485,9 +440,6 @@ where
         focused.map(|n| layout_dom_api::LayoutDom::opaque_id(&view, n)) != self.s.last_focus
     }
 
-    /// Drive `:hover` / `:focus` restyles on target change. The retained layout
-    /// skips the cascade when no rule can depend on that state, and skips
-    /// text layout when the cascade leaves the computed styles unchanged.
     pub fn hover(&mut self) {
         let hovered_node = self.hit_at_cursor();
         let (Some(runner), Some(layout)) = (self.s.runner.as_ref(), self.s.layout.as_mut()) else {
@@ -504,15 +456,8 @@ where
         }
         self.s.last_hover = hovered;
         self.s.last_focus = focused;
-        // Bring the transition clock to now before the flip, so a
-        // hover/focus transition runs from now rather than a stale
-        // idle-frozen clock.
         let now_s = self.s.anim_base.elapsed().as_secs_f64();
         let _ = layout.tick_animations(&view, now_s);
-        // A dispatch since the last frame may have changed the DOM, and the
-        // retained style learns of that only when relayout drains the
-        // mutations. Cascading now would lay out nodes it never styled, so
-        // the state waits for that relayout, which applies both.
         let settled = dom_ref.pending_mutations().1.is_empty();
         let restyled = if settled {
             layout.set_interaction(&view, hovered_node, focused_node)
@@ -531,9 +476,6 @@ where
         }
     }
 
-    /// Route Cambium `on_hover` Enter/Leave as the hit node changes. The host
-    /// owns transition detection. Registered hover handlers also receive local
-    /// coordinates on Move; motion over unregistered content does no dispatch.
     pub fn hover_dispatch(&mut self) {
         use cambium::{HoverEvent, HoverPhase};
         let target = self
@@ -556,9 +498,6 @@ where
         self.s.last_hover_hit = target;
         for (node, phase) in [(old, HoverPhase::Leave), (target, HoverPhase::Enter)] {
             if let Some(node) = node {
-                // A view replacement can retire the cached Leave target; its
-                // handler can also retire the prospective Enter target. Neither
-                // has geometry or an event route in the current document.
                 let live = self.s.runner.as_ref().is_some_and(|runner| {
                     let dom = runner.dom();
                     let dom = dom.borrow();

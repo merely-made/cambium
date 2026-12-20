@@ -1,6 +1,3 @@
-# W3b Wayland app-frame receipt. `CAMBIUM_HOST_FRAME_TRACE=1` records winit's
-# post-configure decoration answer beside these app-authored pixels.
-
 log W3b app frame: app content opened with exactly one product title bar
 assert snap window_frame == app
 assert text host smoke

@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Input geometry belonging to a published frame, independent of pending DOM work.
-
 use super::{
     HashMap, LayoutDom, LiveryLayout, NodeId, OwnedLayout, StylePlane, VisualAffinity, VisualCaret,
     ancestor_scroll, custom_leaf_key, element_offset,
@@ -18,9 +10,6 @@ use std::rc::Rc;
 #[cfg(test)]
 mod tests;
 
-/// A read-only copy of the DOM facts and layout used by one displayed frame.
-/// Original node identities are retained; current routing must separately
-/// verify that a hit is still a member of the live window before dispatch.
 #[derive(Clone, Debug)]
 pub(crate) struct PresentedInput {
     dom: FrozenDom,
@@ -34,9 +23,6 @@ pub(crate) struct PresentedInput {
 }
 
 impl OwnedLayout {
-    /// Capture alongside a prepared frame, while `dom` and this layout still
-    /// describe it. The host promotes this copy only after successful frame
-    /// publication; preparing a newer frame does not replace the displayed copy.
     #[cfg(test)]
     pub(crate) fn presented_input(&self, dom: &WindowDom<'_>) -> PresentedInput {
         self.presented_input_with_dom(dom, FrozenDom::capture(dom))
@@ -70,9 +56,6 @@ impl PresentedInput {
         self.layout_generation
     }
 
-    /// Current-layout geometry is usable only when it is the exact retained
-    /// session and planes captured here. A recreated session may begin at the
-    /// same generation; its separate lifetime still refuses the old proof.
     pub(crate) fn matches_layout(&self, layout: &OwnedLayout) -> bool {
         std::sync::Arc::ptr_eq(&self.layout_lifetime, &layout.input_lifetime)
             && self.layout_generation == layout.generation
@@ -80,9 +63,6 @@ impl PresentedInput {
             && self.element_scroll == layout.element_scroll
     }
 
-    /// Conservative text/accessibility admission: even a mutation elsewhere
-    /// in the source document invalidates this proof. Draining the mutation
-    /// log alone does not invalidate it, and another document cannot match.
     pub(crate) fn matches_dom(&self, dom: &WindowDom<'_>) -> bool {
         self.dom.matches_dom(dom)
     }
@@ -146,8 +126,6 @@ impl PresentedInput {
         })
     }
 
-    /// Use the published layout's retained text frames and frozen text-node
-    /// offsets. This does not reshape text or read the mutable TextSystem.
     pub(crate) fn caret_position(&self, node: NodeId, x: f32, y: f32) -> Option<VisualCaret> {
         if !self.dom.is_live(node) || !x.is_finite() || !y.is_finite() {
             return None;
@@ -178,9 +156,6 @@ impl PresentedInput {
     }
 }
 
-/// The DOM and layout a semantic read saw, by the identities `matches_dom` and
-/// `matches_layout` use. Equal stamps read an equal document projection.
-/// Holding the lifetime keeps a recreated session from reusing its address.
 #[derive(Clone, Debug)]
 pub struct SemanticStamp {
     source_document: NodeId,
@@ -205,7 +180,6 @@ impl PartialEq for SemanticStamp {
 }
 
 impl SemanticStamp {
-    /// Whether `layout` and `dom` are still what this stamp read.
     pub fn matches(&self, layout: &OwnedLayout, dom: &WindowDom<'_>) -> bool {
         self.source_document == dom.dom().document()
             && self.document == dom.document()

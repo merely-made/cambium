@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use tabard::theme::registry::*;
 use tabard::{ThemePresentation, presentation_palette};
 use tinct::{color_to_hex, contrast};

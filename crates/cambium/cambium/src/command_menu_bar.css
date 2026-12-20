@@ -1,6 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 .command-menu-bar { --app-region: no-drag; display: inline-flex; align-items: stretch; position: relative; }
 .command-menu-bar-item { --app-region: no-drag; position: relative; padding: var(--cambium-menu-bar-item-padding); cursor: default; }
 .command-menu-bar-item:focus-visible, .command-menu-bar-item.open { outline: 2px solid currentColor; outline-offset: -2px; }

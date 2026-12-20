@@ -1,23 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Mosaic: tiles by weight on the infinite canvas, grouped, never reflowing.
-//!
-//! The extent grows from the total weight (`unit_area` per unit) at the
-//! configured aspect, so the mosaic is as large as what it holds rather than
-//! the viewport. Groups, then each group's members, split by weighted
-//! balanced bisection in their given order: the cut falls where the running
-//! weight comes nearest half, across the longer side. Only weight and order
-//! move a tile; selection does not.
-
 use sceno::{Footprint, Mosaic, Rect, ScoreItem, Size2, Vec2};
 
 use super::{Shape, ShapedRegion, categorical_axis};
 
-/// The group of an item with no categorical axis.
 pub(crate) const UNGROUPED: &str = "";
 
 fn weight_of(item: &ScoreItem) -> f32 {
@@ -26,7 +10,6 @@ fn weight_of(item: &ScoreItem) -> f32 {
         .unwrap_or(1.0)
 }
 
-/// Groups in configured order, then first appearance; members in item order.
 fn groups(config: &Mosaic, items: &[&ScoreItem]) -> Vec<(String, Vec<usize>)> {
     let mut groups: Vec<(String, Vec<usize>)> = config
         .group_order
@@ -98,7 +81,6 @@ pub(super) fn shape(config: &Mosaic, items: &[&ScoreItem]) -> Shape {
     shape
 }
 
-/// Weighted balanced bisection: one rectangle per weight, in order.
 pub(crate) fn bisect(weights: &[f32], rect: Rect, gap: f32) -> Vec<Rect> {
     let mut out = Vec::with_capacity(weights.len());
     split(weights, rect, gap.max(0.0), &mut out);

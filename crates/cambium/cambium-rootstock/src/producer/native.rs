@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Candidate producer images and facts share the host's one native fate.
-
 use super::*;
 
 #[derive(Clone, Default)]
@@ -81,15 +73,12 @@ pub(super) struct StagedPreparation {
 }
 
 impl ProducerRegistry {
-    /// Conservative admission: every registration must explicitly participate.
     pub(crate) fn can_stage_native(&self) -> bool {
         self.entries
             .values()
             .all(|entry| entry.producer.supports_native_staging())
     }
 
-    /// Prepare candidates inside an already admitted native batch. Accepted
-    /// image/semantic metadata remains separate until publish_staged.
     pub(crate) fn prepare_window_staged<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         surface: &dyn Surface,
@@ -156,8 +145,6 @@ impl ProducerRegistry {
                 continue;
             }
             candidate.touched = true;
-            // Only this window's source is about to mutate. An earlier
-            // accepted snapshot cannot be reconstructed from live source data.
             entry
                 .accepted_semantics
                 .get_or_insert_with(Default::default);
@@ -268,8 +255,6 @@ impl ProducerRegistry {
         stats
     }
 
-    /// Candidate identities for the document being prepared, never public
-    /// image_identity observations of an unaccepted frame.
     pub(crate) fn staged_image_identities(&self) -> Vec<ProducerImageIdentity> {
         let Some(staged) = &self.staged else {
             return self.image_identities();
@@ -307,7 +292,6 @@ impl ProducerRegistry {
             })
     }
 
-    /// Called only after accepted GPU work and successful host presentation.
     pub(crate) fn publish_staged(&mut self) -> bool {
         if !self.staged_is_live() {
             return false;
@@ -343,8 +327,6 @@ impl ProducerRegistry {
         true
     }
 
-    /// Failed or cancelled candidates never replace accepted metadata. Their
-    /// renderer bindings are revoked and the next preparation requires a draw.
     pub(crate) fn discard_staged(&mut self, core: Option<&genet_render_host::RenderCore>) {
         let Some(staged) = self.staged.take() else {
             return;

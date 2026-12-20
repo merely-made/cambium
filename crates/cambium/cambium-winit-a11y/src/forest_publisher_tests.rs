@@ -1,6 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
 use std::collections::{HashMap, HashSet};
 
 use accesskit::{Action, ActionData, TextPosition, TextSelection, Uuid};
@@ -49,7 +46,6 @@ fn focus_only(tree_id: TreeId, focus: NodeId) -> TreeUpdate {
 }
 
 fn nested_forest() -> Vec<TreeUpdate> {
-    // Two suppliers reuse the local IDs 1 and 2.
     let root = NodeId(1);
     let mut node = Node::new(Role::Group);
     node.set_children(vec![LEAF]);
@@ -104,8 +100,6 @@ fn nested_forest_is_minted_and_replays_focus_through_the_native_pair() {
 fn undeclared_or_misordered_guest_refuses_the_batch() {
     let current = ForestNamespace::default();
     let mut ordered = nested_forest();
-    // Missing, unfocused child still refuses; no transient focus failure
-    // can mask the structural admission check when this rule is disabled.
     ordered.truncate(2);
     assert!(
         current
@@ -221,7 +215,6 @@ fn a_new_activation_keeps_the_window_root_and_renews_the_rest() {
     let first = ForestNamespace::hosted(host_root)
         .prepare(nested_forest(), &HashMap::new(), &mut HashSet::new())
         .unwrap();
-    // An epoch change starts from an empty namespace for the same window.
     let mut changed = HashSet::new();
     let next = ForestNamespace::hosted(host_root)
         .prepare(nested_forest(), &HashMap::new(), &mut changed)

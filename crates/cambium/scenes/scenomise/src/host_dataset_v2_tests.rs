@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use serde_json::json;
 
@@ -60,8 +54,6 @@ fn revision(
     })
 }
 
-/// Two revisions: b is renamed, c is removed, d is added, and a's citation
-/// of c becomes a citation of d.
 fn history() -> Value {
     json!({
         "schema": HOST_DATASET_SCHEMA_V2,
@@ -97,7 +89,6 @@ fn accepts_a_history_and_round_trips_it() {
     assert_eq!(parsed.compared_fields, Some(vec!["label".to_owned()]));
     let again = parse_host_history(&serde_json::to_string(&parsed).unwrap()).unwrap();
     assert_eq!(again, parsed);
-    // Without a declaration, every field is compared.
     let mut value = history();
     value.as_object_mut().unwrap().remove("compared_fields");
     assert_eq!(parse(&value).unwrap().compared_fields, None);
@@ -134,7 +125,6 @@ fn a_v1_envelope_is_the_one_revision_history() {
         lifted,
         HostDatasetV2::from(parse_host_dataset(&v1.to_string()).unwrap())
     );
-    // A v1 envelope is still checked as v1.
     let mut stale = v1.clone();
     stale["revisions"]
         .as_array_mut()
@@ -144,7 +134,6 @@ fn a_v1_envelope_is_the_one_revision_history() {
         parse(&stale),
         Err(HostDatasetError::StaleRevision { .. })
     ));
-    // And the v1 reader does not read a history.
     assert_eq!(
         parse_host_dataset(&history().to_string()).unwrap_err(),
         HostDatasetError::UnknownSchema(Some(HOST_DATASET_SCHEMA_V2.into()))
@@ -308,7 +297,6 @@ fn refuses_bad_relation_endpoints_in_any_revision() {
         "revisions[0].relationships.rel:a-c.endpoints"
     );
 
-    // Provenance at another revision of the same history is refused too.
     let mut value = history();
     value["revisions"][1]["relationships"][0]["provenance"]["source_revision"] = json!("r1");
     let HostDatasetError::Relationships(issues) = parse(&value).unwrap_err() else {
@@ -359,8 +347,6 @@ fn refuses_oversized_and_malformed_histories() {
         parse_host_history(&large),
         Err(HostDatasetError::TooLarge { limit, .. }) if limit == MAX_HOST_HISTORY_BYTES
     ));
-    // Past one dataset's limit but within a history's, the input reaches
-    // the parser; a v1 envelope that large is still refused by v1's limit.
     let padded_v1 = format!(
         "{{\"schema\":\"{HOST_DATASET_SCHEMA_V1}\"{}}}",
         " ".repeat(MAX_HOST_DATASET_BYTES)
@@ -385,8 +371,6 @@ fn refuses_blank_or_duplicate_occurrence_ids_in_every_history_revision() {
         vec![occurrence("   ", "Blank"), occurrence("b", "Beta")],
     ] {
         let mut value = history();
-        // A malformed predecessor must be refused before classification can
-        // collapse its duplicate ids into the predecessor lookup map.
         value["revisions"][0]["dataset"]["occurrences"] =
             serde_json::to_value(bad_occurrences).unwrap();
         assert!(matches!(

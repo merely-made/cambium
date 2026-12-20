@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A surface the host spawned and routed itself, held in the same content as
-//! a document: one command API reaches its web plane, and the host keeps the
-//! producer for the work the content does not wrap.
-
 use std::sync::{Arc, Mutex};
 
 use inker::routing::{EngineRouteDecision, SurfaceContract, SurfaceContractMode, SurfaceTargetId};
@@ -59,7 +49,6 @@ fn mailbox_polling_follows_admitted_native_window_custody() {
     assert!(!pool.window_has_surface(8));
 }
 
-/// A web page that records every control it receives and reports one title.
 struct Page {
     calls: Calls,
     pointers: Arc<Mutex<Vec<inker::PointerEvent>>>,

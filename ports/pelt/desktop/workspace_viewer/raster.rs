@@ -1,20 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Browser draws share the Workshop's RenderCore. A raw Classic draw leaves
-//! quality observations that the next native submission cannot attribute.
-//! Complete each checked draw before offering its view to the compositor.
-
 use super::{ColorLoad, RenderCore, Scene, WorkspaceRect, physical_extent};
 use pelt_core::PeltTileFrame;
 
 type Layers = (wgpu::TextureView, Vec<(wgpu::TextureView, WorkspaceRect)>);
 
-// Reserve the upper half of the cache keys for Pelt. Key by visible slot,
-// not document identity: opening new documents must not grow GPU caches.
 const CHROME: u64 = 1 << 63;
 
 pub(super) fn chrome(

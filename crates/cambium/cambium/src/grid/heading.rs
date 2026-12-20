@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A group heading in the data grid (table D25): a body row drawn as one
-//! header cell across every column, with its count and `aria-expanded`.
-
 use sprigging::{GridSpec, Placement};
 
 use super::GridView;
@@ -14,18 +5,13 @@ use crate::{
     KeyEvent, PointerClick, arrangement::placed_with, el, on_click, on_key, request_focus,
 };
 
-/// What one body row of a banded grid is.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GridBand {
-    /// A row kept by its index, for a caller with no identity for it.
     Row(usize),
-    /// A row kept by its identity (a table's occurrence id), so it keeps its
-    /// node through a sort, a filter or a collapse (table D41).
     Id(String),
     Heading(GridHeading),
 }
 
-/// The key a body row is kept by: a row's key, or a heading's group.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum GridRowKey {
     Row(usize),
@@ -33,21 +19,15 @@ pub enum GridRowKey {
     Heading(String),
 }
 
-/// A body row drawn as a group heading: one header cell across every column.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GridHeading {
-    /// What the heading is kept by: its group, never its position.
     pub key: String,
-    /// "Shelf: Fiction".
     pub label: String,
     pub count: usize,
-    /// Zero for the outermost group; inner levels are indented.
     pub level: usize,
     pub expanded: bool,
 }
 
-/// A heading band: a row with one header cell across every column, its
-/// label and count, indented by level, and a drawn open or closed mark.
 pub(super) fn heading_row<State: 'static, Action: 'static>(
     spec: &GridSpec,
     r: usize,

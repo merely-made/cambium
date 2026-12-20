@@ -1,17 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Immutable product readings paired with the rasterized source, not later state.
 use crate::{Ctx, Product, Viewport};
 use cambium_rootstock::PresentedFrame;
 use serde::Serialize;
 use std::{collections::BTreeMap, io};
 
-/// Product-owned readings. Names, revision domains and redaction stay local.
-/// A graph/save revision is not a whole-application semantic revision.
 #[derive(Serialize)]
 pub struct CaptureProjection {
     pub fields: BTreeMap<String, String>,
@@ -19,9 +10,6 @@ pub struct CaptureProjection {
     pub product: serde_json::Value,
 }
 
-/// A factory evaluated once while the candidate frame is prepared. Its owned
-/// result is sealed only if that exact frame is accepted for presentation.
-/// `run` is a product-supplied fresh run identity, not a clock/sequence guess.
 pub type CaptureObserverFn<P> =
     Box<dyn FnOnce(&Ctx<'_, P>, PresentedFrame) -> Result<CaptureProjection, String>>;
 
@@ -30,8 +18,6 @@ pub struct CaptureObserver<P: Product> {
     pub observe: CaptureObserverFn<P>,
 }
 
-/// Limits only the copied receipt metadata. It does not cap product allocation,
-/// pixel storage, PNG files or legacy uncorrelated receipt fields.
 #[derive(Clone, Copy, Debug)]
 pub struct CaptureProjectionLimits {
     pub max_projection_bytes: usize,
@@ -48,9 +34,6 @@ impl Default for CaptureProjectionLimits {
     }
 }
 
-/// Frame identity is qualified by `run`; `host` identifies a host/window
-/// lifetime inside the process. Presentation means queue submission, not a
-/// compositor or physical display acknowledgement.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Presentation {
     pub host: u64,
@@ -79,7 +62,6 @@ pub struct CapturePairing {
     pub product_projection: serde_json::Value,
 }
 
-/// An armed request's identity, transported independently with its pixels.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CaptureRequest {
     pub run: String,
@@ -92,8 +74,6 @@ pub(crate) struct SealedProjection {
     pub encoded_bytes: usize,
 }
 
-/// Count encoded input without allocating another potentially oversized JSON
-/// buffer. Products must also bound their own observer's construction work.
 pub(crate) fn encoded_size(value: &impl Serialize, limit: usize) -> Result<usize, String> {
     struct Counter {
         bytes: usize,
@@ -118,7 +98,6 @@ pub(crate) fn encoded_size(value: &impl Serialize, limit: usize) -> Result<usize
     Ok(counter.bytes)
 }
 
-/// Seal only owned prepare-time facts, never a later product context.
 pub(crate) fn seal_projection(
     run: &str,
     request: u64,

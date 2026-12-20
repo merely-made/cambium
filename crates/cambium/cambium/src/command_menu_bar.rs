@@ -1,10 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A desktop menubar over the same `CommandItem` tree as the palette and menus.
-//! The caller chooses compact presentation from its measured titlebar width.
-
 use meristem::AnyView;
 
 use crate::{
@@ -14,14 +7,8 @@ use crate::{
 
 type BarView = Box<dyn AnyView<CommandMenuBarState, CommandEvent, GenetCtx, GenetElement>>;
 
-/// Styles for a bar placed inside a client-drawn titlebar. The bar and every
-/// menu control carve a `no-drag` region out of a draggable titlebar. Its colours
-/// and sizes are control tokens.
 pub const COMMAND_MENU_BAR_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/command_menu_bar.css"));
 
-/// Retained focus and disclosure state. `open_path` addresses the parent whose
-/// children form the deepest open menu; `selected_path` holds each level's
-/// selected row. Paths always index the caller's original `CommandItem` tree.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandMenuBarState {
     pub active: usize,
@@ -30,7 +17,6 @@ pub struct CommandMenuBarState {
     pub selected_path: Vec<usize>,
     pub id: String,
     pub label: String,
-    /// Set by [`Self::enter`] to move focus to the active top-level item.
     pub focus_active: bool,
     compact: bool,
 }
@@ -61,8 +47,6 @@ impl CommandMenuBarState {
         self
     }
 
-    /// Focus the bar without opening a menu. Call this from the application's
-    /// window-level Alt/F10 handler when focus currently belongs elsewhere.
     pub fn enter(&mut self) {
         self.open = false;
         self.open_path.clear();
@@ -70,9 +54,6 @@ impl CommandMenuBarState {
         self.focus_active = true;
     }
 
-    /// Recognize a platform-neutral entry key. The host should route this
-    /// only on platforms where the client-drawn menubar is shown. In
-    /// particular, macOS Option remains available to text input.
     pub fn handle_entry_key(&mut self, event: &KeyEvent) -> bool {
         let plain_f10 = matches!(event.key, Key::Named(NamedKey::F10))
             && !event.mods.shift
@@ -140,10 +121,6 @@ impl CommandMenuBarState {
     }
 }
 
-/// Render a menubar from the same command tree used by `command_palette` and
-/// `command_menu`. `compact` folds every group under one Menu button; the
-/// caller owns the width threshold. An activation emits
-/// `CommandEvent::Activate` with a path from the original root.
 pub fn command_menu_bar(
     state: &CommandMenuBarState,
     items: &[CommandItem],
@@ -152,8 +129,6 @@ pub fn command_menu_bar(
     command_menu_bar_with_icons(state, items, compact, |_| None)
 }
 
-/// As [`command_menu_bar`], with an optional top-level mark keyed by group ID.
-/// The compact trigger has ID "menu". Submenus retain their full labels.
 pub fn command_menu_bar_with_icons(
     state: &CommandMenuBarState,
     items: &[CommandItem],

@@ -1,23 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Layered stack: layers advance along x, members stack along y.
-
 use sceno::{ScoreItem, Stack, Vec2};
 
 use super::{centered, numeric_axis};
 
-/// Group items by their disclosed layer, then centre both axes.
-///
-/// An item with no disclosed layer lands in layer zero rather than being
-/// dropped. A stack with nothing disclosed is therefore one column, which is a
-/// truthful rendering of "nobody said what the layers are" and not a crash.
 pub(super) fn place(config: &Stack, items: &[&ScoreItem]) -> Vec<Vec2> {
-    // Layers are ordered by their disclosed value, not by first appearance, so
-    // rank -3 sits left of rank 0 whatever order the score listed them in.
     let layers: Vec<i64> = items.iter().map(|item| layer_of(item)).collect();
     let mut distinct = layers.clone();
     distinct.sort_unstable();
@@ -68,7 +53,6 @@ mod tests {
 
     #[test]
     fn layers_order_by_value_not_by_appearance() {
-        // The score lists the deeper layer first; the placement must not.
         let owned = vec![
             item_with_axis(0, Some(AxisValue::Numeric(5.0))),
             item_with_axis(1, Some(AxisValue::Numeric(-5.0))),

@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A host's card must be a finite positive size on both sides (S32): a
-/// degenerate measure is reported, not laid out.
 pub(super) fn card_issue(sizes: ItemSizes) -> Option<CompileIssue> {
     let Size2 { w, h } = sizes.card;
     let usable = |side: f32| side.is_finite() && side > 0.0;
@@ -29,8 +21,6 @@ pub(super) fn validation_issues(
         .to_json_bytes()
         .ok()
         .and_then(|_| {
-            // Definitions are normally promoted through ProjectionDraft. Keep
-            // the compiler independently defensive for persisted input.
             let draft = scenograph::ProjectionDraft {
                 dynamics: definition.dynamics.clone(),
                 version: definition.version,
@@ -64,7 +54,6 @@ pub(super) fn validation_issues(
         ));
     }
     let target = resolve_target(compiler, definition);
-    // A table's selection holds several rows and cells.
     let table = matches!(target, Some(Target::Builtin(Family::Table)));
     let selection = match definition.interaction.selection {
         scenograph::SelectionMode::Single => true,
@@ -91,7 +80,6 @@ pub(super) fn validation_issues(
             "Crystal moves tiles through pin, drop and slide edits",
         ));
     }
-    // The data grid realizes only a table; the canvas realizes every family.
     match definition.appearance.realization.as_str() {
         CANVAS_REALIZATION_ID => {},
         TABLE_REALIZATION_ID if table => {},
@@ -126,8 +114,6 @@ pub(super) fn validation_issues(
     let (x_types, reads_y): (&[ProjectionFieldType], bool) =
         match target.as_ref().and_then(Target::channels) {
             Some(channels) => (channels.x_types(), channels.reads_y()),
-            // A custom solver reads whatever x discloses; an unresolved
-            // arrangement is reported below.
             None => (ANY_FIELD_TYPE, false),
         };
     required_channel_field(
@@ -267,8 +253,6 @@ pub(super) fn validate_arrangement(
             ),
         )),
         Some(Target::Builtin(family)) => {
-            // Options are judged against a provisional measure; their meaning
-            // does not depend on where the items fall.
             let measure = Measure {
                 largest: compiler.sizes.card,
                 count: dataset.occurrences.len(),
@@ -280,8 +264,6 @@ pub(super) fn validate_arrangement(
                 issues.extend(option_issues(refused));
             }
         },
-        // A registered solver's options are judged against what it declares,
-        // before it solves (SE8).
         Some(Target::Custom(id)) => {
             let declared = compiler
                 .registry
@@ -425,7 +407,6 @@ pub(super) fn validate_occurrences(
     }
 }
 
-/// What x must hold for a channel use, in an issue's words.
 pub(super) fn x_kind(channels: Option<ChannelUse>) -> &'static str {
     match channels {
         Some(ChannelUse::CategoricalAxis) => "a text",
@@ -447,7 +428,6 @@ pub(super) fn x_valid(channels: Option<ChannelUse>, value: Option<&ProjectionVal
             number.is_some_and(|value| value.is_finite() && value.fract() == 0.0)
         },
         Some(_) => number.is_some_and(f64::is_finite),
-        // A custom solver reads whatever x carries.
         None => value.is_some(),
     }
 }

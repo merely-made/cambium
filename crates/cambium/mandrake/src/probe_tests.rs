@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The actual Probe, retained host geometry and wheel callback, without an OS
-//! window or GPU. The product records application effects, not driver guesses.
-
 use super::*;
 use apparatus_core::{Cursor, ObservationMetadata, ObservationStore, RetentionLimits};
 use cambium::{AnyView, GenetCtx, GenetElement, el, on_wheel};
@@ -269,7 +260,6 @@ fn selector_tests_probe_routes_generated_actions_and_observes_declines() {
             &[],
         )
         .unwrap();
-    // A leaf-only slider; its DOM seed has no slider role.
     state.shared.leaves.insert(
         8,
         Box::new(sprigging::Knob::new(sprigging::Size {
@@ -378,7 +368,6 @@ fn selector_tests_probe_routes_generated_actions_and_observes_declines() {
         1,
         "remaining prefix is the native DOM button"
     );
-    // Admission must re-read an offer withdrawn after matching but before drain.
     offered.set(true);
     accepted.set(true);
     host.s.runner.as_mut().unwrap().update(|state| *state = 0);
@@ -398,7 +387,6 @@ fn selector_tests_probe_routes_generated_actions_and_observes_declines() {
             .unwrap_err()
             .contains("Unsupported")
     );
-    // Both forms await and reflect the producer's reply in the scenario result.
     let click = "click surface:local role:button Pin selected";
     let act = "act id:pin";
     for (source, accepts) in [(click, true), (click, false), (act, true), (act, false)] {
@@ -560,7 +548,7 @@ fn publication_collector_receives_host_transitions_and_independent_receipt_reads
         exported.map_payload(|value| serde_json::to_value(value).unwrap()),
     )));
     lane.borrow_mut().request_close();
-    host.with_ctx(Hook::AfterFrame); // real completion path automatically samples AppCtx
+    host.with_ctx(Hook::AfterFrame);
     let value = lane.borrow().receipt_value(false, &BTreeMap::new());
     assert_eq!(
         value["a11y_publication"]["snapshot"]["publication"]["outcome"]["phase"],

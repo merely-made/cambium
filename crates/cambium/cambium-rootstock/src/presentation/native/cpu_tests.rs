@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! CPU admission controls; the mock adapter never installs a physical AT tree.
-
 use super::*;
 use crate::{
     A11yAdapterState, A11yOwner, A11yPublication, A11yPublicationOutcome, A11yPublicationSkip,
@@ -179,8 +171,6 @@ fn relayout(host: &mut TestHost) {
     host.relayout(width, height);
 }
 
-// Model accepted host fields directly; no GPU queue or physical presentation
-// is claimed by these controls. Native GPU tests own the publication path.
 fn accept(host: &mut TestHost) -> Rc<crate::owned_layout::PresentedInput> {
     let input = {
         let runner = host.s.runner.as_ref().unwrap();
@@ -257,9 +247,9 @@ fn accessibility_bootstraps_then_requires_accepted_dom_layout_scale_and_extent()
         .as_mut()
         .unwrap()
         .update(|app| app.left = 120);
-    assert_pending(&mut f.host); // DOM changed before the current layout.
+    assert_pending(&mut f.host);
     relayout(&mut f.host);
-    assert_pending(&mut f.host); // A future layout is still not a publication.
+    assert_pending(&mut f.host);
     assert_eq!(f.observations.borrow().projections.len(), 1);
     accept(&mut f.host);
     assert_projected(&mut f.host);
@@ -268,13 +258,13 @@ fn accessibility_bootstraps_then_requires_accepted_dom_layout_scale_and_extent()
         Some(&(2.0, 120.0))
     );
     f.host.set_ui_zoom(2.0);
-    assert_pending(&mut f.host); // Same DOM/layout, different desired scale.
+    assert_pending(&mut f.host);
     relayout(&mut f.host);
     accept(&mut f.host);
     assert_projected(&mut f.host);
     assert_eq!(f.observations.borrow().projections.last().unwrap().0, 4.0);
     f.size.set((800, 480));
-    assert_pending(&mut f.host); // Same accepted source, different client extent.
+    assert_pending(&mut f.host);
     assert_eq!(f.observations.borrow().projections.len(), 3);
     relayout(&mut f.host);
     accept(&mut f.host);

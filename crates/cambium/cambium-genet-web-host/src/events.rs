@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-//! Owned DOM event routing for the retained host. Every listener belongs to
-//! the mount's lifetime and stops at its disposal request.
 use crate::input::{
     CompositionKind, composition_from_dom, key_press_from_dom, wheel_delta_from_dom,
 };
@@ -17,8 +10,6 @@ use std::{cell::RefCell, rc::Rc};
 use wasm_bindgen::prelude::Closure;
 use web_sys::HtmlCanvasElement;
 
-/// Carry out what a reader asked of a mirror element, and draw the result
-/// before returning, so the reader hears it without waiting on a frame.
 fn reader_act<State, Logic, V>(host: &Rc<RefCell<Host<State, Logic, V>>>, request: A11yRequest)
 where
     State: 'static,
@@ -30,7 +21,6 @@ where
     draw(&mut host);
 }
 
-/// A key, from the canvas or from a mirror element a reader focused.
 fn on_key<State, Logic, V>(
     host: &Rc<RefCell<Host<State, Logic, V>>>,
     window: &WebWindow,
@@ -44,8 +34,6 @@ where
     let w = window.clone();
     move |e: web_sys::KeyboardEvent| {
         let press = key_press_from_dom(&e);
-        // Tab moves focus inside the application, not out of it; the arrows
-        // and Space scroll the page unless claimed.
         if !press.modifiers.is_command_chord() {
             e.prevent_default();
         }
@@ -54,12 +42,6 @@ where
     }
 }
 
-/// Attach the DOM listeners that drive the host.
-///
-/// Every one of these is the same shape: read the event, say what happened in
-/// the host's vocabulary, let the host decide. The ordering rules that used to
-/// live in each event source are inside `pointer_moved` now, so this cannot
-/// get them subtly wrong.
 pub(crate) fn install_listeners<State, Logic, V>(
     canvas: &HtmlCanvasElement,
     mirror: &MirrorHandle,
@@ -72,13 +54,6 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Where a pointer event landed, in the layout's own coordinates.
-    ///
-    /// The browser reports CSS pixels relative to the viewport; the canvas
-    /// rect makes them canvas-relative, and `zoom` carries them the rest of
-    /// the way into the space the layout was built in. The desktop source
-    /// divides physical pixels by the whole layout scale for the same reason —
-    /// here the device half is already gone, so only the zoom is left.
     fn local(canvas: &HtmlCanvasElement, x: i32, y: i32, zoom: f32) -> (f32, f32) {
         let rect = canvas.get_bounding_client_rect();
         (
@@ -210,8 +185,6 @@ where
         "wheel",
         web_sys::WheelEvent,
         move |e: web_sys::WheelEvent| {
-            // The page must not scroll underneath an application that handles the
-            // notch itself.
             e.prevent_default();
             let (dx, dy) = wheel_delta_from_dom(&e, WHEEL_LINE_PX, WHEEL_PAGE_PX);
             let mut host = h.borrow_mut();
@@ -226,8 +199,6 @@ where
         }
     );
 
-    // Keys reach the host from the canvas, or from the mirror element that
-    // holds focus for a reader.
     let root = &mirror.root;
     listen!(
         canvas,
@@ -242,9 +213,6 @@ where
         on_key(host, window)
     );
 
-    // A Tab tap must leave held-Tab spatial navigation. Own these listeners
-    // in the same phase-admitted lifetime as keydown, including the mirror
-    // that receives keyboard focus after accessibility routing.
     let key_targets: [&web_sys::EventTarget; 2] = [canvas.as_ref(), root.as_ref()];
     for target in key_targets {
         let h = host.clone();
@@ -286,8 +254,6 @@ where
         }
     }
 
-    // A reader's click on a mirror element activates its node, and a
-    // reader's focus on one focuses it.
     let h = host.clone();
     let m = mirror.clone();
     listen!(
@@ -302,16 +268,12 @@ where
     );
     let h = host.clone();
     let m = mirror.clone();
-    // Following host focus can synchronously emit another focusin. The guard
-    // below answers that nested event; an FnMut trampoline refuses it before
-    // the guard can run.
     let focus_lifetime = lifetime.clone();
     let focus_listener =
         Closure::<dyn Fn(web_sys::FocusEvent)>::new(move |e: web_sys::FocusEvent| {
             if !focus_lifetime.admitted() {
                 return;
             }
-            // The mirror moving focus to follow the tree is not a reader asking.
             if m.moving.get() {
                 return;
             }
@@ -324,8 +286,6 @@ where
         drop(focus_listener)
     })?;
 
-    // The canvas takes focus from Tab or a press, and hands it to the mirror,
-    // where a reader hears what has it.
     let m = mirror.clone();
     listen!(
         canvas,
@@ -334,7 +294,6 @@ where
         move |_: web_sys::FocusEvent| m.take_focus()
     );
 
-    // The canvas has to be focusable to receive keys at all.
     let _ = canvas.set_attribute("tabindex", "0");
     Ok(())
 }

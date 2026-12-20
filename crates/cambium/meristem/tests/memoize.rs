@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Tests for [`memoize`]: built once, skipped on equal data, rebuilt on
-//! changed data or after a message asks for a rebuild.
-
 use meristem::{DynMessage, MessageResult, View, ViewId, ViewPathTracker, memoize};
 
 mod common;
@@ -43,7 +34,6 @@ fn changed_data_rebuilds() {
     let (mut element, mut state) = view1.build(&mut ctx, &mut ());
     let view2 = memoize(1_u32, record);
     view2.rebuild(&view1, &mut state, &mut ctx, &mut element, &mut ());
-    // The next rebuild diffs against the view made from the changed data.
     let view3 = memoize(2_u32, record);
     view3.rebuild(&view2, &mut state, &mut ctx, &mut element, &mut ());
     ctx.assert_empty();
@@ -71,7 +61,6 @@ fn request_rebuild_message_forces_one_rebuild() {
     });
     let view2 = memoize(0_u32, asks);
     view2.rebuild(&view1, &mut state, &mut ctx, &mut element, &mut ());
-    // The dirty mark is spent: equal data skips again.
     let view3 = memoize(0_u32, asks);
     view3.rebuild(&view2, &mut state, &mut ctx, &mut element, &mut ());
     ctx.assert_empty();
@@ -109,12 +98,10 @@ fn equal_data_at_a_new_path_traverses_without_init() {
     let view1 = memoize(0_u32, record);
     let mut ctx = TestCtx::default();
     let (mut element, mut state) = view1.build(&mut ctx, &mut ());
-    // The subtree is adopted one level deeper.
     ctx.push_id(ViewId::new(7));
     element.view_path = ctx.view_path().to_vec();
     let view2 = memoize(0_u32, record);
     view2.rebuild(&view1, &mut state, &mut ctx, &mut element, &mut ());
-    // Settled at the new path: skipped again.
     let view3 = memoize(0_u32, record);
     view3.rebuild(&view2, &mut state, &mut ctx, &mut element, &mut ());
     ctx.pop_id();

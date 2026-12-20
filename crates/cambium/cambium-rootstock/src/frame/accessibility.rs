@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 #[path = "accessibility/retained.rs"]
 mod retained;
@@ -16,7 +10,6 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Latest owner-stamped publication observation; reading does not sync.
     pub fn a11y_publication(&self) -> crate::A11yPublicationSnapshot {
         crate::A11yPublicationSnapshot {
             host: self.s.presentation_host,
@@ -45,9 +38,6 @@ where
         }
     }
 
-    /// Publish after an accepted picture, or service the previous tree's
-    /// actions while a native submission/refusal has no new displayed picture.
-    /// Legacy adapters retain their combined synchronization path.
     pub fn sync_a11y(&mut self) -> Vec<crate::A11yDispatch> {
         if self.s.native_receiving
             && (self.s.last_redraw_presentation.is_none()
@@ -59,13 +49,6 @@ where
         self.sync_a11y_tree()
     }
 
-    /// Consume actions against the last submitted namespace without building
-    /// another tree. Every request is re-admitted independently against the
-    /// live owner, target and contributor. Opted-in adapters consume gestures
-    /// on hidden/ended/recovering hosts without replaying them on later reveal.
-    ///
-    /// An adapter returning `None` has not opted into a separate drain; its
-    /// original combined synchronization and publication guards still apply.
     pub fn drain_a11y_actions(&mut self) -> Vec<crate::A11yDispatch> {
         let started = crate::Instant::now();
         let owner = crate::A11yOwner::new(&self.s.a11y_owner);
@@ -158,9 +141,6 @@ where
         self.record_a11y_publication(crate::A11yPublication::skipped(adapter, reason));
     }
 
-    /// Everything the adapter's projection reads, or `None` when part of it
-    /// has no change signal: leaves and producers describe themselves through
-    /// callbacks, so while any is registered every publication reads again.
     fn a11y_inputs(&self) -> Option<A11yInputs> {
         if !self.s.shared.leaves.is_empty() || !self.s.shared.producers.is_empty() {
             return None;
@@ -188,8 +168,6 @@ where
         }
         let inputs = self.a11y_inputs();
         if inputs.is_some() && inputs == self.s.a11y_published_inputs {
-            // The accepted tree is current. Serve its actions; the latest
-            // observation stays the publication that is still standing.
             let started = crate::Instant::now();
             let owner = crate::A11yOwner::new(&self.s.a11y_owner);
             let requests = self
@@ -260,10 +238,6 @@ where
         results
     }
 
-    /// Route drained screen-reader requests into the retained DOM. Split out of
-    /// [`sync_a11y`](Self::sync_a11y) so the routing is exercisable without an
-    /// OS adapter.
-    /// Results correspond to input order; dispatch is not terminal completion.
     pub fn apply_a11y_requests(
         &mut self,
         requests: &[crate::A11yRequest],
@@ -272,8 +246,6 @@ where
         let mut results = Vec::with_capacity(requests.len());
         let mut dispatched = false;
         for request in requests {
-            // Raw calls name this operation's entry context. Freeze once before
-            // contributor callbacks; bound publications retain their original life.
             let mut request = request.clone();
             if let Some(runner) = self.s.runner.as_ref() {
                 let dom = runner.dom();
@@ -285,8 +257,6 @@ where
                     &self.s.shared.producers,
                 );
             }
-            // Recompute against the current DOM for each request: a previous
-            // callback in this batch may have removed or disabled its target.
             let node = match self.admit_a11y_request(&request) {
                 Ok(node) => node,
                 Err(reason) => {
@@ -341,10 +311,6 @@ where
         results
     }
 
-    /// Admission belongs to the host, not to a platform's last-synced ID map.
-    /// Layout visibility is the retained host view. Bound publications also
-    /// check host owner, document/mount and contributor lives. Raw requests name
-    /// the current context. Neither form establishes an atomic presentation transaction.
     pub(super) fn admit_a11y_request(
         &mut self,
         request: &crate::A11yRequest,
@@ -432,8 +398,6 @@ where
         if !semantic.supports_action(action) {
             return Err(Refusal::Unsupported);
         }
-        // A contributor callback is required to be observational. Recheck its
-        // authored life even if interior mutation violated that contract.
         if !request.publication_is_current(
             &crate::A11yOwner::new(&self.s.a11y_owner),
             &view,
@@ -446,9 +410,6 @@ where
     }
 }
 
-/// The inputs of one accepted publication (table plan D33). The adapter is
-/// compared by its data address: a replacement is allocated while its
-/// predecessor is still held, so the two cannot share one.
 #[derive(Clone, Debug)]
 pub(crate) struct A11yInputs {
     adapter: usize,

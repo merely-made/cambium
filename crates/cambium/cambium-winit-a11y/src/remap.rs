@@ -1,19 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! NodeId remapping over AccessKit's public `Node` API (cambium-publish D4).
-//!
-//! AccessKit 0.25 has no traversal API, so every NodeId-carrying property is
-//! named here. `NODE_ID_PROPERTIES` is the audited list; the schema canary in
-//! the tests fails when an AccessKit release adds a property it does not name.
-
 use accesskit::{Node, NodeId, TextPosition, TextSelection};
 
-/// The serialized names of every NodeId-carrying `Node` property, as audited
-/// against AccessKit 0.25.1.
 #[cfg(test)]
 const NODE_ID_PROPERTIES: &[&str] = &[
     "children",
@@ -51,8 +37,6 @@ macro_rules! remap_singles {
     )+};
 }
 
-/// Rewrites every NodeId a node refers to through `map`, stopping at the first
-/// refusal. The node's own id is the caller's.
 pub(crate) fn try_map_node_ids<E>(
     node: &mut Node,
     map: impl Fn(NodeId) -> Result<NodeId, E>,
@@ -191,8 +175,6 @@ mod tests {
         assert!(referenced(&node).is_empty());
     }
 
-    /// Every property whose schema reaches `NodeId`, read from AccessKit's own
-    /// schema, must be one this module remaps.
     #[test]
     fn schema_canary_names_every_node_id_property() {
         let schema = serde_json::to_value(schemars::schema_for!(Node)).unwrap();

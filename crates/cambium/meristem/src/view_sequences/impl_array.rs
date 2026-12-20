@@ -1,10 +1,3 @@
-// Copyright 2025 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::{
     AppendVec, Count, ElementSplice, MessageCtx, MessageResult, ViewElement, ViewId,
     ViewPathTracker, ViewSequence,
@@ -18,11 +11,9 @@ where
     Context: ViewPathTracker,
     Element: ViewElement,
 {
-    /// The fields of the tuple are (number of widgets to skip, child `SeqState`).
     type SeqState = [(usize, Seq::SeqState); N];
 
     #[doc(hidden)]
-    // TODO: Optimise?
     const ELEMENTS_COUNT: Count = Count::combine([Seq::ELEMENTS_COUNT; N]);
 
     #[doc(hidden)]
@@ -33,7 +24,6 @@ where
         app_state: &mut State,
     ) -> Self::SeqState {
         let start_idx = elements.index();
-        // there's no enumerate directly on an array
         let mut idx = 0;
         self.each_ref().map(|vs| {
             let this_skip = elements.index() - start_idx;
@@ -83,7 +73,6 @@ where
             .expect("Id path has elements for [ViewSequence; N]");
 
         let index: usize = start.routing_id().try_into().unwrap();
-        // We know the index is in bounds because it was created from an index into a value of Self
         let (this_skip, inner_state) = &mut seq_state[index];
         elements.skip(*this_skip);
         self[index].seq_message(inner_state, message, elements, app_state)

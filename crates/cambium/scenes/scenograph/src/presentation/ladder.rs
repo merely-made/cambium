@@ -1,20 +1,6 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The detail ladder: which rung of a mark a host draws, from its own facts.
-
 use sceno::Representation;
 use serde::{Deserialize, Serialize};
 
-/// A host fact that can select one rung of a representation ladder.
-///
-/// Screen measures describe the realized item, in pixels. `ZoomLevel` and
-/// `Recency` are host-side view facts; recency is normalized to `0..=1`, newest
-/// first. `Focused` reads as `1.0` or `0.0`, which keeps every condition in one
-/// small comparison grammar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RepresentationMeasure {
@@ -25,7 +11,6 @@ pub enum RepresentationMeasure {
     Focused,
 }
 
-/// Numeric comparisons understood by representation conditions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConditionOperation {
@@ -35,12 +20,6 @@ pub enum ConditionOperation {
     GreaterThanOrEqual,
 }
 
-/// One declarative test for entering or retaining a representation rung.
-///
-/// `hysteresis` relaxes the threshold only while this condition's rung is
-/// already selected. A card selected by `zoom_level >= 1.0` with `0.1`
-/// hysteresis therefore remains a card down to zoom `0.9`, but a glyph still
-/// has to reach `1.0` before it becomes a card.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RepresentationCondition {
     pub measure: RepresentationMeasure,
@@ -49,7 +28,6 @@ pub struct RepresentationCondition {
     pub hysteresis: f32,
 }
 
-/// The host facts evaluated by a representation ladder for one item.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RepresentationState {
     pub screen_width: f32,
@@ -78,7 +56,6 @@ impl RepresentationState {
 }
 
 impl RepresentationCondition {
-    /// Evaluate this condition. Invalid numeric input never selects a rung.
     pub fn matches(self, state: RepresentationState, retaining: bool) -> bool {
         let value = state.measure(self.measure);
         if !value.is_finite() || !self.threshold.is_finite() || !self.hysteresis.is_finite() {
@@ -98,14 +75,12 @@ impl RepresentationCondition {
     }
 }
 
-/// One target representation and the conditions that all must hold to use it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RepresentationRung {
     pub representation: Representation,
     pub conditions: Vec<RepresentationCondition>,
 }
 
-/// Ordered representation policy. The first matching rung wins.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RepresentationLadder {
     pub rungs: Vec<RepresentationRung>,
@@ -113,8 +88,6 @@ pub struct RepresentationLadder {
 }
 
 impl RepresentationLadder {
-    /// Select a rung from host facts, retaining `previous` through its declared
-    /// hysteresis band when possible.
     pub fn select(
         &self,
         state: RepresentationState,
@@ -135,8 +108,6 @@ impl RepresentationLadder {
     }
 }
 
-/// Mere's first host-side LOD ladder: focused content stays live; recent
-/// content earns a card at close zoom; everything else is a glyph.
 pub fn default_representation_ladder() -> RepresentationLadder {
     RepresentationLadder {
         rungs: vec![
@@ -177,8 +148,6 @@ pub fn default_representation_ladder() -> RepresentationLadder {
     }
 }
 
-/// The ladder for data that is not a document (D11, D30): the same ladder
-/// without its Card rung.
 pub fn non_document_ladder() -> RepresentationLadder {
     let mut ladder = default_representation_ladder();
     ladder

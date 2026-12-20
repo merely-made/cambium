@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Reading controls shared by native and Web hosts. Persistence, font intent,
-//! document search and the editable field belong to their existing owners.
 use crate::{
     OptionalAction, ReadEvent, ReadFind, ShellControl, ShellSlot, el, find_field, find_row,
     is_find_shortcut, on_key, shell_control,
@@ -46,8 +38,6 @@ pub fn read_toolbar<State: 'static, Action: 'static>(
     )
 }
 
-/// Mount host-owned reading actions in the same fixed header as appearance and
-/// Find. In particular a close control must stay outside the document scroller.
 pub fn read_toolbar_with_trailing<State: 'static, Action: 'static>(
     text_size: u16,
     column_em: u16,
@@ -168,8 +158,6 @@ pub fn read_toolbar_with_trailing<State: 'static, Action: 'static>(
     ))
 }
 
-/// A temporary, explicitly activated relationship preview. Hosts admit actions
-/// against current graph truth and provide only text they actually retain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RelationshipPreviewCommand { Read, ShowGraph, Close }
 pub fn relationship_preview<State:'static, Action:'static, OA:OptionalAction<Action>+'static>(

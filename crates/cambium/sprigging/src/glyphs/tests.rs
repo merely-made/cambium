@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use paint_list_api::PaintCmd;
 
@@ -53,7 +47,7 @@ fn graph_glyph_paints_edges_under_nodes() {
                 color: white(),
             },
         ],
-        vec![(0, 1), (1, 2), (7, 0)], // (7,0) out of range: skipped
+        vec![(0, 1), (1, 2), (7, 0)],
         Size {
             width: 20.0,
             height: 20.0,
@@ -70,11 +64,8 @@ fn graph_glyph_paints_edges_under_nodes() {
     );
     assert_eq!(strokes, 2, "two in-range edges");
     assert_eq!(fills, 3, "three node circles");
-    // The whole painting is clipped to the leaf's own box: a panned or
-    // zoomed camera must not paint into the neighbours.
     assert!(matches!(&cmds[0], PaintCmd::PushClip(_)));
     assert!(matches!(cmds.last(), Some(PaintCmd::PopClip)));
-    // Painter order inside the clip: edges first.
     assert!(matches!(&cmds[1], PaintCmd::DrawPath(p) if p.stroke.is_some()));
     assert!(!g.paint_dirty());
 }
@@ -157,7 +148,6 @@ fn graph_canvas_paints_authored_and_fanned_routes_as_polylines() {
         2,
         "each relation remains a separately painted route"
     );
-    // A line style reaches the stroke: one dashed route, one solid.
     let dashes: Vec<bool> = cmds
         .iter()
         .filter_map(|cmd| match cmd {
@@ -220,7 +210,6 @@ fn knob_paints_track_value_needle_and_clamps() {
     );
     assert_eq!(strokes, 3, "track arc + value arc + needle");
 
-    // At zero the value arc is skipped.
     let mut k0 = Knob::new(Size {
         width: 24.0,
         height: 24.0,

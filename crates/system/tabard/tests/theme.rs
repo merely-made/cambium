@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use genet_livery::{InteractionStates, StyleSet, resolve_styles};
 use genet_static_dom::StaticDocument;
 use layout_dom_api::LayoutDom;
@@ -99,7 +93,6 @@ fn token_and_css_output_are_deterministic_and_map_every_base_role() {
         ("on-secondary", palette.on_secondary),
         ("tertiary", palette.tertiary),
         ("on-tertiary", palette.on_tertiary),
-        // Published gated to 4.5:1 (tinct::derive_gated_roles).
         ("success", tinct::derive_gated_roles(&palette).success),
         ("danger", tinct::derive_gated_roles(&palette).danger),
     ];
@@ -193,7 +186,6 @@ fn tokens_and_stylesheet_carry_every_syntax_role() {
     };
     assert_eq!(hexes(&back), hexes(&document));
 
-    // Livery resolves a syntax property like any other.
     let stylesheet = format!("{css}\n.probe {{ color: var(--tabard-syntax-keyword); }}");
     let styles = StyleSet::cambium(&[&stylesheet]);
     assert!(

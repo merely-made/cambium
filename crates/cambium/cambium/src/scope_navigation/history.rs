@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Stemma-backed scope visits with mutable, view-only bookmarks.
-
 use super::{ScopeCamera, ScopeVisit};
 use hodograph::{
     BindingSnapshot, EntryPrivacy, EntrySnapshot, OwnerId, OwnerSnapshot, Stemma, StemmaSnapshot,
@@ -19,7 +11,6 @@ const OWNER: &str = "contextual-navigation";
 const WIRE_VERSION: u8 = 1;
 const MAX_REMEMBERED: usize = 64;
 
-/// Values retained by contextual navigation and its persisted snapshot.
 pub trait ScopeValue: Clone + Debug + PartialEq + Serialize + DeserializeOwned {}
 
 impl<T> ScopeValue for T where T: Clone + Debug + PartialEq + Serialize + DeserializeOwned {}
@@ -27,22 +18,12 @@ impl<T> ScopeValue for T where T: Clone + Debug + PartialEq + Serialize + Deseri
 type Lineage<P, A> = Stemma<u64, (), String, ScopeVisit<P, A>>;
 type Snapshot<P, A> = StemmaSnapshot<u64, (), String, ScopeVisit<P, A>>;
 
-/// Immutable visit lineage plus the latest view state for each visit.
-///
-/// A Stemma visit is never rewritten by `capture`; its corresponding bookmark
-/// can be refreshed as the camera or reading anchor changes. Navigating after
-/// Back adds a branch and retains the older forward branch.
 #[derive(Clone, Debug)]
 pub struct ScopeNavigation<P: ScopeValue, A: ScopeValue> {
     lineage: Lineage<P, A>,
     owner: OwnerId,
-    /// Live visit IDs index the same bookmark ordinals written in a v1 snapshot.
     ordinals: HashMap<VisitId, usize>,
-    /// One immutable encounter per entry, in first-visit order. Places require
-    /// only PartialEq; revisiting two places searches two representatives.
     entry_visits: Vec<VisitId>,
-    /// Ordinal-aligned with the serialized visits; these are mutable view bookmarks,
-    /// not a second history list.
     bookmarks: Vec<ScopeVisit<P, A>>,
     remembered: Vec<ScopeVisit<P, A>>,
 }
@@ -71,18 +52,14 @@ impl<P: ScopeValue, A: ScopeValue> PartialEq for ScopeNavigation<P, A> {
 }
 
 impl<P: ScopeValue, A: ScopeValue> ScopeNavigation<P, A> {
-    /// The bookmark for the owner's current visit.
     pub fn current(&self) -> Option<&ScopeVisit<P, A>> {
         self.bookmarks.get(self.current_ordinal()?)
     }
 
-    /// All retained visit bookmarks, including visits on inactive branches,
-    /// followed by the separately bounded remembered-place bookmarks.
     pub fn visits(&self) -> impl Iterator<Item = &ScopeVisit<P, A>> {
         self.bookmarks.iter().chain(&self.remembered)
     }
 
-    /// The owner's parent or selected forward child, if one exists.
     pub fn destination(&self, forward: bool) -> Option<&ScopeVisit<P, A>> {
         let current = self.lineage.current_visit_of_owner(self.owner)?;
         let visit = self.lineage.visit(current)?;
@@ -94,7 +71,6 @@ impl<P: ScopeValue, A: ScopeValue> ScopeNavigation<P, A> {
         self.bookmarks.get(*self.ordinals.get(&target)?)
     }
 
-    /// Retain the latest view bookmark for this exact place, up to 64 places.
     pub fn remember(&mut self, visit: ScopeVisit<P, A>) {
         self.remembered.retain(|saved| saved.place != visit.place);
         self.remembered.push(visit);
@@ -103,7 +79,6 @@ impl<P: ScopeValue, A: ScopeValue> ScopeNavigation<P, A> {
         }
     }
 
-    /// Find the newest remembered view whose place matches a host-defined scope.
     pub fn saved_matching(&self, same_scope: impl Fn(&P) -> bool) -> Option<&ScopeVisit<P, A>> {
         self.remembered
             .iter()
@@ -111,8 +86,6 @@ impl<P: ScopeValue, A: ScopeValue> ScopeNavigation<P, A> {
             .find(|visit| same_scope(&visit.place))
     }
 
-    /// Refresh the current visit's mutable view bookmark. The caller may supply
-    /// a newly focused member while the immutable scope visit remains intact.
     pub fn capture(&mut self, visit: ScopeVisit<P, A>) {
         let Some(ordinal) = self.current_ordinal() else {
             self.append_visit(visit);
@@ -122,7 +95,6 @@ impl<P: ScopeValue, A: ScopeValue> ScopeNavigation<P, A> {
         self.remember(visit);
     }
 
-    /// Record a new visit, branching from the current visit when needed.
     pub fn visit(&mut self, visit: ScopeVisit<P, A>) {
         if self
             .current()
@@ -134,8 +106,6 @@ impl<P: ScopeValue, A: ScopeValue> ScopeNavigation<P, A> {
         self.append_visit(visit);
     }
 
-    /// Move the Stemma cursor only after the host successfully restores the
-    /// destination returned by [`Self::destination`].
     pub fn step(&mut self, forward: bool) -> bool {
         let moved = if forward {
             self.lineage.forward(self.owner, 1, 0)
@@ -145,7 +115,6 @@ impl<P: ScopeValue, A: ScopeValue> ScopeNavigation<P, A> {
         matches!(moved, Ok(Some(_)))
     }
 
-    /// Validate route contents against host identity and anchor rules.
     pub fn validate(
         &self,
         valid_place: impl Fn(&P) -> bool,
@@ -171,12 +140,6 @@ impl<P: ScopeValue, A: ScopeValue> ScopeNavigation<P, A> {
         Ok(())
     }
 
-    /// Refresh mutable visit and remembered-place bookmarks while retaining the
-    /// immutable encounter lineage, branches, and owner cursor verbatim.
-    ///
-    /// Use this for live presentation changes. [`Self::try_map`] also maps the
-    /// encounter contexts and is intended for admission or format migration.
-    /// An error leaves this navigation unchanged.
     pub fn try_map_bookmarks(
         &self,
         mut map: impl FnMut(&ScopeVisit<P, A>) -> Result<ScopeVisit<P, A>, String>,
@@ -194,9 +157,6 @@ impl<P: ScopeValue, A: ScopeValue> ScopeNavigation<P, A> {
         Self::from_parts(self.snapshot(), bookmarks, remembered)
     }
 
-    /// Map every retained visit and bookmark while keeping the Stemma's exact
-    /// entry, parent, child, owner, and cursor structure. Mapping is staged in
-    /// fresh values; an error leaves this navigation untouched.
     pub fn try_map<Q: ScopeValue, B: ScopeValue>(
         &self,
         mut map: impl FnMut(&ScopeVisit<P, A>) -> Result<ScopeVisit<Q, B>, String>,
@@ -458,8 +418,6 @@ fn validate_wire_state<P: ScopeValue, A: ScopeValue>(
             child_seen[child] = true;
         }
         if visit.parent.is_some() && !child_seen[index] {
-            // A child can appear later in the serialized visit order, so this
-            // check is completed below after the full parent pass.
         }
     }
     for (index, visit) in snapshot.visits.iter().enumerate() {
@@ -479,9 +437,6 @@ fn validate_wire_state<P: ScopeValue, A: ScopeValue>(
         validate_scope_visit(visit)?;
     }
 
-    // Parent indices must decrease, which already excludes visit cycles. Still
-    // verify cursor ownership and each entry's immutable place identity.
-    // Mutable bookmarks may carry a later focus in the same host-owned route.
     let mut entry_places: Vec<Option<&P>> = vec![None; entries];
     for visit in &snapshot.visits {
         match entry_places[visit.entry] {

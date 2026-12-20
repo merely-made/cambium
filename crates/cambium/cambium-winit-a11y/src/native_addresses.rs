@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Process-wide native node IDs, retained by source address and owner identity.
-
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -43,12 +38,10 @@ impl<I> NativeAddresses<I> {
         self.0.insert(source, Entry { native, identity });
     }
 
-    /// Every source address with its native id.
     pub fn iter(&self) -> impl Iterator<Item = (TreeAddress, NodeId)> + '_ {
         self.0.iter().map(|(source, entry)| (*source, entry.native))
     }
 
-    /// The identity a source address is bound under.
     #[cfg(test)]
     pub fn identity(&self, source: TreeAddress) -> Option<&I> {
         self.0.get(&source).map(|entry| &entry.identity)
@@ -56,8 +49,6 @@ impl<I> NativeAddresses<I> {
 }
 
 impl<I: PartialEq> NativeAddresses<I> {
-    /// The native id `source` keeps under `identity`, as `bind` retains it,
-    /// or a fresh one; `true` when kept.
     pub fn lookup(&self, source: TreeAddress, identity: &I) -> (NodeId, bool) {
         self.0
             .get(&source)
@@ -67,7 +58,6 @@ impl<I: PartialEq> NativeAddresses<I> {
 }
 
 impl<I: PartialEq> NativeAddresses<I> {
-    /// Bind a source to a native ID chosen by the caller. True if it is new.
     pub fn pin(
         &mut self,
         previous: &Self,
@@ -97,8 +87,6 @@ impl<I: PartialEq> NativeAddresses<I> {
 }
 
 pub(super) fn allocate_id() -> NodeId {
-    // Unpublished drafts may consume IDs; no ended publication may recycle
-    // one. Zero is reserved for the typed host's legacy activation bootstrap.
     static NEXT: AtomicU64 = AtomicU64::new(1);
     NodeId(
         NEXT.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))

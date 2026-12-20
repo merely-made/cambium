@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Crystal edits the live scene, using the same pinned hold that other arrangements report.
 use super::*;
 use crate::projection::CompiledProjection;
 use sceno::{Crystal, Footprint, HeldPlacement, HonoredHold, InstanceId, Scene};
@@ -13,15 +6,12 @@ use sceno::{Crystal, Footprint, HeldPlacement, HonoredHold, InstanceId, Scene};
 pub enum CrystalEdit {
     Pin(InstanceId),
     Unpin(InstanceId),
-    /// Drop at the requested world center, or slide around the current nucleus.
     Drop {
         tile: InstanceId,
         at: Vec2,
     },
 }
 
-/// Apply a complete edit to the live projection. The base placement is kept
-/// for the next compiler refresh and the relationship reports follow the edit.
 pub fn edit(projection: &mut CompiledProjection, edit: CrystalEdit) -> Result<(), &'static str> {
     let sceno::Arrangement::Crystal(config) = &projection.score.arrangement else {
         return Err("Choose the Crystal arrangement");
@@ -123,7 +113,6 @@ pub(crate) fn initialize(
 fn refresh(scene: &mut Scene, smallest: f32, selected: Option<InstanceId>) {
     let minimum = smallest / 2.0;
     let pinned = !scene.honored_holds.is_empty();
-    // The compiler orders the routes and reports together by disclosure id.
     for (relation, report) in scene
         .relations
         .iter_mut()

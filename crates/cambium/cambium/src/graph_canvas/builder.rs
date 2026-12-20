@@ -1,12 +1,6 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
 impl<Id, Kind> GraphCanvasSwatch<Id, Kind> {
-    /// Build a quiet, card-sized viewport. Dimensions remain configurable so a
-    /// host can match its panel density without forking the component.
     pub fn new(leaf_key: u64, graph: GraphCanvasSubgraph<Id, Kind>) -> Self {
         Self {
             leaf_key,
@@ -27,9 +21,6 @@ impl<Id, Kind> GraphCanvasSwatch<Id, Kind> {
             height: 128,
             node_radius: 5.0,
             edge_width: 1.0,
-            // Keep the painted dot compact while leaving a touch-sized native
-            // target around it. Consumers can opt into a larger visual radius
-            // without sacrificing a dependable base interaction area.
             hit_size: 44.0,
             label: "Related graph".to_string(),
             show_expand: true,
@@ -52,47 +43,36 @@ impl<Id, Kind> GraphCanvasSwatch<Id, Kind> {
         self
     }
 
-    /// Show or hide the Expand affordance (see [`Self::show_expand`]).
     #[must_use]
     pub fn with_expand(mut self, on: bool) -> Self {
         self.show_expand = on;
         self
     }
 
-    /// Render each node's label as visible text (see [`Self::show_labels`]).
     #[must_use]
     pub fn with_node_labels(mut self, on: bool) -> Self {
         self.show_labels = on;
         self
     }
 
-    /// Leave out a visible label that would print over one already shown
-    /// (see [`Self::cull_labels`]).
     #[must_use]
     pub fn with_label_culling(mut self, on: bool) -> Self {
         self.cull_labels = on;
         self
     }
 
-    /// Paint live drag positions through the custom leaf and settle native hit
-    /// targets on release instead of rebuilding them for every sampled move.
     #[must_use]
     pub fn with_deferred_drag_rebuild(mut self, on: bool) -> Self {
         self.defer_drag_rebuild = on;
         self
     }
 
-    /// Attach caller-owned fixed-world paint, field and route geometry.
-    /// The atlas is cloned with the swatch, so no scene borrow outlives the
-    /// source projection that produced it.
     #[must_use]
     pub fn with_atlas(mut self, atlas: GraphCanvasAtlas<Id>) -> Self {
         self.atlas = Some(atlas);
         self
     }
 
-    /// Supply identity-bearing relation cells. When present, these replace the
-    /// legacy endpoint-only edges in the retained paint projection.
     #[must_use]
     pub fn with_relations(mut self, relations: Vec<GraphCanvasRelation<Id>>) -> Self
     where
@@ -126,8 +106,6 @@ impl<Id, Kind> GraphCanvasSwatch<Id, Kind> {
         self
     }
 
-    /// Paint relations of each named kind with their own line, so kinds differ
-    /// by more than colour. A kind not listed is painted solid.
     #[must_use]
     pub fn with_relation_lines(mut self, lines: Vec<(String, RelationLine)>) -> Self {
         self.relation_lines = lines;

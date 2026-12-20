@@ -1,16 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Cambium's executable component acceptance surface.
-//!
-//! The view is a catalog a visual host can render. Running or testing the
-//! example also exercises the same tree headlessly: semantic attributes,
-//! keyboard and pointer interaction, action routing, grid virtualization, and
-//! Sprigging's retained paint path all have assertions here.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -43,7 +30,6 @@ use workbench::{
     ContentSource, DocumentRef, TabStack, Tile, TileBranch, TileEvent, TileId, TileTree,
 };
 
-/// The page stylesheet: Cambium's control sheet, then the catalog's own layout.
 fn theme() -> String {
     format!(
         "{}\n{}",
@@ -469,9 +455,6 @@ fn catalog_summary(id: impl Into<String>, title: impl Into<String>) -> SummaryBo
         .with_fact("Updated", "Today")
 }
 
-/// A deliberately small nested pane tree. It exercises the same framed
-/// furniture a mixed-surface host uses, while keeping content ownership in
-/// the catalog rather than pretending the frame owns a document runtime.
 fn catalog_pane_tree() -> TileTree {
     let tile = |id: u64, title: &str| Tile {
         id: TileId(id),
@@ -560,8 +543,6 @@ fn grid(state: &CatalogState) -> GridView<CatalogState, ()> {
     )
 }
 
-/// The settings-form specimen's provider-shaped rows. In an application these
-/// come from a `SettingsProvider`; the catalog describes them inline.
 fn catalog_setting_specs() -> Vec<SettingSpec> {
     let spec = |id: &str, label: &str, control: SettingControl, value: SettingValue| SettingSpec {
         id: id.into(),
@@ -613,8 +594,6 @@ fn catalog_setting_specs() -> Vec<SettingSpec> {
     ]
 }
 
-/// The component-boundary specimen's typed event vocabulary: the only values
-/// that cross from the counter to the catalog.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum CounterEvent {
     Report(i64),
@@ -622,7 +601,6 @@ enum CounterEvent {
 
 impl Action for CounterEvent {}
 
-/// Parent-owned props. The step is catalog state; the count is not.
 struct CounterProps {
     label: String,
     step: i64,
@@ -632,8 +610,6 @@ fn counter_init(_: &CounterProps) -> i64 {
     0
 }
 
-/// Nothing in `Local` is parent-controlled: the label and step flow through
-/// `body` on every rebuild, and the count is component-owned.
 fn counter_reconcile(_: &CounterProps, _: &CounterProps, _: &mut i64) {}
 
 fn counter_body(props: &CounterProps, count: &i64) -> ComponentView<i64, CounterEvent> {
@@ -2277,8 +2253,6 @@ fn run_interactions(runner: &mut CatalogRunner) {
     runner.dispatch_click(apply, PointerClick::at((4.0, 4.0)));
     assert_eq!(runner.state().presses, 1);
 
-    // Settings rows: edit the component-local draft, then apply. Only the
-    // applied SettingValue crosses into catalog state.
     let visible_row = find_where(&runner.dom().borrow(), root, &|dom, node| {
         attr(dom, node, "data-setting") == Some("chrome.shellbar.visible")
             && has_class(dom, node, "setting-row")
@@ -2336,7 +2310,6 @@ fn run_interactions(runner: &mut CatalogRunner) {
     runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Enter)));
     assert_eq!(runner.state().last_picker, "activate:3");
 
-    // Component boundary: the counter's count is component-owned local state.
     let find_counter = |runner: &CatalogRunner| {
         find_where(&runner.dom().borrow(), root, &|dom, node| {
             attr(dom, node, COMPONENT_PROBE_ATTR) == Some("catalog-counter")
@@ -2352,8 +2325,6 @@ fn run_interactions(runner: &mut CatalogRunner) {
         "clicks mutate component-owned state"
     );
 
-    // A parent rebuild that changes the controlled props must not reset the
-    // component-owned count.
     let step = find_id(&runner.dom().borrow(), root, "catalog-counter-step");
     runner.dispatch_click(step, PointerClick::at((4.0, 4.0)));
     assert_eq!(runner.state().counter_step, 5);
@@ -2378,14 +2349,12 @@ fn run_interactions(runner: &mut CatalogRunner) {
         "the reconciled step applies to the surviving count"
     );
 
-    // The typed event is the only value that crosses into catalog state.
     let report = find_id(&runner.dom().borrow(), root, "catalog-counter-report");
     runner.dispatch_click(report, PointerClick::at((4.0, 4.0)));
     assert_eq!(runner.state().counter_reports, [7]);
     let reports = find_id(&runner.dom().borrow(), root, "catalog-counter-reports");
     assert_eq!(node_text(&runner.dom().borrow(), reports), "1 reports");
 
-    // Teardown drops the local state; remounting starts from init again.
     let mount = find_id(&runner.dom().borrow(), root, "catalog-counter-mount");
     runner.dispatch_click(mount, PointerClick::at((4.0, 4.0)));
     assert!(

@@ -1,18 +1,8 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Whether a click target is covered at the point the harness would click.
-
 use genet_scripted_dom::NodeId;
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
 
-/// Longest label text quoted in a description.
 const TEXT_LIMIT: usize = 40;
 
-/// `None` when `hit` is `target` or inside it; otherwise what covers it.
 pub(super) fn covered<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     target: NodeId,
@@ -29,7 +19,6 @@ pub(super) fn covered<D: LayoutDom<NodeId = NodeId>>(
     ))
 }
 
-/// Whether `node` is `target` or a descendant of it, shadow trees included.
 fn within<D: LayoutDom<NodeId = NodeId>>(dom: &D, target: NodeId, node: NodeId) -> bool {
     let mut current = Some(node);
     while let Some(id) = current {
@@ -41,7 +30,6 @@ fn within<D: LayoutDom<NodeId = NodeId>>(dom: &D, target: NodeId, node: NodeId) 
     false
 }
 
-/// `<tag id="…" class="…"> "text"` for an element; the parent's for a text node.
 fn describe<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId) -> String {
     let Some(name) = dom.element_name(node) else {
         return match dom.parent(node) {

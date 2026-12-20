@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Windows 11 Snap Layout hit testing for an application-drawn title bar.
-//!
-//! Microsoft keys the hover flyout to `WM_NCHITTEST == HTMAXBUTTON`. Winit
-//! does not expose that answer, so the host subclasses its existing HWND and
-//! supplies the one native result the application-owned frame knows.
-
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -81,27 +69,18 @@ unsafe extern "system" fn subclass_proc(
             x: lparam as i16 as i32,
             y: (lparam >> 16) as i16 as i32,
         };
-        // SAFETY: `hwnd` is the live window currently dispatching this
-        // message and `point` is writable for the duration of the call.
         if unsafe { ScreenToClient(hwnd, &mut point) } != 0 {
-            // SAFETY: `data` names the boxed HitRect retained by the bridge;
-            // Drop removes this subclass before freeing it.
             let rect = unsafe { &*(data as *const HitRect) };
             if rect.contains(point) {
                 return HTMAXBUTTON as LRESULT;
             }
         }
     }
-    // Answering HTMAXBUTTON reroutes the button's own click into the
-    // non-client path, and DefWindowProc does nothing with it on a borderless
-    // window. The bridge owns the click it advertised: press swallowed, the
-    // release performs the toggle.
     if (message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONUP)
         && wparam == HTMAXBUTTON as WPARAM
         && data != 0
     {
         if message == WM_NCLBUTTONUP {
-            // SAFETY: `hwnd` is the live window dispatching this message.
             unsafe {
                 let verb = if IsZoomed(hwnd) != 0 {
                     SW_RESTORE
@@ -113,8 +92,6 @@ unsafe extern "system" fn subclass_proc(
         }
         return 0;
     }
-    // SAFETY: Forward every message outside the declared maximize rect to the
-    // next procedure in the HWND's subclass chain.
     unsafe { DefSubclassProc(hwnd, message, wparam, lparam) }
 }
 
@@ -148,8 +125,6 @@ impl SnapLayoutBridge {
         let hwnd = handle.hwnd.get() as HWND;
         let rect = Box::<HitRect>::default();
         let data = (&*rect as *const HitRect) as usize;
-        // SAFETY: Called on the winit thread that created `hwnd`. The callback
-        // and `data` remain valid until Drop removes this exact subclass.
         if unsafe { SetWindowSubclass(hwnd, Some(subclass_proc), SUBCLASS_ID, data) } == 0 {
             return Err(format!(
                 "SetWindowSubclass failed: {}",
@@ -159,8 +134,6 @@ impl SnapLayoutBridge {
         Ok(Self { hwnd, rect })
     }
 
-    /// Publish a logical CSS box as an integer device-pixel hit rectangle.
-    /// Returns the effective rect only when it changed.
     pub fn update(
         &self,
         logical: Option<(f32, f32, f32, f32)>,
@@ -173,8 +146,6 @@ impl SnapLayoutBridge {
 
 impl Drop for SnapLayoutBridge {
     fn drop(&mut self) {
-        // SAFETY: The same HWND, callback and id passed to SetWindowSubclass.
-        // The native window is retained by WinitHost until after this field.
         unsafe {
             RemoveWindowSubclass(self.hwnd, Some(subclass_proc), SUBCLASS_ID);
         }

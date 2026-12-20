@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use crate::HostTree as _;
 use cambium::{AnyView, GenetCtx, GenetElement, PointerClick, button, el};
 use std::{cell::RefCell, rc::Rc, sync::Arc};
@@ -79,7 +73,6 @@ fn focus_set_outside_an_input_path_is_seen_as_stale_until_restyled() {
     let mut host = crate::Host::new(crate::HostOptions::default(), None, hooks, state, wake);
     host.relayout(320.0, 180.0);
     assert!(!host.focus_style_is_stale());
-    // As a frame hook or a view's focus request does: no key, no pointer.
     let first = host.s.runner.as_ref().unwrap().focusables()[0];
     host.s.runner.as_mut().unwrap().set_focus(Some(first));
     assert!(host.focus_style_is_stale());

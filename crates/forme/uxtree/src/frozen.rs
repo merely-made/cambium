@@ -1,38 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Projection into mere's AccessKit lane.
-//!
-//! The frozen realization already answers what a reader needs; this hands the
-//! same answer to the platform assistive stack instead of to markup. Roles come
-//! from AccessKit's own vocabulary rather than Graphics ARIA's, because that is
-//! what the OS layer speaks: the document is a `Document`, instances and
-//! relations are `ListItem`s under `List` groups, and every node carries a
-//! label, since an unlabelled node is exactly the failure this target exists to
-//! catch.
-//!
-//! This was `FrozenScene::to_ux_tree` behind `graphshell-client`'s `accesskit`
-//! feature. It lives here because it builds [`UxTree`], which is Mere's, and
-//! `graphshell-client` moved to the Graphshell repository, which depends on
-//! nothing in Mere (cycle breaks plan, D9). Import [`FrozenUxTree`] to call it.
-
 use accesskit::{Node, NodeId, Role};
 use graphshell_client::frozen::{FrozenRole, FrozenScene};
 
 use crate::{UxTree, node_id_for_path};
 
-/// The AccessKit tree of a frozen scene, as an extension of
-/// [`FrozenScene`], which lives in `graphshell-client`.
 pub trait FrozenUxTree {
-    /// Build the AccessKit tree a screen reader traverses.
-    ///
-    /// `path` namespaces the ids so several projections can be stitched
-    /// under one application root without colliding. Node order is
-    /// descendants-then-root, matching [`UxTree`]'s stated contract so a
-    /// consumer can zip straight into a `TreeUpdate`.
     fn to_ux_tree(&self, path: &str) -> UxTree;
 }
 

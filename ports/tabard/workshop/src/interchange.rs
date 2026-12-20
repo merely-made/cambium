@@ -1,12 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Authored-library transactions and host-independent import/export requests.
-//! Native hosts choose paths; this model owns validation and publication.
-
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
@@ -56,8 +47,6 @@ impl ExportFormat {
     }
 }
 
-/// A captured draft export. Edits made while a host chooses its destination
-/// cannot change the artifact or clear the draft's authored save point.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExportArtifact {
     pub suggested_name: String,
@@ -114,8 +103,6 @@ impl WorkshopState {
         }
     }
 
-    /// Import into a new draft, preserving existing library definitions even
-    /// when the source is a built-in or its normalized identity is occupied.
     pub fn import_theme_json(&mut self, json: &str) {
         if !self.prepare_edits() {
             return;
@@ -199,7 +186,6 @@ impl WorkshopState {
             self.delete_requested = false;
             return;
         }
-        // Prepare the surviving editing state before publishing the deletion.
         let next = match Self::from_registry(candidate, None) {
             Ok(next) => next,
             Err(error) => {
@@ -277,19 +263,10 @@ impl WorkshopState {
         self.pending_export.take()
     }
 
-    /// Protect files owned by the embedding application, such as its settings
-    /// or open documents. The host supplies its current authorities; the shared
-    /// exporter checks their path identities before creation and replacement.
-    /// This transient list never enters a theme or the authored library. The
-    /// workshop's own library and preference files remain protected as well.
     pub fn set_protected_export_paths(&mut self, paths: Vec<PathBuf>) {
         self.protected_export_paths = paths;
     }
 
-    /// Protect an application's storage directories, including future generated
-    /// files. Directory boundaries are compared by path components, using the
-    /// same alias handling as protected files. This transient policy does not
-    /// enter the authored theme or library.
     pub fn set_protected_export_directories(&mut self, directories: Vec<PathBuf>) {
         self.protected_export_directories = directories;
     }
@@ -484,9 +461,6 @@ fn normalized_identity(path: &Path, canonical: bool) -> Option<PathBuf> {
         return Some(case_identity(normalized));
     }
     let mut suffix = Vec::new();
-    // Missing output files still inherit the identity of their existing
-    // parent directories. Resolve symlinks at the longest canonicalizable
-    // ancestor before applying the missing suffix (including `..`).
     let mut normalized = loop {
         if let Ok(resolved) = ancestor.canonicalize() {
             break resolved;
@@ -518,7 +492,6 @@ fn normalized_identity(path: &Path, canonical: bool) -> Option<PathBuf> {
 
 fn case_identity(path: PathBuf) -> PathBuf {
     if cfg!(any(target_os = "macos", target_os = "windows")) {
-        // Conservatively protect case aliases, including missing paths.
         PathBuf::from(path.as_os_str().to_string_lossy().to_lowercase())
     } else {
         path
@@ -531,10 +504,6 @@ fn same_path(left: &Path, right: &Path) -> bool {
 }
 
 fn within_directory(path: &Path, directory: &Path) -> bool {
-    // Canonical comparison recognizes aliases into an owned directory. The
-    // lexical comparison also protects an owned symlink entry whose target
-    // lies outside it. Both retain component boundaries, so adjacent directory
-    // names never become accidental matches.
     [true, false].into_iter().any(|canonical| {
         matches!((normalized_identity(path, canonical), normalized_identity(directory, canonical)),
             (Some(path), Some(directory)) if path.starts_with(&directory))

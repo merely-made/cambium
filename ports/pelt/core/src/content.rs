@@ -1,19 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! One routed piece of browsing content: a document lane or a surface lane
-//! behind one command, input, frame and routing API.
-//!
-//! A document lane is a [`PeltController`] whose new loads are routed through
-//! the shared registries, so a navigation can change document engine. When a
-//! load routes to a surface engine the content swaps to a surface lane, and a
-//! surface lane asked for a document address swaps back. `PeltWorkspace`
-//! holds one per tile; a host with its own arrangement (Turnstone keys by
-//! graph node) holds one per key.
-
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -33,29 +17,23 @@ use crate::{
     PeltTileInspection, PeltTileRequest,
 };
 
-/// Which kind of lane presents a piece of content.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PeltLane {
     Document,
     Surface,
 }
 
-/// One content frame. A surface frame stays an Inker handle until the
-/// embedding host imports it on its own wgpu device.
 pub enum PeltLayer<F> {
     Document(F),
     Surface(Result<Option<SurfaceFrame>, String>),
 }
 
-/// See the module documentation.
 pub struct PeltContent<F> {
     lane: Lane<F>,
     route: PeltRoute,
     routed: Option<Routed<F>>,
 }
 
-/// Identity of the receiver beneath a retained content key. Cache/layout
-/// invalidation does not replace this lifetime.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum PeltReceiverIdentity {
     Document(PeltSessionIdentity),
@@ -70,9 +48,6 @@ enum Lane<F> {
     Surface(PeltSurface),
 }
 
-/// What a routed content keeps to reconstruct itself: the shared registries,
-/// the held request (address, body, media type and engine pin) and a clock
-/// factory for each new controller.
 struct Routed<F> {
     registries: PeltRegistries<F>,
     request: PeltTileRequest,
@@ -80,10 +55,6 @@ struct Routed<F> {
 }
 
 impl<F: 'static> PeltContent<F> {
-    /// Route `request` through shared registries and open its lane. A
-    /// registered surface engine becomes a retained producer; an unavailable or
-    /// unattached surface contract stays selected and visibly falls back to the
-    /// configured document engine.
     pub fn routed(
         registries: PeltRegistries<F>,
         request: PeltTileRequest,
@@ -107,8 +78,6 @@ impl<F: 'static> PeltContent<F> {
         })
     }
 
-    /// Wrap a controller the caller built and routed itself. It keeps its
-    /// engine for every load and cannot change lanes.
     pub fn from_controller(controller: PeltController<F>, route: PeltRoute) -> Self {
         Self {
             lane: Lane::Document(controller),
@@ -117,12 +86,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Wrap a surface producer the caller spawned and routed itself, as
-    /// [`Self::from_controller`] wraps a document. A host that keeps its own
-    /// routing and per-key engine profiles (Turnstone) holds its web surfaces
-    /// in the same content as its documents. It stays a surface for every
-    /// load, and navigation commands reach the producer's web plane.
-    /// `viewport` is the physical extent the producer was spawned at.
     pub fn from_surface(
         producer: Box<dyn SurfaceProducer>,
         viewport: (u32, u32),
@@ -145,9 +108,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// The live surface producer, for host work the content does not wrap
-    /// (pointer streams, drag, accessibility, capture). `None` on a document
-    /// lane.
     pub fn surface_producer_mut(&mut self) -> Option<&mut dyn SurfaceProducer> {
         match &mut self.lane {
             Lane::Surface(surface) => Some(surface.producer.as_mut()),
@@ -165,8 +125,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Install an already-bound shared browser without moving the pool or
-    /// its placement, capture, routing and accessibility authority.
     #[cfg(feature = "cue")]
     pub fn from_browser(surface: inker::cue_browser::BrowserSurface, route: PeltRoute) -> Self {
         let viewport = surface.viewport();
@@ -227,9 +185,6 @@ impl<F: 'static> PeltContent<F> {
             _ => None,
         }
     }
-    /// The current receiver's published text-input observation. Replacement,
-    /// hiding and retirement clear the producer's ordered state; no host-side
-    /// cache can accidentally carry geometry into another receiver or scope.
     #[cfg(feature = "cue")]
     pub fn text_input_state(&self) -> Option<&inker::webcue::TextInputState> {
         match &self.lane {
@@ -238,8 +193,6 @@ impl<F: 'static> PeltContent<F> {
             _ => None,
         }
     }
-    /// Spend request ids from the same owner as navigation controls. Hosts
-    /// using this bridge submit every browser command through this method.
     #[cfg(feature = "cue")]
     pub fn request_cue_browser(
         &mut self,
@@ -267,7 +220,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// The decision behind the current lane and session.
     pub fn route(&self) -> &PeltRoute {
         &self.route
     }
@@ -286,8 +238,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// A read-only scheduling observation of the retained document receiver.
-    /// Native surfaces keep their own producer wake/mailbox contract.
     pub fn document_pending_work(
         &mut self,
     ) -> Option<(
@@ -298,7 +248,6 @@ impl<F: 'static> PeltContent<F> {
         Some((controller.session_identity(), controller.pending_work()))
     }
 
-    /// The held request a routed content reconstructs from.
     pub fn held_request(&self) -> Option<&PeltTileRequest> {
         self.routed.as_ref().map(|routed| &routed.request)
     }
@@ -307,7 +256,6 @@ impl<F: 'static> PeltContent<F> {
         self.routed.as_ref().map(|routed| &routed.registries)
     }
 
-    /// The document address, or the address a surface was opened at.
     pub fn address(&self) -> Option<&str> {
         match &self.lane {
             Lane::Document(controller) => Some(controller.address()),
@@ -330,7 +278,6 @@ impl<F: 'static> PeltContent<F> {
         self.document().map(PeltController::session_identity)
     }
 
-    /// Identifies the live producer, including replacements within the same tile.
     pub fn surface_instance_id(&self) -> Option<u64> {
         match &self.lane {
             Lane::Surface(surface) => Some(surface.instance_id),
@@ -338,9 +285,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Switch this producer from continuous polling to readiness notifications.
-    /// The producer sets the flag and wakes the host after publishing a frame.
-    /// The flag stays set across polling-budget deferrals.
     pub fn set_surface_frame_signal(&mut self, ready: Arc<AtomicBool>) {
         if let Lane::Surface(surface) = &mut self.lane {
             surface.frame_ready = Some(ready);
@@ -363,9 +307,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Replace or clear the user engine choice. The held address and body
-    /// stay, and the content is reconstructed through the same registries; a
-    /// failed reconstruction leaves it unchanged.
     pub fn set_route_override(&mut self, engine_id: Option<String>) -> Result<bool, String> {
         self.refresh_held_request();
         let Some(routed) = &self.routed else {
@@ -386,9 +327,6 @@ impl<F: 'static> PeltContent<F> {
         Ok(true)
     }
 
-    /// The active provider's declared capability and any structural report.
-    /// A selected surface that fell back reports its document; a live surface
-    /// reports only its registered engine's declared capability.
     pub fn inspection(&self) -> Option<PeltTileInspection> {
         match &self.lane {
             Lane::Document(controller) => Some(PeltTileInspection {
@@ -411,8 +349,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Produce this content's frame at host geometry. Document sessions take
-    /// logical extents; surface producers take physical pixels.
     pub fn frame(&mut self, rect: WorkspaceRect, scale_factor: f32) -> PeltLayer<F> {
         match &mut self.lane {
             Lane::Document(controller) => {
@@ -437,8 +373,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Prepare only this appearance's layout for input. Surface preparation
-    /// updates geometry without acquiring a frame or changing polling policy.
     pub(crate) fn prepare_input(
         &mut self,
         rect: WorkspaceRect,
@@ -454,7 +388,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Advance sessions and request producer polls according to their readiness contract.
     pub fn pump(&mut self) -> bool {
         match &mut self.lane {
             Lane::Document(controller) => controller.pump(),
@@ -493,7 +426,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Route neutral input in content-local coordinates.
     pub fn input(&mut self, input: SessionInput, scale_factor: f32) -> PeltHostEffect {
         match &mut self.lane {
             Lane::Document(controller) => {
@@ -504,7 +436,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Shared input path for document sessions and native producers.
     pub fn input_event(&mut self, input: crate::PeltInput, scale_factor: f32) -> PeltHostEffect {
         use crate::PeltInput;
         match input {
@@ -594,7 +525,6 @@ impl<F: 'static> PeltContent<F> {
                     }))
                 },
                 Lane::Document(controller) => {
-                    // A modified wheel must not silently become ordinary scroll.
                     if modifiers.control || modifiers.meta {
                         return PeltHostEffect::default();
                     }
@@ -635,9 +565,6 @@ impl<F: 'static> PeltContent<F> {
             .is_some_and(|controller| controller.scroll_for_key(key))
     }
 
-    /// One navigation command for whichever lane is live. A document lane
-    /// whose new load routes to a surface swaps lanes; a surface lane asked
-    /// for an address that routes to a document swaps back.
     pub fn command(&mut self, command: SessionNavigationCommand) -> PeltHostEffect {
         match &mut self.lane {
             Lane::Document(controller) => {
@@ -648,9 +575,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Load `request` in place, as the current entry, in whichever lane it
-    /// routes to. A host that keeps history (Turnstone's graph) calls this for
-    /// the entry it chose; see [`PeltController::open`].
     pub fn open(&mut self, request: SessionSpawnRequest) -> PeltHostEffect {
         match &mut self.lane {
             Lane::Document(controller) => {
@@ -686,8 +610,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Drain the next ordered web event from a surface lane. A document lane
-    /// returns `Ok(None)`.
     pub fn poll_web_event(&mut self) -> Result<Option<WebSurfaceEvent>, String> {
         let Lane::Surface(surface) = &mut self.lane else {
             return Ok(None);
@@ -703,11 +625,6 @@ impl<F: 'static> PeltContent<F> {
             .map(|web| web.poll_web_event())
     }
 
-    /// Move a live surface producer to another native host. See
-    /// [`crate::PeltWorkspace::rehost_surface`].
-    ///
-    /// # Safety
-    /// `host` must name a live native host the producer may attach to.
     pub unsafe fn rehost_surface(
         &mut self,
         host: NativeSurfaceHost,
@@ -750,9 +667,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Keep the held request current with the live document: its address and,
-    /// when the session retained its source response, that body and media
-    /// type, so a reconstruction never refetches.
     pub(crate) fn refresh_held_request(&mut self) {
         let Lane::Document(controller) = &self.lane else {
             return;
@@ -777,7 +691,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Track the document's route and act on a surface reroute.
     fn after_document(&mut self, mut effect: PeltHostEffect) -> PeltHostEffect {
         if let Some(route) = self.document().and_then(PeltController::route) {
             self.route = route.clone();
@@ -869,9 +782,6 @@ impl<F: 'static> PeltContent<F> {
         }
     }
 
-    /// Open `reroute` in its lane and replace the current one. A failure
-    /// keeps the current lane and reports the error. History does not cross
-    /// lanes: each lane keeps its own.
     fn swap_lane(&mut self, reroute: PeltReroute, effect: &mut PeltHostEffect) {
         let Some(routed) = &self.routed else {
             effect.error = Some("this content was built without capability routing".to_owned());
@@ -909,7 +819,6 @@ impl<F: 'static> PeltContent<F> {
     }
 }
 
-/// Open the lane `choice` names for `request`.
 fn open_lane<F: 'static>(
     registries: &PeltRegistries<F>,
     request: &PeltTileRequest,
@@ -990,8 +899,6 @@ fn retained_source_address(canonical_uri: &str, requested_address: &str) -> Stri
     )
 }
 
-/// A shared browser retains the same platform extension owner; callbacks are
-/// drained only through Cue once it is installed.
 pub(crate) enum PeltBrowser {
     Platform(Box<dyn SurfaceProducer>),
     #[cfg(feature = "cue")]
@@ -1027,13 +934,10 @@ impl std::ops::DerefMut for PeltBrowser {
     }
 }
 
-/// A live composited surface producer and the geometry it was last given.
 pub(crate) struct PeltSurface {
     pub(crate) producer: PeltBrowser,
     instance_id: u64,
     frame_ready: Option<Arc<AtomicBool>>,
-    // Accepted button masks are independent of physical buttons; retain each
-    // gesture with the envelope and scale used at the producer boundary.
     pointers: HashMap<i32, (inker::PointerEvent, f32, u16)>,
     viewport: (u32, u32),
     offset: Option<(i32, i32)>,
@@ -1124,8 +1028,6 @@ impl PeltSurface {
                 self.pointers
                     .insert(admitted.pointer_id, (admitted, scale_factor, buttons));
             },
-            // Terminal custody ends even when delivery fails, as in the pool.
-            // Physical buttons may include a Down this receiver never admitted.
             inker::PointerPhase::Cancel => {
                 self.pointers.remove(&admitted.pointer_id);
             },

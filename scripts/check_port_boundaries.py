@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
 
-# Copyright 2026 Mark Alan Boykin
-# This Source Code Form is subject to the terms of the Mozilla Public
-# License, v. 2.0. If a copy of the MPL was not distributed with this
-# file, You can obtain one at https://mozilla.org/MPL/2.0/.
-# SPDX-License-Identifier: MPL-2.0
-
-"""Check toolkit, port and Graphshell dependencies in the resolved Cambium tree."""
 
 from __future__ import annotations
 
@@ -49,9 +42,6 @@ def belongs_to_graphshell(package: dict, manifest: Path) -> bool:
         return is_graphshell(package["source"])
     if is_graphshell(package.get("repository")):
         return True
-    # Cargo reports neither source nor repository for a path dependency
-    # whose package does not inherit workspace.package.repository. Check its
-    # enclosing workspaces, stopping at the checkout even in a worktree.
     for directory in manifest.parents:
         if workspace_is_graphshell(directory):
             return True
@@ -67,15 +57,11 @@ def violations(metadata: dict) -> Iterator[str]:
         name = package["name"]
         manifest = Path(package["manifest_path"]).resolve()
         if belongs_to_graphshell(package, manifest):
-            # host/crates/ is not the contract workspace. Check the resolved
-            # package path from the checkout root, not a substring or an alias.
             checkout = next((p for p in manifest.parents if (p / ".git").exists()), None)
             if not checkout or not manifest.is_relative_to(checkout / "crates"):
                 yield f"{name} is not a Graphshell contract: {manifest}"
         if package["id"] not in members or not manifest.is_relative_to(root / "crates"):
             continue
-        # Only the toolkit has the document-stack restriction. Uxtree and
-        # the product ports have their own legitimate Inker dependencies.
         toolkit = manifest.is_relative_to(root / "crates/cambium")
         for dep in package["dependencies"]:
             if dep.get("path") and Path(dep["path"]).resolve().is_relative_to(root / "ports"):

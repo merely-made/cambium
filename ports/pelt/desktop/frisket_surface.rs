@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Frisket rendered through the owned Livery/Buckram lane.
-
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -160,9 +152,6 @@ fn chrome_view(chrome: &WorkspaceChrome, pane: FrameView) -> FrameView {
         ),
     ];
     let mut toolbar = toolbar;
-    // The dense chrome row: title, route and status ride in the same row as
-    // the controls. None of them carries a chrome action, so under CSD this
-    // stretch of the row is the window's drag surface.
     toolbar.push(Box::new(
         el::<_, FrameState, ()>("div", chrome.title.clone()).attr("class", "pelt-title"),
     ));
@@ -178,8 +167,6 @@ fn chrome_view(chrome: &WorkspaceChrome, pane: FrameView) -> FrameView {
             labels.maximize = "Restore".into();
         }
         labels.close = "Close window".into();
-        // Pelt serializes this tree into Livery. Its input path reads the shared
-        // data-window-action on the resulting button and targets the workspace.
         toolbar.push(
             cambium_genet_winit_host::window_caption_controls_with_state(
                 &Default::default(),
@@ -255,26 +242,14 @@ fn chrome_view(chrome: &WorkspaceChrome, pane: FrameView) -> FrameView {
     )
 }
 
-/// One laid-out Frisket frame and the active content holes it authorizes.
 pub(crate) struct FrisketFrame {
     pub scene: netrender::Scene,
     pub content_rects: Vec<(TileId, WorkspaceRect)>,
-    /// Bounds of the retained inspector when it is open. The desktop host
-    /// restores this crop after native texture composition.
     pub inspector_rect: Option<WorkspaceRect>,
-    /// Bounds of the host-owned loading/error document. The desktop host
-    /// restores this crop after document and native tile composition.
     pub diagnostic_rect: Option<WorkspaceRect>,
-    /// Bounds of the Pelt-owned appearance drawer. The desktop host restores
-    /// this crop after document and native tile composition.
     pub appearance_rect: Option<WorkspaceRect>,
 }
 
-/// Pelt's honest shell-level description of one Frisket content aperture.
-///
-/// The aperture is a named region in Pelt's tree. Its child document or native
-/// surface is deliberately not projected here: each engine still needs a
-/// namespaced composite-tree provider before Pelt can merge it safely.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct FrisketContentA11y {
     pub tile: TileId,
@@ -282,20 +257,13 @@ pub(crate) struct FrisketContentA11y {
     pub description: String,
 }
 
-/// One retained Frisket projection plus the current DOM nodes its actions name.
 pub(crate) struct FrisketA11yProjection {
     pub tree: TreeUpdate,
     pub root: AccessNodeId,
     pub nodes: HashMap<AccessNodeId, NodeId>,
-    /// The AccessKit node that represents each visible tile content aperture.
-    ///
-    /// These are shell nodes only. Pelt can use this map as the stable
-    /// attachment point for a future namespaced child tree without changing
-    /// the existing Frisket shell projection.
     pub content_nodes: HashMap<TileId, AccessNodeId>,
 }
 
-/// The shell actions a screen reader may request through the Frisket tree.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum FrisketA11yTarget {
     ChromeAction(ChromeAction),
@@ -303,7 +271,6 @@ pub(crate) enum FrisketA11yTarget {
     Tab(TileId),
 }
 
-/// Semantic result of hit-testing the live Frisket DOM.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum FrisketHit {
     Content(TileId),
@@ -318,9 +285,6 @@ pub(crate) enum FrisketHit {
     Chrome,
 }
 
-/// The small set of host-owned controls layered over the generic Frisket pane
-/// frame. Frisket continues to own split and tab semantics; these actions are
-/// deliberately Pelt-specific browser chrome.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ChromeAction {
     Back,
@@ -335,22 +299,16 @@ pub(crate) enum ChromeAction {
     ChooseSavedTheme(usize),
     ChooseThemeMode(usize),
     EditThemes,
-    /// The Controls section of the appearance drawer.
     ToggleControls,
     ControlSheet(usize),
     ControlSearch,
     ControlChangedOnly,
     ControlRow(usize),
-    /// CSD caption verbs. Present only when the host asked the chrome to
-    /// draw window controls (an undecorated Windows workspace window).
     Minimize,
     ToggleMaximize,
     CloseWindow,
 }
 
-/// One explicitly available engine choice in the focused-tile Pelt menu.
-/// The host decides which of these are registered for a build and preserves
-/// route ownership when a row is selected.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ChromeEngineChoice {
     Automatic,
@@ -415,8 +373,6 @@ fn engine_choice_view(choice: ChromeEngineChoice, selected: bool) -> FrameView {
     )
 }
 
-/// Pelt-owned appearance controls. The selection is intentionally kept
-/// separate from document engine themes and Tabard's preview-only palette.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ChromeAppearance {
     pub theme: AppearanceTheme,
@@ -425,7 +381,6 @@ pub(crate) struct ChromeAppearance {
     pub saved_themes: Vec<(String, bool)>,
     pub modes: Vec<(String, bool)>,
     pub editor_available: bool,
-    /// The Controls section, when it is open.
     pub controls: Option<crate::appearance_controls::ControlsView>,
     pub notice: Option<String>,
 }
@@ -574,9 +529,6 @@ fn appearance_view(appearance: &ChromeAppearance) -> FrameView {
     )
 }
 
-/// Bounded, host-owned presentation data for a session's structural read.
-/// It deliberately carries strings rather than Inker's report types, keeping
-/// the renderer independent from engine-owned document details.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct ChromeInspector {
     pub status: String,
@@ -637,10 +589,6 @@ fn inspector_view(inspector: &ChromeInspector) -> FrameView {
     )
 }
 
-/// The bounded, host-owned content projection shown for a document session
-/// that has just been replaced or could not be replaced. It is deliberately
-/// not synthetic engine HTML: Pelt keeps the live controller and history
-/// beneath this retained Frisket overlay.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ChromeDocumentKind {
     Loading,
@@ -726,7 +674,6 @@ fn diagnostic_error_summary(diagnostic: &ChromeDocument) -> String {
         .to_owned()
 }
 
-/// Snapshot rendered by the retained Pelt chrome above Frisket.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct WorkspaceChrome {
     pub title: String,
@@ -744,24 +691,14 @@ pub(crate) struct WorkspaceChrome {
     pub inspector: Option<ChromeInspector>,
     pub appearance: Option<ChromeAppearance>,
     pub diagnostic: Option<ChromeDocument>,
-    /// Draw the caption trio (minimize / maximize / close) in the chrome row.
-    /// True only for an undecorated (CSD) window, where the OS no longer
-    /// supplies them.
     pub window_controls: bool,
     pub native_caption_space: (u32, u32),
-    /// Whether the window is currently maximized; picks the maximize
-    /// button's glyph and accessible label (Maximize vs Restore).
     pub maximized: bool,
 }
 
-/// A retained, GPU-free pane frame. Its DOM is produced by Cambium Frisket;
-/// Livery/Buckram supplies both its scene and the geometry consumed by Pelt.
 pub(crate) struct FrisketSurface {
     tree: TileTree,
     chrome: Option<WorkspaceChrome>,
-    /// Optional host-authored Chrome layer. It remains outside the document
-    /// tile/session path so previews can restyle the shell without changing a
-    /// route, controller, or content-hole geometry.
     chrome_stylesheet: Option<String>,
     content_a11y: HashMap<TileId, FrisketContentA11y>,
     viewport: (u32, u32),
@@ -794,11 +731,6 @@ impl FrisketSurface {
         self.rebuild_document();
     }
 
-    /// Append or remove a host-owned author layer for the workspace shell.
-    ///
-    /// This deliberately has no document-tile input: Pelt keeps session,
-    /// routing, and content composition authority while the retained Livery
-    /// document supplies the Chrome preview.
     pub fn set_chrome_stylesheet(&mut self, stylesheet: Option<String>) {
         if self.chrome_stylesheet == stylesheet {
             return;
@@ -807,8 +739,6 @@ impl FrisketSurface {
         self.rebuild_document();
     }
 
-    /// Supply Pelt's per-tile accessibility declarations without changing the
-    /// rendered document or asking Livery to relayout it.
     pub fn set_content_accessibility(
         &mut self,
         regions: impl IntoIterator<Item = FrisketContentA11y>,
@@ -890,21 +820,11 @@ impl FrisketSurface {
         Some(FrisketHit::Chrome)
     }
 
-    /// Project the completed Frisket layout into its shell portion of the
-    /// workspace AccessKit tree.
-    ///
-    /// This layer names only Frisket's DOM. Pelt may attach a namespaced Livery
-    /// child tree below the labelled content apertures; other document and
-    /// native-surface lanes remain declared apertures until they supply a
-    /// compatible host-owned composition protocol.
     pub fn accessibility_projection(
         &self,
         focus: Option<&FrisketA11yTarget>,
     ) -> Option<FrisketA11yProjection> {
         let dom = self.document.dom();
-        // The shell's root stays fixed while the appearance drawer may scroll.
-        // Use the shared style-aware projector with its retained nested offsets
-        // so accessibility follows the same bounds as pointer input.
         debug_assert_eq!(self.document.scroll(), (0.0, 0.0));
         let fragments = self.document.retained_layout()?;
         let root = AccessNodeId(dom.opaque_id(dom.document()));
@@ -924,9 +844,6 @@ impl FrisketSurface {
             },
         ));
 
-        // A Frisket document is rebuilt whenever Chrome state changes, so a
-        // raw ScriptedDom NodeId would become foreign on the next frame. Keep
-        // virtual focus by semantic target and resolve it in this fresh tree.
         if let Some(focused) = focus.and_then(|target| {
             tree.nodes.iter().find_map(|(id, access)| {
                 (access.supports_action(Action::Focus)
@@ -950,9 +867,6 @@ impl FrisketSurface {
             {
                 access.set_author_id(key);
             }
-            // The canonical projector conservatively withholds Click beneath
-            // an active scrollport. Livery's current clip-aware hit test can
-            // admit visible controls without manufacturing stale geometry.
             if access.supports_action(Action::ScrollIntoView)
                 && !access.is_disabled()
                 && !access.is_hidden()
@@ -996,8 +910,6 @@ impl FrisketSurface {
         })
     }
 
-    /// Resolve a screen-reader Click against the same retained shell actions
-    /// used by the pointer path. Focus requests deliberately do not come here.
     pub fn accessibility_target(&self, node: NodeId) -> Option<FrisketA11yTarget> {
         let dom = self.document.dom();
         if let Some(action) = chrome_action(dom, node) {
@@ -1009,8 +921,6 @@ impl FrisketSurface {
         tab_target(dom, node).map(FrisketA11yTarget::Tab)
     }
 
-    /// Wheel events inside the appearance overlay belong to its retained
-    /// scrollport, rather than to the covered browser document.
     pub fn scroll_appearance_at(&mut self, x: f32, y: f32, dx: f32, dy: f32) -> bool {
         self.document.scroll_at(x, y, dx, dy)
     }
@@ -1033,8 +943,6 @@ impl FrisketSurface {
         self.rect_for_attr("data-tabid", &tile.0.to_string())
     }
 
-    /// Geometry for the tab's visible text region, kept distinct from its
-    /// fixed close gutter so small Chrome receipts can prove both survive.
     pub fn tab_label_rect(&self, tile: TileId) -> Option<WorkspaceRect> {
         let id = tile.0.to_string();
         let dom = self.document.dom();
@@ -1063,10 +971,6 @@ impl FrisketSurface {
         }
     }
 
-    /// Read a resolved style from a named shell class for diagnostics and
-    /// production acceptance receipts.
-    /// It avoids exposing the transient DOM node identifiers which become
-    /// invalid every time the retained Chrome document is rebuilt.
     pub fn chrome_computed_style(&self, class: &str, property: &str) -> Option<String> {
         let dom = self.document.dom();
         dom.first_with_class(dom.document(), class)
@@ -1649,8 +1553,6 @@ mod tests {
             Some("rgb(18, 52, 86)")
         );
 
-        // Light's built-in variables have higher specificity than a bare
-        // workspace selector, so a portable artifact maps both selectors.
         chrome.theme = AppearanceTheme::Light;
         surface.set_chrome(Some(chrome.clone()));
         let light_preview = surface.frame(800, 600).expect("light preview Chrome frame");

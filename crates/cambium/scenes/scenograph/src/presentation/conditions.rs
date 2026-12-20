@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 pub(super) fn validate_condition(
@@ -165,8 +159,6 @@ pub(super) fn evaluate(
                 .iter()
                 .map(|child| evaluate(child, context, previously_matched, engine))
                 .collect();
-            // Evaluate every child for the same engine/budget behavior as before,
-            // but keep failures distinct from a genuine false condition.
             let results = results.into_iter().collect::<Result<Vec<_>, _>>()?;
             let all = matches!(condition, Condition::All { .. });
             let matched = if all {

@@ -1,19 +1,7 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The portable window adapter owns its ids and argument encoding. These
-//! remain outside Hest's shared catalogue until its second-host offer rule is met.
-
 use super::WindowCommand;
 use cambium::{EffectClass, Invocation, Outcome};
 
 impl WindowCommand {
-    /// No arguments except `window:resize`, whose arguments are two f64 values
-    /// (width, height) encoded little endian. The event source retains its
-    /// existing geometry validation and window-manager policy.
     pub const ARGUMENT_SCHEMA: &str = "cambium.window/v1";
 
     pub fn id(&self) -> &'static str {

@@ -1,13 +1,5 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
-/// A recipe's fields against what the dataset discloses and the viewers the
-/// host declares (table projection plan, T1). Each issue names the field.
 pub(super) fn field_issues(
     compiler: &ProjectionCompiler,
     definition: &ProjectionDefinition,
@@ -38,9 +30,6 @@ pub(super) fn field_issues(
     issues
 }
 
-/// A recipe's sort, filter and grouping (table projection plan, T4, T5):
-/// only an arrangement that places by order reads them; each sort or group
-/// key names a disclosed field, once; each condition fits its field's kind.
 pub(super) fn sort_issues(
     compiler: &ProjectionCompiler,
     definition: &ProjectionDefinition,

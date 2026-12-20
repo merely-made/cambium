@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -39,8 +35,6 @@ fn text_of(dom: &DomHandle, root: NodeId) -> String {
         .unwrap_or_default()
 }
 
-/// The thesis receipt: one state, N windows, nothing to synchronize — a
-/// single `update` lands in every projection's dom.
 #[test]
 fn one_update_projects_into_every_window() {
     let mut runner = GenetMultiRunner::<_, _, _, ()>::new(Counter { count: 0 });
@@ -57,10 +51,6 @@ fn one_update_projects_into_every_window() {
     assert_eq!(text_of(&dom_b, root_b), "1");
 }
 
-/// `update_local` rebuilds only the named projection — the per-window path.
-/// The one state still changes, but the other window's dom is left until it
-/// rebuilds, so a per-window snapshot (an orrery render, pane rows) does not
-/// churn N windows every frame.
 #[test]
 fn update_local_rebuilds_only_that_projection() {
     let mut runner = GenetMultiRunner::<_, _, _, ()>::new(Counter { count: 0 });
@@ -80,8 +70,6 @@ fn update_local_rebuilds_only_that_projection() {
     );
 }
 
-/// A dispatch into window A mutates the one truth and window B reflects it
-/// in the same pass — the mirror fan-outs' replacement.
 #[test]
 fn dispatch_in_one_window_updates_the_others() {
     let mut runner = GenetMultiRunner::<_, _, _, ()>::new(Counter { count: 0 });
@@ -97,7 +85,6 @@ fn dispatch_in_one_window_updates_the_others() {
     assert_eq!(text_of(&dom_b, root_b), "1", "the other window sees it too");
 }
 
-/// Focus and pointer capture are per-window interaction state, not shared.
 #[test]
 fn focus_is_per_window() {
     let mut runner = GenetMultiRunner::<_, _, _, ()>::new(Counter { count: 0 });
@@ -110,8 +97,6 @@ fn focus_is_per_window() {
     assert_eq!(runner.focus(b), None, "window B's focus is its own");
 }
 
-/// Removing a projection tears its tree down and detaches its root; the
-/// shared state and the other windows are untouched.
 #[test]
 fn remove_projection_tears_down_its_tree_only() {
     let mut runner = GenetMultiRunner::<_, _, _, ()>::new(Counter { count: 0 });
@@ -133,7 +118,6 @@ fn remove_projection_tears_down_its_tree_only() {
     }
     runner.update(|s| s.count += 5);
     assert_eq!(text_of(&dom_b, root_b), "5", "window B lives on");
-    // A stale handle resolves to nothing rather than panicking.
     assert!(runner.root(a).is_none());
     assert_eq!(
         runner.dispatch_click(a, root_a, PointerClick::at((0.0, 0.0))),

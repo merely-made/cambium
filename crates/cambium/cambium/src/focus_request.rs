@@ -1,9 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! One-shot programmatic focus for retained view transitions.
-
 use genet_scripted_dom::NodeId;
 use meristem::{MessageCtx, MessageResult, Mut, View, ViewId, ViewMarker, ViewPathTracker};
 
@@ -11,23 +5,17 @@ use crate::{ElementView, GenetCtx, GenetElement};
 
 const FOCUS_REQUEST_ID: ViewId = ViewId::new(0x464F_4352);
 
-/// Transparent wrapper returned by [`request_focus`].
 pub struct FocusRequest<V> {
     child: V,
     requested: bool,
 }
 
-/// Retained edge state for a [`FocusRequest`].
 pub struct FocusRequestState<S> {
     child_state: S,
     node: NodeId,
     requested: bool,
 }
 
-/// Request focus on `child` when `requested` changes from false to true.
-///
-/// A node replacement while the request remains active also focuses the new
-/// node. Holding `requested` at true does not steal focus on later rebuilds.
 pub fn request_focus<V>(child: V, requested: bool) -> FocusRequest<V> {
     FocusRequest { child, requested }
 }

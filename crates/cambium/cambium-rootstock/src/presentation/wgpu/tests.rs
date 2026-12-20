@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Real checked GPU output, independent of window-system availability.
 use super::*;
 use crate::ContextGeneration;
 use paint_list_api::{
@@ -257,8 +250,6 @@ fn unchanged_offscreen_workload_records_checked_and_retained_raster_costs() {
     let _ = raster(&surface, &packet, &mut cache);
     let mut checked_us = Vec::new();
     let mut retained_us = Vec::new();
-    // Alternating pairs keep GPU/host warmup and time drift shared. Every
-    // checked member forces the old full-raster behavior on this same path.
     for _ in 0..32 {
         cache.clear();
         let started = crate::Instant::now();
@@ -271,8 +262,6 @@ fn unchanged_offscreen_workload_records_checked_and_retained_raster_costs() {
         assert!(profile.raster_reused);
         assert_eq!(checked._texture, retained._texture);
     }
-    // This reports raster-only host wall time, including policy/content
-    // admission. It is not GPU duration, WSI presentation or a full app frame.
     eprintln!(
         "qualified-raster-workload {{\"fixture\":\"1280x800 128 ordinary rectangles\",\"pairs\":32,\"checked_us\":{checked_us:?},\"retained_us\":{retained_us:?}}}"
     );

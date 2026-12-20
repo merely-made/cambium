@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// SPDX-License-Identifier: MPL-2.0
-
-//! Advisory checks over full AccessKit snapshots and owner-supplied bindings.
-
 use accesskit::{Action, Node, NodeId, Role, TreeId, TreeUpdate};
 use std::collections::{HashMap, HashSet};
 use std::fmt;
@@ -12,8 +7,6 @@ use crate::envelope::TreeAddress;
 #[cfg(test)]
 mod tests;
 
-/// AccessKit's public action vocabulary. Check each advertised action
-/// independently so a focus route cannot hide an unrouted click.
 pub const ADVERTISED_ACTIONS: &[Action] = &[
     Action::Click,
     Action::Focus,
@@ -60,7 +53,6 @@ pub enum FindingKind {
     MissingEnvelope,
 }
 
-/// An address and check result. Findings carry no page text or node values.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Finding {
     pub tree: TreeId,
@@ -90,7 +82,6 @@ pub struct Report {
     pub findings: Vec<Finding>,
 }
 
-/// Explicit output boundary. Computing a report never emits diagnostics.
 pub trait Sink {
     fn begin(&mut self, size: SnapshotSize);
     fn finding(&mut self, finding: &Finding);
@@ -188,7 +179,6 @@ impl<'a> Forest<'a> {
         for &(tree, node) in &unreachable {
             self.issue(tree, Some(node), StructureIssue::UnreachableNode);
         }
-        // Also find bad edges in orphaned components.
         for address in unreachable {
             if !visited.contains(&address) {
                 self.walk(address, &mut visited);
@@ -235,16 +225,12 @@ impl<'a> Forest<'a> {
     }
 }
 
-/// The structural checks shared with native publication. The caller chooses
-/// which findings affect its existing admission policy.
 pub fn structure(root: TreeId, trees: &[TreeUpdate]) -> Vec<Finding> {
     let mut forest = Forest::new(trees);
     forest.check_structure(root);
     forest.findings
 }
 
-/// Inspect full snapshots, with bindings from the same observation. Route
-/// checks use the owner's actual admission per advertised action.
 pub fn inspect(
     root: TreeId,
     trees: &[TreeUpdate],

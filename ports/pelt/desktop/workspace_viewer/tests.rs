@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use crate::FileThemeChoiceStore;
 use inker::SurfaceError;
@@ -728,9 +722,6 @@ fn indeterminate_rehost_enters_destination_terminal_state() {
 #[cfg(target_os = "windows")]
 #[test]
 fn pending_surface_preflight_keeps_the_destination_cache_unclaimed() {
-    // `compose_document_workspace_frame` calls `claim_source_cache` only
-    // after WindowSurface::acquire returned a swapchain frame. This is the
-    // pending/Ok(false) state, so the source cache remains sampleable.
     let receipt = SurfaceTearoutImportReceipt {
         tile: TileId(1),
         cache: None,
@@ -1769,9 +1760,6 @@ fn reader_child_accessibility_is_namespaced_virtual_and_stale_safe() {
     let mut app = WorkspaceApp::new(config, workspace, frisket, None);
     #[cfg(not(target_os = "windows"))]
     let mut app = WorkspaceApp::new(config, workspace, frisket);
-    // The headed receipt uses its 960x640 physical contract on this
-    // Windows host at 2x. Keep the GPU-free tree proof inside that same
-    // pair of narrow Reader content holes.
     app.scale_factor = 2.0;
 
     let compose = |app: &mut WorkspaceApp| {
@@ -2123,9 +2111,6 @@ fn livery_child_accessibility_is_namespaced_transformed_and_stale_safe() {
         scroll.1 > 0.0,
         "root scroll becomes part of the child transform"
     );
-    // The document session publishes final viewport-space bounds after page
-    // zoom and root scroll. Pelt contributes only the outer content-hole
-    // placement at the subtree root.
     let expected_transform = Affine::translate((f64::from(content.x), f64::from(content.y)));
     let child_root_node = tree
         .nodes
@@ -2495,9 +2480,6 @@ fn livery_child_accessibility_text_values_are_namespaced_stale_safe_and_submit_f
     let mut app = WorkspaceApp::new(config, workspace, frisket, None);
     #[cfg(not(target_os = "windows"))]
     let mut app = WorkspaceApp::new(config, workspace, frisket);
-    // The headed Windows receipt runs at a 2x physical scale, leaving a
-    // 235x206 logical content hole in each side-by-side tile. Keep the
-    // GPU-free form route proof inside that same visibility constraint.
     app.scale_factor = 2.0;
 
     let compose = |app: &mut WorkspaceApp| {
@@ -2876,8 +2858,6 @@ fn livery_child_accessibility_scroll_into_view_is_namespaced_and_tile_local() {
     let mut app = WorkspaceApp::new(config, workspace, frisket, None);
     #[cfg(not(target_os = "windows"))]
     let mut app = WorkspaceApp::new(config, workspace, frisket);
-    // Match the headed receipt's small 2x logical content holes so the
-    // initial wheel route and subsequent a11y reveal share its geometry.
     app.scale_factor = 2.0;
 
     let compose = |app: &mut WorkspaceApp| {
@@ -3528,7 +3508,6 @@ fn saving_an_active_theme_refreshes_the_catalog_without_implicitly_applying_its_
     );
     assert_eq!(std::fs::read(&selection).unwrap(), original_choice);
 
-    // The ordinary drawer controls adopt the newly saved definition explicitly.
     app.click_chrome_physical("appearance").unwrap();
     compose_authored_appearance(&mut app);
     app.click_chrome_physical("appearance-mode-4").unwrap();

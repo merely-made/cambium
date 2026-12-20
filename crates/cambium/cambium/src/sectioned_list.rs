@@ -1,48 +1,15 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A sectioned list: grouped rows under section headers, each row inert, muted,
-//! or activatable.
-//!
-//! Consumer-pull (turnstone, 2026-07-17): four panes render exactly this shape —
-//! Trail (Recent / This node / Removed), Steward (active / queued), Alembic
-//! (Recent / Saved), and Apparatus's diagnostics — and Trail was hand-DOM. Not
-//! grown out of `action_list`: that component is palette-shaped (it wraps
-//! `command_palette`'s filter-and-activate machinery), and a resident list pane
-//! wants none of that; the two stay separate on purpose.
-//!
-//! Explicit inputs in, caller-state handler out (the grid's house style): the
-//! caller passes the sections and one `on_row` handler; every activatable row
-//! reports `(section, row)` through it, from a click or from Enter/Space on
-//! the focused row. The handler may return a bubbling [`Action`](crate::Action)
-//! — a Trail row's activation IS a navigation, so the list must not force a
-//! mirror-and-drain detour on it.
-//!
-//! No geometry: rows are normal-flow blocks and the host's sheet gives them
-//! their heights and colours (`list-section-title`, `list-row`,
-//! `list-row muted`, `list-row action`). Not virtualized — every consumer's
-//! sections are bounded (the grid is the tool for unbounded rows); a future
-//! unbounded consumer pulls virtualization then, not before.
-
 use crate::pod::GenetElement;
 use crate::{
     GenetCtx, Key, NamedKey, OptionalAction, PointerClick, View, el, focusable, on_click, on_key,
 };
 
-/// How a row renders and whether it activates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListRowKind {
-    /// A regular activatable row (`list-row`).
     Plain,
-    /// An inert, de-emphasized row (`list-row muted`) — empty states, hints.
     Muted,
-    /// An activatable row styled as an affordance (`list-row action`) — e.g. a
-    /// Recover row.
     Action,
 }
 
-/// One row: display text and its kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListRow {
     pub text: String,
@@ -72,7 +39,6 @@ impl ListRow {
     }
 }
 
-/// One section: a header and its rows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListSection {
     pub title: String,
@@ -88,10 +54,6 @@ impl ListSection {
     }
 }
 
-/// A sectioned list over sections and one row handler. Activatable rows
-/// (Plain / Action) take a click, are focusable, and activate from
-/// Enter/Space; Muted rows and the headers are inert. The handler receives
-/// `(section index, row index)` into the slice as passed.
 pub fn sectioned_list<State, Action, OA, OnRow>(
     sections: &[ListSection],
     on_row: OnRow,
@@ -135,8 +97,6 @@ where
                 move |state: &mut State, event| match &event.key {
                     Key::Named(NamedKey::Enter) | Key::Named(NamedKey::Space) => {
                         event.prevent_default();
-                        // The key activation reports through the same handler;
-                        // its optional action bubbles from the key dispatch.
                         let _ = key_row(state, si, ri);
                     },
                     _ => {},

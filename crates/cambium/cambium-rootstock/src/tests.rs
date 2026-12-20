@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -111,7 +105,6 @@ fn character_press_carries_its_text() {
 
 #[test]
 fn injected_text_only_for_unidentified_keys() {
-    // The assistive-input path: unidentified key, real text, no chord.
     let injected = KeyPress {
         key: Key::Unidentified,
         text: Some("é".into()),
@@ -120,7 +113,6 @@ fn injected_text_only_for_unidentified_keys() {
     };
     assert_eq!(injected.injected_text(), Some("é"));
 
-    // A named key never injects, even carrying text.
     let named = KeyPress {
         key: Key::Named(NamedKey::Enter),
         text: Some("\r".into()),
@@ -171,9 +163,6 @@ fn control_characters_are_not_typed() {
 
 #[test]
 fn a_dead_key_never_types_even_carrying_text() {
-    // Preserves the winit path's behaviour: `Key::Dead` produced no runner
-    // key there and must not start typing here by falling into the
-    // injected-text case.
     let dead = KeyPress {
         key: Key::Dead,
         text: Some("´".into()),

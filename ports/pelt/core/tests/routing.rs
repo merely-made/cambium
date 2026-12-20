@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use std::any::Any;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
@@ -357,8 +351,6 @@ fn surface_budget_rotates_live_producers_without_cached_frames_advancing_schedul
         "only scheduled passes poll, and cached composition does not advance cadence"
     );
 
-    // A new policy and a removed producer must not leave the rotation cursor
-    // pointing beyond the live set or continue polling the detached producer.
     workspace.set_surface_resource_policy(SurfaceResourcePolicy {
         max_refreshes_per_frame: 1,
         refresh_every_n_frames: 1,
@@ -555,8 +547,6 @@ fn shared_registries_route_documents_surfaces_overrides_and_visible_fallbacks() 
     assert!(cached_frame.surfaces[0].frame.as_ref().unwrap().is_none());
     assert_eq!(surfaces.lock().unwrap().frames, 1);
 
-    // Resource pressure defers the expensive producer poll while the active
-    // tile and its retained surface remain present for composition.
     workspace.set_surface_resource_policy(SurfaceResourcePolicy {
         max_refreshes_per_frame: 0,
         refresh_every_n_frames: 1,

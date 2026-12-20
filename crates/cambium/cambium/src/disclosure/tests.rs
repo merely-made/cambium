@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::{cell::RefCell, rc::Rc};
 
 use genet_scripted_dom::{NodeId, ScriptedDom};
@@ -55,9 +51,6 @@ struct TurnsApp {
 
 type TurnsAppView = Box<dyn AnyView<TurnsApp, (), GenetCtx, GenetElement>>;
 
-/// A panel whose rows call an application verb — the shape isometry's
-/// Turns section needs, and the one the old `View<DisclosureState, ()>`
-/// signature could not express.
 fn turns_app_view(app: &TurnsApp) -> TurnsAppView {
     let rows: Vec<Box<dyn AnyView<TurnsApp, (), GenetCtx, GenetElement>>> = ["ada", "grace"]
         .into_iter()
@@ -97,9 +90,6 @@ fn disclosure_content_acts_on_application_state_beside_the_widget_state() {
         "a row acting on the application does not disturb the disclosure's own state"
     );
 
-    // The two states stay independent in the other direction as well: the
-    // widget's ARIA wiring and its keyboard toggle are what they were, and
-    // collapsing leaves the application's selection alone.
     let trigger = find_attr(&dom.borrow(), runner.root(), "id", "turns-trigger").expect("trigger");
     let panel = find_attr(&dom.borrow(), runner.root(), "id", "turns-panel").expect("panel");
     assert_eq!(

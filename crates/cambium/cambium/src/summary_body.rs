@@ -1,12 +1,5 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! A context-neutral titled record body for rows, cards, panels, and popovers.
-
 use crate::{GenetCtx, GenetElement, View, el};
 
-/// Content carried by a [`summary_body`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SummaryBody {
     pub id: String,
@@ -43,10 +36,6 @@ impl SummaryBody {
     }
 }
 
-/// Render semantic summary content without choosing its surrounding surface.
-///
-/// The root is a labelled group instead of an `article` or heading so callers
-/// can place it inside a row, card, panel, or popover without invalid nesting.
 pub fn summary_body<State, Action>(
     summary: &SummaryBody,
 ) -> impl View<State, Action, GenetCtx, Element = GenetElement> + use<State, Action>

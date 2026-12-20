@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{
@@ -19,12 +15,8 @@ use raw_window_handle::HasWindowHandle;
 use winit::window::Window;
 use workbench::TileId;
 
-/// A completed, fully opaque producer image. The producer transfers a retain
-/// and must leave its pixels stable while the compositor may display the image.
 pub struct OpaqueIOSurfaceFrame {
     pub image: CFRetained<IOSurfaceRef>,
-    /// Optionally switch to notification-driven acquisition. Install the waker
-    /// and wake it if a newer frame was already published during registration.
     pub register_waker: Option<Box<dyn FnOnce(Waker)>>,
 }
 

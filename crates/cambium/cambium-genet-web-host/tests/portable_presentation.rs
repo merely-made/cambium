@@ -1,8 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
 #![cfg(feature = "webgl")]
 use cambium_genet_web_host::portable::{PortablePresentationError, materialize};
 use netrender::vello_backends::{CpuSession, SparseResourceLimits};
@@ -26,7 +21,6 @@ fn capture() -> PortablePaintCapture {
             content_generation: Some(3),
         }));
         let mut scene = Scene::new(2, 2);
-        // Identical local image key, different owners and pixels.
         scene
             .image_sources
             .insert(71, ImageData::from_bytes(1, 1, rgba.to_vec()));

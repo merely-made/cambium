@@ -1,14 +1,6 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use super::*;
 
 impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
-    /// Declare that an app-owned rectangular overlay occupies this node.
-    ///
-    /// Repeating an id replaces its earlier footprint, which makes the builder
-    /// safe to apply after consumer-specific view state has been reconciled.
     #[must_use]
     pub fn with_node_footprint(mut self, id: Id, width: f32, height: f32) -> Self {
         self.node_footprints.retain(|footprint| footprint.id != id);
@@ -17,10 +9,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         self
     }
 
-    /// Set an attribute on one node's target (see [`Self::node_attrs`]).
-    /// Repeating a name on the same node replaces its earlier value. The
-    /// target's own `class`, `type`, `aria-label`, `data-node-index`,
-    /// `data-key` and `style` are the canvas's and are not overridden.
     #[must_use]
     pub fn with_node_attr(
         mut self,
@@ -35,8 +23,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         self
     }
 
-    /// Show `text` as one node's visible label instead of its accessible
-    /// name (see [`Self::visible_labels`]). Repeating an id replaces it.
     #[must_use]
     pub fn with_visible_label(mut self, id: Id, text: impl Into<String>) -> Self {
         self.visible_labels.retain(|(peer, _)| *peer != id);
@@ -44,8 +30,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         self
     }
 
-    /// Put one node's visible label at `placement` (see
-    /// [`Self::label_placements`]). Repeating an id replaces it.
     #[must_use]
     pub fn with_label_placement(mut self, id: Id, placement: GraphLabelPlacement) -> Self {
         self.label_placements.retain(|(peer, _)| *peer != id);
@@ -53,9 +37,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         self
     }
 
-    /// The text a node's visible label shows: its own visible text, or its
-    /// accessible name, cut in the middle when it is longer than a label holds
-    /// ([`middle_cut`]).
     pub(super) fn label_text(&self, index: usize) -> std::borrow::Cow<'_, str> {
         let node = &self.graph.nodes[index];
         let text = self
@@ -66,8 +47,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         middle_cut(text, GRAPH_LABEL_CHARS)
     }
 
-    /// Ask for keyboard focus on one node's target (see
-    /// [`Self::focus_request`]).
     #[must_use]
     pub fn with_focus_request(mut self, id: Option<Id>) -> Self {
         self.focus_request = id;
@@ -83,8 +62,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
             .and_then(|index| u16::try_from(index).ok())
     }
 
-    /// The exact leaf-local point for every node. Useful to hosts that need a
-    /// second overlay beside the built-in hit targets.
     pub fn projected_positions(&self) -> Vec<(&Id, (f32, f32))> {
         let size = Size {
             width: self.width as f32,
@@ -98,8 +75,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
             .collect()
     }
 
-    /// Place a rectangular overlay around one node using the canvas's exact
-    /// viewport projection. Oversized requests shrink to the canvas bounds.
     pub fn projected_node_region(
         &self,
         id: &Id,
@@ -122,8 +97,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         })
     }
 
-    /// Resolve the declared rectangular footprint for one node through this
-    /// canvas's current viewport and clamping rules.
     pub fn projected_node_footprint(&self, id: &Id) -> Option<GraphCanvasNodeRegion> {
         let footprint = self
             .node_footprints
@@ -133,10 +106,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         self.projected_node_region(id, footprint.width, footprint.height)
     }
 
-    /// Resolve visible labels once, in screen space. Placement, collision tests
-    /// and emitted CSS consume the same bounded boxes. Try the quiet-axis
-    /// preference first, then the other sides before suppressing a label.
-    /// Explicit host placements stay on their requested side.
     pub(super) fn resolved_labels(&self) -> Vec<Option<ResolvedGraphLabel>> {
         let positions = self.projected_positions();
         let canvas = Size {
@@ -182,8 +151,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         for index in order {
             let node = &self.graph.nodes[index];
             let (_, (x, y)) = positions[index];
-            // An offscreen node must not leave an orphaned label clamped to
-            // the viewport edge. Its accessible target retains its full name.
             if x < 0.0
                 || x > canvas.width
                 || y < 0.0
@@ -215,8 +182,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
                 .into_iter()
                 .filter_map(|placement| {
                     let bounds = placement.bounds(x, y, clearance, canvas, width);
-                    // Do not silently truncate a short name just to choose the
-                    // preferred side when a different side holds the whole name.
                     ((explicit || bounds.width >= width.min(canvas.width))
                         && bounds.width > 0.0
                         && bounds.height > 0.0)
@@ -302,9 +267,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         }
     }
 
-    /// Right when a whole label fits there or the right has the more room;
-    /// otherwise left. A narrow canvas then clips fewer labels than a fixed
-    /// share of its width would.
     pub(super) fn side_with_room(&self, x: f32) -> GraphLabelPlacement {
         let right = self.width as f32 - x;
         if right >= GRAPH_LABEL_WIDTH || right >= x {
@@ -314,9 +276,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         }
     }
 
-    /// Visible relation cells with their projected polylines. This is shared by
-    /// retained paint and native relation targets, so a relation is neither
-    /// hittable when hidden nor represented at stale endpoint geometry.
     pub fn projected_relations(&self) -> Vec<(&GraphCanvasRelation<Id>, Vec<(f32, f32)>)> {
         let size = Size {
             width: self.width as f32,
@@ -337,10 +296,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
             .collect()
     }
 
-    /// Apply view-local node footprints to the normalized relation routes.
-    /// Clipping happens in leaf pixels so the perimeter remains exact under a
-    /// non-square canvas, pan, or zoom, then returns to graph coordinates for
-    /// the shared Sprigging paint path.
     pub(super) fn resolved_relation_routes(
         &self,
     ) -> Vec<(&GraphCanvasRelation<Id>, Vec<(f32, f32)>)> {
@@ -398,9 +353,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         ))
     }
 
-    /// Resolve one path per disclosed link appearance. The only fixed offset
-    /// separates the two strata when both are present; it never depends on
-    /// assertion count. Explicit authored paths retain their interiors.
     pub(super) fn relation_routes(&self) -> Vec<(&GraphCanvasRelation<Id>, Vec<(f32, f32)>)> {
         let visible = self
             .relations
@@ -453,7 +405,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
                 let dx = b_px.0 - a_px.0;
                 let dy = b_px.1 - a_px.1;
                 let length = dx.hypot(dy).max(0.0001);
-                // Normalize by endpoint order so reversing a route keeps its lane.
                 let orientation = if a.0 < b.0 || (a.0 == b.0 && a.1 <= b.1) {
                     1.0
                 } else {
@@ -486,10 +437,6 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
             .collect()
     }
 
-    /// Convert a leaf-local pointer position back into the graph's normalized
-    /// coordinate system. This is the inverse of the projection used by paint
-    /// and native node targets, clamped to the graph's visible bounds so a
-    /// captured drag cannot create an unreachable position.
     pub fn graph_position_at(&self, local: (f32, f32)) -> (f32, f32) {
         graph_position_at(
             self.viewport,

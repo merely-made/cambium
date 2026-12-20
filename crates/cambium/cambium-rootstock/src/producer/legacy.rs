@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Existing immediate producer preparation and lifecycle.
-
 use super::*;
 
 impl ProducerRegistry {
@@ -15,8 +7,6 @@ impl ProducerRegistry {
         self.device_generation = None;
     }
 
-    /// Suspend every producer but those another window owns (see
-    /// [`Elsewhere`]), whose producers are theirs to keep.
     pub(crate) fn suspend_except(
         &mut self,
         elsewhere: Elsewhere<'_>,
@@ -53,15 +43,11 @@ impl ProducerRegistry {
         }
     }
 
-    /// Forget the device the producers last rendered on, so the next frame
-    /// takes whichever it is given.
     pub(crate) fn forget_device(&mut self) {
         self.device = None;
         self.device_generation = None;
     }
 
-    /// Retire every producer whose owner node left the document: under
-    /// several windows, those of a window that closed. Returns how many.
     pub(crate) fn retire_orphans(
         &mut self,
         in_document: impl Fn(NodeId) -> bool,
@@ -99,10 +85,6 @@ impl ProducerRegistry {
         self.prepare_window(surface, layout, dom, scale, &|_, _| false)
     }
 
-    /// Stage this window's producers. One another window owns (see
-    /// [`Elsewhere`]) is left alone rather than retired as absent, and a key
-    /// this window lays out while another window's node still owns it is a
-    /// duplicate, as two nodes with one key in one window are.
     pub(crate) fn prepare_window<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         surface: &dyn Surface,
@@ -114,8 +96,6 @@ impl ProducerRegistry {
         self.render_failure = None;
         self.gpu_remap_failure = None;
         let mut stats = ProducerFrameStats::default();
-        // Producer callbacks below rasterize on this core, so renderer access
-        // is taken per operation rather than held across the window.
         let core = surface.core();
         #[cfg(not(target_arch = "wasm32"))]
         self.discard_staged(Some(core));
@@ -149,7 +129,6 @@ impl ProducerRegistry {
             .entries
             .iter()
             .filter_map(|(&key, entry)| {
-                // A producer another window owns is not an absent one.
                 (entry.owner.is_some() && !nodes.contains_key(&key) && !elsewhere(key, entry.owner))
                     .then_some(key)
             })
@@ -251,8 +230,6 @@ impl ProducerRegistry {
                         source_key: key,
                         failure,
                     });
-                    // A refused source cannot be silently omitted/reused in a
-                    // successfully presented document. Stop this host frame.
                     break;
                 },
             };
@@ -285,8 +262,6 @@ impl ProducerRegistry {
             self.next_stamp = next_stamp;
             let phase = crate::Instant::now();
             let Ok(renderer) = crate::try_renderer(core) else {
-                // Loss or another frame owner: the frame itself is refused,
-                // so this producer keeps no image staged on the old access.
                 refuse_render_entry(entry);
                 crate::retire_external_image(core, image_key);
                 stats.invalid_frames += 1;

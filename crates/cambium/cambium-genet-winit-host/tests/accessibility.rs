@@ -1,18 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The accessibility seam: what a screen reader is told, what happens when it
-//! acts, and that it can wake an idle application at all.
-//!
-//! The OS adapter is the one piece a test cannot supply, so it is the one piece
-//! not asserted here. Everything on either side of it is: the projection the
-//! adapter is handed, the mapping from a raw AccessKit request to a typed one,
-//! the routing of that request into the retained DOM, and the wake callback the
-//! adapter is given.
-
 use accesskit::{Action, ActionRequest, Role};
 use cambium::{
     AnyView, GenetCtx, GenetElement, RangeScrubber, RangeScrubberEvent, clickable, el, focusable,
@@ -89,7 +74,6 @@ fn harness() -> Harness<App, fn(&App) -> Child, Child> {
     h
 }
 
-/// Find the projected node for a control by its accessible name.
 fn node_named<'a>(
     tree: &'a accesskit::TreeUpdate,
     name: &str,
@@ -100,8 +84,6 @@ fn node_named<'a>(
         .map(|(id, node)| (*id, node))
 }
 
-/// A native node's bounds in window coordinates: its own bounds plus every
-/// ancestor's parent-relative translate (table plan D71).
 fn window_bounds(tree: &accesskit::TreeUpdate, id: accesskit::NodeId) -> Option<accesskit::Rect> {
     let node = |id: accesskit::NodeId| tree.nodes.iter().find(|(n, _)| *n == id).map(|(_, n)| n);
     let parent = |child: accesskit::NodeId| {
@@ -123,8 +105,6 @@ fn window_bounds(tree: &accesskit::TreeUpdate, id: accesskit::NodeId) -> Option<
     Some(accesskit::Rect::new(bounds.x0 + x, bounds.y0 + y, bounds.x1 + x, bounds.y1 + y))
 }
 
-/// The projection carries the roles and names a reader announces, and a box for
-/// each control so a virtual cursor can land on it.
 #[test]
 fn the_projection_carries_roles_names_and_boxes() {
     let mut h = harness();
@@ -141,9 +121,6 @@ fn the_projection_carries_roles_names_and_boxes() {
     let painted = h
         .painted_rect(dom_node)
         .expect("the same control has a laid-out box");
-    // The strong form of the claim: the box a screen reader is told about is
-    // the box the pointer hits. A projection that drifts from layout puts the
-    // reader's cursor somewhere the mouse cannot go.
     assert_eq!(
         (
             bounds.x0 as f32,
@@ -161,7 +138,6 @@ fn the_projection_carries_roles_names_and_boxes() {
     );
 }
 
-/// A Click request activates the control — the same path a mouse press takes.
 #[test]
 fn a_click_request_activates_the_control() {
     let mut h = harness();
@@ -178,10 +154,6 @@ fn a_click_request_activates_the_control() {
     assert_eq!(h.state().activated, vec!["install"]);
 }
 
-/// A Focus request moves focus and does **not** activate. This is the whole
-/// reason the two actions stay typed: a reader's virtual cursor issues Focus as
-/// it moves across controls, and collapsing that into a click would fire every
-/// one it passed.
 #[test]
 fn a_focus_request_focuses_without_activating() {
     let mut h = harness();
@@ -202,15 +174,11 @@ fn a_focus_request_focuses_without_activating() {
     );
     assert_eq!(h.focus(), Some(dom_node), "but focus did move there");
 
-    // And the projection now reports that focus, so the reader is told where
-    // it is rather than being left on the root.
     let (tree, _) = h.a11y_tree();
     let (cancel_id, _) = node_named(&tree, "Cancel").expect("Cancel still projects");
     assert_eq!(tree.focus, cancel_id);
 }
 
-/// A numeric request follows the host route into the same controlled value
-/// handler used by the scrubber's pointer and keyboard input.
 #[test]
 fn a_set_value_request_updates_a_numeric_control() {
     let mut h = harness();
@@ -228,13 +196,9 @@ fn a_set_value_request_updates_a_numeric_control() {
     assert_eq!(h.state().value, 7.0, "the shared step policy quantizes");
 }
 
-/// The raw-request mapping keeps the two actions apart and drops the ones this
-/// host does not route, rather than guessing at them.
 #[test]
 fn raw_requests_map_to_their_own_actions() {
     let mut host = A11yHost::new(|| {});
-    // No tree has been synced, so nothing resolves — including a Click, which
-    // is the honest answer rather than a click on some default node.
     assert_eq!(
         host.map_request(&ActionRequest {
             action: Action::Click,
@@ -247,8 +211,6 @@ fn raw_requests_map_to_their_own_actions() {
     let _ = &mut host;
 }
 
-/// A screen reader acting on an idle application must be able to wake it. The
-/// callback under test is the exact one the host hands the adapter.
 #[test]
 fn a_screen_reader_wakes_an_idle_application() {
     let mut h = harness();
@@ -451,7 +413,6 @@ fn selector_tests_harness_uses_leaf_roles_and_real_generated_action_admission() 
         )
         .is_none()
     );
-    // The remaining prefix is the real DOM button, not a stale generated route.
     assert!(h.click_on(&sel));
     assert_eq!(calls.get(), 2);
 }

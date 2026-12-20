@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A long message gives way to the chips: the message is cut, and every chip
-//! keeps the width and the single line it has beside a short message.
-//!
-//! The bar spans a 400px window, docked at the foot of a column as tall as
-//! the window, as Knot docks it.
-
 use cambium::{
     AnyView, GenetCtx, GenetElement, POPOVER_CSS, STATUS_BAR_CSS, StatusBar, StatusBarState,
     StatusChip, el, status_bar,
@@ -51,7 +39,6 @@ fn root(app: &App) -> Child {
     )
 }
 
-/// Each chip's painted width and height, with the given message.
 fn chips_beside(message: &str) -> Vec<(f32, f32)> {
     let mut host = Harness::with_hooks(
         Init {

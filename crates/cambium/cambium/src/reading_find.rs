@@ -1,14 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The find field every host mounts: one key map, one status wording, one
-//! row. Document search itself stays with the host's engine; this owns what
-//! the person sees and which command a key means. A host whose keys arrive
-//! as winit events converts them to `KeyEvent`s and dispatches them into the
-//! mounted field; it keeps no key map of its own.
 use crate::{
     Key, KeyEvent, NamedKey, OptionalAction, ReadCommand, SINGLE_LINE_FIELD_STYLE, ShellControl,
     ShellSlot, TextFieldMode, TextInput, caret_field_children, el, on_key, request_focus,
@@ -16,19 +5,14 @@ use crate::{
 };
 use std::rc::Rc;
 
-/// What the toolbar and its find field report to the host.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ReadEvent {
     Command(ReadCommand),
-    /// A key edited the field; carries the edited input, whether or not the
-    /// text changed.
     Query(TextInput),
 }
 
-/// Retained find field state; one per reading appearance.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReadFind {
-    /// The host has a current document-search supplier. Appearance controls remain independent.
     pub available: bool,
     pub appearance_open: bool,
     pub open: bool,
@@ -40,7 +24,6 @@ impl Default for ReadFind {
     fn default() -> Self { Self { available: true, appearance_open: false, open: false, input: Default::default(), status: String::new() } }
 }
 
-/// The one status wording. `searching` is for engines that answer later.
 pub fn find_status(
     query_empty: bool,
     searching: bool,
@@ -58,12 +41,10 @@ pub fn find_status(
     }
 }
 
-/// An engine's refusal, worded the same everywhere.
 pub fn find_failed(error: &str) -> String {
     format!("Find failed: {error}")
 }
 
-/// Enter steps next, Shift+Enter previous, Escape closes; anything else edits.
 pub fn find_key(input: &TextInput, event: &KeyEvent) -> ReadEvent {
     match event.key {
         Key::Named(NamedKey::Enter) => ReadEvent::Command(if event.mods.shift {
@@ -80,7 +61,6 @@ pub fn find_key(input: &TextInput, event: &KeyEvent) -> ReadEvent {
     }
 }
 
-/// Ctrl/Cmd+F opens find.
 pub fn is_find_shortcut(event: &KeyEvent) -> bool {
     (event.mods.ctrl || event.mods.meta)
         && matches!(&event.key, Key::Character(key) if key.eq_ignore_ascii_case("f"))
@@ -104,9 +84,6 @@ fn status_view<State: 'static, Action: 'static>(status: &str) -> ShellSlot<State
     )
 }
 
-/// The field with the shared key map; focus follows `find.open`. Every host
-/// mounts this one field: the handler may mutate state, return an action, or
-/// both.
 pub fn find_field<State: 'static, Action: 'static, OA: OptionalAction<Action> + 'static>(
     find: &ReadFind,
     handler: Rc<impl Fn(&mut State, ReadEvent) -> OA + 'static>,
@@ -123,7 +100,6 @@ pub fn find_field<State: 'static, Action: 'static, OA: OptionalAction<Action> + 
     Box::new(el("div", (query, status_view::<State, Action>(&find.status))).attr("class", "read-find-input"))
 }
 
-/// The find row: the field with previous, next and close.
 pub fn find_row<State: 'static, Action: 'static, OA: OptionalAction<Action> + 'static>(
     field: ShellSlot<State, Action>,
     handler: Rc<impl Fn(&mut State, ReadCommand) -> OA + 'static>,

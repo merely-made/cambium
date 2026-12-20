@@ -34,9 +34,6 @@ cambium-rootstock = { workspace = true, optional = true }
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 cambium-desktop = { workspace = true, optional = true }
 
-# Controlled shared-device replacement through two full Workshop mounts on one
-# browser render core. Moved here from the web host on 2026-10-26: an example
-# that mounts a product surface lives with the product.
 [[example]]
 name = "shared_recovery"
 path = "examples/shared_recovery/main.rs"
@@ -54,14 +51,11 @@ layout-dom-api.workspace = true
 accesskit.workspace = true
 tempfile = "3"
 
-# The native host and its window stack; the browser example has its own host.
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 cambium-desktop.workspace = true
 winit.workspace = true
 wgpu = { version = "30.0.2", default-features = false, features = ["std", "wgsl"] }
 
-# The browser example's host, render core and bindings. genet-presenter above
-# supplies `genet_render_host`.
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 cambium-web.workspace = true
 cambium-rootstock.workspace = true

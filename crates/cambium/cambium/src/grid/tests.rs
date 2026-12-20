@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The data grid's tests: virtualization, keyed rows and header clicks.
-
 use super::*;
 use crate::tags::custom_leaf;
 use crate::{DomHandle, GenetAppRunner};
@@ -43,18 +35,14 @@ fn view(state: &GridState) -> GridView<GridState, ()> {
         300.0,
         state.scroll,
         move |r, c| {
-            // Sort order is caller state: ascending shows r, descending
-            // shows the mirrored index.
             let i = if descending { rows - 1 - r } else { r };
             if c == 2 {
-                // Sparkline-in-cell shape: a custom leaf as a cell view.
                 Box::new(custom_leaf::<GridState, ()>(1000 + i as u64, 96, 16))
             } else {
                 Box::new(el::<_, GridState, ()>("span", format!("r{i}c{c}")))
             }
         },
         |s: &mut GridState, _col| s.descending = !s.descending,
-        // Mark row 0 selected, to exercise the per-row class hook.
         |r| (r == 0).then(|| "grid-row-selected".to_string()),
     )
 }
@@ -83,9 +71,6 @@ fn texts_under(dom: &ScriptedDom, node: NodeId, out: &mut String) {
     }
 }
 
-/// The composed done conditions: a 10k-row grid materializes only the
-/// window (sticky header always present), scrolling shifts rows without
-/// growing the DOM, and a custom leaf rides as a cell view.
 #[test]
 fn grid_virtualizes_rows_under_a_sticky_header() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -111,8 +96,6 @@ fn grid_virtualizes_rows_under_a_sticky_header() {
             "10k rows materialize a window, got {}",
             rows.len()
         );
-        // The per-row class hook rides on the row's class: row 0 is the
-        // window's first row at scroll 0 and the view marks it selected.
         let mut selected = Vec::new();
         find_all(&d, root, "grid-row-selected", &mut selected);
         assert_eq!(selected.len(), 1, "row_class marks exactly row 0 selected");
@@ -141,7 +124,6 @@ fn grid_virtualizes_rows_under_a_sticky_header() {
         first_row_class, "198",
         "window starts at scroll/24 minus overscan"
     );
-    // The sparkline cell rides along: a custom leaf inside the row.
     let mut text = String::new();
     texts_under(&d, rows[0], &mut text);
     assert!(
@@ -150,9 +132,6 @@ fn grid_virtualizes_rows_under_a_sticky_header() {
     );
 }
 
-/// A one-row window shift moves rows rather than rewriting them: the rows
-/// in both windows keep their nodes and none of their attributes or text
-/// is written; the DOM sees the arriving and leaving rows.
 #[test]
 fn a_window_shift_keeps_the_surviving_rows() {
     use layout_dom_api::{DomMutation, LayoutDomMut as _};
@@ -181,7 +160,6 @@ fn a_window_shift_keeps_the_surviving_rows() {
             .collect::<std::collections::HashMap<_, _>>()
     };
     let before = rows_by_index(&dom.borrow());
-    // Every node under the window's rows before the shift.
     let mut existing = std::collections::HashSet::new();
     {
         let d = dom.borrow();
@@ -216,9 +194,6 @@ fn a_window_shift_keeps_the_surviving_rows() {
     assert_eq!(rewrites, 0, "no surviving row is rewritten: {mutations:?}");
 }
 
-/// Header click routes through the grid's on_click wiring into caller
-/// state: the sort flips and the same materialized window shows the
-/// mirrored order.
 #[test]
 fn header_click_flips_the_sort() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -260,8 +235,6 @@ fn header_click_flips_the_sort() {
     );
 }
 
-/// A plain grid kept by the caller's keys: a reorder moves each row's node
-/// and writes none of its text (table D42).
 #[test]
 fn a_keyed_plain_grid_keeps_row_nodes_across_a_reorder() {
     use layout_dom_api::{DomMutation, LayoutDomMut as _};
@@ -325,7 +298,6 @@ thread_local! {
     static CELL_VIEWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// A cell that counts how often its view is made.
 #[derive(PartialEq)]
 struct CountedCell(String);
 
@@ -365,9 +337,6 @@ fn cell_views() -> usize {
     CELL_VIEWS.with(|n| n.replace(0))
 }
 
-/// A banded grid's rows are memoized (table D82): a scroll that keeps the
-/// window builds no cell, a one-row shift builds only the entering row's
-/// cells, and an edit rebuilds only the edited row.
 #[test]
 fn a_banded_grid_rebuilds_only_rows_that_changed() {
     let columns = spec().columns.len();
@@ -392,18 +361,15 @@ fn a_banded_grid_rebuilds_only_rows_that_changed() {
         rows
     };
 
-    // Inside one row's height the window does not move.
     runner.update(|s| s.scroll = 5.0);
     assert_eq!(cell_views(), 0, "no unchanged row is rebuilt");
     let mut rows_after = Vec::new();
     find_all(&dom.borrow(), root, "grid-row", &mut rows_after);
     assert_eq!(rows_before, rows_after, "the rows keep their nodes");
 
-    // One more row enters at the bottom.
     runner.update(|s| s.scroll = 24.0);
     assert_eq!(cell_views(), columns, "only the entering row is built");
 
-    // An edit to a row in the window rebuilds that row alone.
     runner.update(|s| s.edited = Some(3));
     assert_eq!(cell_views(), columns, "only the edited row is rebuilt");
     let mut text = String::new();

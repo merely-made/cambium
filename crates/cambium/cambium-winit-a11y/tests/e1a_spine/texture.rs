@@ -1,7 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -222,7 +218,6 @@ impl Owner for Session {
         else {
             return false;
         };
-        // Deliberately broken control: resolve an old observation as today's target.
         let admitted = if self.rebind_old_request {
             current
         } else {

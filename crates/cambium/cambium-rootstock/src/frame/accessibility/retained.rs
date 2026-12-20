@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! The retained composition behind an adapter that consumes change sets
-//! (table plan D64, D76): kept only while that adapter, owner and DOM stand.
 use super::super::*;
 use crate::semantics::retained::RetainedSemantics;
 
@@ -26,9 +18,6 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Whether this publication goes through the retained composition: the
-    /// adapter consumes change sets, no contributor describes itself through
-    /// callbacks (`stable`), and the window shows the whole document.
     pub(super) fn retains_a11y(&self, stable: bool) -> bool {
         let (Some(adapter), Some(runner)) = (self.s.a11y.as_deref(), self.s.runner.as_ref()) else {
             return false;

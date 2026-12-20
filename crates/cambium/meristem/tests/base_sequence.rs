@@ -1,14 +1,3 @@
-// Copyright 2024 the Xilem Authors
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Tests of the primary [`ViewSequence`] implementations
-//!
-//! [`ViewSequence`]: meristem::ViewSequence
-
 mod common;
 use common::*;
 use meristem::{DynMessage, MessageResult, View};
@@ -17,7 +6,6 @@ fn record_ops(id: u32) -> OperationView<0> {
     OperationView(id)
 }
 
-/// The implicit sequence of a single View should forward all operations
 #[test]
 fn one_element_sequence_passthrough() {
     let view = sequence(1, record_ops(0));
@@ -57,7 +45,6 @@ fn one_element_sequence_passthrough() {
 
     ctx.with_message_context(Vec::new(), DynMessage::new(()), |ctx| {
         let result = view2.message(&mut state, ctx, &mut element, &mut ());
-        // The message should have been routed to the only child
         assert_action(result, 2);
     });
 
@@ -72,7 +59,6 @@ fn one_element_sequence_passthrough() {
     );
 
     let seq_children = element.children.as_ref().unwrap();
-    // It has been removed from the parent sequence when tearing down
     assert_eq!(seq_children.active.len(), 0);
     assert_eq!(seq_children.deleted.len(), 1);
     let (child_idx, child) = seq_children.deleted.first().unwrap();
@@ -142,7 +128,6 @@ fn option_some_some() {
     assert_eq!(seq_children.active.len(), 1);
     let child = seq_children.active.first().unwrap();
     assert_eq!(child.operations, &[Operation::Build(0)]);
-    // Option is allowed (and expected) to add to the view path
     assert_eq!(child.view_path.len(), 1);
 
     let view2 = sequence(3, Some(record_ops(2)));
@@ -251,7 +236,6 @@ fn option_some_none() {
     assert_eq!(seq_children.active.len(), 1);
     let child = seq_children.active.first().unwrap();
     assert_eq!(child.operations, &[Operation::Build(0)]);
-    // Option is allowed (and expected) to add to the view path
     assert_eq!(child.view_path.len(), 1);
 
     let view2 = sequence(2, None);

@@ -1,15 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Caller-scheduled native scene embedding. The caller keeps its device, queue,
-//! encoder, target, event loop and submission. This opt-in realization uses
-//! Netrender's admitted sparse GPU scene contract, including outline text and
-//! held images. Unsupported scene operations return errors rather than pixels.
-//! CPU session/storage authority never enters the toolkit rendering callback.
-
 use cambium_rootstock::{
     ProducedScene, ProducerFrameInfo, ProducerSemantics, ResolvedAppearance, TextureProducer,
 };
@@ -29,8 +17,6 @@ pub mod iced;
 #[cfg(all(feature = "iced", not(target_arch = "wasm32")))]
 mod iced_input;
 
-/// Coordinates supplied by the toolkit, in its logical pixels. Bounds name the
-/// full appearance; clip names its visible part. Scale is physical/logical.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placement {
     pub bounds: [f32; 4],
@@ -68,8 +54,6 @@ impl Placement {
     }
 }
 
-/// An immutable scene packet for a render callback. It contains retained source
-/// facts and CPU paint resources, never a storage interface or a live owner.
 #[derive(Clone, Debug)]
 pub struct Frame {
     pub appearance: u64,
@@ -87,11 +71,7 @@ impl Frame {
         for t in &mut scene.transforms {
             *t = t.then(&transform);
         }
-        // Preserve Scene's identity sentinel. Every operation now names the
-        // transformed copy of its old palette entry, including former id zero.
         scene.transforms.insert(0, Transform::IDENTITY);
-        // Primitive clips/radii are explicitly device-space, unlike geometry
-        // and layer clip shapes which travel through the transform palette.
         for op in &mut scene.ops {
             let transform_id = match op {
                 SceneOp::Rect(v) => &mut v.transform_id,
@@ -125,9 +105,6 @@ impl Frame {
     }
 }
 
-/// One independent appearance of a content owner. Suspension/disposal releases
-/// producer resources without deleting retained material. GPU generation is a
-/// separate host concern handled by [`Gpu::recover`].
 pub struct View<P: TextureProducer> {
     appearance: u64,
     producer: P,
@@ -172,8 +149,6 @@ impl<P: TextureProducer> View<P> {
     pub fn needs_frame(&self) -> bool {
         !self.disposed && self.visible && self.invalidated
     }
-    /// The content owner reports its next timer deadline using the caller's
-    /// monotonic timebase. The caller schedules its own event-loop wake.
     pub fn request_wake(&mut self, at: std::time::Duration) {
         if !self.disposed {
             self.wake_at = Some(self.wake_at.map_or(at, |old| old.min(at)));
@@ -210,9 +185,6 @@ impl<P: TextureProducer> View<P> {
     pub fn set_pointer_capture(&mut self, captured: bool) {
         self.captured = captured && self.visible && !self.disposed;
     }
-    /// Routes only this appearance's input. The callback belongs to the actual
-    /// session owner and returns its cursor/capture/navigation/IME effects.
-    /// Host keyboard focus must be explicitly granted with Focus(true).
     pub fn input<R>(
         &mut self,
         mut input: SessionInput,

@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A source-neutral focus card. Hosts resolve targets and previews, admit all
-//! actions, and own navigation/history. Keeping a card changes only this deck.
 use crate::{OptionalAction, ShellControl, ShellSlot, el, shell_control};
 use std::rc::Rc;
 
@@ -63,7 +55,6 @@ pub struct FocusCardInfo {
     pub title: String,
     pub subtitle: String,
     pub context: String,
-    /// An honest host-provided retained excerpt, never implicitly fetched.
     pub excerpt: Option<String>,
     pub preview_status: String,
     pub primary: Option<String>,
@@ -77,8 +68,6 @@ pub enum FocusCardCommand {
     Secondary,
 }
 
-/// A small independent arrangement for a scoped graph preview. Membership and
-/// edges come from the host's resolved scope; this never moves its main canvas.
 pub fn context_graph_swatch<Id: Clone + PartialEq>(
     leaf: u64,
     mut members: Vec<(Id, String, String)>,
@@ -144,9 +133,6 @@ pub fn focus_card<State: 'static, Action: 'static, OA: OptionalAction<Action> + 
     focus_card_with_body(info, kept, body, related, handler)
 }
 
-/// A context card hosts the destination's actual projection. The body may be a
-/// reading, graph swatch, scene or application control surface; Cambium neither
-/// resolves the scope nor creates another navigation or content owner.
 pub fn focus_card_with_body<
     State: 'static,
     Action: 'static,

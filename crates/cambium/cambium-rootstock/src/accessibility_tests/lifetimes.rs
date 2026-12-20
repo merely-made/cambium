@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 
 #[test]
@@ -65,9 +59,6 @@ fn lifetime_tests_queued_document_and_host_replacement_refuse_foreign_owners() {
     for replace_document in [false, true] {
         let mut origin = counter_host();
         let mut replacement = counter_host();
-        // Supplier DOM IDs already carry distinct arena namespaces. Generated
-        // actions, however, use local slot/child keys that can recur in either
-        // document. Keep the producer registration live while replacing DOM.
         assert_ne!(lifetime_click(&origin), lifetime_click(&replacement));
         let calls = Rc::new(std::cell::Cell::new(0));
         let request = if replace_document {
@@ -91,14 +82,10 @@ fn lifetime_tests_queued_document_and_host_replacement_refuse_foreign_owners() {
         let receipt = defer_lifetime_request(&mut origin, request);
         assert_eq!(receipt.result(), None);
         if replace_document {
-            // Keep the old document and registration live. A liveness-only
-            // weak check would accept the same local slot/child in the new DOM.
             std::mem::swap(&mut origin.s.runner, &mut replacement.s.runner);
             origin.drain_pointer();
             assert_eq!(*origin.s.runner.as_ref().unwrap().state(), 0);
         } else {
-            // Even moving the exact runner/document into another host cannot
-            // move the originating host authority with the queued request.
             replacement.s.runner = origin.s.runner.take();
             replacement
                 .s
@@ -125,8 +112,6 @@ fn lifetime_tests_reused_producer_registration_refuses_old_queue_and_accepts_cur
         };
         host.s.shared.producers.register(7, board(), &[]).unwrap();
         let stale = defer_lifetime_request(&mut host, lifetime_produced());
-        // Both removal/re-registration and whole-registry replacement must reject,
-        // including while the detached old registry remains alive.
         let old_registry = if detach_registry {
             Some(std::mem::take(&mut host.s.shared.producers))
         } else {
@@ -141,7 +126,6 @@ fn lifetime_tests_reused_producer_registration_refuses_old_queue_and_accepts_cur
 
         let current = defer_lifetime_request(&mut host, lifetime_produced());
         revision.set(1);
-        // Ordinary re-publication/layout cannot manufacture or revoke a life.
         host.relayout(320.0, 240.0);
         host.drain_pointer();
         assert_eq!(current.result(), Some(D::Dispatched));

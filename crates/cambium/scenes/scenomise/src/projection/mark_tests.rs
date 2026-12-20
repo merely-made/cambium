@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use sceno::Representation;
 use scenograph::presentation::{
@@ -201,8 +195,6 @@ fn assigned_marks_use_the_same_cells_as_tiles() {
             for item in &mut reference.items {
                 item.representation = mark.detail.clone();
             }
-            // Only detail changes. In particular, the representation cannot
-            // change the subdivision, grouping, contours or occurrence order.
             assert_eq!(compiled.scene, reference, "{kind} {form:?} mark {index}");
             assert!(
                 compiled

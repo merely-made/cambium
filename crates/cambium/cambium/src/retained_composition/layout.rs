@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::{ComponentRoute, LiveChild, ROOT_CONTAINER, RetainedComposition, RetainedState};
 use crate::composition::{ComponentDescriptor, ContainerKey, ContainerKind, PlacementNode};
 use crate::{GenetCtx, attr_qual, html_qual};
@@ -29,8 +23,6 @@ impl<State: 'static, Action: 'static> RetainedComposition<State, Action> {
                 })
             })
         });
-        // A new element is detached; the final parent is assigned during the
-        // attach transaction. The retained move itself preserves its NodeId.
         let _ = parent;
         LiveChild {
             view,

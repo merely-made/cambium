@@ -1,13 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Placement-owned semantic observations over a controller with one live layout.
-//! Engine revisions remain authoritative. Only pool-owned layout transitions
-//! may be restored, and dispatch must prove complete projection equality.
-//! This establishes the engine's projection contract, not a separate source epoch.
 use crate::{PeltControllerPool, PeltHostEffect, PeltInput, PeltSessionIdentity};
 use inker::{
     DocumentA11yAction, DocumentA11yActionData, DocumentA11yActionRequest, DocumentA11yProjection,
@@ -21,9 +11,6 @@ use std::{
 
 static NEXT_OWNER: AtomicU64 = AtomicU64::new(1);
 
-/// An owned published observation. Its request revision remains the captured
-/// engine revision even while another placement temporarily owns live layout.
-/// Fields are private so callers cannot manufacture or renew an admission.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PeltPlacementA11y<K, P> {
     owner: u64,
@@ -87,9 +74,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         ))
     }
 
-    /// Observe before pool layout and on both sides of a pump. A revision
-    /// change not accounted for by the pool's own layout retires every old
-    /// observation of that content, even if values have since returned to A.
     pub(crate) fn a11y_observe(&mut self, key: &K) {
         let current = self
             .live_a11y(key)
@@ -101,8 +85,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
             self.a11y.baseline.insert(key.clone(), current);
         }
     }
-    /// Pool layout is a known transition, not proof that semantics stayed
-    /// unchanged. Each candidate still has to prove full equality at dispatch.
     pub(crate) fn a11y_after_layout(&mut self, key: &K) {
         if let Some((identity, projection)) = self.live_a11y(key) {
             self.a11y
@@ -119,9 +101,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
             .retain(|_, snapshot| &snapshot.content != key);
     }
 
-    /// Capture semantics after preparing this exact visible placement. An
-    /// unchanged complete placement snapshot keeps its publication identity,
-    /// including when its layout is restored after another window's frame.
     pub fn accessibility_projection(&mut self, id: &P) -> Option<PeltPlacementA11y<K, P>> {
         self.prepare(id).ok()?;
         let content = self.placement(id)?.content.clone();
@@ -153,10 +132,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         Some(snapshot)
     }
 
-    /// Validate the captured publication and dispatch atomically. The request
-    /// revision must equal the captured revision. Only an exact restored full
-    /// snapshot permits translation to the live engine revision, and the
-    /// translated request never leaves this call.
     pub fn dispatch_accessibility_action(
         &mut self,
         snapshot: &PeltPlacementA11y<K, P>,
@@ -178,8 +153,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
         {
             return refused();
         }
-        // This check precedes prepare: a source change cannot be laundered
-        // into a pool-owned layout transition by restoring the target first.
         self.a11y_observe(&snapshot.content);
         if self.a11y.snapshots.get(&snapshot.placement) != Some(snapshot)
             || !self.admits(&snapshot.placement, snapshot.generation)
@@ -256,8 +229,6 @@ impl<K: Eq + Hash + Clone, P: Eq + Hash + Clone, F: 'static> PeltControllerPool<
             revision: current.revision(),
             ..request.clone()
         };
-        // Unrestricted mutable access intentionally retires every candidate,
-        // after all admission checks and immediately before owned delivery.
         let handled = self
             .content_mut(&snapshot.content)
             .and_then(|c| c.document_mut())

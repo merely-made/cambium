@@ -1,37 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Headed smoke: the host's whole input surface, driven semantically.
-//!
-//! Run it by hand to poke at it:
-//!
-//! ```text
-//! cargo run -p cambium-genet-winit-host --example smoke
-//! ```
-//!
-//! Or run it bounded, self-driving, and leaving a receipt — the form CI and a
-//! headed-verify pass want:
-//!
-//! ```text
-//! HOST_SMOKE_SCENARIO=crates/cambium/cambium-genet-winit-host/examples/smoke.scn \
-//! HOST_SMOKE_RECEIPT=smoke.receipt \
-//!   cargo run -p cambium-genet-winit-host --example smoke
-//! ```
-//!
-//! The scenario drives by **role and label**, not by coordinates, and every
-//! pointer event it produces goes back through the host's own routing via
-//! [`HostPointer`] — so what the receipt exercised is the shipping code path.
-//! Captures are in-process readbacks of the frame that was presented, recorded
-//! as size + digest, which is how the receipt can claim a frame was really
-//! drawn (and, after a resize, really redrawn at the new size).
-//!
-//! The scenario runs on the shared [`mandrake::Lane`]; this file supplies only
-//! the smoke's own half through [`mandrake::Product`], and is the reference for how an
-//! application does that.
-
 use mandrake::{CaptureRecord, LaneConfig};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -48,25 +14,15 @@ use cambium_genet_winit_host::{
     AppCtx, AppFrameInsets, Frame, HostHooks, HostOptions, Init, Runner, WindowFrame, run,
 };
 
-// ------------------------------------------------------------------ state
-
 #[derive(Default)]
 struct Smoke {
-    /// The window-verb seam. One field, not four bools.
     #[cfg(not(target_os = "macos"))]
     window: WindowCommands,
     clicks: usize,
-    /// 0..=1, driven by dragging the rail.
     level: f32,
-    /// Wheel notches the panel absorbed.
     notches: i32,
-    /// Semantic transitions the scenario can assert on.
     events: Vec<String>,
-    /// The same frame policy used to create the native window. The view reads
-    /// it too, which prevents a host frame and an app title bar appearing
-    /// together.
     window_frame: WindowFrame,
-    /// Transparent outer margin used by the X11 shadow receipt.
     app_frame_inset: u32,
 }
 
@@ -79,13 +35,6 @@ impl Smoke {
 type Child = Box<dyn AnyView<Smoke, (), GenetCtx, GenetElement>>;
 type Logic = fn(&Smoke) -> Child;
 
-/// The client-side title bar.
-///
-/// The whole bar is `--app-region: drag` (see the sheet), so pressing it moves
-/// the window, double-clicking it maximizes, and right-clicking raises the
-/// system menu — none of which this file implements. Windows/Linux add the
-/// product-drawn caption buttons; macOS keeps AppKit's traffic lights and the
-/// same stylesheet uses `--titlebar-area-*` to place only the title beside them.
 #[cfg(not(target_os = "macos"))]
 fn caption(label: &'static str, name: &'static str, verb: fn(&WindowCommands)) -> Child {
     Box::new(focusable(clickable(
@@ -145,9 +94,6 @@ fn root(state: &Smoke) -> Child {
                         s.note("reset".into());
                     },
                 )),
-                // A drag rail: the receipt that Down/Move/Up carry the
-                // captured element's own coordinates. The handler normalizes
-                // with nothing but `local` and `size`.
                 on_pointer(
                     el(
                         "div",
@@ -169,8 +115,6 @@ fn root(state: &Smoke) -> Child {
                         }
                     },
                 ),
-                // A wheel panel: the receipt that a handler sees the notch
-                // before the layout scrolls, and can keep it.
                 on_wheel(
                     el("div", text(format!("wheel notches: {}", state.notches)))
                         .attr("class", "panel")
@@ -179,7 +123,6 @@ fn root(state: &Smoke) -> Child {
                         s.notches += e.delta.1.signum() as i32;
                         let n = s.notches;
                         s.note(format!("notches {n}"));
-                        // Keep the notch: the page behind must not also scroll.
                         e.prevent_default();
                     },
                 ),
@@ -202,9 +145,6 @@ fn root(state: &Smoke) -> Child {
                 inset * 2
             ),
         );
-        // A root element's background propagates to the canvas. Keep the
-        // product frame one level down so the outer margin retains the alpha
-        // that the native window and `_GTK_FRAME_EXTENTS` describe.
         return Box::new(el("div", framed).attr("style", "height:100%;"));
     } else {
         frame
@@ -212,17 +152,6 @@ fn root(state: &Smoke) -> Child {
     Box::new(frame)
 }
 
-// The controls keep genet's UA `display: inline-block`, the standards-correct
-// display for a form control. They used to need `display: block`: an inline-level
-// box got no fragment of its own, so neither `painted_rect` nor a `taproot`
-// selector could locate one, and an app had to style its controls to suit the
-// driver. The engine now reads a rect back per inline box, so the scenario below
-// drives these buttons by role and label with nothing arranged for it.
-//
-// Their `padding` / `margin` do not show yet: genet measures an inline-block from
-// its content and any definite width/height, so the rest of the box model has
-// still to reach the atomic-inline path. That is a sizing gap, not a reachability
-// one — the rect the driver gets is the rect that paints.
 const SHEET: &str = "
 .bar { --app-region: drag; display: flex; margin-left: var(--titlebar-area-x, 0px); margin-top: var(--titlebar-area-y, 0px); width: var(--titlebar-area-width, 100%); height: 32px; background: #1d2733; }
 .caption-title { flex-grow: 1; color: #9fb0c4; padding: 6px 8px; }
@@ -239,20 +168,10 @@ const SHEET: &str = "
 .panel { width: 240px; height: 60px; background: #1d2733; padding: 8px; }
 ";
 
-// --------------------------------------------------------------- the lane
-
-/// The smoke's half of the scenario lane: its snapshot, its one command, the
-/// external probe's release file, and the frame facts its receipt claims.
 struct SmokeLane {
-    /// Per capture: alpha range, clear pixels, translucent pixels, and
-    /// translucent pixels outside the visible frame.
     alpha: Vec<(String, u8, u8, usize, usize, usize)>,
-    /// A shadow receipt requires both clear margin and blurred shadow pixels.
     require_alpha: bool,
     frame_inset: u32,
-    /// Optional file an external platform probe creates when it has finished
-    /// observing this exact window. This keeps a headed receipt bounded without
-    /// guessing how many frames native inspection will take.
     release_file: Option<std::path::PathBuf>,
 }
 
@@ -319,8 +238,6 @@ impl mandrake::Product for SmokeLane {
         }
     }
 
-    /// `await-release`: hold the run until the external probe writes
-    /// `HOST_SMOKE_RELEASE_FILE`. (`resize` is the lane's own verb.)
     fn app_step(
         &mut self,
         _ctx: &mut AppCtx<'_, Smoke, Logic, Child>,
@@ -395,9 +312,6 @@ impl mandrake::Product for SmokeLane {
             .collect()
     }
 
-    /// Two claims a scenario's own grammar cannot make: the frames captured
-    /// around a state change must differ, and the resize must change the
-    /// frame size. A shadow run also needs clear margin and shadow pixels.
     fn receipt_checks(&self, captures: &[CaptureRecord]) -> Vec<String> {
         let digests: BTreeSet<u64> = captures.iter().map(|c| c.digest).collect();
         let sizes: BTreeSet<(u32, u32)> = captures.iter().map(|c| (c.width, c.height)).collect();
@@ -425,8 +339,6 @@ impl mandrake::Product for SmokeLane {
     }
 }
 
-// --------------------------------------------------------------- wiring
-
 fn main() {
     let window_frame = match std::env::var("HOST_SMOKE_WINDOW_FRAME") {
         Ok(value) if value.eq_ignore_ascii_case("host") => WindowFrame::Host,
@@ -442,7 +354,6 @@ fn main() {
         Err(std::env::VarError::NotPresent) => 0,
         Err(error) => panic!("HOST_SMOKE_APP_FRAME_INSET is not valid Unicode: {error}"),
     };
-    // HOST_SMOKE_SCENARIO, HOST_SMOKE_CAPTURE_DIR and HOST_SMOKE_RECEIPT.
     let lane = LaneConfig::from_env("HOST_SMOKE").map(|config| {
         let path = config.scenario.display().to_string();
         let lane = mandrake::Lane::from_config(
@@ -481,16 +392,12 @@ fn main() {
         title: "host smoke".into(),
         initial_logical_size: (420.0, 320.0),
         size_env: Some(("HOST_SMOKE_WIDTH".into(), "HOST_SMOKE_HEIGHT".into())),
-        // The view reads this same value before deciding whether to include its
-        // title row, so the two frame providers cannot overlap.
         window_frame,
         app_frame_insets: AppFrameInsets::uniform(app_frame_inset),
         ..Default::default()
     };
     run(
         options,
-        // The application takes its end of the window-verb seam and keeps it
-        // in state; the caption buttons call it from ordinary handlers.
         move |_window, _commands, _wake| Init {
             state: Smoke {
                 #[cfg(not(target_os = "macos"))]

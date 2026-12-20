@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Shared-core loss handling in the actual host, before producer/GPU work.
 use crate::meristem_bounds::RootView;
 use crate::{CaptureRefusal, Host, HostTree};
 use genet_render_host::{RecoveryStatus, SharedRenderCore};
@@ -29,8 +22,6 @@ where
         }
         self.s.pending_presentation_observer = None;
     }
-    /// Browser context loss invalidates the current frame and captures before
-    /// producers or presentation can run again. The retained runner survives.
     pub fn lose_presentation_context(&mut self) {
         #[cfg(not(target_arch = "wasm32"))]
         self.cancel_native(CaptureRefusal::ContextLost {
@@ -96,8 +87,6 @@ where
             }),
         }
     }
-    /// Refuse the current frame explicitly. Only an actual installed loss
-    /// notice enters recovery; healthy provider refusal preserves this core.
     pub fn refuse_rasterization(
         &mut self,
         failure: genet_render_host::RasterizeFailure,
@@ -178,9 +167,6 @@ where
         self.s.shared.render_recovery = Some(owner);
     }
 
-    /// Each live host drops its own GPU resources before acknowledging. The
-    /// shared owner boots once only after every live host has acknowledged.
-    /// Application runners, layout, CPU leaves and portable sources survive.
     pub fn poll_device_recovery(&mut self) -> RecoveryStatus {
         if self.s.shared.render_recovery.is_none()
             && let Some(core) = self.s.shared.render_core.clone()
@@ -212,8 +198,6 @@ where
                 .invalidate(CaptureRefusal::DeviceLost(loss.clone()));
             if self.s.detached_generation != Some(loss.generation) {
                 self.s.last_redraw_presentation = None;
-                // Clear every producer in this shared core, including leaves
-                // held by another window. Per-window suspension is insufficient.
                 self.s.shared.producers.suspend_all(None);
                 self.s.shared.leaf_fragments.clear();
                 if let Some(driver) = self.s.presentation_driver.as_mut() {
@@ -258,8 +242,6 @@ where
         status
     }
 
-    /// A new device is ready but this window's surface could not be configured.
-    /// Keep the failure typed and explicit; never reattach the lost surface.
     pub fn refuse_recovery_surface(&mut self, generation: u64, error: String) {
         #[cfg(not(target_arch = "wasm32"))]
         self.cancel_native(CaptureRefusal::SurfaceUnavailable {

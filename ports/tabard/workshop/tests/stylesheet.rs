@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use tabard::theme::registry::Mode;
 use tabard_workshop::{APPLICATION_SOURCE, StylesheetSpecimen, WorkshopState};
 
@@ -70,8 +64,6 @@ fn exact_author_css_resolves_in_its_own_document() {
             .as_deref(),
         Some("rgb(70, 80, 90)")
     );
-    // A different document retains the fixture's default cascade. Even
-    // unrestricted body/button rules have no editor/neighbor document scope.
     let neighbor = StylesheetSpecimen::default();
     assert_ne!(
         specimen.computed_style("application-body", "background-color"),

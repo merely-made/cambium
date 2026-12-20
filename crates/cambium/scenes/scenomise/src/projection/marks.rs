@@ -1,9 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
 use super::*;
 use scenograph::presentation::{Context, InputAvailability, PrimitiveKind, Scalar, ViewState};
 use scenograph::{MarkSlots, ResolvedMarks};
@@ -24,8 +18,6 @@ pub(super) fn resolve(
     };
     let mut resolved = HashMap::new();
     let mut errors = Vec::new();
-    // A host's explicit mark outranks the family's own; the class registry
-    // answers only when neither speaks.
     let family_mark = family_mark.filter(|_| compiler.class_registry.is_some());
     if occurrences.is_empty() {
         let mark = definition
@@ -61,8 +53,6 @@ pub(super) fn resolve(
                 .values
                 .iter()
                 .filter_map(|(key, value)| {
-                    // Rules test scalars only; references, dates and lists
-                    // are not facts a rule can read yet.
                     let scalar = match value {
                         ProjectionValue::Text(text) => Scalar::Text(text.clone()),
                         ProjectionValue::Number(number) => Scalar::Number(*number),

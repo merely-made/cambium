@@ -1,10 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Compile a contextual input with the same projection compiler as the main view.
 use std::collections::BTreeMap;
 
 use sceno::SourceRef;
@@ -27,8 +20,6 @@ pub fn compile(
     compiler.compile(&bound, dataset)
 }
 
-/// Presentation data for a command the host can offer at the time of reading.
-/// The invoking host retains the route and its authorization.
 #[derive(Clone, Debug)]
 pub struct CommandDisclosure {
     pub id: String,

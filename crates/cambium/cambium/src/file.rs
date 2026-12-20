@@ -1,21 +1,3 @@
-/* This Source Code Form is subject to the terms of the Mozilla Public
- * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
-
-//! Opening files: a view asks its host for them, and the host's answer comes
-//! back to that view as an event.
-//!
-//! [`open_file`] wraps an element. When its `requested` flag turns on, the view
-//! files a [`FileRequest`] with the runner, as [`request_focus`] asks for
-//! focus. The host takes the request after the dispatch that made it and shows
-//! its platform's chooser: a browser's file input, or a desktop dialog. The
-//! chosen files arrive at the element as a [`FileEvent`], through the same
-//! message routing a click takes, and a cancelled choice arrives as an event
-//! with no files, so the view can ask again. A test or a scenario supplies the
-//! event directly, with no chooser.
-//!
-//! [`request_focus`]: crate::request_focus
-
 use core::marker::PhantomData;
 
 use genet_scripted_dom::NodeId;
@@ -26,17 +8,13 @@ use crate::{ElementView, GenetCtx, OptionalAction};
 
 const OPEN_FILE_ID: ViewId = ViewId::new(0x4F50_4E46);
 
-/// Which files a view offers the person.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileFilter {
-    /// Extensions without their dot, such as `json`. Empty offers every file.
     pub extensions: Vec<String>,
-    /// Whether the person may choose more than one.
     pub multiple: bool,
 }
 
 impl FileFilter {
-    /// Offer files with these extensions.
     pub fn extensions<S: Into<String>>(extensions: impl IntoIterator<Item = S>) -> Self {
         Self {
             extensions: extensions.into_iter().map(Into::into).collect(),
@@ -44,41 +22,31 @@ impl FileFilter {
         }
     }
 
-    /// Let the person choose more than one file.
     pub fn multiple(mut self) -> Self {
         self.multiple = true;
         self
     }
 }
 
-/// What a view asks its host to open, and where the answer goes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileRequest {
-    /// The element that asked. The host's [`FileEvent`] is dispatched to it.
     pub node: NodeId,
     pub filter: FileFilter,
 }
 
-/// One file the person chose.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpenedFile {
     pub name: String,
-    /// Its media type, when the platform says. A browser does; a desktop
-    /// dialog does not.
     pub media_type: Option<String>,
-    /// When it last changed, in milliseconds since the Unix epoch, when known.
     pub last_modified_ms: Option<u64>,
     pub bytes: Vec<u8>,
 }
 
-/// The host's answer to a [`FileRequest`]: the files chosen, or none when the
-/// person cancelled.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileEvent {
     pub files: Vec<OpenedFile>,
 }
 
-/// Wraps an element view that opens files. See [`open_file`].
 pub struct OpenFile<V, State, Action, F> {
     child: V,
     requested: bool,
@@ -87,9 +55,6 @@ pub struct OpenFile<V, State, Action, F> {
     phantom: PhantomData<fn() -> (State, Action)>,
 }
 
-/// Ask the host for files when `requested` turns from false to true, and hand
-/// its [`FileEvent`] to `handler`. Holding `requested` true does not ask again,
-/// so a handler normally turns it off when the answer comes.
 pub fn open_file<V, State, Action, OA, F>(
     child: V,
     requested: bool,
@@ -112,7 +77,6 @@ where
     }
 }
 
-/// Retained state for [`OpenFile`].
 pub struct OpenFileState<S> {
     child_state: S,
     node: NodeId,

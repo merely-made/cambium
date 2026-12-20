@@ -1,11 +1,3 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! D3D12 shared-texture import at Pelt's desktop composition boundary.
-
 use std::collections::HashMap;
 use std::ffi::c_void;
 use std::rc::Rc;
@@ -96,9 +88,6 @@ impl IncomingTextureHandle {
 impl Drop for IncomingTextureHandle {
     fn drop(&mut self) {
         if self.close_on_drop && self.raw != 0 {
-            // SAFETY: `Transferred` gives this one-shot Win32 handle to the host.
-            // Opening the resource retains a COM reference, so the OS handle can
-            // be closed on both the success and rejection paths.
             unsafe {
                 let _ = windows_sys::Win32::Foundation::CloseHandle(self.raw as _);
             }
@@ -328,8 +317,6 @@ impl Dx12SurfaceCache {
             .as_ref()
             .map(|(_, fence)| fence.clone())
             .ok_or_else(|| format!("tile {} has a fence value without an opened fence", tile.0))?;
-        // SAFETY: the queue and fence both belong to this D3D12 device. The HAL
-        // stages Wait before the next submit, which is Pelt's sampling pass.
         let hal_queue = unsafe { queue.as_hal::<wgpu::wgc::api::Dx12>() }
             .ok_or_else(|| "Pelt cannot sample a D3D12 frame on a non-D3D12 queue".to_owned())?;
         hal_queue.add_wait_fence(fence, value);
@@ -351,13 +338,6 @@ impl Dx12SurfaceCache {
         self.textures.retain(|tile, _| keep(*tile));
     }
 
-    /// Move one already-imported resource into a pending native destination.
-    ///
-    /// A producer may emit a handle only for a new resource epoch. A pending
-    /// tearout therefore cannot always import a second handle: it transfers
-    /// this same-device cache provisionally, composes it in the hidden
-    /// destination, and either keeps it there after acceptance or restores it
-    /// to the source cache on every rejected preflight path.
     pub(crate) fn take_tile_for_tearout(&mut self, tile: TileId) -> Option<Self> {
         let surface = self.textures.remove(&tile)?;
         let mut textures = HashMap::new();
@@ -372,7 +352,6 @@ impl Dx12SurfaceCache {
         })
     }
 
-    /// Restore a provisionally transferred surface to its source host.
     pub(crate) fn restore_tile_from_tearout(&mut self, tile: TileId, mut transferred: Self) {
         let Some(surface) = transferred.textures.remove(&tile) else {
             debug_assert!(false, "tearout cache did not retain its source tile");
@@ -408,9 +387,6 @@ impl Dx12SurfaceCache {
             }),
         );
         queue.submit([encoder.finish()]);
-        // Scrying performs the next D3D11 CopyResource inside the next
-        // `acquire_frame` call. Finish this sample and COMMON transition before
-        // the workspace asks it to overwrite the persistent shared texture.
         device
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|error| format!("waiting for native surface release failed: {error}"))?;
@@ -500,8 +476,6 @@ fn import_texture(
     format: wgpu::TextureFormat,
     dxgi_format: DXGI_FORMAT,
 ) -> Result<wgpu::Texture, String> {
-    // SAFETY: the HAL guard is used only to open a resource on the same device.
-    // The native descriptor is checked before it is wrapped for wgpu.
     unsafe {
         let hal_device = device
             .as_hal::<wgpu::wgc::api::Dx12>()
@@ -555,8 +529,6 @@ fn import_texture(
             usage: wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         };
-        // The Inker D3D12 frame contract requires COMMON at handoff. In wgpu's
-        // native state vocabulary COMMON is the empty TextureUses bitset.
         Ok(device.create_texture_from_hal::<wgpu::wgc::api::Dx12>(
             hal_texture,
             &descriptor,
@@ -566,8 +538,6 @@ fn import_texture(
 }
 
 fn open_fence(device: &wgpu::Device, handle: u64) -> Result<ID3D12Fence, String> {
-    // SAFETY: the borrowed shared handle is opened on the same D3D12 device and
-    // retained as a COM reference. The producer retains ownership of the handle.
     unsafe {
         let hal_device = device
             .as_hal::<wgpu::wgc::api::Dx12>()

@@ -1,23 +1,9 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! Portable reading of a derived link and its source assertions.
-//!
-//! These values describe a read projection only. They do not mint a pair
-//! entity or authorize a write to the source.
-
 use serde::{Deserialize, Serialize};
 
 use crate::{PublicSourceRevision, SourceBinding};
 
 pub use sceno::{LinkKey, LinkMarks, LinkStratum};
 
-/// Public identity and revision of the store that disclosed this reading.
-/// A missing source is explicit; process-local graph generations are not
-/// public revisions.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum LinkSource {
@@ -37,7 +23,6 @@ pub enum LinkSourceRevision {
     Unavailable { reason: String },
 }
 
-/// Portable equivalent of a kernel graph scope.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "value")]
 pub enum LinkGraphScope {
@@ -49,18 +34,12 @@ pub enum LinkGraphScope {
     Custom(String),
 }
 
-/// One endpoint in the source bucket, with its source-local stable identity
-/// and optional canonical address for display or cross-store resolution.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct LinkEndpoint {
     pub id: String,
     pub address: Option<String>,
 }
 
-/// One exact, independently addressable relation assertion. Registered
-/// relation kinds use their canonical predicate IRI; unfamiliar predicates
-/// remain unchanged. `recognized_kind` remains the semantic sub-kind
-/// compatibility field and is absent for other families.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkAssertion {
     pub id: String,
@@ -69,33 +48,27 @@ pub struct LinkAssertion {
     pub label: Option<String>,
     pub scope: LinkGraphScope,
     pub asserter: Option<String>,
-    /// First recorded assertion time. Absence stays undated.
     #[serde(default)]
     pub first_asserted_ms: Option<u64>,
-    /// Most recent confirmation time; kept under the P1 field name.
     pub asserted_at_ms: Option<u64>,
-    /// A retained withdrawal tombstone. Held-only reads omit withdrawn assertions.
     #[serde(default)]
     pub withdrawn: Option<LinkWithdrawal>,
     #[serde(default)]
     pub basis: LinkAssertionBasis,
 }
 
-/// Record-time information for an assertion withdrawal.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkWithdrawal {
     pub at_ms: Option<u64>,
     pub by: Option<String>,
 }
 
-/// Portable read-only projection of why an assertion exists.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkAssertionBasis {
     #[serde(default)]
     pub note: Option<String>,
     #[serde(default)]
     pub method: Option<LinkAssertionMethod>,
-    /// Stored order is preserved; reason-key comparison belongs to admission.
     #[serde(default)]
     pub evidence: Vec<String>,
 }
@@ -106,24 +79,18 @@ pub struct LinkAssertionMethod {
     pub version: Option<String>,
 }
 
-/// A currently stored family sidecar, retained for P1 reads without
-/// manufacturing an assertion identity or write handle.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LinkLegacyFamily {
     pub family: String,
     pub data: serde_json::Value,
 }
 
-/// A read-only legacy sidecar member. It has no assertion ID and cannot be
-/// addressed for a source mutation.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkLegacyMember {
     pub family: String,
     pub sub_kind: Option<String>,
 }
 
-/// One directed source bucket contributing to a link. Distinct parallel
-/// buckets remain distinct entries, even when their members have equal data.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LinkBucket {
     pub displayed_from: String,
@@ -132,15 +99,10 @@ pub struct LinkBucket {
     pub source_to: LinkEndpoint,
     pub assertions: Vec<LinkAssertion>,
     pub legacy_members: Vec<LinkLegacyMember>,
-    /// Transitional raw summaries retained only for Graphshell's current
-    /// inspector wire/output compatibility; not the portable member model.
     pub legacy_summaries: Vec<LinkLegacyFamily>,
 }
 
 impl LinkBucket {
-    /// Summaries with no portable member for their family in this bucket.
-    /// Older summary-only readings can still display them; compatibility
-    /// details for an existing member must not become another member.
     pub fn unrepresented_legacy_summaries(
         &self,
     ) -> impl Iterator<Item = (usize, &LinkLegacyFamily)> {
@@ -156,15 +118,12 @@ impl LinkBucket {
     }
 }
 
-/// Link reading over the currently available source snapshot.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LinkReading {
     pub key: LinkKey,
     pub buckets: Vec<LinkBucket>,
 }
 
-/// View-local marks and default additive contribution of eligible held members.
-/// The source reading itself is never mutated by this summary.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct LinkRestSummary {
     pub marks: LinkMarks,
@@ -174,9 +133,6 @@ pub struct LinkRestSummary {
 }
 
 impl LinkReading {
-    /// Summarize this particular displayed appearance. Resource links can have
-    /// several appearances; original source endpoints remain in each bucket.
-    /// Callers filter view-hidden members before supplying the reading.
     pub fn rest_summary(&self, displayed_from: &str, displayed_to: &str) -> LinkRestSummary {
         let mut summary = LinkRestSummary::default();
         let mut supports = false;
@@ -210,8 +166,6 @@ impl LinkReading {
                 contradicts |= member.family == "Semantic"
                     && member.sub_kind.as_deref() == Some("Contradicts");
             }
-            // legacy_summaries duplicate members for old inspector output and
-            // never add a second strength contribution.
             summary.marks.forward |= eligible && forward;
             summary.marks.reverse |= eligible && reverse && !forward;
         }
@@ -221,8 +175,6 @@ impl LinkReading {
     }
 }
 
-/// One displayed endpoint pair may resolve to multiple stratum links. Source
-/// and coverage describe the shared disclosure operation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LinkPairReading {
     pub source: LinkSource,
@@ -230,11 +182,6 @@ pub struct LinkPairReading {
     pub coverage: LinkCoverage,
 }
 
-/// The layout selected when a link reading is opened in a swatch.
-///
-/// These are compositions of existing arrangements, not new arrangement
-/// families. List uses `Stack`; Timeline uses the existing numeric Timeline
-/// axis and places disclosed lanes as rows within it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "config")]
 pub enum OpenedLinkLayout {
@@ -249,9 +196,6 @@ pub enum OpenedLinkLayout {
 }
 
 impl OpenedLinkLayout {
-    /// Choose Timeline only when dated exact assertions are a majority of all
-    /// exact and legacy members. Legacy members have no first-time and count
-    /// as undated. Empty and mostly undated readings use List by family.
     pub fn default_for(reading: &LinkPairReading) -> Self {
         let mut dated = 0usize;
         let mut members = 0usize;
@@ -279,16 +223,13 @@ impl OpenedLinkLayout {
     }
 }
 
-/// The grouping key shown above rows in the accessible list arrangement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LinkListGroup {
     Family,
-    /// Owning stratum and source endpoint pair; row direction remains visible.
     Source,
 }
 
-/// The grouping key shown as stacked rows inside the existing Timeline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LinkTimelineLane {
@@ -297,16 +238,11 @@ pub enum LinkTimelineLane {
     Direction,
 }
 
-/// Caller-supplied, view-local values used to complete an opened-link layout.
-/// No current time is invented by the shared compiler.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenedLinkOptions {
-    /// Explicit clock for currently held intervals. `None` leaves their end
-    /// unknown; the compiler never samples wall-clock time.
     pub now_ms: Option<u64>,
 }
 
-/// A reference into the owned source reading retained by a compiled view.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OpenedLinkEntryRef {
     pub link_index: usize,
@@ -314,7 +250,6 @@ pub struct OpenedLinkEntryRef {
     pub member: OpenedLinkMemberRef,
 }
 
-/// The exact member kind and its index in its original source bucket.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "index")]
 pub enum OpenedLinkMemberRef {
@@ -323,7 +258,6 @@ pub enum OpenedLinkMemberRef {
     LegacySummary(usize),
 }
 
-/// Resolve an opened entry to its original exact assertion or legacy source.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum OpenedLinkMember<'a> {
     Assertion(&'a LinkAssertion),
@@ -355,8 +289,6 @@ impl OpenedLinkEntryRef {
     }
 }
 
-/// End-state of an assertion span. Missing withdrawal time and missing
-/// caller clock remain distinct from a known open/closed interval.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "at_ms")]
 pub enum LinkSpanEnd {
@@ -366,8 +298,6 @@ pub enum LinkSpanEnd {
     OpenTimeUnknown,
 }
 
-/// A dated interval in scene coordinates. Undated entries have no span but
-/// still occupy an explicit Timeline lane and scene item.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LinkSpanGeometry {
     pub start_ms: u64,
@@ -387,7 +317,6 @@ pub enum LinkCoverageLayer {
     Projection,
 }
 
-/// A known limit on this supplied reading, not a claim of world completeness.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkCoverageLimit {
     pub layer: LinkCoverageLayer,

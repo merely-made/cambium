@@ -1,26 +1,11 @@
-// Copyright 2026 Mark Alan Boykin
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-// SPDX-License-Identifier: MPL-2.0
-
-//! A table's selection, saved as row and field (table projection plan, T3).
-//!
-//! A row is named by its occurrence id and a column by its field's path, never
-//! by position, so a selection survives a sort, a filter that keeps the row,
-//! and a reordered fields list. A cell is a row and a field (table D1).
-
 use serde::{Deserialize, Serialize};
 
 use crate::group::GroupPath;
 
-/// One selected row, or one cell of it when `field` is set.
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TableTarget {
-    /// The row's occurrence id.
     pub row: String,
-    /// The cell's field path; absent selects the whole row.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub field: Option<String>,
 }
@@ -45,8 +30,6 @@ impl TableTarget {
     }
 }
 
-/// Selected rows and cells, in the order they were selected. Empty is a
-/// cleared selection.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TableSelection {
@@ -69,12 +52,10 @@ impl TableSelection {
         self.targets.contains(target)
     }
 
-    /// Whether the row is selected, as a whole or through one of its cells.
     pub fn touches_row(&self, row: &str) -> bool {
         self.targets.iter().any(|target| target.row == row)
     }
 
-    /// Add `target`, or take it out when it is already selected.
     pub fn toggle(&mut self, target: TableTarget) {
         match self.targets.iter().position(|held| *held == target) {
             Some(index) => {
@@ -84,8 +65,6 @@ impl TableSelection {
         }
     }
 
-    /// Keep only targets whose row is still read and whose field is still
-    /// listed, returning what was dropped so a host can say so.
     pub fn retain_present(
         &mut self,
         row_present: impl Fn(&str) -> bool,
@@ -102,10 +81,6 @@ impl TableSelection {
     }
 }
 
-/// Which groups are collapsed (table D29): view state saved beside the
-/// selection, keyed by group value, never in the recipe and never an undo
-/// step. A collapsed group keeps its heading and hides its rows and the
-/// groups inside it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CollapsedGroups {
@@ -122,14 +97,12 @@ impl CollapsedGroups {
         self.groups.iter().any(|held| held.same(path))
     }
 
-    /// Whether a group lies inside a collapsed one, so its heading is hidden.
     pub fn hides(&self, path: &GroupPath) -> bool {
         self.groups
             .iter()
             .any(|held| held.0.len() < path.0.len() && path.within(held))
     }
 
-    /// Collapse a group, or expand it when it is collapsed.
     pub fn toggle(&mut self, path: GroupPath) {
         match self.groups.iter().position(|held| held.same(&path)) {
             Some(index) => {
