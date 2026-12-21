@@ -116,7 +116,10 @@ impl ProducerRegistry {
             return None;
         }
         let (&key, entry) = self.entries.first_key_value()?;
-        let slot = entry.portable.as_ref().filter(|slot| slot.active)?;
+        let slot = entry
+            .portable
+            .as_ref()
+            .filter(|slot| slot.active && dom.contains(slot.owner))?;
         Some(ProducerLabelRevision {
             key,
             registration: entry.renderer_key,

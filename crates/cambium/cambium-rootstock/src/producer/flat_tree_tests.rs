@@ -101,6 +101,9 @@ impl TextureProducer for SceneSource {
             encoding: SourceEncoding::Srgb,
         })
     }
+    fn semantic_revision(&self) -> Option<u64> {
+        Some(1)
+    }
     fn semantics(&self) -> Option<ProducerSemantics> {
         Some(ProducerSemantics {
             role: Some(ProducerRole::Group),
@@ -151,6 +154,33 @@ fn capture(
     env.commands = commands;
     std::sync::Arc::unwrap_or_clone(registry.admit_portable(plan, env).unwrap())
 }
+#[test]
+fn retained_producer_labels_belong_only_to_the_owning_viewport() {
+    let mut f = fixture(Boundary::Slotted);
+    let document = f.dom.document();
+    let sibling = element(&mut f.dom, document, "main");
+    let viewport = WindowDom::new(&f.dom, f.window);
+    let (mut registry, _) = registry();
+    let plan = registry
+        .plan_portable_for(
+            &layout(&f),
+            &viewport,
+            1.0,
+            &|_, _| false,
+            ProducerFramePurpose::Presentation,
+        )
+        .unwrap();
+    let frame = envelope(&plan);
+    registry.admit_portable(plan, frame).unwrap();
+    let revision = registry.producer_label_revision(&viewport).unwrap();
+    assert_eq!(revision.node, f.leaf);
+    let child = ScriptedDom::new();
+    for other in [WindowDom::document(&child), WindowDom::new(&f.dom, sibling)] {
+        assert!(registry.producer_label_revision(&other).is_none());
+    }
+    assert!(revision.same_registration(&registry.producer_label_revision(&viewport).unwrap()));
+}
+
 #[test]
 fn captured_shadow_and_slotted_owner_matches_semantics_once() {
     for boundary in [Boundary::Shadow, Boundary::NestedShadow, Boundary::Slotted] {

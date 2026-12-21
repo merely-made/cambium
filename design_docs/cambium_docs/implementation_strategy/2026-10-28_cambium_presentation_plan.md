@@ -259,6 +259,13 @@ frame; none is built, and no phase is sized yet (open question 14).
 
 ## Findings
 
+- 2026-12-21: Turnstone's first detached Roster draw in Chrome passed
+  the primary viewport's active producer node to the second document's
+  accessibility sync. The single-producer shortcut must check window
+  membership before reading the opaque ID. A retained producer stays
+  available to its owner while a sibling window or another document
+  gets the ordinary semantic projection.
+
 - 2026-12-21: `cambium/src/multi.rs` already owns the logic/tree pair in
   a projection. A browser mount can lend its runner to that pair for an
   input or frame turn, keeping its original state and single-window hook
