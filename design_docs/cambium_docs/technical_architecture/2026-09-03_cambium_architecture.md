@@ -12,9 +12,10 @@ custom-leaf, presentation, and document-engine seams.
 
 ## Hosting Scenograph (target, 2026-12-19)
 
-See `graphshell/design_docs/scenograph_docs/implementation_strategy/2026-12-19_scenograph_engine_plan.md`
-(`graphshell:scenograph-engine D1` to D3). The package map below describes
-the current checkout. The target gives Cambium two peer engines to host.
+See `scenograph/design_docs/scenograph_docs/implementation_strategy/2026-12-19_scenograph_engine_plan.md`
+(`scenograph:scenograph-engine D1` to D8). The scene crates moved to
+`merely-made/scenograph` on 2026-12-21; the shared view below is not built
+yet. The target gives Cambium two peer engines to host.
 
 Cambium mounts a scene view in an allocated region, forwards local input,
 and publishes its semantic children. It supplies Genet when a slot needs
@@ -29,9 +30,12 @@ panels in the toolkit so that a headless solver need not take either.
 ## Where the family lives (2026-12-14)
 
 The toolkit has its own workspace, `merely-made/cambium`. The core is in
-`crates/cambium`. See the [package map](cambium-family-catalog.md) for scenes,
-themes, platform support and examples. Graphshell supplies contracts from
-its root workspace. Its host consumes Cambium, never the reverse.
+`crates/cambium`. See the [package map](cambium-family-catalog.md) for
+themes, platform support and examples. Scenograph supplies scene contracts,
+authoring and layout; its editing features take `backstep` and `workbench`
+from this repository until the reducer split, and the root manifest patches
+those two to the local copies. Graphshell supplies contracts from its root
+workspace. Its host consumes Cambium, never the reverse.
 
 | Directory | Package |
 | --- | --- |

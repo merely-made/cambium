@@ -71,7 +71,7 @@ class BoundaryTests(unittest.TestCase):
                 manifest_path=str(self.checkout / path / "Cargo.toml"),
                 source=f"git+{GRAPH}.git?branch=main#abc",
             )
-            for name, path in (("curation", "crates/curation"), ("incipit", "host/crates/incipit"))
+            for name, path in (("chirograph", "crates/chirograph"), ("incipit", "host/crates/incipit"))
         ]
         metadata = dict(workspace_root=str(self.root), workspace_members=[], packages=packages)
         errors = list(violations(metadata))

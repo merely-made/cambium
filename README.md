@@ -23,15 +23,17 @@ and [package map](design_docs/cambium_docs/technical_architecture/cambium-family
 ## Workspace
 
 - [Toolkit](crates/cambium/): controls, reactive core, document integration,
-  adapters, accessibility, workbench and [scene authoring](crates/cambium/scenes/).
+  adapters, accessibility and workbench.
 - [Tabard](crates/system/tabard/) and [Workshop](ports/tabard/workshop/):
   themes, measures and embedded appearance editing.
 - [Uxtree](crates/forme/uxtree/), [surface contracts](crates/system/surface-api/),
   the `mere-surface-api` re-export, [Pelt](ports/pelt/core/) and
   the [embedding probe](testing/cambium-embed/).
 
-Graphshell supplies only the contracts in its root workspace. In particular,
-Scenograph uses `curation` directly. Incipit, Cartography, the application
+Scene contracts, authoring and layout come from
+[Scenograph](https://github.com/merely-made/scenograph), whose `editor` and
+`authoring` features take `backstep` and `workbench` from here. Graphshell
+supplies only the contracts in its root workspace. Incipit, Cartography, the application
 views and the resident belong to Graphshell's host workspace. Building
 Cambium does not require a sibling checkout.
 
@@ -45,7 +47,6 @@ python3 scripts/check_port_boundaries.py
 cargo check -p cambium --lib
 cargo check -p cambium --lib --features frozen-table
 cargo test --workspace --lib
-cargo test -p scenomise --test span_edits
 cargo check -p cambium -p cambium-web --lib --target wasm32-unknown-unknown
 ```
 

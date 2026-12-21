@@ -11,8 +11,6 @@ members = [
     "crates/cambium/control-tokens",
     "crates/cambium/mandrake",
     "crates/cambium/meristem",
-    "crates/cambium/scenes/scenograph",
-    "crates/cambium/scenes/scenomise",
     "crates/cambium/sprigging",
     "crates/cambium/workbench",
     "crates/forme/uxtree",
@@ -38,13 +36,12 @@ authors = ["Mark AB (markik)"]
 cue-netrender = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }
 wgpu-cue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }
 genet-cue = { git = "https://github.com/merely-made/genet.git", branch = "main" }
-sceno = { version = ">=0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-sceno-backdrops = { version = ">=0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenomise = { version = ">=0.1.0", path = "crates/cambium/scenes/scenomise" }
-scenotime = { version = ">=0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenograph = { version = ">=0.1.0", path = "crates/cambium/scenes/scenograph" }
+sceno = { version = ">=0.1.0", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+sceno-backdrops = { version = ">=0.1.0", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenomise = { version = ">=0.1.0", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenotime = { version = ">=0.1.0", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenograph = { version = ">=0.1.0", git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 hodograph = { version = ">=0.1.0", git = "https://github.com/merely-made/eidetic.git", branch = "main" }
-curation = { version = ">=0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 graphshell-client = { version = ">=0.1.0", git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 page-load = { package = "mere-pageload", version = ">=0.0.1", git = "https://github.com/merely-made/inker.git", branch = "main" }
 inker = { version = ">=0.1.1", git = "https://github.com/merely-made/inker.git", branch = "main" }
@@ -85,7 +82,6 @@ document-session-api = { version = ">=0.1.2", git = "https://github.com/merely-m
 cambium-desktop = { version = ">=0.1.0", path = "crates/cambium/cambium-genet-winit-host" }
 genet-runtime = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 script-engine-api = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main" }
-libm = { version = "0.2", default-features = false }
 genet-bole = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 genet-vano = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 paint = { package = "genet-compositor", git = "https://github.com/merely-made/genet.git", branch = "main" }
@@ -99,7 +95,6 @@ uxtree = { version = ">=0.1.0", path = "crates/forme/uxtree" }
 apparatus-core = { version = ">=0.1.0", git = "https://github.com/merely-made/armillary.git", branch = "main", default-features = false }
 identity = { package = "personae", version = ">=0.3.0", git = "https://github.com/merely-made/dramatis.git", branch = "main" }
 dramatis = { version = ">=0.0.5", git = "https://github.com/merely-made/dramatis.git", branch = "main" }
-script-didge = { version = ">=0.0.1", git = "https://github.com/merely-made/inker.git", branch = "main" }
 vello = { package = "netrender-vello", version = ">=0.11.1", default-features = false }
 wgpu = "30.0.2"
 kurbo = "0.13"
@@ -128,10 +123,10 @@ undocumented_unsafe_blocks = "warn"
 too_many_lines = "warn"
 
 [patch.crates-io]
-sceno = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenotime = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
-scenograph = { path = "crates/cambium/scenes/scenograph" }
-scenomise = { path = "crates/cambium/scenes/scenomise" }
+sceno = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenotime = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenograph = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenomise = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
 chirograph = { git = "https://github.com/merely-made/graphshell.git", branch = "main" }
 mere-surface-api = { path = "crates/system/mere-surface-api" }
 cambium = { path = "crates/cambium/cambium" }
@@ -146,3 +141,15 @@ netrender_device = { git = "https://github.com/merely-made/netrender.git", branc
 webcue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }
 wgpu-cue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }
 dirs-sys = { git = "https://github.com/mark-ik/dirs-sys-rs", branch = "mark-ik/0.5" }
+
+# Scenograph's editor and authoring features take these two from Cambium by Git.
+[patch."https://github.com/merely-made/cambium.git"]
+backstep = { path = "crates/cambium/backstep" }
+workbench = { path = "crates/cambium/workbench" }
+
+# Scenograph split overlap; removed once both donors retire their copies.
+[patch."https://github.com/merely-made/graphshell.git"]
+curation = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+sceno = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+sceno-backdrops = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
+scenotime = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }

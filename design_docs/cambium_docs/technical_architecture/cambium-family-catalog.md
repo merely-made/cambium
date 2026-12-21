@@ -1,6 +1,7 @@
 # Cambium family catalog
 
-**2026-12-14.** The workspace has 22 members and one excluded dialog fork.
+**2026-12-21.** The workspace has 20 members and one excluded dialog fork.
+`scenograph` and `scenomise` moved to `merely-made/scenograph`.
 The [component catalog](component-catalog.md) covers control acceptance.
 Graphshell owns the four application views, Incipit, Cartography and the
 contract root. The handoff is recorded in `graphshell/design_docs/archive_docs/2026-12-14/2026-12-13_cambium_split_plan.md`.
@@ -24,8 +25,6 @@ contract root. The handoff is recorded in `graphshell/design_docs/archive_docs/2
 | `meristem` | [crates/cambium/meristem](../../../crates/cambium/meristem) | The reactive diff and message core of the Cambium GUI toolkit |
 | `pelt-core` | [ports/pelt/core](../../../ports/pelt/core) | Window-neutral retained-session controller for the Pelt reference browser. |
 | `pelt-desktop` | [ports/pelt/desktop](../../../ports/pelt/desktop) | Pelt's desktop shell: the winit/wgpu present stack and the engine lanes behind it. |
-| `scenograph` | [crates/cambium/scenes/scenograph](../../../crates/cambium/scenes/scenograph) | Host-neutral authoring model for durable Scenograph projection definitions. |
-| `scenomise` | [crates/cambium/scenes/scenomise](../../../crates/cambium/scenes/scenomise) | Choreography for the scenograph projection engine: placement algorithms that realize persisted scores into arranged scenes. |
 | `sprigging` | [crates/cambium/sprigging](../../../crates/cambium/sprigging) | Retained custom-paint leaves and arrangement helpers for Rust GUI hosts |
 | `surface-api` | [crates/system/surface-api](../../../crates/system/surface-api) | Application host contracts above Genet: the settings projection and product surface admission vocabulary. Formerly mere-surface-api. |
 | `tabard` | [crates/system/tabard](../../../crates/system/tabard) | Shared theme-authoring library: Tinct seeds in, typed DTCG design tokens and Livery CSS custom-property stylesheets out. |
@@ -62,7 +61,7 @@ controls 2.2k (uses genet-text), radio, select, slider, range_scrubber, styled_f
 After the rulings in section 3, every row here except projection_table's frozen form, persona_picker and highlight counts as base; the table records what each binds to. About 13k of cambium's 54.7k lines bind to a domain crate. Of the domain deps, only graphshell-client, dramatis and illume are gated.
 
 ## 3. Rulings and research (2026-12-07)
-1. **sceno and scenograph are shared vocabulary (markik).** They count as base. graph_canvas, atlas, opened_link, backdrop_scene and projection_table's scene parts stay in `cambium`; only projection_table's frozen form (graphshell-client, behind `frozen-table`) is domain. Treat the `scenes/` crates as base too.
+1. **sceno and scenograph are shared vocabulary (markik).** They count as base. graph_canvas, atlas, opened_link, backdrop_scene and projection_table's scene parts stay in `cambium`; only projection_table's frozen form (graphshell-client, behind `frozen-table`) is domain. Treat the Scenograph crates as base too.
 2. **surface-api (was mere-surface-api) is product-neutral.** Renamed 2026-12-07. It lives at `crates/system/surface-api`, and its only dependency is workbench (for `SettingsRef`). It holds two contracts and does not let an app present a mere or reach a reservoir:
    - `settings`: a settings projection (`SettingSpec`, `SettingControl`, `SettingsProvider`) plus an opt-in compare-and-commit form (`RevisionedSettingsProvider`). The product owns values and storage; a host renders the projection.
    - `surface`: a data-only descriptor for discovering and admitting a product surface (`SurfaceDescriptor`, `SurfaceSourceShape`, `SurfaceAvailability`), frozen as v1 on 2026-08-26.
@@ -78,7 +77,9 @@ on `main`. Use `surface-api` for surface and settings contracts. The old
 has absorbed the migration and fresh consumer graphs, including registry
 patches, are clear. See the [closeout plan](../implementation_strategy/2026-12-14_split_closeout_plan.md).
 
-Scenograph takes `SubgraphSpec` from the Graphshell contract `curation`.
+`cambium` takes `sceno`, `sceno-backdrops`, `scenograph` and `scenomise` from
+`https://github.com/merely-made/scenograph.git`. Use the same source for every
+scene crate in a consumer.
 The default toolkit excludes Incipit and Mere. Only `frozen-table` enables
 the Graphshell client for the frozen realization. Check normal and build
 dependencies separately from tests; the self dev-dependency enables the feature.

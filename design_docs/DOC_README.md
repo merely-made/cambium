@@ -9,7 +9,7 @@ graphshell/design_docs/archive_docs/2026-12-14/2026-12-13_cambium_split_plan.md.
 
 ## Cambium family
 
-- Scenograph engine boundary (2026-12-19): `graphshell/design_docs/scenograph_docs/implementation_strategy/2026-12-19_scenograph_engine_plan.md`. The [toolkit architecture](cambium_docs/technical_architecture/2026-09-03_cambium_architecture.md) distinguishes today's package locations from the planned scene host.
+- Scenograph engine boundary (2026-12-19): `scenograph/design_docs/scenograph_docs/implementation_strategy/2026-12-19_scenograph_engine_plan.md`. The [toolkit architecture](cambium_docs/technical_architecture/2026-09-03_cambium_architecture.md) describes how Cambium hosts it.
 
 - [Paper fallback](cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md): **complete, 2026-12-15**: Turnstone 7001a15c uses Tabard paper and ink for unstyled web pages and standalone text, with independent Reader colours, Workshop preview and Pandect persistence. Genet 4bc64ceef33 supplies the page defaults.
 
