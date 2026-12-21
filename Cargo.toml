@@ -146,10 +146,3 @@ dirs-sys = { git = "https://github.com/mark-ik/dirs-sys-rs", branch = "mark-ik/0
 [patch."https://github.com/merely-made/cambium.git"]
 backstep = { path = "crates/cambium/backstep" }
 workbench = { path = "crates/cambium/workbench" }
-
-# Scenograph split overlap; removed once both donors retire their copies.
-[patch."https://github.com/merely-made/graphshell.git"]
-curation = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
-sceno = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
-sceno-backdrops = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
-scenotime = { git = "https://github.com/merely-made/scenograph.git", branch = "main" }
