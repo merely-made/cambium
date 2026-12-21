@@ -170,7 +170,10 @@ fn contained_poll_updates_when_due_and_stays_idle_afterwards() {
     let runner = GenetAppRunner::new(
         fresh_dom(),
         first_view as fn(&First) -> FirstView,
-        First { count: 0, width: 0.0 },
+        First {
+            count: 0,
+            width: 0.0,
+        },
     );
     let mut session = ContainedSession::new(
         RunnerSurfaceSession::new(
@@ -189,8 +192,7 @@ fn contained_poll_updates_when_due_and_stays_idle_afterwards() {
 
 #[test]
 fn a_session_publishes_a_record_from_its_state_only_when_asked_to() {
-    fn counting(dom: &DomHandle) -> GenetAppRunner<First, fn(&First) -> FirstView, FirstView, ()>
-    {
+    fn counting(dom: &DomHandle) -> GenetAppRunner<First, fn(&First) -> FirstView, FirstView, ()> {
         GenetAppRunner::new(
             dom.clone(),
             first_view as fn(&First) -> FirstView,
@@ -220,9 +222,15 @@ fn a_session_publishes_a_record_from_its_state_only_when_asked_to() {
     );
     assert_eq!(silent.published_record(), None);
     assert_eq!(silent.published_actions(), None);
-    assert!(silent.submit_action(SurfaceActionSubmission {
-        target: "old".into(), action: "unknown".into(), values: Vec::new(),
-    }).is_err());
+    assert!(
+        silent
+            .submit_action(SurfaceActionSubmission {
+                target: "old".into(),
+                action: "unknown".into(),
+                values: Vec::new(),
+            })
+            .is_err()
+    );
 
     let mut publishing = ContainedSession::new(
         RunnerSurfaceSession::new(
@@ -240,7 +248,9 @@ fn a_session_publishes_a_record_from_its_state_only_when_asked_to() {
         target: root,
         event: PointerClick::at((0.0, 0.0)),
     });
-    let published = publishing.published_record().expect("a record after the click");
+    let published = publishing
+        .published_record()
+        .expect("a record after the click");
     assert_eq!(published.id.as_deref(), Some("count:1"));
     assert_eq!(published.sections[0].rows[0].value, "1");
 }
@@ -464,4 +474,68 @@ fn sessions_keep_their_own_leaves_under_a_shared_key() {
         Some("example.b"),
         "control: a shared registry lets the second session's leaf replace the first's"
     );
+}
+
+#[test]
+fn retained_refresh_and_actions_track_the_live_target() {
+    let runner = GenetAppRunner::new(
+        fresh_dom(),
+        first_view,
+        First {
+            count: 0,
+            width: 0.0,
+        },
+    );
+    let mut session = RunnerSurfaceSession::new(
+        descriptor("example.live"),
+        runner,
+        |_| SurfaceAvailability::Available,
+        |state, viewport| state.width = viewport.width,
+        |()| Vec::new(),
+    )
+    .with_refresh(|runner, _| {
+        if runner.state().count != 0 {
+            return false;
+        }
+        runner.update(|state| state.count = 1);
+        true
+    })
+    .with_mere_focus(|state| {
+        Some(MereFocus {
+            domain: "local".into(),
+            mere_id: None,
+            graph: Some(state.count.to_string()),
+        })
+    })
+    .with_actions(
+        |state| {
+            Some(SurfaceActions {
+                target: state.count.to_string(),
+                offers: Vec::new(),
+                status: String::new(),
+            })
+        },
+        |state, submission| {
+            if submission.target != state.count.to_string() {
+                return Err("stale".into());
+            }
+            state.count += 1;
+            Ok(())
+        },
+    );
+    let viewport = SurfaceViewport {
+        width: 200.0,
+        height: 100.0,
+        scale_factor: 1.0,
+    };
+    assert_eq!(session.sync_viewport(viewport), vec![SurfaceEffect::Redraw]);
+    assert!(session.sync_viewport(viewport).is_empty());
+    let command = SurfaceActionSubmission {
+        target: session.published_actions().unwrap().target,
+        action: "edit".into(),
+        values: Vec::new(),
+    };
+    session.submit_action(command.clone()).unwrap();
+    assert_eq!(session.mere_focus().unwrap().graph.as_deref(), Some("2"));
+    assert_eq!(session.submit_action(command), Err("stale".into()));
 }
