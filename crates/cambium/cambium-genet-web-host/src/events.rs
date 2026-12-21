@@ -6,23 +6,27 @@ use crate::{
     surface::WebWindow,
 };
 use cambium_rootstock::{A11yAction, A11yRequest, Host, HostWindow, meristem_bounds::RootView};
-use std::{cell::RefCell, rc::Rc};
+use std::rc::Rc;
 use wasm_bindgen::prelude::Closure;
 use web_sys::HtmlCanvasElement;
 
-fn reader_act<State, Logic, V>(host: &Rc<RefCell<Host<State, Logic, V>>>, request: A11yRequest)
+pub(crate) type InputTarget<State, Logic, V> =
+    Rc<dyn Fn(&mut dyn FnMut(&mut Host<State, Logic, V>))>;
+
+fn reader_act<State, Logic, V>(host: &InputTarget<State, Logic, V>, request: A11yRequest)
 where
     State: 'static,
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    let mut host = host.borrow_mut();
-    host.apply_a11y_requests(&[request]);
-    draw(&mut host);
+    host(&mut |host| {
+        host.apply_a11y_requests(std::slice::from_ref(&request));
+        draw(host);
+    });
 }
 
 fn on_key<State, Logic, V>(
-    host: &Rc<RefCell<Host<State, Logic, V>>>,
+    host: &InputTarget<State, Logic, V>,
     window: &WebWindow,
 ) -> impl FnMut(web_sys::KeyboardEvent) + 'static
 where
@@ -37,7 +41,9 @@ where
         if !press.modifiers.is_command_chord() {
             e.prevent_default();
         }
-        h.borrow_mut().key(&press);
+        h(&mut |host| {
+            host.key(&press);
+        });
         w.request_redraw();
     }
 }
@@ -45,7 +51,7 @@ where
 pub(crate) fn install_listeners<State, Logic, V>(
     canvas: &HtmlCanvasElement,
     mirror: &MirrorHandle,
-    host: &Rc<RefCell<Host<State, Logic, V>>>,
+    host: &InputTarget<State, Logic, V>,
     window: &WebWindow,
     lifetime: &MountLifetime,
 ) -> Result<(), String>
@@ -85,24 +91,25 @@ where
         "pointerdown",
         web_sys::PointerEvent,
         move |e: web_sys::PointerEvent| {
-            let mut host = h.borrow_mut();
-            host.s.pointer_id = e.pointer_id();
-            host.s.modifiers = cambium_rootstock::Modifiers {
-                shift: e.shift_key(),
-                ctrl: e.ctrl_key(),
-                alt: e.alt_key(),
-                meta: e.meta_key(),
-            };
-            let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
-            host.pointer_moved(x, y);
-            match e.button() {
-                0 => host.click(),
-                1 => host.pointer_press(cambium::PointerButton::Auxiliary),
-                2 => host.secondary_press(),
-                _ => return,
-            }
-            let _ = c.set_pointer_capture(e.pointer_id());
-            w.request_redraw();
+            h(&mut |host| {
+                host.s.pointer_id = e.pointer_id();
+                host.s.modifiers = cambium_rootstock::Modifiers {
+                    shift: e.shift_key(),
+                    ctrl: e.ctrl_key(),
+                    alt: e.alt_key(),
+                    meta: e.meta_key(),
+                };
+                let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
+                host.pointer_moved(x, y);
+                match e.button() {
+                    0 => host.click(),
+                    1 => host.pointer_press(cambium::PointerButton::Auxiliary),
+                    2 => host.secondary_press(),
+                    _ => return,
+                }
+                let _ = c.set_pointer_capture(e.pointer_id());
+                w.request_redraw();
+            });
         }
     );
 
@@ -114,17 +121,18 @@ where
         "pointermove",
         web_sys::PointerEvent,
         move |e: web_sys::PointerEvent| {
-            let mut host = h.borrow_mut();
-            host.s.pointer_id = e.pointer_id();
-            host.s.modifiers = cambium_rootstock::Modifiers {
-                shift: e.shift_key(),
-                ctrl: e.ctrl_key(),
-                alt: e.alt_key(),
-                meta: e.meta_key(),
-            };
-            let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
-            host.pointer_moved(x, y);
-            w.request_redraw();
+            h(&mut |host| {
+                host.s.pointer_id = e.pointer_id();
+                host.s.modifiers = cambium_rootstock::Modifiers {
+                    shift: e.shift_key(),
+                    ctrl: e.ctrl_key(),
+                    alt: e.alt_key(),
+                    meta: e.meta_key(),
+                };
+                let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
+                host.pointer_moved(x, y);
+                w.request_redraw();
+            });
         }
     );
 
@@ -136,24 +144,25 @@ where
         "pointerup",
         web_sys::PointerEvent,
         move |e: web_sys::PointerEvent| {
-            let mut host = h.borrow_mut();
-            host.s.pointer_id = e.pointer_id();
-            host.s.modifiers = cambium_rootstock::Modifiers {
-                shift: e.shift_key(),
-                ctrl: e.ctrl_key(),
-                alt: e.alt_key(),
-                meta: e.meta_key(),
-            };
-            let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
-            host.pointer_moved(x, y);
-            match e.button() {
-                0 => host.release(),
-                1 => host.release_button(cambium::PointerButton::Auxiliary),
-                2 => host.release_button(cambium::PointerButton::Secondary),
-                _ => return,
-            }
-            let _ = c.release_pointer_capture(e.pointer_id());
-            w.request_redraw();
+            h(&mut |host| {
+                host.s.pointer_id = e.pointer_id();
+                host.s.modifiers = cambium_rootstock::Modifiers {
+                    shift: e.shift_key(),
+                    ctrl: e.ctrl_key(),
+                    alt: e.alt_key(),
+                    meta: e.meta_key(),
+                };
+                let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
+                host.pointer_moved(x, y);
+                match e.button() {
+                    0 => host.release(),
+                    1 => host.release_button(cambium::PointerButton::Auxiliary),
+                    2 => host.release_button(cambium::PointerButton::Secondary),
+                    _ => return,
+                }
+                let _ = c.release_pointer_capture(e.pointer_id());
+                w.request_redraw();
+            });
         }
     );
 
@@ -164,17 +173,18 @@ where
         "pointercancel",
         web_sys::PointerEvent,
         move |e: web_sys::PointerEvent| {
-            let mut host = h.borrow_mut();
-            if host
-                .s
-                .runner
-                .as_ref()
-                .and_then(|r| r.pointer_capture_owner())
-                .is_some_and(|(id, _)| id == e.pointer_id())
-            {
-                host.cancel_pointer();
-                w.request_redraw();
-            }
+            h(&mut |host| {
+                if host
+                    .s
+                    .runner
+                    .as_ref()
+                    .and_then(|r| r.pointer_capture_owner())
+                    .is_some_and(|(id, _)| id == e.pointer_id())
+                {
+                    host.cancel_pointer();
+                    w.request_redraw();
+                }
+            });
         }
     );
 
@@ -187,15 +197,16 @@ where
         move |e: web_sys::WheelEvent| {
             e.prevent_default();
             let (dx, dy) = wheel_delta_from_dom(&e, WHEEL_LINE_PX, WHEEL_PAGE_PX);
-            let mut host = h.borrow_mut();
-            host.s.modifiers = cambium_rootstock::Modifiers {
-                shift: e.shift_key(),
-                ctrl: e.ctrl_key(),
-                alt: e.alt_key(),
-                meta: e.meta_key(),
-            };
-            host.wheel(dx, dy);
-            w.request_redraw();
+            h(&mut |host| {
+                host.s.modifiers = cambium_rootstock::Modifiers {
+                    shift: e.shift_key(),
+                    ctrl: e.ctrl_key(),
+                    alt: e.alt_key(),
+                    meta: e.meta_key(),
+                };
+                host.wheel(dx, dy);
+                w.request_redraw();
+            });
         }
     );
 
@@ -223,7 +234,9 @@ where
                     return;
                 }
                 let key = key_press_from_dom(&e).key;
-                h.borrow_mut().key_released(&key);
+                h(&mut |host| {
+                    host.key_released(&key);
+                });
             });
         let callback = release.as_ref().clone();
         lifetime.listen(target, "keyup", &callback, move || drop(release))?;
@@ -244,8 +257,9 @@ where
                     if !listener_lifetime.admitted() {
                         return;
                     }
-                    h.borrow_mut()
-                        .ime(composition_from_dom(kind, e.data().unwrap_or_default()));
+                    h(&mut |host| {
+                        host.ime(composition_from_dom(kind, e.data().unwrap_or_default()));
+                    });
                     w.request_redraw();
                 },
             );

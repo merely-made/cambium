@@ -135,6 +135,13 @@ area = "Surfaces"
 summary = "Workbench tells a supplier whether its tab is in focus, kept or ambient; state is kept at every level and rendering stops when ambient."
 draws_on = ["cambium-composition D2", "mere:surfaces.4"]
 
+[decisions."cambium-presentation D4"]
+title = "Give a second browser viewport its own presentation (Mark, 2026-12-21)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-10-28_cambium_presentation_plan.md"
+area = "Surfaces"
+summary = "Lend one application runner to a separately presented browser viewport"
+draws_on = ["cambium-presentation D2", "turnstone:graphshell-synthesis D81"]
+
 [decisions."mere-title-bar D1"]
 title = "Two histories (Mark, 2026-12-13)"
 source = "design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md"

@@ -291,6 +291,14 @@ impl<T: Clone + PartialEq> ReadingTrail<T> {
         if self.current().is_some() {self.anchors.resize(self.entries.len(),None);self.anchors[self.cursor]=Some(anchor);}
     }
     pub fn current(&self) -> Option<&T> { self.entries.get(self.cursor) }
+    pub fn replace_current(&mut self, value: T) -> bool {
+        let Some(current) = self.entries.get_mut(self.cursor) else {
+            return false;
+        };
+        *current = value;
+        true
+    }
+
     pub fn can_back(&self) -> bool { self.cursor > 0 }
     pub fn can_forward(&self) -> bool { self.cursor + 1 < self.entries.len() }
     pub fn visit(&mut self, value: T) {
@@ -311,6 +319,38 @@ impl<T: Clone + PartialEq> ReadingTrail<T> {
 #[cfg(test)]
 mod trail_tests {
     use super::*;
+    #[test]
+    fn replace_current_keeps_both_directions_and_the_passage() {
+        let mut trail = ReadingTrail::default();
+        assert!(!trail.replace_current(42));
+        trail.visit(1);
+        trail.visit(2);
+        trail.anchor_current(ReadingAnchor {
+            source: "https://example.test/b".into(),
+            revision: 1,
+            text: 4,
+            offset: 3,
+            exact: "winter birds".into(),
+            prefix: String::new(),
+            suffix: String::new(),
+            line_offset: 0.0,
+            fallback_y: 90.0,
+        });
+        trail.visit(3);
+        trail.step(false);
+        let mut second = trail.clone();
+        assert!(second.replace_current(42));
+        assert_eq!(second.current_anchor(), trail.current_anchor());
+        assert_eq!(trail.current(), Some(&2));
+        assert_eq!(second.step(true), Some(3));
+        assert_eq!(second.step(false), Some(42));
+        assert_eq!(second.step(false), Some(1));
+        assert_eq!(second.step(true), Some(42));
+        assert_eq!(second.current_anchor().unwrap().exact, "winter birds");
+        second.visit(4);
+        assert_eq!(trail.step(true), Some(3));
+    }
+
     #[test]
     fn visits_branch_and_roundtrip_without_confusing_layout_history() {
         let mut trail = ReadingTrail::default();

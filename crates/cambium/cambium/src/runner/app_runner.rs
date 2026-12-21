@@ -42,6 +42,23 @@ where
         Self { state, logic, tree }
     }
 
+    pub fn project(
+        &mut self,
+        dom: DomHandle,
+        mut logic: Logic,
+    ) -> crate::RunnerProjection<State, Logic, V, Action> {
+        let tree = RunnerTree::build(dom, &mut logic, &mut self.state);
+        crate::RunnerProjection { logic, tree }
+    }
+
+    pub fn exchange_projection(
+        &mut self,
+        projection: &mut crate::RunnerProjection<State, Logic, V, Action>,
+    ) {
+        std::mem::swap(&mut self.logic, &mut projection.logic);
+        std::mem::swap(&mut self.tree, &mut projection.tree);
+    }
+
     pub fn set_foreign_invoker(&mut self, invoker: Option<Box<dyn Invoker>>) {
         self.tree.set_foreign_invoker(invoker);
     }

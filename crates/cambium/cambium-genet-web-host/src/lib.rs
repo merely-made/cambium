@@ -58,6 +58,10 @@ mod recovery;
 mod start;
 #[cfg(target_arch = "wasm32")]
 mod surface;
+#[cfg(target_arch = "wasm32")]
+mod viewport;
+#[cfg(target_arch = "wasm32")]
+pub use viewport::WebViewport;
 
 #[cfg(target_arch = "wasm32")]
 pub use a11y::DomAccessibility;

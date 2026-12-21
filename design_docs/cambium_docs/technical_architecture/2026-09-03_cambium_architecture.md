@@ -443,6 +443,23 @@ error scopes or shader counters. Keep `physical_driver_reset`,
 have accepted source-bound evidence. Preserve negative attempts and original
 source/package/driver hashes while repairing the next bounded lane.
 
+## Second browser viewport (2026-12-21)
+
+`cambium-web` exposes `Mounted::viewport` for one independent child of a
+running application. Pass a separate attached canvas, an accessible name,
+view logic and hooks. Draw through `WebViewport::draw` after owner changes
+and on child redraws. Drop it to retire its listeners, mirrored controls,
+projection and presentation. An unsupported surface or failed acquisition
+returns an error to the application, which still owns the original mount.
+
+Each viewport owns layout, pointer capture, focus and its presentation
+driver. WebGPU surfaces share the existing render core; a WebGL2 canvas
+takes its own browser context. An input or frame turn lends the original
+runner, shared producers and resources to the child host, then returns them.
+The child has no independent state initializer or persistence authority.
+The browser application owns popup permission, transport and return policy.
+See [presentation V1](../implementation_strategy/2026-10-28_cambium_presentation_plan.md).
+
 ## Consumer automation and semantic parity follow-up (2026-09-27)
 
 Order accepted on 2026-09-27 (consumer status unverified 2026-12-08): repin existing Mandrake consumers (Mesocosm native bench,

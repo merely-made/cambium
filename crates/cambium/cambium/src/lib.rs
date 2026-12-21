@@ -179,7 +179,7 @@ pub use highlight::{
 pub use hover::{HoverEvent, HoverPhase, OnHover, OnHoverState, on_hover};
 pub use key::{CompositionEvent, Key, KeyEvent, Modifiers, NamedKey, OnKey, OnKeyState, on_key};
 pub use keyed::Keyed;
-pub use multi::{GenetMultiRunner, ProjectionId};
+pub use multi::{GenetMultiRunner, Projection as RunnerProjection, ProjectionId};
 pub use optional_action::{Action, OptionalAction};
 pub use overlay::{Placement, anchor_point, anchor_point_clamped, overlay_at, overlay_rect};
 pub use overlay_surface::{OverlayDismiss, OverlayRole, OverlaySurface, overlay_surface};

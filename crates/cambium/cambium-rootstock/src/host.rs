@@ -299,6 +299,9 @@ pub enum Hook {
 #[path = "host/disposal_controls.rs"]
 mod disposal_controls;
 
+#[path = "host/viewport.rs"]
+mod viewport;
+
 #[path = "host/options.rs"]
 mod options;
 

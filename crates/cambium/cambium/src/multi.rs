@@ -10,15 +10,27 @@ pub const WINDOW_ROOT_CLASS: &str = "window-root";
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ProjectionId(pub usize);
 
-struct Projection<State, Logic, V, Action>
+pub struct Projection<State, Logic, V, Action = ()>
 where
     State: 'static,
     Action: 'static,
     Logic: FnMut(&State) -> V,
     V: View<State, Action, GenetCtx, Element = GenetElement>,
 {
-    logic: Logic,
-    tree: RunnerTree<State, V, Action>,
+    pub(crate) logic: Logic,
+    pub(crate) tree: RunnerTree<State, V, Action>,
+}
+
+impl<State, Logic, V, Action> Projection<State, Logic, V, Action>
+where
+    State: 'static,
+    Action: 'static,
+    Logic: FnMut(&State) -> V,
+    V: View<State, Action, GenetCtx, Element = GenetElement>,
+{
+    pub fn teardown(self) {
+        self.tree.teardown();
+    }
 }
 
 pub struct GenetMultiRunner<State, Logic, V, Action = ()>

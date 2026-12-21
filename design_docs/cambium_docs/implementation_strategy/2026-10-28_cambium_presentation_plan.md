@@ -1,6 +1,6 @@
 # Cambium presentation: browser tenants, UA widgets, portable tiles and operator presence
 
-**Status:** 2026-12-08: in progress; no phase here is recorded as done. The composition plan is archived: its P0 to P5 are implemented and P6's machine-checkable part is met on macOS (2026-11-20); what it left open is under "Received from the composition plan". The raster retention plan is archived with R8 complete; its open items are under "Received from the raster retention plan". D1 to D3 (2026-11-21) are ruled and unbuilt. This plan retains the browser-tenant, UA-widget, portable-tile and operator-presence residue cut on 2026-10-28. Browser presentation tenants are built and qualified within their recorded scopes; overlay roots P0–P2 retired with their substrate and P3–P6 remain unstarted. Turnstone already supplies the retained whole-pane owner used by the settings pilot; broader portable-tile and headed acceptance remain below. Operator presence still lacks a live host/source.
+**Status:** 2026-12-21: in progress. The second browser viewport (V1, D4) has landed in Cambium. Browser acceptance belongs to Turnstone. Previous review, 2026-12-08: in progress; no phase here is recorded as done. The composition plan is archived: its P0 to P5 are implemented and P6's machine-checkable part is met on macOS (2026-11-20); what it left open is under "Received from the composition plan". The raster retention plan is archived with R8 complete; its open items are under "Received from the raster retention plan". D1 to D3 (2026-11-21) are ruled and unbuilt. This plan retains the browser-tenant, UA-widget, portable-tile and operator-presence residue cut on 2026-10-28. Browser presentation tenants are built and qualified within their recorded scopes; overlay roots P0–P2 retired with their substrate and P3–P6 remain unstarted. Turnstone already supplies the retained whole-pane owner used by the settings pilot; broader portable-tile and headed acceptance remain below. Operator presence still lacks a live host/source.
 
 Revised 2026-12-08 against graphshell host code: status brought up to date; the composition and raster retention plans' open items received below; citations of the 2026-10-28 archive now name Mere's archive by path, where those plans are; `PortableKeyed`'s file and workbench's version corrected.
 
@@ -68,6 +68,19 @@ presentation. Diagnostic collection and exact-frame qualification remain in
 the diagnostics plan (`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-10-28_diagnostics_and_accessibility_plan.md`).
 
 ## Phases
+
+### V1. A second browser viewport (2026-12-21)
+
+Give an existing browser mount an independently sized and presented second
+canvas. The host supplies the projection logic and drives the second frame.
+Both surfaces present the same application state. The primary layout and
+pointer coordinates stay local to the primary surface.
+
+Done when the two layouts survive a change made through the second projection,
+the original state comes back on return, a populated second runner is refused
+and the WebGPU and WebGL2 routes compile. Turnstone owns the popup, message
+validation, browser exercise and writer recovery in
+turnstone/design_docs/2026-12-01_graphshell_synthesis_plan.md.
 
 ### V1. Viewer image loading
 The bounded viewer census is zero images, so loading images in the actual viewer is outside the first acceptance. Root-paint image replacement and removal were qualified in the consumer-host fixture only.
@@ -216,6 +229,16 @@ frame; none is built, and no phase is sized yet (open question 14).
 
   Links: area Surfaces · draws on mere:surfaces.4, cambium-composition D2 · summary Workbench tells a supplier whether its tab is in focus, kept or ambient; state is kept at every level and rendering stops when ambient.
 
+- **D4. Give a second browser viewport its own presentation (Mark, 2026-12-21):**
+  Evidence: extending the original surface binds the popup to its texture
+  limit, scale and crop. Offered: add a second Cambium viewport or extend
+  the primary canvas. Selected: “Extend Cambium with a second viewport”.
+  Answer: “Yep, A on all seven. Go ahead and extend Cambium, too.”
+  Outcome: applies D2. The supplier renders a second projection with its
+  own extent; the workspace and writer remain with the original host.
+
+  Links: area Surfaces · draws on cambium-presentation D2, turnstone:graphshell-synthesis D81 · summary Lend one application runner to a separately presented browser viewport
+
 ## Open questions
 
 1. The viewer-level task boxes: Task 1 and Tasks 3 to 7 of the tenants plan stayed unticked although its Progress reports them done (Task 2 is ticked). Reconcile the record, or drop the boxes? From: `mere/design_docs/archive_docs/2026-10-28/2026-10-13_browser_presentation_tenants_plan.md:53-69, 130-255, 277-296`
@@ -236,6 +259,13 @@ frame; none is built, and no phase is sized yet (open question 14).
 
 ## Findings
 
+- 2026-12-21: `cambium/src/multi.rs` already owns the logic/tree pair in
+  a projection. A browser mount can lend its runner to that pair for an
+  input or frame turn, keeping its original state and single-window hook
+  types. The lease in `cambium-rootstock/src/host/viewport.rs` carries
+  producer and sheet ownership across the turn and keeps leaf keys in use
+  by the other view.
+
 - 2026-10-29 (source inspection): Turnstone's settings pane owns its runner outside frame placement, and Cambium's retained mount parks/reparents its live DOM inside one document. Whole-pane movement is an existing boundary; editable-row retention and selective updates are distinct proposed work in the composition plan. The retained-mount tests are source evidence, not a new headed qualification run.
 - 2026-10-13: `TextureProducer::portable_scene`, `ProducedScene`, `ProducerRegistry::plan_portable` and `admit_portable`, and `Host::capture_portable` exist; Netrender's `vello_backends/sessions.rs` owns CPU and Hybrid image and text admission, which direct WebGL reuses. From: `mere/design_docs/archive_docs/2026-10-28/2026-10-13_browser_presentation_tenants_plan.md:260-262`
 - 2026-10-16: Netrender generates shadow-mask keys from `0xFFFF_0000_0000_0000` and retains image overrides across frames. Rootstock keeps physical producer allocation below that band and attributes masks by ownership and producer draw boundaries; moving masks into ordinary inline-image keys would let an old override capture a later inline image. The whole scene is validated before anything is rewritten. From: `mere/design_docs/archive_docs/2026-10-28/2026-10-13_browser_presentation_tenants_plan.md:408-425`
@@ -246,6 +276,13 @@ frame; none is built, and no phase is sized yet (open question 14).
 - 2026-10-06: the overlay roots' surviving library parts are the controls (`crates/cambium/cambium/src/controls/`, `select.rs`, `slider.rs`) and `host_pool` with its splice-safety test (`tags.rs`); no `HighlightRegistry`, `OverlayRegistry`, `set_overlay` or `ContentLayout` remains in Mere or Genet's components. From: `mere/design_docs/archive_docs/2026-10-28/2026-07-05_overlay_roots_and_ua_widgets_plan.md:4-12, 118-123`
 
 ## Progress
+
+- 2026-12-21: V1 landed in `cambium-web`. Each viewport draws its own
+  projection and routes input through a scoped lease of the mounted host's
+  application runner. See the [browser viewport contract](../technical_architecture/2026-09-03_cambium_architecture.md#second-browser-viewport-2026-12-21).
+  The consumer owns pending edit recovery, per-message admission and
+  transport. Tabard now also provides `ReadingTrail::replace_current`
+  for Turnstone to carry the current passage into a duplicated trail.
 
 - 2026-10-28: cut from the browser presentation tenants, overlay roots and UA widgets, portable tiles and operator presence plans; nothing new landed.
 - 2026-10-29: drafted the retained-component design here, then reconciled it into the canonical composition plan. Removed the duplicate contracts and phase sequence; PT1 retains whole-pane movement and shares qualification with composition P6. Implementation, runtime qualification and publication remain open.

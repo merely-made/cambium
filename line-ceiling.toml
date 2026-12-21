@@ -65,10 +65,6 @@ path = "crates/cambium/cambium-genet-web-host/src/mirror/tests.rs"
 reason = "Mirror tests. Existing source-size debt; a responsibility split must preserve Board, Logic and existing module visibility."
 
 [[exception]]
-path = "crates/cambium/cambium-genet-web-host/src/mount.rs"
-reason = "Putting an application on a canvas, and keeping it fed. Existing source-size debt; a responsibility split must preserve Mounted and existing module visibility."
-
-[[exception]]
 path = "crates/cambium/cambium-genet-winit-host/src/harness.rs"
 reason = "[Harness]: the host with no window and no GPU. Existing source-size debt; a responsibility split must preserve Harness and existing module visibility."
 
