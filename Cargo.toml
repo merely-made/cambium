@@ -143,8 +143,3 @@ netrender_device = { git = "https://github.com/merely-made/netrender.git", branc
 webcue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }
 wgpu-cue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }
 dirs-sys = { git = "https://github.com/mark-ik/dirs-sys-rs", branch = "mark-ik/0.5" }
-
-# Scenograph's editor and authoring features take these two from Cambium by Git.
-[patch."https://github.com/merely-made/cambium.git"]
-backstep = { path = "crates/cambium/backstep" }
-workbench = { path = "crates/cambium/workbench" }
