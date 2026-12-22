@@ -57,15 +57,6 @@ where
     )
 }
 
-#[deprecated(note = "use custom_leaf")]
-pub fn chisel_leaf<State, Action>(key: u64, width: u32, height: u32) -> El<(), State, Action>
-where
-    State: 'static,
-    Action: 'static,
-{
-    custom_leaf(key, width, height)
-}
-
 pub fn host_pool<State, Action>(
     name: impl Into<String>,
     pool_id: impl Into<String>,

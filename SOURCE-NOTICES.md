@@ -324,7 +324,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/sprigging/src/grid.rs`
 - `crates/cambium/sprigging/src/lib.rs`
 - `crates/cambium/sprigging/src/path.rs`
-- `crates/cambium/sprigging/src/slot.rs`
+- `crates/cambium/sprigging/src/tests/scene_leaf.rs`
 - `crates/cambium/sprigging/src/tests.rs`
 - `crates/cambium/workbench/float.rs`
 - `crates/forme/uxtree/src/envelope.rs`

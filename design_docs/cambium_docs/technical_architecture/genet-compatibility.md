@@ -171,9 +171,10 @@ The consumer is `element_scroll_range` in
 
 Cambium emits Genet's neutral `<custom-leaf>` element and related attribute
 vocabulary. `<chisel-leaf>` is still read as an alias: Rootstock's layout owner
-treats both local names as leaves (`cambium-rootstock/src/owned_layout.rs`), and
-`cambium` keeps a `chisel_leaf` tag function (`cambium/src/tags.rs`). Genet's
-own acceptance of the alias is unverified 2026-12-08.
+treats both local names as leaves (`cambium-rootstock/src/owned_layout.rs`).
+The deprecated `chisel_leaf` tag function and the six `Serval*` type aliases
+were removed 2026-12-22, with no callers left in the family. Genet's own
+acceptance of the element alias is unverified 2026-12-08.
 
 ## Direction rule
 

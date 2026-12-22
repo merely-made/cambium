@@ -268,19 +268,6 @@ pub use workspace::{
     workspace_view_with_marks,
 };
 
-#[deprecated(note = "renamed to GenetCtx")]
-pub use context::GenetCtx as ServalCtx;
-#[deprecated(note = "renamed to GenetMultiRunner")]
-pub use multi::GenetMultiRunner as ServalMultiRunner;
-#[deprecated(note = "renamed to GenetElement")]
-pub use pod::GenetElement as ServalElement;
-#[deprecated(note = "renamed to GenetElementMut")]
-pub use pod::GenetElementMut as ServalElementMut;
-#[deprecated(note = "renamed to GenetAppRunner")]
-pub use runner::GenetAppRunner as ServalAppRunner;
-#[deprecated(note = "renamed to GenetChildrenSplice")]
-pub use splice::GenetChildrenSplice as ServalChildrenSplice;
-
 pub use meristem::{
     AnyView, Lens, MessageResult, View, lens, map_action, map_message_result, map_state, memoize,
 };

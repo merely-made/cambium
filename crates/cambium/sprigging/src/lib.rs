@@ -12,7 +12,6 @@ mod dimension;
 mod glyphs;
 mod grid;
 mod path;
-mod slot;
 
 pub use angle::{AngleStrip, AngleStripMark};
 pub use arrange::{Placement, VirtualWindow};
@@ -23,7 +22,6 @@ pub use glyphs::{
 };
 pub use grid::{GridColumn, GridSpec};
 pub use path::Path;
-pub use slot::SceneSlot;
 pub use paint_list_api::items::{DashPattern, PathData, StrokeCap, StrokeJoin, StrokeStyle};
 pub use paint_list_api::{ColorF, PaintCmd};
 
@@ -409,5 +407,4 @@ impl Leaf for Swatch {
 }
 
 #[cfg(test)]
-#[path = "tests.rs"]
 mod tests;

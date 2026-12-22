@@ -80,8 +80,8 @@ use does not mean every default is suitable for every host. The
 describes the configurable UA stylesheet and input/texture assumptions.
 
 The published seam crates use Genet package names. Cambium's public backend
-types use `Genet*` names; deprecated `Serval*` aliases are temporary source
-compatibility shims.
+types use `Genet*` names. The deprecated `Serval*` aliases were removed on
+2026-12-22.
 
 ## Shared GPU and event-loop ownership (2026-10-20)
 

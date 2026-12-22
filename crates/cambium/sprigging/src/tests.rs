@@ -2,6 +2,8 @@ use super::*;
 use std::cell::Cell;
 use std::rc::Rc;
 
+mod scene_leaf;
+
 struct FlagLeaf {
     dirty: Rc<Cell<bool>>,
 }
@@ -107,7 +109,7 @@ fn replacement_repaints_even_when_clean_and_cannot_inherit_a_scene() {
     };
     let sized = |_| Some(size);
     let mut reg = LeafRegistry::new();
-    let mut scene = SceneSlot::new(size);
+    let mut scene = scene_leaf::SceneLeaf::new(size);
     scene.set_scene(vello::Scene::new());
     reg.insert(3, Box::new(scene));
     let mut out = RenderedLeaves::new();
