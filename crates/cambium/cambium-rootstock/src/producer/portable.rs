@@ -27,7 +27,7 @@ pub(super) struct PortableSlot {
     pub(super) owner: NodeId,
     pub(super) active: bool,
     source: Option<Arc<ProducerSource>>,
-    digest: Option<[u8; 32]>,
+    admitted: bool,
 }
 
 pub(crate) struct PortablePlan {
@@ -128,7 +128,7 @@ impl ProducerRegistry {
                         owner,
                         active: false,
                         source: None,
-                        digest: None,
+                        admitted: false,
                     },
                 );
                 continue;
@@ -141,7 +141,7 @@ impl ProducerRegistry {
                         owner,
                         active: false,
                         source: None,
-                        digest: None,
+                        admitted: false,
                     },
                 );
                 continue;
@@ -205,7 +205,7 @@ impl ProducerRegistry {
                             owner,
                             active: true,
                             source: old.source.clone(),
-                            digest: old.digest,
+                            admitted: old.admitted,
                         },
                     );
                     continue;
@@ -252,7 +252,7 @@ impl ProducerRegistry {
                         encoding,
                         scene: output.scene,
                     })),
-                    digest: None,
+                    admitted: false,
                 },
             );
         }
@@ -265,7 +265,7 @@ impl ProducerRegistry {
         let already_admitted = self.portable_capture.as_ref().is_some_and(|capture| {
             plan.slots
                 .values()
-                .all(|slot| slot.source.is_none() || slot.digest.is_some())
+                .all(|slot| slot.source.is_none() || slot.admitted)
                 && same_sources(sources(), capture)
         });
         if !already_admitted {
@@ -276,7 +276,7 @@ impl ProducerRegistry {
             .map_err(PortableCaptureError::Bundle)?;
         }
         for (&key, slot) in &mut plan.slots {
-            if slot.digest.is_some() {
+            if slot.admitted {
                 continue;
             }
             let Some(source) = slot.source.as_mut() else {
@@ -284,17 +284,13 @@ impl ProducerRegistry {
             };
             let source =
                 Arc::get_mut(source).expect("a newly produced source is owned by the plan");
-            let old_slot = self.entries[&key]
+            slot.admitted = true;
+            let old = self.entries[&key]
                 .portable
                 .as_ref()
-                .filter(|previous| previous.owner == slot.owner);
-            let old = old_slot.and_then(|slot| slot.source.as_ref());
-            let digest =
-                paint_list_render::bundle::bounded_source_scene_digest(&source.scene, limits)
-                    .map_err(PortableCaptureError::Bundle)?;
-            let old_digest = old_slot.and_then(|slot| slot.digest);
-            slot.digest = Some(digest);
-            let unchanged = old.filter(|old| {
+                .filter(|previous| previous.owner == slot.owner && previous.admitted)
+                .and_then(|slot| slot.source.as_ref());
+            let same_revision = old.filter(|old| {
                 old.source_identity == source.source_identity
                     && old.source_revision == source.source_revision
                     && old.logical_size == source.logical_size
@@ -302,8 +298,14 @@ impl ProducerRegistry {
                     && old.layout_scale == source.layout_scale
                     && old.alpha == source.alpha
                     && old.encoding == source.encoding
-                    && old_digest == Some(digest)
             });
+            let digest = |scene| {
+                paint_list_render::bundle::scene_digest(scene).map_err(PortableCaptureError::Bundle)
+            };
+            let unchanged = match same_revision {
+                Some(old) if digest(&old.scene)? == digest(&source.scene)? => Some(old),
+                _ => None,
+            };
             source.content_generation = if let Some(old) = unchanged {
                 old.content_generation
             } else {
@@ -370,7 +372,7 @@ impl ProducerRegistry {
         for (key, slot) in &mut plan.slots {
             if !referenced.contains(key) {
                 slot.source = None;
-                slot.digest = None;
+                slot.admitted = false;
             }
         }
         if presentation {

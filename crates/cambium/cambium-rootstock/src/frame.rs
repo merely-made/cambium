@@ -420,6 +420,7 @@ where
         if prepared.animating
             && let Some(window) = self.s.window.as_ref()
         {
+            self.s.next_frame_requested = true;
             window.request_redraw();
         }
         let phase = crate::Instant::now();

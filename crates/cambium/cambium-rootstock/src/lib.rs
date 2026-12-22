@@ -253,6 +253,10 @@ pub trait Accessibility {
         false
     }
 
+    fn moving_interval(&self) -> std::time::Duration {
+        std::time::Duration::ZERO
+    }
+
     fn sync_composed(
         &mut self,
         _owner: &A11yOwner,

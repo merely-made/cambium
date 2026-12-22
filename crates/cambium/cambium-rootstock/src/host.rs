@@ -240,6 +240,8 @@ where
     pub(crate) a11y_publication: crate::A11yPublication,
     pub(crate) a11y_publication_sequence: u64,
     pub(crate) a11y_published_inputs: Option<crate::frame::A11yInputs>,
+    pub(crate) a11y_moving: Option<(crate::Instant, Option<NodeId>)>,
+    pub(crate) next_frame_requested: bool,
     pub(crate) a11y_retained: Option<crate::frame::RetainedPublication>,
     pub(crate) a11y_wake: Arc<AtomicBool>,
     pub files: Option<Box<dyn crate::FileChooser>>,

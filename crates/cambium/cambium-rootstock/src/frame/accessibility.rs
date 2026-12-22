@@ -46,7 +46,24 @@ where
         {
             return self.drain_a11y_actions();
         }
-        self.sync_a11y_tree()
+        let another = std::mem::take(&mut self.s.next_frame_requested);
+        if another && self.a11y_moved_recently() {
+            return Vec::new();
+        }
+        let focus = self.s.runner.as_ref().and_then(|runner| runner.focus());
+        let results = self.sync_a11y_tree();
+        self.s.a11y_moving = another.then(|| (crate::Instant::now(), focus));
+        results
+    }
+
+    fn a11y_moved_recently(&self) -> bool {
+        let focus = self.s.runner.as_ref().and_then(|runner| runner.focus());
+        self.s
+            .a11y_moving
+            .zip(self.s.a11y.as_ref())
+            .is_some_and(|((published, held), a11y)| {
+                held == focus && published.elapsed() < a11y.moving_interval()
+            })
     }
 
     pub fn drain_a11y_actions(&mut self) -> Vec<crate::A11yDispatch> {

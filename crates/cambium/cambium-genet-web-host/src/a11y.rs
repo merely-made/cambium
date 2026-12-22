@@ -303,6 +303,10 @@ fn update(
 }
 
 impl Accessibility for DomAccessibility {
+    fn moving_interval(&self) -> std::time::Duration {
+        std::time::Duration::from_millis(100)
+    }
+
     fn adapter_state(&self) -> A11yAdapterState {
         if self.canvas.is_connected()
             && self.handle.root.is_connected()

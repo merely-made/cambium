@@ -445,3 +445,52 @@ mod admission;
 
 #[path = "accessibility_tests/lifetimes.rs"]
 mod lifetimes;
+
+struct Slow(Rc<std::cell::Cell<u32>>);
+
+impl Accessibility for Slow {
+    fn adapter_state(&self) -> crate::A11yAdapterState {
+        crate::A11yAdapterState::Installed
+    }
+
+    fn moving_interval(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(3600)
+    }
+
+    fn sync(
+        &mut self,
+        _: &crate::A11yOwner,
+        _: &WindowDom<'_>,
+        _: &OwnedLayout,
+        _: &sprigging::LeafRegistry<u64>,
+        _: &ProducerRegistry,
+        _: Option<u64>,
+        _: f64,
+    ) -> crate::A11ySync {
+        self.0.set(self.0.get() + 1);
+        crate::A11ySync {
+            requests: Vec::new(),
+            publication: crate::A11yPublication::default(),
+        }
+    }
+}
+
+#[test]
+fn moving_frames_wait_and_the_last_frame_and_focus_do_not() {
+    let mut host = counter_host();
+    let calls = Rc::new(std::cell::Cell::new(0));
+    host.s.a11y = Some(Box::new(Slow(calls.clone())));
+    let mut frame = |host: &mut Host<_, _, _>, another| {
+        host.s.next_frame_requested = another;
+        host.sync_a11y();
+        calls.get()
+    };
+    assert_eq!(frame(&mut host, true), 1);
+    assert_eq!(frame(&mut host, true), 1);
+    let node = host.s.runner.as_ref().unwrap().focusables()[0];
+    host.s.runner.as_mut().unwrap().set_focus(Some(node));
+    assert_eq!(frame(&mut host, true), 2);
+    assert_eq!(frame(&mut host, true), 2);
+    assert_eq!(frame(&mut host, false), 3);
+    assert_eq!(frame(&mut host, true), 4);
+}

@@ -119,11 +119,6 @@ pub fn materialize(
         let id = registry
             .register_fragment(SceneFragment::from_scene(scene))
             .map_err(|error| failure(Some(key), error))?;
-        let mut check = Scene::new(source.scene.viewport_width, source.scene.viewport_height);
-        check.place_fragment(id, Transform::IDENTITY);
-        registry
-            .resolve(&check, VelloBackend::WebGl2, limits)
-            .map_err(|error| failure(Some(key), error))?;
         sources.insert(key, (id, intrinsic));
     }
     let mut parent = translated.scene.clone();
@@ -181,7 +176,19 @@ pub fn materialize(
     }
     let mut flattened = registry
         .resolve(&parent, VelloBackend::WebGl2, limits)
-        .map_err(|error| failure(None, error))?;
+        .map_err(|error| {
+            let refused = capture.producers.iter().find_map(|source| {
+                let (id, _) = sources.get(&source.texture_key)?;
+                let mut check =
+                    Scene::new(source.scene.viewport_width, source.scene.viewport_height);
+                check.place_fragment(*id, Transform::IDENTITY);
+                registry
+                    .resolve(&check, VelloBackend::WebGl2, limits)
+                    .err()
+                    .map(|error| failure(Some(source.texture_key), error))
+            });
+            refused.unwrap_or_else(|| failure(None, error))
+        })?;
     let alpha = flattened.root_alpha;
     let blend = flattened.root_blend_mode;
     flattened.root_alpha = 1.;
