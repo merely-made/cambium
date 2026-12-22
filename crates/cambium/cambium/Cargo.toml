@@ -27,7 +27,8 @@ sprigging = { version = ">=0.4.0", path = "../sprigging" }
 sceno = { workspace = true }
 sceno-backdrops = { workspace = true }
 scenograph = { workspace = true }
-scenomise = { workspace = true, features = ["authoring"] }
+scenomise = { workspace = true }
+projection-editor = { workspace = true }
 graphshell-client = { workspace = true, optional = true }
 genet-scripted-dom = { workspace = true }
 genet-events = { workspace = true }

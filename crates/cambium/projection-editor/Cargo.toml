@@ -1,0 +1,26 @@
+[package]
+name = "projection-editor"
+version = "0.1.0"
+description = "Editing state for Scenograph projections and presentation rules: panels, undo steps and saves over a draft, with no view."
+authors.workspace = true
+edition.workspace = true
+
+rust-version = "1.97.1"
+license = "MPL-2.0"
+repository.workspace = true
+keywords = ["projection", "editor", "undo", "scene"]
+categories = ["gui", "data-structures"]
+
+[dependencies]
+backstep = { workspace = true }
+workbench = { workspace = true }
+scenograph = { workspace = true }
+scenomise = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+sceno = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

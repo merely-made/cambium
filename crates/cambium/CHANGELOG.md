@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New crate `projection-editor`: editing a projection or its presentation rules
+  over Scenograph's drafts, with undo, panels and saving. It replaces
+  `scenomise::authoring` and `scenograph::presentation::editor`.
+- Breaking: `ProjectionTable` takes `projection_editor::ProjectionEditor` and
+  `DraftEdit` in place of `scenomise::authoring`'s editor and `EditorAction`.
 - Breaking: cambium depends on `surface-api`, the new name of
   `mere-surface-api` (the settings projection and surface descriptor; nothing
   in it is Mere-specific). Code naming `mere_surface_api` keeps building

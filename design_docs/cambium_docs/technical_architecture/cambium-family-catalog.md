@@ -25,6 +25,7 @@ contract root. The handoff is recorded in `graphshell/design_docs/archive_docs/2
 | `meristem` | [crates/cambium/meristem](../../../crates/cambium/meristem) | The reactive diff and message core of the Cambium GUI toolkit |
 | `pelt-core` | [ports/pelt/core](../../../ports/pelt/core) | Window-neutral retained-session controller for the Pelt reference browser. |
 | `pelt-desktop` | [ports/pelt/desktop](../../../ports/pelt/desktop) | Pelt's desktop shell: the winit/wgpu present stack and the engine lanes behind it. |
+| `projection-editor` | [crates/cambium/projection-editor](../../../crates/cambium/projection-editor) | Editing a projection or its presentation rules: Scenograph's drafts wrapped with undo, panels and saving. No GUI dependency. |
 | `sprigging` | [crates/cambium/sprigging](../../../crates/cambium/sprigging) | Retained custom-paint leaves and arrangement helpers for Rust GUI hosts |
 | `surface-api` | [crates/system/surface-api](../../../crates/system/surface-api) | Application host contracts above Genet: the settings projection and product surface admission vocabulary. Formerly mere-surface-api. |
 | `tabard` | [crates/system/tabard](../../../crates/system/tabard) | Shared theme-authoring library: Tinct seeds in, typed DTCG design tokens and Livery CSS custom-property stylesheets out. |

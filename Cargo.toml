@@ -11,6 +11,7 @@ members = [
     "crates/cambium/control-tokens",
     "crates/cambium/mandrake",
     "crates/cambium/meristem",
+    "crates/cambium/projection-editor",
     "crates/cambium/sprigging",
     "crates/cambium/workbench",
     "crates/forme/uxtree",
@@ -67,6 +68,7 @@ genet-livery = { version = ">=0.0.4", git = "https://github.com/merely-made/gene
 taproot = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false, features = ["accesskit"] }
 genet-static-dom = { version = ">=0.1.1", git = "https://github.com/merely-made/genet.git", branch = "main" }
 surface-api = { version = ">=0.3.0", path = "crates/system/surface-api" }
+projection-editor = { version = ">=0.1.0", path = "crates/cambium/projection-editor" }
 workbench = { version = ">=0.2.0", path = "crates/cambium/workbench" }
 pelt-core = { path = "ports/pelt/core" }
 tabard = { version = "0.0.2", path = "crates/system/tabard" }

@@ -2,12 +2,12 @@ use std::collections::HashMap;
 
 #[cfg(feature = "frozen-table")]
 use graphshell_client::frozen_table::{FrozenTable, FrozenTableGroup, FrozenTableRow};
+use projection_editor::{DraftEdit, ProjectionEditor};
 use sceno::InstanceId;
 use scenograph::dataset::ProjectionDataset;
 use scenograph::group::GroupBand;
 use scenograph::table::CollapsedGroups;
 use scenograph::{ProjectionDefinition, ProjectionDraft, SortKey};
-use scenomise::authoring::{EditorAction, ProjectionEditor};
 use scenomise::projection::{CompileIssue, ProjectionCompiler};
 use scenomise::table::TableLayout;
 
@@ -295,18 +295,18 @@ impl ProjectionTable {
     }
 
     pub fn apply_sort(&mut self, keys: Vec<SortKey>, now_ms: u64) {
-        self.editor.reduce(EditorAction::SetSort(keys), now_ms);
+        self.editor.reduce(DraftEdit::SetSort(keys), now_ms);
         self.recompile_or_step_back();
     }
 
     pub fn apply_filter(&mut self, conditions: Vec<scenograph::filter::Condition>, now_ms: u64) {
         self.editor
-            .reduce(EditorAction::SetFilter(conditions), now_ms);
+            .reduce(DraftEdit::SetFilter(conditions), now_ms);
         self.recompile_or_step_back();
     }
 
     pub fn apply_group(&mut self, keys: Vec<SortKey>, now_ms: u64) {
-        self.editor.reduce(EditorAction::SetGroup(keys), now_ms);
+        self.editor.reduce(DraftEdit::SetGroup(keys), now_ms);
         self.recompile_or_step_back();
     }
 

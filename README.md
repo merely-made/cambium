@@ -30,9 +30,9 @@ and [package map](design_docs/cambium_docs/technical_architecture/cambium-family
   the `mere-surface-api` re-export, [Pelt](ports/pelt/core/) and
   the [embedding probe](testing/cambium-embed/).
 
-Scene contracts, authoring and layout come from
-[Scenograph](https://github.com/merely-made/scenograph), whose `editor` and
-`authoring` features take `backstep` and `workbench` from here. Graphshell
+Scene contracts, drafts and layout come from
+[Scenograph](https://github.com/merely-made/scenograph). `projection-editor`
+wraps its drafts with undo and saving, on `backstep` and `workbench`. Graphshell
 supplies only the contracts in its root workspace. Incipit, Cartography, the application
 views and the resident belong to Graphshell's host workspace. Building
 Cambium does not require a sibling checkout.
