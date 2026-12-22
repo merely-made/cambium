@@ -1,6 +1,6 @@
 use cambium_rootstock::PortablePaintCapture;
 use netrender::vello_backends::{
-    SparseFragmentLimits, SparseFragmentRegistry, SparseResourceLimits, VelloBackend,
+    SparseFragmentLimits, SparseFragmentRegistry, SparseResourceLimits, VelloBackend, place_scene,
 };
 use netrender::{NO_CLIP, Scene, SceneClip, SceneFragment, SceneLayer, SceneOp, Transform};
 use paint_list_render::bundle::{BundleError, translate_capture};
@@ -174,7 +174,7 @@ pub fn materialize(
             parent.ops.push(SceneOp::PopLayer);
         }
     }
-    let mut flattened = registry
+    let flattened = registry
         .resolve(&parent, VelloBackend::WebGl2, limits)
         .map_err(|error| {
             let refused = capture.producers.iter().find_map(|source| {
@@ -189,19 +189,12 @@ pub fn materialize(
             });
             refused.unwrap_or_else(|| failure(None, error))
         })?;
-    let alpha = flattened.root_alpha;
-    let blend = flattened.root_blend_mode;
-    flattened.root_alpha = 1.;
-    flattened.root_blend_mode = netrender::SceneBlendMode::Normal;
-    let mut physical = Scene::new(width, height);
-    physical.root_alpha = alpha;
-    physical.root_blend_mode = blend;
-    let mut scaled = SparseFragmentRegistry::new(SparseFragmentLimits::default());
-    let id = scaled
-        .register_fragment(SceneFragment::from_scene(flattened))
-        .map_err(|error| failure(None, error))?;
-    physical.place_fragment(id, affine(scale, scale, 0., 0.));
-    scaled
-        .resolve(&physical, VelloBackend::WebGl2, limits)
-        .map_err(|error| failure(None, error))
+    place_scene(
+        flattened,
+        [width, height],
+        &affine(scale, scale, 0., 0.),
+        VelloBackend::WebGl2,
+        limits,
+    )
+    .map_err(|error| failure(None, error))
 }
