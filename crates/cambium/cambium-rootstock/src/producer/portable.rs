@@ -323,7 +323,7 @@ impl ProducerRegistry {
         &mut self,
         mut plan: PortablePlan,
         envelope: paint_list_api::PaintEnvelope,
-    ) -> Result<Arc<PortablePaintCapture>, PortableCaptureError> {
+    ) -> Result<Arc<CheckedCapture>, PortableCaptureError> {
         let referenced: std::collections::BTreeSet<_> = envelope
             .commands
             .iter()
@@ -355,12 +355,11 @@ impl ProducerRegistry {
                 .filter_map(|(_, slot)| slot.source.take())
                 .map(Arc::unwrap_or_clone)
                 .collect();
-            let capture = PortablePaintCapture {
+            let capture = CheckedCapture::new(PortablePaintCapture {
                 envelope,
                 producers,
-            };
-            paint_list_render::bundle::validate_capture(&capture)
-                .map_err(PortableCaptureError::Bundle)?;
+            })
+            .map_err(PortableCaptureError::Bundle)?;
             for source in &capture.producers {
                 plan.slots
                     .get_mut(&source.texture_key)

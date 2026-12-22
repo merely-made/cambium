@@ -102,7 +102,7 @@ fn portable_wgpu(
 ) -> Result<cambium_rootstock::WgpuDriver, String> {
     Ok(
         driver.with_portable_scene(Box::new(|capture, width, height, scale| {
-            crate::portable::materialize(
+            crate::portable::materialize_checked(
                 capture,
                 width,
                 height,

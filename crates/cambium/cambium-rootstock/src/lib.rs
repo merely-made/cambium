@@ -47,13 +47,14 @@ pub use owned_layout::{HostVectors, OwnedLayout, ScrollAlign, ScrollTarget, Sema
 pub mod producer;
 mod scene_producer;
 pub use producer::{
-    PortableCaptureError, PortablePaintCapture, PortableProducerError, PortableSceneUpdate,
-    ProducedAction, ProducedScene, ProducedTexture, ProducerAction, ProducerActionDispatch,
-    ProducerChildLifetime, ProducerChildToken, ProducerContext, ProducerError, ProducerFrameInfo,
-    ProducerFramePurpose, ProducerFrameStats, ProducerGpuRemapError, ProducerImageIdentity,
-    ProducerLabelRevision, ProducerNode, ProducerRegistrationError, ProducerRegistry,
-    ProducerRenderFailure, ProducerRole, ProducerSemanticGeometry, ProducerSemantics,
-    ProducerSource, ResolvedAppearance, SourceAlpha, SourceEncoding, TextureProducer,
+    CheckedCapture, PortableCaptureError, PortablePaintCapture, PortableProducerError,
+    PortableSceneUpdate, ProducedAction, ProducedScene, ProducedTexture, ProducerAction,
+    ProducerActionDispatch, ProducerChildLifetime, ProducerChildToken, ProducerContext,
+    ProducerError, ProducerFrameInfo, ProducerFramePurpose, ProducerFrameStats,
+    ProducerGpuRemapError, ProducerImageIdentity, ProducerLabelRevision, ProducerNode,
+    ProducerRegistrationError, ProducerRegistry, ProducerRenderFailure, ProducerRole,
+    ProducerSemanticGeometry, ProducerSemantics, ProducerSource, ResolvedAppearance, SourceAlpha,
+    SourceEncoding, TextureProducer,
 };
 pub use scene_producer::SceneProducer;
 

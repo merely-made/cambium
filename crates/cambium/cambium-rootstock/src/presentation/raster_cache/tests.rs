@@ -1,6 +1,6 @@
 use super::QualifiedRasterCache;
 use crate::presentation::{ContextGeneration, PreparedFrame, PreparedPaint};
-use crate::{PortablePaintCapture, ProducerImageIdentity};
+use crate::{CheckedCapture, PortablePaintCapture, ProducerImageIdentity};
 use layout_dom_api::LayoutDom;
 use paint_list_api::{
     ColorF, CommonPlacement, DeviceIntSize, EngineId, ExternalTextureItem, FontInstanceKey,
@@ -325,10 +325,16 @@ fn clear_prevents_reuse_until_a_new_output_is_inserted() {
 fn portable_packets_never_select_a_native_retained_output() {
     let original = frame();
     let mut portable = frame();
-    portable.paint = PreparedPaint::Portable(std::sync::Arc::new(PortablePaintCapture {
-        envelope: envelope(),
-        producers: vec![],
-    }));
+    let mut envelope = envelope();
+    envelope.commands.truncate(2);
+    envelope.fonts.clear();
+    portable.paint = PreparedPaint::Portable(std::sync::Arc::new(
+        CheckedCapture::new(PortablePaintCapture {
+            envelope,
+            producers: vec![],
+        })
+        .unwrap(),
+    ));
     portable.native_producer_identities.clear();
     let mut cache = QualifiedRasterCache::<u64, u64>::default();
     cache.insert(41, &original, 101);

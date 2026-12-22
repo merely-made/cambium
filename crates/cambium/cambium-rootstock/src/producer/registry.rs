@@ -204,7 +204,7 @@ pub(crate) type Elsewhere<'a> = &'a dyn Fn(u64, Option<NodeId>) -> bool;
 #[derive(Default)]
 pub struct ProducerRegistry {
     entries: BTreeMap<u64, Entry>,
-    portable_capture: Option<std::sync::Arc<PortablePaintCapture>>,
+    portable_capture: Option<std::sync::Arc<super::CheckedCapture>>,
     pending_retire: Vec<u64>,
     device: Option<wgpu::Device>,
     device_generation: Option<u64>,

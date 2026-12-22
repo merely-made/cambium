@@ -3,7 +3,7 @@ use std::sync::{Arc, Weak};
 
 pub enum PreparedPaint {
     Native(paint_list_api::PaintEnvelope),
-    Portable(Arc<crate::PortablePaintCapture>),
+    Portable(Arc<crate::CheckedCapture>),
 }
 
 #[derive(Default)]
@@ -12,7 +12,7 @@ pub struct PortableSceneCache {
 }
 
 struct MaterializedCapture {
-    source: Weak<crate::PortablePaintCapture>,
+    source: Weak<crate::CheckedCapture>,
     size: [u32; 2],
     scale: f32,
     scene: netrender::Scene,
@@ -21,7 +21,7 @@ struct MaterializedCapture {
 impl PortableSceneCache {
     pub fn materialize<E>(
         &mut self,
-        source: &Arc<crate::PortablePaintCapture>,
+        source: &Arc<crate::CheckedCapture>,
         size: [u32; 2],
         scale: f32,
         build: impl FnOnce() -> Result<netrender::Scene, E>,

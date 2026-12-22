@@ -5,7 +5,7 @@ use std::sync::Arc;
 pub type WgpuSurfaceFactory = Box<dyn Fn(Arc<RenderCore>) -> Result<Box<dyn Surface>, String>>;
 pub type PortableMaterializer = Box<
     dyn Fn(
-        &crate::PortablePaintCapture,
+        &crate::CheckedCapture,
         u32,
         u32,
         f32,

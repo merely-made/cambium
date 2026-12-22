@@ -216,14 +216,14 @@ where
         &mut self,
     ) -> Result<crate::PortablePaintCapture, crate::PortableCaptureError> {
         self.capture_portable_for(crate::ProducerFramePurpose::Export, None)
-            .map(std::sync::Arc::unwrap_or_clone)
+            .map(|capture| std::sync::Arc::unwrap_or_clone(capture).into_inner())
     }
 
     pub(crate) fn capture_portable_for(
         &mut self,
         purpose: crate::ProducerFramePurpose,
         profile: Option<&mut crate::FrameProfile>,
-    ) -> Result<std::sync::Arc<crate::PortablePaintCapture>, crate::PortableCaptureError> {
+    ) -> Result<std::sync::Arc<crate::CheckedCapture>, crate::PortableCaptureError> {
         use crate::PortableCaptureError;
         let timing = profile.map(|profile| (profile, crate::Instant::now()));
         let scale = self.layout_scale() as f32;

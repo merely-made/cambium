@@ -16,7 +16,7 @@ pub enum ProducerActionDispatch {
     StaleTarget,
 }
 pub(crate) mod registry;
-pub use paint_list_render::bundle::{PortablePaintCapture, ProducerSource};
+pub use paint_list_render::bundle::{CheckedCapture, PortablePaintCapture, ProducerSource};
 pub use registry::PortableCaptureError;
 pub use registry::{
     ProducerGpuRemapError, ProducerImageIdentity, ProducerLabelRevision, ProducerRegistry,

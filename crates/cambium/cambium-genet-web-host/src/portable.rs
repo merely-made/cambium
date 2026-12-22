@@ -1,9 +1,9 @@
-use cambium_rootstock::PortablePaintCapture;
+use cambium_rootstock::{CheckedCapture, PortablePaintCapture};
 use netrender::vello_backends::{
-    SparseFragmentLimits, SparseFragmentRegistry, SparseResourceLimits, VelloBackend, place_scene,
+    SparseFragmentLimits, SparseFragmentRegistry, SparseResourceLimits, VelloBackend,
 };
 use netrender::{NO_CLIP, Scene, SceneClip, SceneFragment, SceneLayer, SceneOp, Transform};
-use paint_list_render::bundle::{BundleError, translate_capture};
+use paint_list_render::bundle::BundleError;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug)]
@@ -54,10 +54,21 @@ pub fn materialize(
     scale: f32,
     limits: SparseResourceLimits,
 ) -> Result<Scene, PortablePresentationError> {
+    let capture = CheckedCapture::new(capture.clone()).map_err(bundle_failure)?;
+    materialize_checked(&capture, width, height, scale, limits)
+}
+
+pub fn materialize_checked(
+    capture: &CheckedCapture,
+    width: u32,
+    height: u32,
+    scale: f32,
+    limits: SparseResourceLimits,
+) -> Result<Scene, PortablePresentationError> {
     if !scale.is_finite() || scale <= 0. || width == 0 || height == 0 {
         return Err(failure(None, "invalid physical viewport or scale"));
     }
-    let translated = translate_capture(capture).map_err(bundle_failure)?;
+    let translated = capture.translate().map_err(bundle_failure)?;
     if !translated.box_shadow_masks.is_empty() {
         return Err(failure(
             None,
@@ -174,8 +185,14 @@ pub fn materialize(
             parent.ops.push(SceneOp::PopLayer);
         }
     }
-    let flattened = registry
-        .resolve(&parent, VelloBackend::WebGl2, limits)
+    registry
+        .resolve_placed(
+            &parent,
+            [width, height],
+            &affine(scale, scale, 0., 0.),
+            VelloBackend::WebGl2,
+            limits,
+        )
         .map_err(|error| {
             let refused = capture.producers.iter().find_map(|source| {
                 let (id, _) = sources.get(&source.texture_key)?;
@@ -188,13 +205,5 @@ pub fn materialize(
                     .map(|error| failure(Some(source.texture_key), error))
             });
             refused.unwrap_or_else(|| failure(None, error))
-        })?;
-    place_scene(
-        flattened,
-        [width, height],
-        &affine(scale, scale, 0., 0.),
-        VelloBackend::WebGl2,
-        limits,
-    )
-    .map_err(|error| failure(None, error))
+        })
 }

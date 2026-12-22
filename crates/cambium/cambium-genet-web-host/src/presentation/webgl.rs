@@ -144,7 +144,7 @@ impl PresentationDriver for WebGlPresentation {
         let (scene, _) = self
             .portable_scene
             .materialize(capture, [frame.width, frame.height], frame.scale, || {
-                crate::portable::materialize(
+                crate::portable::materialize_checked(
                     capture,
                     frame.width,
                     frame.height,

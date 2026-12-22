@@ -152,7 +152,7 @@ fn capture(
         .expect("the rendered slot has a portable source");
     let mut env = envelope(&plan);
     env.commands = commands;
-    std::sync::Arc::unwrap_or_clone(registry.admit_portable(plan, env).unwrap())
+    std::sync::Arc::unwrap_or_clone(registry.admit_portable(plan, env).unwrap()).into_inner()
 }
 #[test]
 fn retained_producer_labels_belong_only_to_the_owning_viewport() {
