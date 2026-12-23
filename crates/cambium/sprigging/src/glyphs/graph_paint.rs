@@ -1,4 +1,79 @@
+use std::collections::{HashMap, HashSet};
+
 use super::*;
+use crate::PathData;
+
+const SMALLEST_MARK: f32 = 2.5;
+
+#[derive(Default)]
+struct Dots {
+    taken: HashSet<(i32, i32)>,
+    path: Path,
+}
+
+impl GraphCanvas {
+    fn edge_path(&self, size: Size) -> PathData {
+        let end = |index: u32| self.node_local_position(index as usize, size);
+        let every = self.edges.len().div_ceil(self.most_edges.max(1)).max(1);
+        self.edges
+            .iter()
+            .step_by(every)
+            .filter_map(|&(from, to)| Some((end(from)?, end(to)?)))
+            .fold(Path::new(), |path, (from, to)| {
+                path.move_to(from.0, from.1).line_to(to.0, to.1)
+            })
+            .build()
+    }
+
+    fn node_paths(&self, size: Size) -> Vec<(ColorF, PathData)> {
+        let spacing = self.node_spacing.max(0.01);
+        let mut colors: HashMap<[u32; 4], usize> = HashMap::new();
+        let mut dots: Vec<(ColorF, Dots)> = Vec::new();
+        for node in &self.nodes {
+            let Some((x, y)) = self.place(node, size) else {
+                continue;
+            };
+            let ColorF { r, g, b, a } = node.color;
+            let group = *colors
+                .entry([r, g, b, a].map(f32::to_bits))
+                .or_insert_with(|| {
+                    dots.push((node.color, Dots::default()));
+                    dots.len() - 1
+                });
+            let Dots { taken, path } = &mut dots[group].1;
+            if taken.insert(((x / spacing) as i32, (y / spacing) as i32)) {
+                *path = std::mem::take(path).add_circle(x, y, self.node_radius);
+            }
+        }
+        dots.into_iter()
+            .map(|(color, dots)| (color, dots.path.build()))
+            .collect()
+    }
+
+    fn paint_emphasis(&self, cx: &mut PaintCx<'_>, size: Size) {
+        let at = |index: Option<u32>| {
+            let node = self.nodes.get(index? as usize)?;
+            Some((node, self.place(node, size)?))
+        };
+        let radius = self.node_radius.max(SMALLEST_MARK);
+        if let Some((node, (x, y))) = at(self.hovered) {
+            let mut wash = node.color;
+            wash.a *= 0.24;
+            cx.fill_path(Path::circle(x, y, radius * 1.9), wash);
+        }
+        for (index, color, gap, width) in [
+            (self.selected, self.selection_color, 2.0, 1.5),
+            (self.focus, self.focus_color, 4.0, 1.0),
+        ] {
+            if let Some((node, (x, y))) = at(index) {
+                if radius > self.node_radius {
+                    cx.fill_path(Path::circle(x, y, radius), node.color);
+                }
+                cx.stroke_path(Path::circle(x, y, radius + gap), round_stroke(color, width));
+            }
+        }
+    }
+}
 
 impl Leaf for GraphCanvas {
     fn accessibility(&self, node: &mut accesskit::Node) {
@@ -20,7 +95,6 @@ impl Leaf for GraphCanvas {
         let s = cx.size();
         cx.push_clip_rect(0.0, 0.0, s.width, s.height);
         let inset = self.node_radius + self.edge_width;
-        let place = |n: &GraphGlyphNode| self.viewport.project((n.x, n.y), s, inset);
         for polygon in &self.atlas_polygons {
             if polygon.points.len() < 3 {
                 continue;
@@ -65,17 +139,9 @@ impl Leaf for GraphCanvas {
                 cx.stroke_path(path, round_stroke(stroke, compound.stroke_width.max(0.1)));
             }
         }
-        for &(a, b) in &self.edges {
-            let (Some(na), Some(nb)) = (self.nodes.get(a as usize), self.nodes.get(b as usize))
-            else {
-                continue;
-            };
-            let (ax, ay) = place(na);
-            let (bx, by) = place(nb);
-            cx.stroke_path(
-                Path::polyline(&[(ax, ay), (bx, by)]),
-                round_stroke(self.edge_color, self.edge_width),
-            );
+        let edges = self.edge_path(s);
+        if !edges.commands.is_empty() {
+            cx.stroke_path(edges, round_stroke(self.edge_color, self.edge_width));
         }
         for relation in &self.relations {
             if relation.points.len() < 2 {
@@ -131,27 +197,10 @@ impl Leaf for GraphCanvas {
                 cx.stroke_path(Path::polyline(&mark), mark_stroke.clone());
             }
         }
-        for (index, n) in self.nodes.iter().enumerate() {
-            let (x, y) = place(n);
-            if self.hovered == u16::try_from(index).ok() {
-                let mut wash = n.color;
-                wash.a *= 0.24;
-                cx.fill_path(Path::circle(x, y, self.node_radius * 1.9), wash);
-            }
-            if self.selected == u16::try_from(index).ok() {
-                cx.stroke_path(
-                    Path::circle(x, y, self.node_radius + 2.0),
-                    round_stroke(self.selection_color, 1.5),
-                );
-            }
-            if self.focus == u16::try_from(index).ok() {
-                cx.stroke_path(
-                    Path::circle(x, y, self.node_radius + 4.0),
-                    round_stroke(self.focus_color, 1.0),
-                );
-            }
-            cx.fill_path(Path::circle(x, y, self.node_radius), n.color);
+        for (color, dots) in self.node_paths(s) {
+            cx.fill_path(dots, color);
         }
+        self.paint_emphasis(cx, s);
         cx.pop_clip();
         self.dirty = false;
     }

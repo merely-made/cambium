@@ -74,6 +74,17 @@ impl Path {
         self
     }
 
+    pub fn add_circle(self, cx: f32, cy: f32, r: f32) -> Self {
+        const REACH: f32 = 0.552_284_8;
+        let k = r * REACH;
+        self.move_to(cx + r, cy)
+            .cubic_to(cx + r, cy + k, cx + k, cy + r, cx, cy + r)
+            .cubic_to(cx - k, cy + r, cx - r, cy + k, cx - r, cy)
+            .cubic_to(cx - r, cy - k, cx - k, cy - r, cx, cy - r)
+            .cubic_to(cx + k, cy - r, cx + r, cy - k, cx + r, cy)
+            .close()
+    }
+
     pub fn build(self) -> PathData {
         PathData {
             commands: self.cmds,
@@ -93,10 +104,7 @@ impl Path {
     }
 
     pub fn circle(cx: f32, cy: f32, r: f32) -> PathData {
-        Self::new()
-            .arc(cx, cy, r, 0.0, std::f32::consts::TAU)
-            .close()
-            .build()
+        Self::new().add_circle(cx, cy, r).build()
     }
 }
 

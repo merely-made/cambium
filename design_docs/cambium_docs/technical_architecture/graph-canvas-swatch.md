@@ -2,7 +2,7 @@
 
 **Revised 2026-12-08 against graphshell host code:** the contract below still
 holds; added the variants and fields the swatch has gained and where the code
-is.
+is. **2026-12-23:** added how many nodes are painted.
 
 `graph_canvas_swatch` is a bounded instance of Sprigging's `GraphCanvas`, for a
 Related panel, preview card, or section-line summary. It is content-sized at
@@ -56,3 +56,26 @@ and `graph_canvas_swatch_with_focus_and_drag`.
 - a shorter visible label per node (`with_visible_label`) and a label
   placement (`with_label_placement`); the node's `label` stays its accessible
   name.
+
+## Painting many nodes (2026-12-23)
+
+`GraphCanvas` paints all edges as one path, and all nodes of one color as one
+path. A graph of 10,000 nodes in four colors with 30,000 edges is one stroke and
+four fills, where it was 40,000 separate paths. Edges share one stroke, so a
+translucent `edge_color` no longer darkens where two of them cross. The marks
+for hover, selection and focus are painted last, over the nodes, and are sized
+as if the node were at least 2.5 pixels in radius.
+
+Two public fields bound the work for a host with more nodes than pixels:
+
+- `node_spacing`: nodes of one color in the same square of this size are drawn
+  once. Half a pixel by default.
+- `most_edges`: with more edges than this, only every second, third or later one
+  is drawn. The choice depends on the order of the edges alone, so it does not
+  flicker while nodes move. No limit by default.
+
+`set_nodes` moves the nodes without giving the edges again. A node whose
+position is not a finite number is left out along with its edges, so a host can
+keep its own numbering while nodes come and go. `nearest_node` finds the node
+that a click close to it means, for a host that does not give every node a
+button of its own, as Turnstone's Overview does not.
