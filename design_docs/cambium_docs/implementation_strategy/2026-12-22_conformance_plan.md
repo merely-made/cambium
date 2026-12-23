@@ -394,3 +394,4 @@ All 2026-12-22, read from source and not run, unless stated.
 ## Progress
 
 - 2026-12-22: plan written. `cargo clippy --workspace --all-targets` on 94d3bcb6 finishes without errors, with existing warnings.
+- 2026-12-22: baseline tests on 94d3bcb6, Windows, debug build: 1,287 pass and none fail. By crate: `cambium` 505 and 2 for the component catalog, `cambium-a11y` 66, `cambium-winit` 5, `cambium-desktop` 205, `cambium-rootstock` 303, `mandrake` 55, `meristem` 53, `sprigging` 30, `uxtree` 41, `workbench` 22. Another 26 are marked ignored because they open windows or use the GPU, and were not run.
