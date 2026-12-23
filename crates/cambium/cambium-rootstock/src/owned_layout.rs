@@ -15,6 +15,8 @@ use paint_list_api::{
 
 mod a11y_journal;
 pub(crate) use a11y_journal::A11yJournal;
+mod embedding;
+pub use embedding::{LayoutUpdate, PaintPlanes};
 #[cfg(test)]
 mod graph_label_tests;
 #[cfg(test)]
@@ -78,6 +80,8 @@ pub struct OwnedLayout {
     interactions: InteractionStates<NodeId>,
     hovered: Option<NodeId>,
     focused: Option<NodeId>,
+    marked_hovered: Vec<NodeId>,
+    marked_focused: Vec<NodeId>,
     style: IncrementalStyle<NodeId>,
     styles: Rc<StylePlane<NodeId>>,
     fragments: Rc<LiveryLayout<NodeId>>,

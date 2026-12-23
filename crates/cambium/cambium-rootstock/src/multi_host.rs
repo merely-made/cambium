@@ -286,26 +286,10 @@ impl MutationRouter {
             None
         };
         for mutation in drained {
-            let anchors: Vec<NodeId> = match &mutation {
-                DomMutation::Inserted { parent, .. } => vec![*parent],
-                DomMutation::Removed { former_parent, .. } => vec![*former_parent],
-                DomMutation::AttributeChanged { node, .. }
-                | DomMutation::CharacterDataChanged { node }
-                | DomMutation::FormControlStateChanged { node }
-                | DomMutation::FormControlInteractionStateChanged { node }
-                | DomMutation::OptionStateChanged { node }
-                | DomMutation::FormControlCustomValidityChanged { node }
-                | DomMutation::SubtreeReplaced { node } => vec![*node],
-                DomMutation::Moved {
-                    from_parent,
-                    to_parent,
-                    ..
-                } => vec![*from_parent, *to_parent],
-            };
             let mut windows = Vec::new();
             let mut placed = true;
-            for anchor in anchors {
-                match window_of(anchor) {
+            for place in crate::window_dom::changed_places(&mutation) {
+                match window_of(place) {
                     Some(window) => windows.push(window),
                     None => placed = false,
                 }

@@ -5,6 +5,7 @@ use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::{LayoutDomMut, QualName};
 use paint_list_api::PaintList;
 
+mod embedding;
 mod sidebar;
 
 const VIEWPORT: (f32, f32) = (400.0, 300.0);
