@@ -250,7 +250,7 @@ impl ProducerRegistry {
                         layout_scale: scale,
                         alpha,
                         encoding,
-                        scene: output.scene,
+                        scene: Arc::new(output.scene),
                     })),
                     admitted: false,
                 },
@@ -270,7 +270,7 @@ impl ProducerRegistry {
         });
         if !already_admitted {
             paint_list_render::bundle::validate_source_scenes(
-                sources().map(|source| &source.scene),
+                sources().map(|source| &*source.scene),
                 limits,
             )
             .map_err(PortableCaptureError::Bundle)?;

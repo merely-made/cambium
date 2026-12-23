@@ -35,7 +35,7 @@ fn capture() -> PortablePaintCapture {
             layout_scale: 2.,
             alpha: ResourceAlpha::Straight,
             encoding: ResourceEncoding::Srgb,
-            scene,
+            scene: std::sync::Arc::new(scene),
         });
     }
     PortablePaintCapture {
@@ -84,14 +84,9 @@ fn unsupported_producer_is_attributed_before_any_backend_draw() {
     let mut capture = capture();
     let mut layer = netrender::SceneLayer::alpha(1.);
     layer.filters.push(netrender::SceneFilter::Blur(2.));
-    capture.producers[0]
-        .scene
-        .ops
-        .push(netrender::SceneOp::PushLayer(layer));
-    capture.producers[0]
-        .scene
-        .ops
-        .push(netrender::SceneOp::PopLayer);
+    let scene = std::sync::Arc::make_mut(&mut capture.producers[0].scene);
+    scene.ops.push(netrender::SceneOp::PushLayer(layer));
+    scene.ops.push(netrender::SceneOp::PopLayer);
     let PortablePresentationError { source_key, .. } =
         materialize(&capture, 16, 8, 2., SparseResourceLimits::default()).unwrap_err();
     assert_eq!(source_key, Some(7));

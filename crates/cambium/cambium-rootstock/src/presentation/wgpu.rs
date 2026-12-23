@@ -94,6 +94,7 @@ impl<'a> WgpuPresentation<'a> {
     ) -> Result<WgpuOutput, PresentationFailure> {
         macro_rules! trace { ($phase:expr, $($args:tt)*) => { if let Some(trace) = trace { trace.mark($phase,format_args!($($args)*)); } }; }
         reset_raster_profile(profile);
+        let spare = cache.take_spare();
         let frame = packet;
         let surface = self.surface;
         let (pw, ph, scale) = (packet.width, packet.height, raster_scale);
@@ -146,13 +147,14 @@ impl<'a> WgpuPresentation<'a> {
         };
         let phase = crate::Instant::now();
         trace!("raster-begin", "");
-        let raster = surface.core().try_rasterize_scaled_for(
+        let raster = surface.core().try_rasterize_scaled_for_reusing(
             frame.host,
             scene,
             pw,
             ph,
             ColorLoad::Clear(clear),
             scale,
+            spare.map(|output| (output._texture, output.view)),
         );
         let (_tex, view) = match raster {
             Ok(output) => output,

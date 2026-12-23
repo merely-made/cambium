@@ -2,6 +2,7 @@ use cambium_rootstock::{CheckedCapture, PortablePaintCapture};
 use netrender::vello_backends::{
     SparseFragmentLimits, SparseFragmentRegistry, SparseResourceLimits, VelloBackend,
 };
+use netrender::scene::FragmentId;
 use netrender::{NO_CLIP, Scene, SceneClip, SceneFragment, SceneLayer, SceneOp, Transform};
 use paint_list_render::bundle::BundleError;
 use std::collections::{BTreeMap, BTreeSet};
@@ -68,7 +69,44 @@ pub fn materialize_checked(
     if !scale.is_finite() || scale <= 0. || width == 0 || height == 0 {
         return Err(failure(None, "invalid physical viewport or scale"));
     }
-    let translated = capture.translate().map_err(bundle_failure)?;
+    let (registry, parent, sources) = assemble(capture)?;
+    let placement = affine(scale, scale, 0., 0.);
+    registry
+        .resolve_placed(
+            &parent,
+            [width, height],
+            &placement,
+            VelloBackend::WebGl2,
+            limits,
+        )
+        .map_err(|error| {
+            refused_source(capture, limits).unwrap_or_else(|| failure(None, error))
+        })
+}
+
+/// Finds which source made the whole picture fail, by trying each one alone.
+fn refused_source(
+    capture: &CheckedCapture,
+    limits: SparseResourceLimits,
+) -> Option<PortablePresentationError> {
+    let (registry, _, sources) = assemble(capture).ok()?;
+    capture.producers.iter().find_map(|source| {
+        let (id, _) = sources.get(&source.texture_key)?;
+        let mut check = Scene::new(source.scene.viewport_width, source.scene.viewport_height);
+        check.place_fragment(*id, Transform::IDENTITY);
+        registry
+            .resolve(&check, VelloBackend::WebGl2, limits)
+            .err()
+            .map(|error| failure(Some(source.texture_key), error))
+    })
+}
+
+type Sources = BTreeMap<u64, (FragmentId, [f32; 2])>;
+
+fn assemble(
+    capture: &CheckedCapture,
+) -> Result<(SparseFragmentRegistry, Scene, Sources), PortablePresentationError> {
+    let mut translated = capture.translate().map_err(bundle_failure)?;
     if !translated.box_shadow_masks.is_empty() {
         return Err(failure(
             None,
@@ -89,7 +127,7 @@ pub fn materialize_checked(
     ordered.sort_unstable_by_key(|source| source.texture_key);
     for source in ordered {
         let key = source.texture_key;
-        let mut scene = source.scene.clone();
+        let mut scene = Scene::clone(&source.scene);
         let intrinsic = source
             .physical_size
             .map(|size| size as f32 / source.layout_scale);
@@ -132,9 +170,9 @@ pub fn materialize_checked(
             .map_err(|error| failure(Some(key), error))?;
         sources.insert(key, (id, intrinsic));
     }
-    let mut parent = translated.scene.clone();
-    parent.ops.clear();
-    for op in translated.scene.ops {
+    let ops = std::mem::take(&mut translated.scene.ops);
+    let mut parent = translated.scene;
+    for op in ops {
         let SceneOp::Image(image) = &op else {
             parent.ops.push(op);
             continue;
@@ -185,25 +223,5 @@ pub fn materialize_checked(
             parent.ops.push(SceneOp::PopLayer);
         }
     }
-    registry
-        .resolve_placed(
-            &parent,
-            [width, height],
-            &affine(scale, scale, 0., 0.),
-            VelloBackend::WebGl2,
-            limits,
-        )
-        .map_err(|error| {
-            let refused = capture.producers.iter().find_map(|source| {
-                let (id, _) = sources.get(&source.texture_key)?;
-                let mut check =
-                    Scene::new(source.scene.viewport_width, source.scene.viewport_height);
-                check.place_fragment(*id, Transform::IDENTITY);
-                registry
-                    .resolve(&check, VelloBackend::WebGl2, limits)
-                    .err()
-                    .map(|error| failure(Some(source.texture_key), error))
-            });
-            refused.unwrap_or_else(|| failure(None, error))
-        })
+    Ok((registry, parent, sources))
 }

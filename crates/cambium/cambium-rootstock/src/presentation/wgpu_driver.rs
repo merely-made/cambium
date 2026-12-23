@@ -105,9 +105,12 @@ impl PresentationDriver for WgpuDriver {
         &mut self,
         frame: &PreparedFrame,
     ) -> Result<Option<PresentedFrame>, PresentationFailure> {
-        self.output = None;
+        let shown = self.output.take();
         if !self.lifetime.accepts(frame.generation) {
             return Ok(None);
+        }
+        if let Some((_, output)) = shown {
+            self.raster_cache.give_back(output);
         }
         let Some(surface) = self.surface.as_deref() else {
             return Ok(None);

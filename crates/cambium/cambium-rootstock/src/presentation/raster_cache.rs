@@ -2,6 +2,7 @@ use super::{PreparedFrame, PreparedPaint};
 
 pub(crate) struct QualifiedRasterCache<D, T> {
     entry: Option<Entry<D, T>>,
+    spare: Option<T>,
 }
 struct Entry<D, T> {
     device: D,
@@ -19,7 +20,10 @@ struct FrameKey {
 }
 impl<D, T> Default for QualifiedRasterCache<D, T> {
     fn default() -> Self {
-        Self { entry: None }
+        Self {
+            entry: None,
+            spare: None,
+        }
     }
 }
 impl FrameKey {
@@ -75,8 +79,17 @@ impl<D: PartialEq, T> QualifiedRasterCache<D, T> {
             value,
         });
     }
+    /// Keeps an output nothing shows any more, so the next frame can paint over it. A cached
+    /// frame may still be that output, so nothing is kept while there is one.
+    pub(crate) fn give_back(&mut self, value: T) {
+        self.spare = self.entry.is_none().then_some(value);
+    }
+    pub(crate) fn take_spare(&mut self) -> Option<T> {
+        self.spare.take()
+    }
     pub(crate) fn clear(&mut self) {
         self.entry = None;
+        self.spare = None;
     }
 }
 

@@ -167,6 +167,41 @@ fn changed_pixels_under_the_same_inline_resource_key_match_a_cold_reference() {
 }
 
 #[test]
+fn a_given_back_output_is_painted_over_and_matches_a_new_one() {
+    let surface = surface();
+    let red = frame(&surface, ColorF::new(1., 0., 0., 1.));
+    let mut half = frame(&surface, ColorF::new(0., 1., 0., 1.));
+    let PreparedPaint::Native(paint) = &mut half.paint else {
+        panic!()
+    };
+    let PaintCmd::DrawRect(rect) = &mut paint.commands[0] else {
+        panic!()
+    };
+    rect.placement = CommonPlacement::new(LayoutRect::new(
+        LayoutPoint::new(0., 0.),
+        LayoutPoint::new(8., 16.),
+    ));
+    half.native_scene =
+        Some(paint_list_render::translate_envelope_with_external_textures(paint).unwrap());
+
+    let mut cache = RasterCache::default();
+    let (first, _) = raster(&surface, &red, &mut RasterCache::default());
+    let texture = first._texture.clone();
+    cache.give_back(first);
+    let (second, _) = raster(&surface, &half, &mut cache);
+    let (cold, _) = raster(&surface, &half, &mut RasterCache::default());
+    assert_eq!(second._texture, texture, "the same GPU image");
+    assert_eq!(pixels(&surface, &second), pixels(&surface, &cold));
+
+    cache.give_back(second);
+    let (third, _) = raster(&surface, &red, &mut cache);
+    assert_ne!(
+        third._texture, texture,
+        "a cached frame still owns the image"
+    );
+}
+
+#[test]
 fn unavailable_surface_never_publishes_a_retained_raster() {
     let surface = surface();
     let packet = frame(&surface, ColorF::WHITE);

@@ -16,6 +16,7 @@ mod labels;
 use labels::{LabelPublication, SyncInputs};
 
 pub(crate) const NODE_ATTR: &str = "data-node";
+const MIRRORED_STYLE: &str = "position:absolute;margin:0;padding:0;";
 
 #[derive(Clone)]
 pub(crate) struct MirrorHandle {
@@ -236,9 +237,7 @@ fn mirrored<'a>(
     if let std::collections::hash_map::Entry::Vacant(entry) = elements.entry(id) {
         let element: HtmlElement = document.create_element("div")?.unchecked_into();
         element.set_attribute(NODE_ATTR, &id.to_string())?;
-        element
-            .style()
-            .set_css_text("position:absolute;margin:0;padding:0;");
+        element.style().set_css_text(MIRRORED_STYLE);
         entry.insert(Mirrored {
             element,
             text: None,
@@ -286,11 +285,9 @@ fn update(
     }
     if old.rect != wanted.rect {
         let [x, y, width, height] = wanted.rect.unwrap_or_default();
-        let style = element.style();
-        style.set_property("left", &format!("{x}px"))?;
-        style.set_property("top", &format!("{y}px"))?;
-        style.set_property("width", &format!("{width}px"))?;
-        style.set_property("height", &format!("{height}px"))?;
+        element.style().set_css_text(&format!(
+            "{MIRRORED_STYLE}left:{x}px;top:{y}px;width:{width}px;height:{height}px;"
+        ));
     }
     if old.focusable != wanted.focusable {
         if wanted.focusable {
@@ -304,7 +301,7 @@ fn update(
 
 impl Accessibility for DomAccessibility {
     fn moving_interval(&self) -> std::time::Duration {
-        std::time::Duration::from_millis(100)
+        std::time::Duration::from_millis(250)
     }
 
     fn adapter_state(&self) -> A11yAdapterState {
