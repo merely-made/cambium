@@ -1,7 +1,8 @@
 use super::*;
 use crate::HostTree as _;
 use cambium::{
-    AnyView, GenetCtx, GenetElement, HoverEvent, el, on_click, on_hover, on_pointer, on_wheel,
+    AnyView, GenetCtx, GenetElement, HoverEvent, el, on_click, on_hover, on_key, on_pointer,
+    on_wheel,
 };
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
@@ -33,8 +34,9 @@ fn view(app: &App) -> Child {
             "position:absolute;left:20px;top:10px;width:80px;height:40px;padding:0;border:0;"),
             |app: &mut App, _: PointerClick| { app.background_clicks += 1; }),
         target,
-        el("div", app.text.text().to_owned()).attr("id", "field").attr("style",
+        on_key(el("div", app.text.text().to_owned()).attr("id", "field").attr("style",
             "position:absolute;left:20px;top:80px;width:180px;height:40px;font-size:16px;line-height:24px;"),
+            |_: &mut App, _| {}),
         el("div", el("div", "").attr("style", "height:400px;width:60px;")).attr("id", "scroller").attr("style",
             "position:absolute;left:220px;top:10px;width:60px;height:70px;overflow:auto;"),
     )))
@@ -304,4 +306,37 @@ fn legacy_input_uses_current_layout_without_an_accepted_snapshot() {
         40.0
     );
     assert!(host.s.displayed_input.is_none());
+}
+
+#[test]
+fn a_press_moves_the_caret_only_in_the_field_it_lands_on() {
+    use layout_dom_api::LayoutDomMut as _;
+
+    let mut host = fixture(false);
+    let field = node(&host, "field");
+    host.s.runner.as_mut().unwrap().set_focus(Some(field));
+    let caret = |host: &TestHost| {
+        let runner = host.s.runner.as_ref().unwrap();
+        assert_eq!(runner.focus(), Some(field));
+        runner.state().text.caret_selection().focus.byte
+    };
+    let end = caret(&host);
+    let target = node(&host, "target");
+    let dom = host.s.runner.as_ref().unwrap().dom();
+    let off = cambium::attr_qual(cambium::DISABLED_ATTRIBUTE);
+    dom.borrow_mut().set_attribute(target, off, "");
+    host.relayout(300.0, 200.0);
+
+    host.s.cursor = (25.0, 20.0);
+    host.click();
+    assert_eq!(host.s.runner.as_ref().unwrap().state().clicks, 0);
+    assert_eq!(
+        caret(&host),
+        end,
+        "a disabled button leaves the caret where it was"
+    );
+
+    host.s.cursor = (22.0, 90.0);
+    host.click();
+    assert_eq!(caret(&host), 0);
 }

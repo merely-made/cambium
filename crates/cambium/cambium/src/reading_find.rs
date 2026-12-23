@@ -1,7 +1,7 @@
 use crate::{
-    Key, KeyEvent, NamedKey, OptionalAction, ReadCommand, SINGLE_LINE_FIELD_STYLE, ShellControl,
-    ShellSlot, TextFieldMode, TextInput, caret_field_children, el, on_key, request_focus,
-    shell_control,
+    FieldElement, Key, KeyEvent, NamedKey, OptionalAction, ReadCommand, SINGLE_LINE_FIELD_STYLE,
+    ShellControl, ShellSlot, TextFieldMode, TextInput, caret_field_children, el, field_element,
+    on_key, request_focus, shell_control,
 };
 use std::rc::Rc;
 
@@ -66,12 +66,10 @@ pub fn is_find_shortcut(event: &KeyEvent) -> bool {
         && matches!(&event.key, Key::Character(key) if key.eq_ignore_ascii_case("f"))
 }
 
-fn field_body<State: 'static, Action: 'static>(input: &TextInput) -> crate::El<Vec<crate::FieldChild<State, Action>>, State, Action> {
-    el("div", caret_field_children::<State, Action>(input, &[]))
-        .attr("role", "textbox")
+fn field_body<State: 'static, Action: 'static>(input: &TextInput) -> FieldElement<State, Action> {
+    field_element(input, TextFieldMode::SingleLine, caret_field_children(input, &[]))
         .attr("aria-label", "Find text in reading")
         .attr("class", "read-query")
-        .attr("data-cambium-text-value", input.text())
         .attr("style", SINGLE_LINE_FIELD_STYLE)
 }
 

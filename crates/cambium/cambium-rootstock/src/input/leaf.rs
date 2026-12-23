@@ -1,4 +1,5 @@
 use super::*;
+use crate::document_projection::ARIA_DISABLED_ATTRIBUTE;
 use cambium::{KeyEvent, LeafSignal, OperationKind};
 use layout_dom_api::LayoutDom;
 use sprigging::{
@@ -68,10 +69,12 @@ fn key_of(key: &cambium::Key) -> Option<LeafKey> {
 }
 
 fn disabled<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId) -> bool {
-    let name = layout_dom_api::LocalName::from("aria-disabled");
+    let says = |node, name: &str| dom.attribute(node, &Default::default(), &name.into());
     let mut at = Some(node);
     while let Some(node) = at {
-        if dom.attribute(node, &Default::default(), &name) == Some("true") {
+        if says(node, cambium::DISABLED_ATTRIBUTE).is_some()
+            || says(node, ARIA_DISABLED_ATTRIBUTE) == Some("true")
+        {
             return true;
         }
         at = dom.parent(node);

@@ -106,6 +106,7 @@ where
         let Some((local, _)) = self.input_local(node) else {
             return;
         };
+        let pressed = self.path_from(node);
         let mut prevented = {
             let Some(runner) = self.s.runner.as_mut() else {
                 return;
@@ -134,7 +135,7 @@ where
                 prevented |= runner.default_prevented();
             }
         }
-        if !prevented {
+        if !prevented && self.focused_text_is_on(&pressed) {
             self.place_caret_at_cursor();
         }
         self.after_dispatch();

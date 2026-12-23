@@ -2,7 +2,7 @@ use backstep::{Clipboard, ClipboardError};
 
 use crate::{Key, KeyEvent};
 
-use super::TextInput;
+use super::{TextFieldMode, TextInput};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClipboardCommand {
@@ -28,13 +28,20 @@ pub fn clipboard_command_from_key(event: &KeyEvent) -> Option<ClipboardCommand> 
 }
 
 impl TextInput {
+    /// Copies nothing out of a secret field and changes nothing in a read-only one.
     pub fn apply_clipboard(
         &mut self,
         command: ClipboardCommand,
+        mode: TextFieldMode,
         clipboard: &mut dyn Clipboard,
     ) -> Result<bool, ClipboardError> {
         match command {
-            ClipboardCommand::Copy | ClipboardCommand::Cut if !self.has_selection() => Ok(false),
+            ClipboardCommand::Cut | ClipboardCommand::Paste if self.read_only => Ok(false),
+            ClipboardCommand::Copy | ClipboardCommand::Cut
+                if self.secret || !self.has_selection() =>
+            {
+                Ok(false)
+            },
             ClipboardCommand::Copy => clipboard.write_text(self.selected_text()).map(|()| false),
             ClipboardCommand::Cut => {
                 clipboard.write_text(self.selected_text())?;
@@ -44,7 +51,7 @@ impl TextInput {
                 let text = clipboard.read_text()?;
                 Ok(self.apply_committed_edit(false, move |input| {
                     input.clear_preedit();
-                    input.insert_str(&text);
+                    input.insert_str(&mode.fit(&text));
                 }))
             },
         }
@@ -103,18 +110,30 @@ mod tests {
         let mut input = TextInput::new("hello world");
         input.apply(TextCommand::SelectAll);
         assert_eq!(
-            input.apply_clipboard(ClipboardCommand::Copy, &mut clipboard),
+            input.apply_clipboard(
+                ClipboardCommand::Copy,
+                TextFieldMode::SingleLine,
+                &mut clipboard
+            ),
             Ok(false)
         );
         assert_eq!(clipboard.0.as_deref(), Some("hello world"));
         assert_eq!(
-            input.apply_clipboard(ClipboardCommand::Cut, &mut clipboard),
+            input.apply_clipboard(
+                ClipboardCommand::Cut,
+                TextFieldMode::SingleLine,
+                &mut clipboard
+            ),
             Ok(true)
         );
         assert_eq!(input.text(), "");
         for _ in 0..2 {
             assert_eq!(
-                input.apply_clipboard(ClipboardCommand::Paste, &mut clipboard),
+                input.apply_clipboard(
+                    ClipboardCommand::Paste,
+                    TextFieldMode::SingleLine,
+                    &mut clipboard
+                ),
                 Ok(true)
             );
         }
@@ -128,13 +147,21 @@ mod tests {
         let mut input = TextInput::new("keep");
         input.apply(TextCommand::SelectAll);
         assert_eq!(
-            input.apply_clipboard(ClipboardCommand::Cut, &mut NoClipboard),
+            input.apply_clipboard(
+                ClipboardCommand::Cut,
+                TextFieldMode::SingleLine,
+                &mut NoClipboard
+            ),
             Err(ClipboardError::Refused)
         );
         assert_eq!(input.text(), "keep");
         assert!(input.has_selection());
         assert_eq!(
-            input.apply_clipboard(ClipboardCommand::Paste, &mut NoClipboard),
+            input.apply_clipboard(
+                ClipboardCommand::Paste,
+                TextFieldMode::SingleLine,
+                &mut NoClipboard
+            ),
             Err(ClipboardError::Refused)
         );
         assert_eq!(input.text(), "keep");
@@ -145,7 +172,11 @@ mod tests {
         let mut clipboard = Memory(Some("before".to_owned()));
         let mut input = TextInput::new("text");
         assert_eq!(
-            input.apply_clipboard(ClipboardCommand::Copy, &mut clipboard),
+            input.apply_clipboard(
+                ClipboardCommand::Copy,
+                TextFieldMode::SingleLine,
+                &mut clipboard
+            ),
             Ok(false)
         );
         assert_eq!(clipboard.0.as_deref(), Some("before"));

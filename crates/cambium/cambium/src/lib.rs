@@ -51,6 +51,7 @@ mod grid;
 #[cfg(feature = "highlight")]
 mod highlight;
 mod hover;
+mod ids;
 mod key;
 mod keyed;
 mod menu;
@@ -154,10 +155,11 @@ pub use setting_row_session::{
 };
 pub use controls::{
     CaretAffinity, CaretMove, CaretPosition, CaretSelection, CheckElement, Checkbox,
-    ClipboardCommand, Composition, SINGLE_LINE_FIELD_STYLE, TextCommand, TextField, TextFieldMode,
-    TextInput, button, button_with, checkbox, checkbox_disabled, checkbox_typed,
-    clipboard_command_from_key, text_command_from_key, text_field, text_field_typed, textarea,
-    textarea_typed, toggle,
+    ClipboardCommand, Composition, FieldElement, FieldSpec, MASK, SECRET_ATTRIBUTE,
+    SINGLE_LINE_FIELD_STYLE, TextCommand, TextField, TextFieldMode, TextInput, button, button_with,
+    checkbox, checkbox_disabled, checkbox_typed, clipboard_command_from_key, field_element,
+    form_field, text_command_from_key, text_field, text_field_typed, text_field_with, textarea,
+    textarea_typed, toggle, word_ranges,
 };
 pub use backstep::{Clipboard, ClipboardError, NoClipboard};
 pub use element::{El, Element, ElementView, el};
@@ -178,6 +180,7 @@ pub use highlight::{
     syntax_css_with,
 };
 pub use hover::{HoverEvent, HoverPhase, OnHover, OnHoverState, on_hover};
+pub use ids::{IdScope, WithIds, WithIdsState, with_ids};
 pub use key::{CompositionEvent, Key, KeyEvent, Modifiers, NamedKey, OnKey, OnKeyState, on_key};
 pub use keyed::Keyed;
 pub use multi::{GenetMultiRunner, Projection as RunnerProjection, ProjectionId};
@@ -207,7 +210,8 @@ pub use retained_composition::{
 };
 pub use retained_mount::{RetainedMount, RetainedMountView};
 pub use runner::{
-    BLOCKING_ATTRIBUTES, DispatchOutcome, FocusExit, GenetAppRunner, PreparationPurpose, blocks,
+    BLOCKING_ATTRIBUTES, DISABLED_ATTRIBUTE, DispatchOutcome, FocusExit, GenetAppRunner,
+    PreparationPurpose, blocks,
 };
 pub use select::{SelectState, select};
 pub use selection_bar::{
@@ -222,8 +226,9 @@ pub use sprigging::{
 };
 pub use status_note::{status_note, status_note_labelled};
 pub use styled_field::{
-    FIELD_CARET_CLASS, FIELD_PREEDIT_CLASS, FieldChild, StyleRange, caret_field_children,
-    caret_text_field, styled_text_children, styled_text_field, styled_textarea,
+    FIELD_CARET_CLASS, FIELD_PLACEHOLDER_CLASS, FIELD_PREEDIT_CLASS, FieldChild, StyleRange,
+    TRANSIENT_ATTRIBUTE, caret_field_children, caret_text_field, styled_text_children,
+    styled_text_field, styled_textarea,
 };
 pub use summary_body::{SummaryBody, summary_body};
 pub use face::{FACE_CLASS, face};

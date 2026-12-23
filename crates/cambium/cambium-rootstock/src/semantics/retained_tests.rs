@@ -1,5 +1,9 @@
 use super::*;
 use crate::WindowDom;
+use crate::semantics::derived_id;
+use crate::semantics::text::TextStyle;
+use accesskit::{Node, TextPosition, TextSelection};
+use cambium::{CaretAffinity, CaretPosition, CaretSelection};
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::{LayoutDomMut, LocalName, Namespace, QualName};
 
@@ -7,7 +11,8 @@ const SHEET: &str = "
     .view { display: block; position: relative; width: 400px; height: 200px; overflow: hidden; }
     .strip { position: absolute; left: 0; top: 0; width: 400px; height: 4000px; }
     .row { position: absolute; left: 0; width: 400px; height: 20px; display: flex; }
-    .row span { display: block; width: 60px; height: 20px; }";
+    .row span { display: block; width: 60px; height: 20px; }
+    .field { display: block; white-space: pre-wrap; font-size: 10px; }";
 
 fn name(local: &str) -> QualName {
     QualName::new(None, Namespace::from(""), LocalName::from(local))
@@ -23,6 +28,20 @@ struct Table {
     leaves: LeafRegistry<u64>,
     producers: ProducerRegistry,
     focus: Option<u64>,
+    selection: Option<FieldSelection>,
+}
+
+macro_rules! source {
+    ($table:expr, $view:expr) => {
+        Source {
+            dom: $view,
+            layout: &$table.layout,
+            focus: $table.focus,
+            selection: $table.selection,
+            leaves: &$table.leaves,
+            producers: &$table.producers,
+        }
+    };
 }
 
 impl Table {
@@ -54,13 +73,14 @@ impl Table {
         );
         let leaves = LeafRegistry::default();
         let producers = ProducerRegistry::default();
-        let retained = RetainedSemantics::new(
-            &WindowDom::document(&dom),
-            &layout,
-            None,
-            &leaves,
-            &producers,
-        );
+        let retained = RetainedSemantics::new(&Source {
+            dom: &WindowDom::document(&dom),
+            layout: &layout,
+            focus: None,
+            selection: None,
+            leaves: &leaves,
+            producers: &producers,
+        });
         let mut table = Self {
             dom,
             strip,
@@ -71,6 +91,7 @@ impl Table {
             leaves,
             producers,
             focus: None,
+            selection: None,
         };
         let drained = table.dom.pending_mutations().0;
         table.layout.begin_a11y_journal(drained);
@@ -85,14 +106,7 @@ impl Table {
             self.layout.rebuild(&view, 400.0, 300.0, &mutations, true);
         }
         let journal = self.layout.take_a11y_journal();
-        self.retained.update(
-            &view,
-            &self.layout,
-            self.focus,
-            &self.leaves,
-            &self.producers,
-            journal,
-        );
+        self.retained.update(&source!(self, &view), journal);
         self.layout
             .begin_a11y_journal(self.dom.pending_mutations().0);
         self.assert_equal();
@@ -109,10 +123,13 @@ impl Table {
             self.focus,
         );
         let patched = &self.retained.projection;
-        let nodes = |projection: &SemanticProjection| -> HashMap<_, _> {
-            projection.tree.nodes.iter().cloned().collect()
-        };
-        let (want, got) = (nodes(&full), nodes(patched));
+        let fresh = RetainedSemantics::new(&source!(self, &view)).projection;
+        let (want, got) = (named_by_place(&fresh), named_by_place(patched));
+        for (id, node) in &want {
+            assert_eq!(got.get(id), Some(node), "node {id:?}");
+        }
+        assert_eq!(got.len(), want.len());
+        let (want, got) = (without_text(&full), without_text(patched));
         for (id, node) in &want {
             assert_eq!(got.get(id), Some(node), "node {id:?}");
         }
@@ -120,6 +137,19 @@ impl Table {
         assert_eq!(patched.tree.tree, full.tree.tree);
         assert_eq!(patched.tree.focus, full.tree.focus);
         assert_eq!(patched.dom_targets, full.dom_targets);
+    }
+
+    /// Makes a row a field that holds `text`.
+    fn write(&mut self, row: NodeId, text: &str) {
+        let dom = &mut self.dom;
+        for child in dom.dom_children(row).collect::<Vec<_>>() {
+            dom.remove(child);
+        }
+        let child = dom.create_text(text);
+        dom.append_child(row, child);
+        dom.set_attribute(row, name("role"), "textbox");
+        dom.set_attribute(row, name("class"), "row field");
+        dom.set_attribute(row, name("data-cambium-text-value"), text);
     }
 
     fn scroll(&mut self) {
@@ -132,6 +162,73 @@ impl Table {
         let top = format!("top: -{}px", self.next * 3);
         self.dom.set_attribute(self.strip, name("style"), &top);
     }
+}
+
+fn caret(byte: usize) -> CaretSelection {
+    let at = CaretPosition {
+        byte,
+        affinity: CaretAffinity::Downstream,
+    };
+    CaretSelection {
+        anchor: at,
+        focus: at,
+    }
+}
+
+/// The nodes with each run named by its place in its field: a patched tree keeps older names.
+fn named_by_place(projection: &SemanticProjection) -> HashMap<A11yNodeId, Node> {
+    let mut names = HashMap::new();
+    for (id, node) in &projection.tree.nodes {
+        for (place, child) in node.children().iter().enumerate() {
+            if projection.text_runs.contains_key(child) {
+                let place = [id.0, place as u64].map(u64::to_le_bytes);
+                let name = derived_id(&[b"run", place.as_flattened()]);
+                assert_eq!(names.insert(*child, name), None, "{child:?} has two fields");
+            }
+        }
+    }
+    assert_eq!(names.len(), projection.text_runs.len());
+    let name = |id: A11yNodeId| names.get(&id).copied().unwrap_or(id);
+    let place = |position: TextPosition| TextPosition {
+        node: name(position.node),
+        ..position
+    };
+    let nodes = projection.tree.nodes.iter().map(|(id, node)| {
+        let mut node = node.clone();
+        let children: Vec<_> = node.children().iter().map(|id| name(*id)).collect();
+        node.set_children(children);
+        if let Some(previous) = node.previous_on_line() {
+            node.set_previous_on_line(name(previous));
+        }
+        if let Some(next) = node.next_on_line() {
+            node.set_next_on_line(name(next));
+        }
+        if let Some(selection) = node.text_selection().copied() {
+            node.set_text_selection(TextSelection {
+                anchor: place(selection.anchor),
+                focus: place(selection.focus),
+            });
+        }
+        (name(*id), node)
+    });
+    nodes.collect()
+}
+
+/// The nodes as they are when the text of fields stays one value.
+fn without_text(projection: &SemanticProjection) -> HashMap<A11yNodeId, Node> {
+    let nodes = projection.tree.nodes.iter();
+    let kept = nodes.filter(|(id, _)| !projection.text_runs.contains_key(id));
+    kept.map(|(id, node)| {
+        let mut node = node.clone();
+        if matches!(node.role(), Role::TextInput | Role::MultilineTextInput) {
+            node.set_children(Vec::new());
+            node.clear_text_selection();
+            node.clear_text_align();
+            TextStyle::clear(&mut node);
+        }
+        (*id, node)
+    })
+    .collect()
 }
 
 fn row(dom: &mut ScriptedDom, index: usize) -> NodeId {
@@ -219,14 +316,59 @@ fn a_host_read_attribute_on_a_kept_node_composes_everything() {
 }
 
 #[test]
-fn a_text_edit_composes_everything_and_still_matches() {
+fn a_text_edit_changes_the_cell_and_what_is_named_by_it() {
     let mut table = Table::new(6);
-    let cell = table.dom.dom_children(table.rows[0]).next().unwrap();
+    let row = table.rows[0];
+    let cell = table.dom.dom_children(row).next().unwrap();
     let text = table.dom.dom_children(cell).next().unwrap();
     table.dom.set_text(text, "edited");
-    assert_eq!(table.frame(), None);
-    table.scroll();
-    assert!(table.frame().is_some(), "patching resumes after a rebuild");
+    let changes = table.frame().expect("an edit of text patches");
+    let changed: HashSet<_> = changes.changed.into_iter().collect();
+    assert_eq!(
+        changed,
+        HashSet::from([row, cell].map(|node| id(&table.dom, node)))
+    );
+}
+
+#[test]
+fn typing_in_a_field_changes_the_field_and_one_run() {
+    let mut table = Table::new(6);
+    let field = table.rows[1];
+    table.write(field, "one\ntwo\nthree");
+    table.frame();
+    let text = table.dom.dom_children(field).next().unwrap();
+    table.dom.set_text(text, "one\ntwos\nthree");
+    table
+        .dom
+        .set_attribute(field, name("data-cambium-text-value"), "one\ntwos\nthree");
+    let changes = table.frame().expect("typing patches");
+    assert!(
+        changes.added.is_empty() && changes.removed.is_empty(),
+        "{changes:?}"
+    );
+    let runs = &table.retained.projection.text_runs;
+    let (runs, others): (Vec<_>, Vec<_>) =
+        changes.changed.iter().partition(|id| runs.contains_key(id));
+    assert_eq!((runs.len(), others), (1, vec![&id(&table.dom, field)]));
+}
+
+#[test]
+fn moving_the_caret_changes_only_the_field() {
+    let mut table = Table::new(6);
+    let field = table.rows[1];
+    table.write(field, "one\ntwo");
+    table.dom.set_attribute(field, name("tabindex"), "0");
+    table.focus = Some(id(&table.dom, field).0);
+    table.frame();
+    for byte in [0, 3, 4, 7] {
+        table.selection = Some(FieldSelection {
+            field,
+            selection: caret(byte),
+        });
+        let changes = table.frame().expect("a caret move patches");
+        assert_eq!(changes.changed, vec![id(&table.dom, field)]);
+        assert!(changes.added.is_empty() && changes.removed.is_empty());
+    }
 }
 
 #[test]
@@ -236,12 +378,14 @@ fn a_full_layout_in_between_composes_everything() {
     assert_eq!(table.frame(), None);
 }
 
-const EDITS: [(&str, &[&str]); 17] = [
+const EDITS: [(&str, &[&str]); 19] = [
     ("inert", &[""]),
     ("hidden", &[""]),
     ("data-cambium-parked", &["true"]),
     ("aria-hidden", &["true", "false"]),
     ("aria-disabled", &["true", "false"]),
+    ("disabled", &[""]),
+    ("data-cambium-secret", &[""]),
     ("aria-expanded", &["true", "false"]),
     ("aria-readonly", &["true"]),
     ("aria-valuenow", &["1", "2"]),
@@ -267,11 +411,54 @@ fn edits_and_moves_in_any_order_match_the_whole_tree() {
     };
     let mut table = Table::new(8);
     let mut patched = 0;
-    for _ in 0..800 {
+    for step in 0..800 {
+        if step % 4 == 0 {
+            let row = table.rows[pick(table.rows.len())];
+            let lines = [
+                "",
+                "one",
+                "two three",
+                "\u{5d0}\u{5d1} mixed",
+                "e\u{301}\n",
+                "\r\n",
+            ];
+            let text: String = (0..pick(5)).map(|_| lines[pick(lines.len())]).collect();
+            let known = {
+                let value = LocalName::from("data-cambium-text-value");
+                table
+                    .dom
+                    .attribute(row, &Namespace::from(""), &value)
+                    .is_some()
+            };
+            let child = table.dom.dom_children(row).next();
+            match child.filter(|child| known && table.dom.text(*child).is_some()) {
+                Some(child) => {
+                    table.dom.set_text(child, &text);
+                    let value = name("data-cambium-text-value");
+                    table.dom.set_attribute(row, value, &text);
+                },
+                None if step % 16 == 0 => table.write(row, &text),
+                None => {},
+            }
+            let byte = (0..=pick(text.len() + 1))
+                .rev()
+                .find(|at| text.is_char_boundary(*at));
+            table.selection = Some(FieldSelection {
+                field: row,
+                selection: caret(byte.unwrap()),
+            });
+            patched += usize::from(table.frame().is_some());
+        }
         let row = table.rows[pick(table.rows.len())];
         let node = match pick(8) {
             0 => table.strip,
-            1 | 2 => table.dom.dom_children(row).nth(pick(3)).unwrap(),
+            1 | 2 => {
+                let children: Vec<_> = table.dom.dom_children(row).collect();
+                let cells = children
+                    .into_iter()
+                    .filter(|cell| table.dom.text(*cell).is_none());
+                cells.last().unwrap_or(row)
+            },
             _ => row,
         };
         let (attribute, values) = EDITS[pick(EDITS.len())];

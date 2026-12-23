@@ -142,6 +142,24 @@ area = "Surfaces"
 summary = "Lend one application runner to a separately presented browser viewport"
 draws_on = ["cambium-presentation D2", "turnstone:graphshell-synthesis D81"]
 
+[decisions."conformance D1"]
+title = "Genet may change, and so may the callers that breaks in four repositories (Mark, 2026-12-23)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md"
+area = "accessibility"
+summary = "the conformance plan may change Genet, and the callers its changes break in Turnstone, Cleromancy, Woodshed and Knot"
+
+[decisions."conformance D2"]
+title = "Derived accessibility ids are hashed with FNV-1a (Mark, 2026-12-23)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md"
+area = "accessibility"
+summary = "uxtree derives ids with FNV-1a, so they change once and then stay the same across compiler versions"
+
+[decisions."conformance D3"]
+title = "Apps follow the system's settings unless they override them (Mark, 2026-12-23)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md"
+area = "accessibility"
+summary = "Cambium apps follow the system's contrast, text size and reduced motion by default, and an app can override each"
+
 [decisions."mere-title-bar D1"]
 title = "Two histories (Mark, 2026-12-13)"
 source = "design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md"

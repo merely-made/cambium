@@ -1,4 +1,5 @@
 use super::*;
+use std::borrow::Cow;
 
 impl OwnedLayout {
     pub fn new<D: LayoutDom<NodeId = NodeId>>(
@@ -111,7 +112,7 @@ impl OwnedLayout {
                     Rc::get_mut(&mut self.styles).expect("writable retained styles"),
                     self.style.restyled_elements(),
                     self.device.viewport_sizes,
-                    mutations,
+                    &without_field_values(mutations),
                     &mut self.text,
                     &HostImageLookup {
                         bytes: &self.images,
@@ -250,4 +251,18 @@ impl OwnedLayout {
             self.invalidate_text_paint();
         }
     }
+}
+
+/// The engine keeps its layout after an edit of text alone. A field also writes its value to an
+/// attribute, which layout does not read.
+fn without_field_values(mutations: &[DomMutation<NodeId>]) -> Cow<'_, [DomMutation<NodeId>]> {
+    let is_value = |mutation: &DomMutation<NodeId>| {
+        matches!(mutation, DomMutation::AttributeChanged { name, .. }
+            if &*name.local == crate::document_projection::TEXT_VALUE_ATTRIBUTE)
+    };
+    if !mutations.iter().any(is_value) {
+        return Cow::Borrowed(mutations);
+    }
+    let others = mutations.iter().filter(|mutation| !is_value(mutation));
+    others.cloned().collect()
 }

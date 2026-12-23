@@ -1,11 +1,11 @@
-use super::TextInput;
+use super::{CaretAffinity, TextInput};
 use genet_text::{BoundaryKind, segments};
 
 impl TextInput {
     fn line_starts(&self) -> Vec<usize> {
         let mut starts = vec![0];
         for (i, grapheme) in segments(&self.text, BoundaryKind::ExtendedGrapheme).enumerate() {
-            if grapheme.text == "\n" {
+            if matches!(grapheme.text, "\n" | "\r\n" | "\r") {
                 starts.push(i + 1);
             }
         }
@@ -38,9 +38,7 @@ impl TextInput {
         } else {
             self.offset_at(line - 1, goal)
         };
-        if !extend {
-            self.anchor = self.caret;
-        }
+        self.settle(CaretAffinity::Downstream, extend);
     }
 
     pub fn move_down(&mut self, extend: bool) {
@@ -53,27 +51,21 @@ impl TextInput {
         } else {
             self.offset_at(line + 1, goal)
         };
-        if !extend {
-            self.anchor = self.caret;
-        }
+        self.settle(CaretAffinity::Downstream, extend);
     }
 
     pub fn home_line(&mut self, extend: bool) {
         self.reset_goal();
         let (line, _) = self.line_col();
         self.caret = self.offset_at(line, 0);
-        if !extend {
-            self.anchor = self.caret;
-        }
+        self.settle(CaretAffinity::Downstream, extend);
     }
 
     pub fn end_line(&mut self, extend: bool) {
         self.reset_goal();
         let (line, _) = self.line_col();
         self.caret = self.offset_at(line, usize::MAX);
-        if !extend {
-            self.anchor = self.caret;
-        }
+        self.settle(CaretAffinity::Downstream, extend);
     }
 }
 

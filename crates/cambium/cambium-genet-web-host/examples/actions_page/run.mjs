@@ -174,6 +174,10 @@ try {
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "i", code: "KeyI", text: "i" });
   await settle();
   check("typing shows in the mirror", "hi", await evaluate("at('textbox', 'Name').textContent"));
+  const notes = await evaluate("at('textbox', 'Notes').textContent");
+  check("a field of several lines is mirrored whole", [true, true], [notes.startsWith("Cafe\u0301"), notes.endsWith("\n\nThe end")]);
+  check("a read-only field says so", "true", await evaluate("at('textbox', 'Code').getAttribute('aria-readonly')"));
+  check("a password shows masks", "\u2022".repeat(13), await evaluate("at('textbox', 'Password').textContent"));
 
   const { nodes } = await send("Accessibility.getFullAXTree");
   const tree = nodes
@@ -187,6 +191,8 @@ try {
   const spoken = (role, name) => tree.find((node) => node.role === role && node.name === name);
   check("the browser computes the slider", true, !!spoken("slider", "Gain"));
   check("the browser computes the spin button", 1, Number(spoken("spinbutton", "Copies")?.value));
+  const page = await evaluate("document.documentElement.outerHTML");
+  check("the password itself is nowhere on the page", false, /correct|horse/.test(page + JSON.stringify(nodes)));
   const { data } = await send("Page.captureScreenshot", { format: "png" });
   writeFileSync(join(out, "actions-page.png"), Buffer.from(data, "base64"));
   writeFileSync(join(out, "actions-page.json"), JSON.stringify({ browser, results, tree }, null, 2));
@@ -200,8 +206,12 @@ try {
   await Promise.race([gone, pause(5000)]);
   child.kill();
   server.close();
-  await pause(300);
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  await Promise.race([gone, pause(5000)]);
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  } catch (error) {
+    console.error(`the browser's profile is still there: ${error.message}`);
+  }
 }
 console.log(`${results.length - results.filter((r) => !r.passed).length} of ${results.length} passed`);
 process.exit(failed ? 1 : 0);

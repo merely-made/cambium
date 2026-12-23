@@ -2,13 +2,19 @@ use cambium::{
     AnyView, ContextMenuEvent, ExpandEvent, GenetCtx, GenetElement, Key, KeyEvent, LeafSignal,
     NamedKey, PointerClick, Slider, StepEvent, TextInput, button, custom_leaf, el, focusable, lens,
     on_click, on_context_menu, on_expand, on_key, on_leaf, on_step, slider, text_field_typed,
+    textarea_typed,
 };
+use cambium_rootstock::{FocusedTextSlot, Runner};
+use layout_dom_api::LayoutDom as _;
 use sprigging::{Knob, KnobValue, Size};
 
 pub const DIAL: u64 = 11;
 pub const ROWS: usize = 30;
+pub const NOTES: &str = "Cafe\u{301} \u{1f469}\u{200d}\u{1f4bb} \u{65e5}\u{672c}\n\
+    \u{5e9}\u{5dc}\u{5d5}\u{5dd} abc\n\
+    This line is long enough to wrap in its field.\n\nThe end";
+pub const PASSWORD: &str = "correct horse";
 
-#[derive(Default)]
 pub struct Board {
     pub said: Vec<String>,
     pub level: Slider,
@@ -16,10 +22,63 @@ pub struct Board {
     pub open: bool,
     pub branch: bool,
     pub name: TextInput,
+    pub notes: TextInput,
+    pub code: TextInput,
+    pub password: TextInput,
     pub gain: f32,
 }
 
+impl Default for Board {
+    fn default() -> Self {
+        let mut code = TextInput::new("CAT-014");
+        code.set_read_only(true);
+        let mut password = TextInput::new(PASSWORD);
+        password.set_secret(true);
+        Self {
+            said: Vec::new(),
+            level: Slider::default(),
+            copies: 0,
+            open: false,
+            branch: false,
+            name: TextInput::default(),
+            notes: TextInput::new(NOTES),
+            code,
+            password,
+            gain: 0.0,
+        }
+    }
+}
+
+type Get = fn(&Board) -> &TextInput;
+type GetMut = fn(&mut Board) -> &mut TextInput;
+
+const FIELDS: [(&str, Get, GetMut); 4] = [
+    ("name", |board| &board.name, |board| &mut board.name),
+    ("notes", |board| &board.notes, |board| &mut board.notes),
+    ("code", |board| &board.code, |board| &mut board.code),
+    (
+        "password",
+        |board| &board.password,
+        |board| &mut board.password,
+    ),
+];
+
+/// The field that has the focus.
+pub fn focused_text(runner: &Runner<Board, Logic, Child>) -> Option<FocusedTextSlot<Board>> {
+    let node = runner.focus()?;
+    let dom = runner.dom();
+    let dom = dom.borrow();
+    let id = dom.attribute(node, &Default::default(), &"id".into())?;
+    let (_, get, get_mut) = FIELDS.into_iter().find(|(name, ..)| *name == id)?;
+    Some(FocusedTextSlot {
+        node,
+        get: Box::new(get),
+        get_mut: Box::new(get_mut),
+    })
+}
+
 pub type Child = Box<dyn AnyView<Board, (), GenetCtx, GenetElement>>;
+pub type Logic = fn(&Board) -> Child;
 
 pub const SHEET: &str = "\
     :root { font-family: Roboto, sans-serif; font-size: 16px; color: #1d1d1f; background: #fafaf7; } \
@@ -28,7 +87,9 @@ pub const SHEET: &str = "\
     .slider-track { position: relative; width: 200px; height: 24px; background: #ddd; } \
     .slider-thumb { width: 8px; height: 24px; background: #333; } \
     .item { width: 200px; height: 24px; background: #e8e4d8; } \
-    .list { width: 200px; height: 72px; overflow-y: auto; }";
+    .list { width: 200px; height: 72px; overflow-y: auto; } \
+    .texts { position: absolute; left: 260px; top: 16px; } \
+    [aria-multiline=\"true\"] { height: 96px; overflow-y: auto; white-space: pre-wrap; }";
 
 impl Board {
     fn say(&mut self, said: impl Into<String>) {
@@ -136,6 +197,36 @@ fn gain() -> Child {
     ))
 }
 
+fn texts() -> Child {
+    let fields = (
+        lens(
+            |notes: &mut TextInput| {
+                textarea_typed(notes)
+                    .attr("id", "notes")
+                    .attr("aria-label", "Notes")
+            },
+            |board: &mut Board| &mut board.notes,
+        ),
+        lens(
+            |code: &mut TextInput| {
+                text_field_typed(code)
+                    .attr("id", "code")
+                    .attr("aria-label", "Code")
+            },
+            |board: &mut Board| &mut board.code,
+        ),
+        lens(
+            |password: &mut TextInput| {
+                text_field_typed(password)
+                    .attr("id", "password")
+                    .attr("aria-label", "Password")
+            },
+            |board: &mut Board| &mut board.password,
+        ),
+    );
+    Box::new(el("div", fields).attr("class", "texts"))
+}
+
 pub fn page(board: &Board) -> Child {
     let file = el("div", "File")
         .attr("id", "file")
@@ -171,9 +262,14 @@ pub fn page(board: &Board) -> Child {
             ),
             copies(board.copies),
             lens(
-                |name: &mut TextInput| text_field_typed(name).attr("aria-label", "Name"),
+                |name: &mut TextInput| {
+                    text_field_typed(name)
+                        .attr("id", "name")
+                        .attr("aria-label", "Name")
+                },
                 |board: &mut Board| &mut board.name,
             ),
+            texts(),
             on_context_menu(
                 focusable(file),
                 |board: &mut Board, event: ContextMenuEvent| {

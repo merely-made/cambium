@@ -17,18 +17,7 @@ where
     }
 
     pub(crate) fn operation_target(&self, hit: NodeId, kind: OperationKind) -> Option<NodeId> {
-        if !self.node_is_admitted(hit) {
-            return None;
-        }
-        let dom = self.dom.borrow();
-        let mut current = Some(hit);
-        while let Some(node) = current {
-            if self.takes_operation(node, kind) {
-                return Some(node);
-            }
-            current = dom.parent(node);
-        }
-        None
+        self.enabled_taker(hit, |node| self.takes_operation(node, kind))
     }
 
     pub(crate) fn dispatch_operation<E: Operation>(
@@ -41,9 +30,7 @@ where
         self.last_default_prevented = false;
         self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
-        if !event.reaches_blocked()
-            && !node_is_accessibility_admitted_in_dom(&self.dom.borrow(), node)
-        {
+        if !event.reaches_blocked() && !self.takes_requests(node) {
             return Vec::new();
         }
         let Some(path) = self
@@ -78,7 +65,7 @@ where
         self.last_default_prevented = false;
         self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
-        if !node_is_accessibility_admitted_in_dom(&self.dom.borrow(), target) {
+        if !self.takes_requests(target) {
             return Vec::new();
         }
         let event = KeyEvent::carrying(edit);

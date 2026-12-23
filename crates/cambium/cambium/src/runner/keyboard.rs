@@ -69,9 +69,13 @@ where
     }
 
     pub(crate) fn focusables(&self) -> Vec<NodeId> {
+        self.focusables_and(None)
+    }
+
+    fn focusables_and(&self, focused: Option<NodeId>) -> Vec<NodeId> {
         let dom = self.dom.borrow();
         let mut out = Vec::new();
-        collect_focusables(&dom, &self.ctx, self.mount, &mut out);
+        collect_focusables(&dom, &self.ctx, self.mount, focused, &mut out);
         out
     }
 
@@ -86,7 +90,8 @@ where
         } else {
             FocusExit::Backward
         };
-        let focusables: Vec<NodeId> = self.focusables();
+        // Tab goes on from a control that was turned off while it had the focus.
+        let focusables = self.focusables_and(self.focus);
         if focusables.is_empty() {
             if self.focus_exits {
                 self.focus_exit = Some(exit);
@@ -212,7 +217,10 @@ where
                     return actions;
                 },
                 Key::Named(NamedKey::Enter | NamedKey::Space)
-                    if self.ctx.has_click(focus) && !self.ctx.has_key(focus) && activates =>
+                    if activates
+                        && self.ctx.has_click(focus)
+                        && !self.ctx.has_key(focus)
+                        && !self.is_disabled(focus) =>
                 {
                     let reached = self.last_outcome;
                     actions.extend(self.dispatch_click(

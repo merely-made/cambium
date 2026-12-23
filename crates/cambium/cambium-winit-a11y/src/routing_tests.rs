@@ -3,9 +3,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use super::*;
+use crate::retained_sync::NativeTree;
 use cambium_rootstock::{
-    A11yDispatch, A11yOwner, A11yRejection, Host, HostHooks, HostOptions, HostState, HostWake,
-    OwnedLayout, Runner, WindowDom,
+    A11yDispatch, A11yOwner, A11yRejection, ComposedSemantics, Host, HostHooks, HostOptions,
+    HostState, HostWake, OwnedLayout, Runner, WindowDom,
 };
 use genet_winit_host::A11yActionRequest;
 
@@ -15,13 +16,29 @@ use page::{Board, Child, DIAL, ROWS, SHEET};
 
 type Logic = fn(&Board) -> Child;
 
-struct Published {
-    host: A11yHost,
-    tree: TreeUpdate,
-    queue: Vec<A11yActionRequest>,
+pub(super) struct Published {
+    pub host: A11yHost,
+    pub queue: Vec<A11yActionRequest>,
+    /// What a platform adapter would have been given, oldest first.
+    pub updates: Vec<TreeUpdate>,
 }
 
-struct Windowless(Rc<RefCell<Published>>);
+impl Published {
+    pub fn new() -> Rc<RefCell<Self>> {
+        Rc::new(RefCell::new(Self {
+            host: A11yHost::new(|| {}),
+            queue: Vec::new(),
+            updates: Vec::new(),
+        }))
+    }
+
+    pub fn tree(&self) -> &TreeUpdate {
+        &self.host.native.as_ref().expect("published").tree
+    }
+}
+
+/// The native adapter without the window it needs to install itself.
+pub(super) struct Windowless(pub Rc<RefCell<Published>>);
 
 impl Accessibility for Windowless {
     fn adapter_state(&self) -> A11yAdapterState {
@@ -31,39 +48,67 @@ impl Accessibility for Windowless {
     fn drain_actions(&mut self, owner: &A11yOwner) -> Option<Vec<A11yRequest>> {
         let mut native = self.0.borrow_mut();
         let queue = std::mem::take(&mut native.queue);
-        (!queue.is_empty()).then(|| native.host.resolve_native_actions(owner, queue))
+        Some(native.host.resolve_native_actions(owner, queue))
     }
 
     fn sync(
         &mut self,
-        owner: &A11yOwner,
-        dom: &WindowDom<'_>,
-        layout: &OwnedLayout,
-        leaves: &LeafRegistry<u64>,
-        producers: &ProducerRegistry,
-        focus: Option<u64>,
+        _: &A11yOwner,
+        _: &WindowDom<'_>,
+        _: &OwnedLayout,
+        _: &LeafRegistry<u64>,
+        _: &ProducerRegistry,
+        _: Option<u64>,
         _: f64,
     ) -> A11ySync {
-        let mut native = self.0.borrow_mut();
-        let projection =
-            cambium_rootstock::project_semantics(dom, layout, leaves, producers, focus);
-        let bindings = projection
-            .publication_envelopes(owner, dom, leaves, producers)
-            .unwrap();
-        let next = native
-            .host
-            .namespace
-            .prepare(projection.tree, bindings)
-            .unwrap();
-        native.host.requests = next.requests;
-        native.host.namespace = next.namespace;
-        native.tree = next.tree;
+        unreachable!("it takes composed trees")
+    }
+
+    fn consumes_changes(&self) -> bool {
+        true
+    }
+
+    fn sync_composed(
+        &mut self,
+        owner: &A11yOwner,
+        dom: &WindowDom<'_>,
+        composed: ComposedSemantics<'_>,
+        scale: f64,
+    ) -> A11ySync {
+        let mut published = self.0.borrow_mut();
+        let host = &mut published.host;
+        let base = host.native.as_ref().map(|native| native.sequence);
+        let candidate = composed
+            .changes
+            .filter(|_| base == Some(composed.base))
+            .and_then(|changes| host.candidate(owner, dom, composed, changes, scale));
+        let update = match candidate {
+            Some(candidate) => host.apply(candidate, composed.sequence),
+            None => {
+                let projection = composed.projection;
+                let (leaves, producers) = (composed.leaves, composed.producers);
+                let bindings = projection
+                    .publication_envelopes(owner, dom, leaves, producers)
+                    .unwrap();
+                let next = host
+                    .namespace
+                    .prepare(projection.tree.clone(), bindings)
+                    .unwrap();
+                let tree = next.tree.clone();
+                host.native = Some(NativeTree::new(next.tree, composed.sequence, scale));
+                (host.namespace, host.requests, host.envelopes) =
+                    (next.namespace, next.requests, next.envelopes);
+                tree
+            },
+        };
+        let nodes = update.nodes.len();
+        published.updates.push(update);
         A11ySync {
             requests: Vec::new(),
             publication: A11yPublication {
                 adapter: A11yAdapterState::Installed,
                 outcome: A11yPublicationOutcome::Submitted {
-                    nodes: native.tree.nodes.len(),
+                    nodes,
                     contribution_issues: 0,
                 },
             },
@@ -78,16 +123,7 @@ struct Window {
 
 impl Window {
     fn open() -> Self {
-        let native = Rc::new(RefCell::new(Published {
-            host: A11yHost::new(|| {}),
-            tree: TreeUpdate {
-                nodes: Vec::new(),
-                tree: None,
-                tree_id: accesskit::TreeId::ROOT,
-                focus: A11yNodeId(0),
-            },
-            queue: Vec::new(),
-        }));
+        let native = Published::new();
         let mut s = HostState::new();
         let dom = Rc::new(RefCell::new(genet_scripted_dom::ScriptedDom::new()));
         s.shared.sheet = SHEET.into();
@@ -98,14 +134,15 @@ impl Window {
         let mut host = Host::new(HostOptions::default(), None, HostHooks::inert(), s, wake);
         host.set_surface_size(800.0, 700.0);
         host.relayout(800.0, 700.0);
-        host.drain_a11y_actions();
+        host.sync_a11y();
         Self { host, native }
     }
 
     fn find(&self, name: &str) -> Option<(A11yNodeId, accesskit::Node)> {
         let native = self.native.borrow();
         let named = |node: &accesskit::Node| node.label() == Some(name);
-        native.tree.nodes.iter().find(|(_, n)| named(n)).cloned()
+        let nodes = &native.tree().nodes;
+        nodes.iter().find(|(_, n)| named(n)).cloned()
     }
 
     fn ask(&mut self, name: &str, action: Action, data: Option<ActionData>) -> A11yDispatch {
@@ -118,7 +155,7 @@ impl Window {
         });
         let mut reported = self.host.drain_a11y_actions();
         self.host.relayout(800.0, 700.0);
-        self.host.drain_a11y_actions();
+        self.host.sync_a11y();
         assert_eq!(reported.len(), 1, "{name}: {action:?}");
         reported.remove(0)
     }

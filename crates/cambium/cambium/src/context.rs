@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use crate::DomHandle;
 use crate::events::{Kind, Listeners, NativeOwner};
+use crate::ids::IdScope;
 use crate::operation::OperationKind;
 use crate::pod::{GenetElement, GenetElementMut};
 use genet_events::Registry;
@@ -38,6 +39,8 @@ pub struct GenetCtx {
     focus_request: Option<FocusRequest>,
     file_request: Option<crate::FileRequest>,
     nursery: HashMap<TypeId, Box<dyn NurseryBucket>>,
+    id_seed: u64,
+    id_scopes: u64,
 }
 
 struct ParkedChild<V, VS> {
@@ -100,6 +103,11 @@ impl GenetCtx {
     }
 
     pub fn with_events(dom: DomHandle, events: Rc<RefCell<Registry>>) -> Self {
+        let id_seed = {
+            let dom = dom.borrow();
+            let (base, pending) = dom.pending_mutations();
+            base + pending.len() as u64
+        };
         Self {
             id_path: Vec::new(),
             route_refresh: Rc::new(Cell::new(false)),
@@ -118,7 +126,17 @@ impl GenetCtx {
             focus_request: None,
             file_request: None,
             nursery: HashMap::new(),
+            id_seed,
+            id_scopes: 0,
         }
+    }
+
+    /// Ids for one more view. The seed is how often the document had changed before this context
+    /// came to it, which tells apart those that share it.
+    pub(crate) fn id_scope(&mut self) -> IdScope {
+        self.id_scopes += 1;
+        let base = format!("cambium-{}-{}", self.id_seed, self.id_scopes);
+        IdScope::new(base, self.native_owner())
     }
 
     pub(crate) fn request_focus(&mut self, node: NodeId) {

@@ -15,6 +15,7 @@ pub(crate) mod contributed;
 mod publication;
 pub(crate) mod relative;
 pub(crate) mod retained;
+pub(crate) mod text;
 pub use publication::{PublicationIssue, SemanticEnvelope, SemanticPublication};
 pub use retained::{ComposedSemantics, SemanticChanges};
 
@@ -32,6 +33,8 @@ pub struct SemanticProjection {
     pub produced_targets: HashMap<A11yNodeId, ProducedAction>,
     pub producer_slots: HashMap<u64, NodeId>,
     pub producer_issues: Vec<ProducerSemanticIssue>,
+    /// The field each text run belongs to.
+    pub text_runs: HashMap<A11yNodeId, NodeId>,
 }
 #[derive(Clone)]
 struct ProducedMetadata {
@@ -72,6 +75,7 @@ impl SemanticProjection {
             produced_targets: HashMap::new(),
             producer_slots: HashMap::new(),
             producer_issues: Vec::new(),
+            text_runs: HashMap::new(),
         }
     }
 }
@@ -428,20 +432,17 @@ fn reserve_producer_ids(
 }
 
 pub(crate) fn produced_node_id(slot: A11yNodeId, key: u64, action: Option<&str>) -> A11yNodeId {
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut eat = |bytes: &[u8]| {
-        for byte in bytes {
-            hash ^= u64::from(*byte);
-            hash = hash.wrapping_mul(0x0100_0000_01b3);
-        }
-    };
-    eat(&slot.0.to_le_bytes());
-    eat(&key.to_le_bytes());
-    if let Some(action) = action {
-        eat(&[1]);
-        eat(action.as_bytes());
-    }
-    A11yNodeId((1 << 63) | (hash >> 1))
+    let action = action.map(|action| [&[1][..], action.as_bytes()].concat());
+    derived_id(&[
+        &slot.0.to_le_bytes(),
+        &key.to_le_bytes(),
+        action.as_deref().unwrap_or_default(),
+    ])
+}
+
+/// An id for a node without a DOM node of its own. The top bit keeps it apart from those that have.
+fn derived_id(parts: &[&[u8]]) -> A11yNodeId {
+    A11yNodeId((1 << 63) | (uxtree::fnv1a(parts) >> 1))
 }
 
 fn accesskit_role(role: ProducerRole) -> Role {

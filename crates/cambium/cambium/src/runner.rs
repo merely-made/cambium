@@ -163,6 +163,14 @@ where
             event_type,
             true,
         );
+        let muted = disabled::muted(&self.dom.borrow(), target);
+        let muted = match event_type {
+            // Not even what is around a disabled control hears a click on it.
+            "click" if !muted.is_empty() => return Walk::default(),
+            // Focus still leaves a control that was disabled while it had it.
+            "focus" | "blur" => Vec::new(),
+            _ => muted,
+        };
         let init = EventInit {
             event_type: event_type.to_owned(),
             bubbles,
@@ -192,6 +200,7 @@ where
             foreign: foreign.as_deref_mut(),
             message,
             prop,
+            muted,
             actions: Vec::new(),
             invoked: 0,
             handled: 0,
@@ -230,9 +239,7 @@ where
     ) -> Vec<Action> {
         self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
-        if !event.value.is_finite()
-            || !node_is_accessibility_admitted_in_dom(&self.dom.borrow(), node)
-        {
+        if !event.value.is_finite() || !self.takes_requests(node) {
             return Vec::new();
         }
         let Some(path) = self.ctx.value_handler(node).map(<[ViewId]>::to_vec) else {
@@ -253,41 +260,14 @@ where
         self.last_default_prevented = false;
         self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
-        if !self.node_is_admitted(target) {
-            return Vec::new();
-        }
-        let resolved = {
-            let dom = self.dom.borrow();
-            let mut current = Some(target);
-            let mut found = None;
-            while let Some(node) = current {
-                if self.ctx.wheel_handler(node).is_some() {
-                    found = Some(node);
-                    break;
-                }
-                current = dom.parent(node);
-            }
-            found
-        };
-        match resolved {
+        match self.wheel_target(target) {
             Some(node) => self.route_wheel(logic, state, node, event),
             None => Vec::new(),
         }
     }
 
     pub(crate) fn wheel_target(&self, hit: NodeId) -> Option<NodeId> {
-        if !self.node_is_admitted(hit) {
-            return None;
-        }
-        let dom = self.dom.borrow();
-        let mut current = Some(hit);
-        while let Some(node) = current {
-            if self.ctx.wheel_handler(node).is_some() {
-                return Some(node);
-            }
-            current = dom.parent(node);
-        }
-        None
+        self.enabled_taker(hit, |node| self.ctx.wheel_handler(node).is_some())
     }
 
     fn route_wheel(
@@ -327,15 +307,23 @@ where
     tree: RunnerTree<State, V, Action>,
 }
 
-fn collect_focusables(dom: &ScriptedDom, ctx: &GenetCtx, node: NodeId, out: &mut Vec<NodeId>) {
+/// Collects what Tab stops at below a node, and `focused` as well wherever it stands.
+fn collect_focusables(
+    dom: &ScriptedDom,
+    ctx: &GenetCtx,
+    node: NodeId,
+    focused: Option<NodeId>,
+    out: &mut Vec<NodeId>,
+) {
     if !node_is_accessibility_admitted_in_dom(dom, node) {
         return;
     }
-    if ctx.is_focusable(node) {
+    let stops = || ctx.is_focusable(node) && disabled::disabled_at(dom, node).is_none();
+    if focused == Some(node) || stops() {
         out.push(node);
     }
     for child in dom.dom_children(node) {
-        collect_focusables(dom, ctx, child, out);
+        collect_focusables(dom, ctx, child, focused, out);
     }
 }
 
@@ -414,6 +402,10 @@ mod tests;
 #[path = "runner/app_runner.rs"]
 mod app_runner;
 pub use app_runner::PreparationPurpose;
+
+#[path = "runner/disabled.rs"]
+mod disabled;
+pub use disabled::DISABLED_ATTRIBUTE;
 
 #[path = "runner/keyboard.rs"]
 mod keyboard;

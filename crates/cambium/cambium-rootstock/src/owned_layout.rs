@@ -518,6 +518,12 @@ fn next_word(text: &str, byte: usize) -> usize {
 #[path = "owned_layout/text_geometry.rs"]
 mod text_geometry;
 
+#[path = "owned_layout/text_measure.rs"]
+mod text_measure;
+pub(crate) use text_measure::{BlankLines, LINE_BREAKS, LaidText, on_one_line};
+#[cfg(test)]
+mod text_measure_tests;
+
 #[path = "owned_layout/scrolling.rs"]
 mod scrolling;
 

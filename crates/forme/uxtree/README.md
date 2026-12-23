@@ -19,6 +19,7 @@ that pins to stable identity, and inspector overlays.
 | `envelope::Stability` | Explicit Life, Scoped revision, Derived generation or Authored key semantics. |
 | `UxTree::to_tree_update(focus: Option<NodeId>) -> accesskit::TreeUpdate` | Wraps the nodes for a platform adapter. `None` focus defaults to the root. |
 | `node_id_for_path(&str) -> NodeId` | Hashes a domain path to a stable id. |
+| `fnv1a(&[&[u8]]) -> u64` | The hash behind every derived id. |
 | `stitch(root_path: &str, root: Node, subtrees: Vec<UxTree>) -> UxTree` | Merges domain subtrees (workbench, gloss, apparatus, ...) under one application root, overwriting the root's children. |
 | `project_document(&inker::EngineDocument) -> UxTree` | Projects a document into a `Role::Document` root. |
 | `graft::tree_id_for_path(&str) -> TreeId` | Hashes a domain path to a stable subtree id, never the root's. |
@@ -57,10 +58,14 @@ generation maps and the full lint remain later phases of the spine plan.
 
 ## Stable ids
 
-`node_id_for_path` hashes the path with `std::collections::hash_map::DefaultHasher`
-and wraps the `u64` as `accesskit::NodeId`. The same path always yields the same
-id, so automation and snapshot tests can pin a node without relying on bounds or
-render order.
+`node_id_for_path` hashes the path with 64-bit FNV-1a (`fnv1a`) and wraps the
+`u64` as `accesskit::NodeId`. The same path yields the same id in every build
+and with every compiler, and a test pins the ids of known paths, so automation
+and snapshot tests can find a node without relying on bounds or render order.
+
+A derived id is an address within one tree. It says where a node is, and another
+node can stand there later, so don't store one. Scripts and records keep the
+authored key, which the native adapter publishes as AccessKit's `author_id`.
 
 Paths built by `project_document`:
 

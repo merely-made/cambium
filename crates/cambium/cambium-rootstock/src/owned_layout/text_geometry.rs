@@ -1,3 +1,4 @@
+use super::text_measure::LaidText;
 use super::*;
 
 impl OwnedLayout {
@@ -9,39 +10,27 @@ impl OwnedLayout {
         y: f32,
     ) -> Option<VisualCaret> {
         let (scroll_x, scroll_y) = self.content_scroll(dom, node);
-        let (text_node, byte) = self
-            .fragments
-            .text_position_at_point(x + scroll_x, y + scroll_y)?;
-        Some(VisualCaret {
+        let (x, y) = (x + scroll_x, y + scroll_y);
+        let (text_node, byte) = self.fragments.text_position_at_point(x, y)?;
+        let mut caret = VisualCaret {
             byte: element_offset(dom, node, text_node, byte)?,
             affinity: VisualAffinity::Downstream,
-        })
+        };
+        let below = |rect: genet_livery::TextRect| rect.y > y;
+        if self.caret_rect_at(dom, node, caret).is_some_and(below) {
+            caret.affinity = VisualAffinity::Upstream;
+        }
+        Some(caret)
     }
 
     pub(super) fn caret_rect_at<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
         node: NodeId,
-        offset: usize,
+        caret: VisualCaret,
     ) -> Option<genet_livery::TextRect> {
-        if let Some(rect) = text_positions(dom, node, offset)
-            .into_iter()
-            .find_map(|(text_node, local)| self.fragments.caret_rect(text_node, local))
-        {
-            return Some(rect);
-        }
-        let fragment = self.fragments.get(node)?;
-        let px = |property| computed_px(&self.styles, node, property);
-        let line = match px("line-height") {
-            height if height > 0.0 => height,
-            _ => px("font-size") * 1.2,
-        };
-        Some(genet_livery::TextRect {
-            x: fragment.x + px("border-left-width") + px("padding-left"),
-            y: fragment.y + px("border-top-width") + px("padding-top"),
-            width: 1.0,
-            height: line,
-        })
+        let upstream = caret.affinity == VisualAffinity::Upstream;
+        self.caret_box(node, &LaidText::of(dom, node), caret.byte, upstream)
     }
 
     pub(crate) fn caret_rect_for_position<D: LayoutDom<NodeId = NodeId>>(
@@ -51,7 +40,7 @@ impl OwnedLayout {
         caret: VisualCaret,
         width: f32,
     ) -> Option<genet_livery::TextRect> {
-        let mut rect = self.caret_rect_at(dom, node, caret.byte)?;
+        let mut rect = self.caret_rect_at(dom, node, caret)?;
         let (scroll_x, scroll_y) = self.content_scroll(dom, node);
         rect.x -= scroll_x;
         rect.y -= scroll_y;
@@ -82,7 +71,7 @@ impl OwnedLayout {
         node: NodeId,
         caret: VisualCaret,
     ) -> Option<ScrollTarget> {
-        let rect = self.caret_rect_at(dom, node, caret.byte)?;
+        let rect = self.caret_rect_at(dom, node, caret)?;
         let (container, range) = self.horizontal_scroll_container(dom, node)?;
         let fragment = self.fragments.get(container)?;
         let left = fragment.x
@@ -132,12 +121,30 @@ impl OwnedLayout {
             None => self.vertical_scroll_container(dom, node),
         };
         self.follow_out(dom, first, ScrollAlign::Nearest, |layout, dom| {
-            let rect = layout.caret_rect_at(dom, node, caret.byte)?;
+            let rect = layout.caret_rect_at(dom, node, caret)?;
             Some((
                 rect.y - layout.content_scroll(dom, node).1,
                 rect.height.max(1.0),
             ))
         })
+    }
+
+    /// Scrolls to the character at `byte`, down with `align` and across as far as it takes.
+    pub(crate) fn text_into_view<D: LayoutDom<NodeId = NodeId>>(
+        &mut self,
+        dom: &D,
+        node: NodeId,
+        byte: usize,
+        align: ScrollAlign,
+    ) -> Vec<ScrollTarget> {
+        let caret = VisualCaret {
+            byte,
+            affinity: VisualAffinity::Downstream,
+        };
+        let across = self.caret_across_into_view(dom, node, caret);
+        let mut moved: Vec<_> = across.into_iter().collect();
+        moved.extend(self.scroll_text_position(dom, node, byte, align));
+        moved
     }
 
     pub(crate) fn scroll_text_position<D: LayoutDom<NodeId = NodeId>>(
@@ -163,6 +170,10 @@ impl OwnedLayout {
             return Vec::new();
         }
 
+        let caret = VisualCaret {
+            byte,
+            affinity: VisualAffinity::Downstream,
+        };
         let own = scroll_axes(&self.styles, node)
             .1
             .then(|| element_scroll_range(dom, &self.styles, &self.fragments, node).1)
@@ -172,7 +183,7 @@ impl OwnedLayout {
             None => self.vertical_scroll_container(dom, node),
         };
         self.follow_out(dom, first, align, |layout, dom| {
-            let rect = layout.caret_rect_at(dom, node, byte)?;
+            let rect = layout.caret_rect_at(dom, node, caret)?;
             Some((
                 rect.y - layout.content_scroll(dom, node).1,
                 rect.height.max(1.0),

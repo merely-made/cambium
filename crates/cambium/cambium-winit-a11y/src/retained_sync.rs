@@ -32,6 +32,10 @@ impl NativeTree {
         }
     }
 
+    pub fn node(&self, id: NodeId) -> Option<&accesskit::Node> {
+        self.index.get(&id).map(|at| &self.tree.nodes[*at].1)
+    }
+
     fn remove(&mut self, id: NodeId) {
         if let Some(i) = self.index.remove(&id) {
             self.tree.nodes.swap_remove(i);

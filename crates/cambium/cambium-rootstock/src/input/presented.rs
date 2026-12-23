@@ -118,6 +118,23 @@ where
         }
     }
 
+    /// A node and all that holds it, taken before a press can change the page.
+    pub(super) fn path_from(&self, node: NodeId) -> Vec<NodeId> {
+        let Some(runner) = self.s.runner.as_ref() else {
+            return Vec::new();
+        };
+        let dom = runner.dom();
+        let dom = dom.borrow();
+        std::iter::successors(Some(node), |&node| dom.parent(node)).collect()
+    }
+
+    /// A press that focuses a field elsewhere, or none at all, leaves the caret where it was.
+    pub(super) fn focused_text_is_on(&self, path: &[NodeId]) -> bool {
+        let runner = self.s.runner.as_ref();
+        let slot = runner.and_then(|runner| (self.hooks.focused_text)(runner));
+        slot.is_some_and(|slot| path.contains(&slot.node))
+    }
+
     pub(super) fn place_caret_at_cursor(&mut self) {
         let Some(runner) = self.s.runner.as_ref() else {
             return;

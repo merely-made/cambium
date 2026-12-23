@@ -1,5 +1,6 @@
 use super::text_input::TextInput;
 use crate::pod::GenetElement;
+use crate::styled_field::{FieldChild, field_children};
 use crate::{El, GenetCtx, KeyEvent, OnKey, TextFieldMode, View, el, on_key};
 
 pub(crate) fn edit(input: &mut TextInput, ev: KeyEvent) {
@@ -10,34 +11,51 @@ pub(crate) fn edit_multiline(input: &mut TextInput, ev: KeyEvent) {
     input.apply_key(&ev, TextFieldMode::Multiline);
 }
 
-pub type TextField = OnKey<
-    El<Vec<crate::styled_field::FieldChild>, TextInput, ()>,
-    TextInput,
-    (),
-    fn(&mut TextInput, KeyEvent),
->;
+pub type TextField = OnKey<FieldElement, TextInput, (), fn(&mut TextInput, KeyEvent)>;
 
-fn field_body(
+/// A text field before anything listens to its keys.
+pub type FieldElement<State = TextInput, Action = ()> =
+    El<Vec<FieldChild<State, Action>>, State, Action>;
+
+/// Marks a field that shows its text masked, and holds only the mask.
+pub const SECRET_ATTRIBUTE: &str = "data-cambium-secret";
+
+/// The element of a text field: what it is, what it holds and whether that can be edited. An
+/// app that handles a field's keys itself builds the field with this.
+pub fn field_element<State: 'static, Action: 'static>(
     input: &TextInput,
-    multiline: bool,
-) -> El<Vec<crate::styled_field::FieldChild>, TextInput, ()> {
-    let mut field = el::<_, TextInput, ()>("div", crate::styled_field::field_children(input, &[]))
+    mode: TextFieldMode,
+    children: Vec<FieldChild<State, Action>>,
+) -> FieldElement<State, Action> {
+    let mut field = el("div", children)
         .attr("role", "textbox")
-        .attr("data-cambium-text-value", input.text());
-    if multiline {
-        field = field.attr("aria-multiline", "true");
+        .attr("data-cambium-text-value", input.shown_text());
+    for (name, value, on) in [
+        ("aria-multiline", "true", mode == TextFieldMode::Multiline),
+        ("aria-readonly", "true", input.is_read_only()),
+        (SECRET_ATTRIBUTE, "", input.is_secret()),
+    ] {
+        if on {
+            field = field.attr(name, value);
+        }
     }
     field
+}
+
+pub(crate) fn listening(field: FieldElement, mode: TextFieldMode) -> TextField {
+    let handler: fn(&mut TextInput, KeyEvent) = match mode {
+        TextFieldMode::SingleLine => edit,
+        TextFieldMode::Multiline => edit_multiline,
+    };
+    on_key(field, handler)
 }
 
 pub const SINGLE_LINE_FIELD_STYLE: &str = "white-space: pre; overflow-x: auto; overflow-y: hidden; contain: inline-size; contain-intrinsic-size: var(--cambium-field-intrinsic-width, 10em) 1.2em;";
 
 fn build_text_field(input: &TextInput) -> TextField {
-    let handler: fn(&mut TextInput, KeyEvent) = edit;
-    on_key(
-        field_body(input, false).attr("style", SINGLE_LINE_FIELD_STYLE),
-        handler,
-    )
+    let mode = TextFieldMode::SingleLine;
+    let field = field_element(input, mode, field_children(input, &[]));
+    listening(field.attr("style", SINGLE_LINE_FIELD_STYLE), mode)
 }
 
 pub fn text_field(
@@ -51,8 +69,8 @@ pub fn text_field_typed(input: &TextInput) -> TextField {
 }
 
 fn build_textarea(input: &TextInput) -> TextField {
-    let handler: fn(&mut TextInput, KeyEvent) = edit_multiline;
-    on_key(field_body(input, true), handler)
+    let mode = TextFieldMode::Multiline;
+    listening(field_element(input, mode, field_children(input, &[])), mode)
 }
 
 pub fn textarea(

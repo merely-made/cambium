@@ -47,10 +47,14 @@ fn a_reader_edits_through_the_fields_own_undo() {
     undo(&mut host);
     assert_eq!(value(&host), "one two", "one request is one undo step");
 
-    let select = Do::SetTextSelection {
-        anchor: 4,
-        focus: 7,
+    let at = |byte| cambium::CaretPosition {
+        byte,
+        ..Default::default()
     };
+    let select = Do::SetTextSelection(cambium::CaretSelection {
+        anchor: at(4),
+        focus: at(7),
+    });
     assert_eq!(edit(&mut host, node, select.clone()), D::Handled);
     assert_eq!(edit(&mut host, node, select), D::Unchanged);
     let said = edit(&mut host, node, Do::ReplaceSelectedText("2".into()));

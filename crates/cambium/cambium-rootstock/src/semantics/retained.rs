@@ -1,16 +1,19 @@
-use super::relative::{origin, place, translation};
+use super::relative::{origin, place, scroll, translation};
+use super::text::{FieldSelection, Page, TextRuns, Tree};
 use super::{SemanticProjection, compose_from};
 use crate::document_projection::{
-    DISABLED_ATTRIBUTE, HOST_ATTRIBUTES, PaintedFacts, host_projection, is_operable,
+    ARIA_DISABLED_ATTRIBUTE, HOST_ATTRIBUTES, MULTILINE_ATTRIBUTE, PaintedFacts,
+    TEXT_VALUE_ATTRIBUTE, host_projection, is_operable,
 };
 use crate::owned_layout::A11yJournal;
 use crate::{LeafRegistry, NodeId, OwnedLayout, ProducerRegistry};
 use accesskit::{NodeId as A11yNodeId, Rect, Role};
+use cambium::DISABLED_ATTRIBUTE;
 use document_session_api::{
     DocumentA11yNodeId, DocumentA11yProjection, DocumentA11yRole, DocumentA11ySupport,
 };
 use genet_render::{A11ySession, A11yStyleQueries, A11yUpdate};
-use layout_dom_api::{DomMutation, LayoutDom};
+use layout_dom_api::{DomMutation, LayoutDom, LocalName, Namespace, QualName};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -37,24 +40,34 @@ pub(crate) struct RetainedSemantics {
     projection: SemanticProjection,
     index: HashMap<A11yNodeId, usize>,
     absolute: HashMap<A11yNodeId, Option<Rect>>,
+    fields: HashSet<u64>,
+    focus_in_field: bool,
+    text: TextRuns,
     changes: Option<SemanticChanges>,
     sequence: u64,
 }
 
+/// What a publication reads: a painted window, and what its app and custom controls add.
+pub(crate) struct Source<'a, D> {
+    pub dom: &'a D,
+    pub layout: &'a OwnedLayout,
+    pub focus: Option<u64>,
+    pub selection: Option<FieldSelection>,
+    pub leaves: &'a LeafRegistry<u64>,
+    pub producers: &'a ProducerRegistry,
+}
+
 struct Inputs<'a, D> {
-    dom: &'a D,
-    layout: &'a OwnedLayout,
+    source: &'a Source<'a, D>,
     facts: &'a PaintedFacts<'a>,
-    focus: Option<u64>,
-    leaves: &'a LeafRegistry<u64>,
-    producers: &'a ProducerRegistry,
 }
 
 macro_rules! style_queries {
     ($style:ident, $inputs:expr) => {
         let inputs = $inputs;
-        let generated = |node| inputs.facts.generated(inputs.dom, inputs.layout, node);
-        let rendered = |node| inputs.facts.rendered(inputs.dom, inputs.layout, node);
+        let Source { dom, layout, .. } = inputs.source;
+        let generated = |node| inputs.facts.generated(*dom, layout, node);
+        let rendered = |node| inputs.facts.rendered(*dom, layout, node);
         let $style = A11yStyleQueries {
             generated: &generated,
             rendered: &rendered,
@@ -63,35 +76,30 @@ macro_rules! style_queries {
 }
 
 impl RetainedSemantics {
-    pub(crate) fn new<D: LayoutDom<NodeId = NodeId>>(
-        dom: &D,
-        layout: &OwnedLayout,
-        focus: Option<u64>,
-        leaves: &LeafRegistry<u64>,
-        producers: &ProducerRegistry,
-    ) -> Self {
-        let facts = PaintedFacts::collect(dom, layout, focus);
+    pub(crate) fn new<D: LayoutDom<NodeId = NodeId>>(source: &Source<'_, D>) -> Self {
+        let facts = PaintedFacts::collect(source.dom, source.layout, source.focus);
         let inputs = Inputs {
-            dom,
-            layout,
+            source,
             facts: &facts,
-            focus,
-            leaves,
-            producers,
         };
         style_queries!(style, &inputs);
-        let session = A11ySession::new(dom, layout.fragments(), facts.focused, 0, None, &style);
+        let fragments = source.layout.fragments();
+        let session = A11ySession::new(source.dom, fragments, facts.focused, 0, None, &style);
         let (support, projection) = compose(&session, &inputs);
         let mut retained = Self {
             session,
             support,
-            index: index(&projection),
+            index: HashMap::new(),
             projection,
             absolute: HashMap::new(),
+            fields: HashSet::new(),
+            focus_in_field: false,
+            text: TextRuns::default(),
             changes: None,
             sequence: 0,
         };
-        retained.place_all(&facts);
+        retained.composed_whole(&facts);
+        retained.finish(&inputs);
         retained
     }
 
@@ -116,68 +124,101 @@ impl RetainedSemantics {
 
     pub(crate) fn update<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
-        dom: &D,
-        layout: &OwnedLayout,
-        focus: Option<u64>,
-        leaves: &LeafRegistry<u64>,
-        producers: &ProducerRegistry,
+        source: &Source<'_, D>,
         journal: Option<A11yJournal>,
     ) {
         self.sequence = self.sequence.saturating_add(1);
-        let facts = PaintedFacts::collect(dom, layout, focus);
+        let dom = source.dom;
+        let facts = PaintedFacts::collect(dom, source.layout, source.focus);
         let inputs = Inputs {
-            dom,
-            layout,
+            source,
             facts: &facts,
-            focus,
-            leaves,
-            producers,
         };
         let batch = journal
             .filter(|journal| !journal.full && !journal.mutations.iter().any(blocks_a_subtree));
-        let (restyled, mutations) = batch
+        let mutations = batch
             .as_ref()
-            .map_or((None, &[][..]), |j| (j.restyled.as_ref(), &j.mutations[..]));
+            .map_or_else(Vec::new, |journal| on_elements(dom, &journal.mutations));
         style_queries!(style, &inputs);
         let update = self.session.update(
             dom,
-            layout.fragments(),
+            source.layout.fragments(),
             facts.focused,
             0,
             None,
             &style,
-            restyled,
-            mutations,
+            batch.as_ref().and_then(|journal| journal.restyled.as_ref()),
+            &mutations,
         );
+        let contributed = !source.leaves.is_empty() || !source.producers.is_empty();
         self.changes = match update {
             A11yUpdate::Patched {
                 added,
                 changed,
                 removed,
                 ..
-            } if self.admits(&inputs, mutations, &added, &changed, &removed) => {
+            } if !contributed => self.admit(&inputs, &mutations).and_then(|fields| {
+                let shown = |id: &DocumentA11yNodeId| !self.in_a_field(&facts, *id);
+                let added: Vec<_> = added.into_iter().filter(shown).collect();
+                let changed: HashSet<_> = changed.into_iter().filter(shown).chain(fields).collect();
                 self.patch(&inputs, &added, &changed, &removed)
-            },
+            }),
             _ => None,
         };
         if self.changes.is_none() {
             let (support, projection) = compose(&self.session, &inputs);
-            self.support = support;
-            self.index = index(&projection);
-            self.projection = projection;
-            self.place_all(&facts);
+            (self.support, self.projection) = (support, projection);
+            self.composed_whole(&facts);
+        }
+        self.finish(&inputs);
+    }
+
+    fn composed_whole(&mut self, facts: &PaintedFacts<'_>) {
+        self.index = index(&self.projection);
+        self.place_all(facts);
+        for (id, marker) in &facts.markers {
+            if let Some(at) = self.index.get(&A11yNodeId(*id)) {
+                scroll(&mut self.projection.tree.nodes[*at].1, marker.scroll);
+            }
         }
     }
 
-    fn admits<D: LayoutDom<NodeId = NodeId>>(
+    fn finish<D: LayoutDom<NodeId = NodeId>>(&mut self, inputs: &Inputs<'_, D>) {
+        let Source { dom, layout, .. } = *inputs.source;
+        self.fields = inputs.facts.markers.keys().copied().collect();
+        self.focus_in_field = inputs.focus_in_field();
+        self.text.sync(
+            &Page {
+                dom,
+                layout,
+                facts: inputs.facts,
+                selection: inputs.source.selection,
+            },
+            &mut Tree {
+                projection: &mut self.projection,
+                index: &mut self.index,
+                changes: self.changes.as_mut(),
+            },
+        );
+    }
+
+    fn in_a_field(&self, facts: &PaintedFacts<'_>, id: DocumentA11yNodeId) -> bool {
+        let above = |id| self.session.node(id).and_then(|node| node.parent);
+        !facts.markers.is_empty()
+            && std::iter::successors(above(id), |id| above(*id))
+                .any(|id| facts.markers.contains_key(&id.get()))
+    }
+
+    /// Whether the batch can be patched in, and the fields whose text it changed.
+    fn admit<D: LayoutDom<NodeId = NodeId>>(
         &self,
         inputs: &Inputs<'_, D>,
         mutations: &[DomMutation<NodeId>],
-        added: &[DocumentA11yNodeId],
-        changed: &[DocumentA11yNodeId],
-        removed: &[DocumentA11yNodeId],
-    ) -> bool {
-        let dom = inputs.dom;
+    ) -> Option<Vec<DocumentA11yNodeId>> {
+        let dom = inputs.source.dom;
+        if self.focus_in_field || inputs.focus_in_field() {
+            return None;
+        }
         let inserted: HashSet<_> = mutations
             .iter()
             .filter_map(|mutation| match mutation {
@@ -199,40 +240,28 @@ impl RetainedSemantics {
             HOST_ATTRIBUTES.contains(&name)
                 || super::publication::AUTHORED_KEY_ATTRIBUTES.contains(&name)
         };
-        if mutations.iter().any(|mutation| {
-            matches!(mutation, DomMutation::AttributeChanged { node, name, .. }
-                if dom.is_live(*node)
-                    && !entering(*node)
-                    && (host_read(&name.local)
-                        || (&*name.local == DISABLED_ATTRIBUTE
-                            && self.holds_controls(dom.opaque_id(*node)))))
-        }) {
-            return false;
-        }
-        let markers = &inputs.facts.markers;
-        if markers.is_empty() {
-            return true;
-        }
-        let near_marker = |id: DocumentA11yNodeId| {
-            let mut at = Some(id);
-            while let Some(id) = at {
-                if markers.contains_key(&id.get()) {
-                    return true;
-                }
-                at = self.session.node(id).and_then(|node| node.parent);
+        let mut fields = Vec::new();
+        for mutation in mutations {
+            let DomMutation::AttributeChanged { node, name, .. } = mutation else {
+                continue;
+            };
+            if !dom.is_live(*node) || entering(*node) {
+                continue;
             }
-            false
-        };
-        let focus = self.projection.tree.focus;
-        !added.iter().chain(changed).any(|id| near_marker(*id))
-            && removed
-                .iter()
-                .all(|id| self.index.contains_key(&A11yNodeId(id.get())))
-            && inputs
-                .facts
-                .focused
-                .map(|node| A11yNodeId(dom.opaque_id(node)))
-                .is_none_or(|id| id == focus)
+            let id = dom.opaque_id(*node);
+            let is_field = self.fields.contains(&id) && inputs.facts.markers.contains_key(&id);
+            match &*name.local {
+                TEXT_VALUE_ATTRIBUTE | MULTILINE_ATTRIBUTE if is_field => {
+                    fields.push(DocumentA11yNodeId::new(id));
+                },
+                DISABLED_ATTRIBUTE | ARIA_DISABLED_ATTRIBUTE if self.holds_controls(id) => {
+                    return None;
+                },
+                name if host_read(name) => return None,
+                _ => {},
+            }
+        }
+        Some(fields)
     }
 
     fn holds_controls(&self, id: u64) -> bool {
@@ -256,7 +285,7 @@ impl RetainedSemantics {
         &mut self,
         inputs: &Inputs<'_, D>,
         added: &[DocumentA11yNodeId],
-        changed: &[DocumentA11yNodeId],
+        changed: &HashSet<DocumentA11yNodeId>,
         removed: &[DocumentA11yNodeId],
     ) -> Option<SemanticChanges> {
         let mut changes = SemanticChanges::default();
@@ -282,16 +311,21 @@ impl RetainedSemantics {
             };
             let absolute = self.absolute.get(&id).copied().flatten();
             let node = &mut self.projection.tree.nodes[i].1;
-            if touched.contains(&id) || placement_differs(node, absolute, parent) {
+            let field = inputs.facts.markers.get(&id.0);
+            let scrolled = field.map_or((0.0, 0.0), |field| field.scroll);
+            if touched.contains(&id) || placement_differs(node, absolute, parent, scrolled) {
                 place(node, absolute, parent);
+                scroll(node, scrolled);
                 if added.contains(&id) {
                     changes.added.push(id);
                 } else {
                     changes.changed.push(id);
                 }
             }
-            let here = origin(absolute, parent);
-            pending.extend(node.children().iter().map(|child| (*child, here)));
+            if field.is_none() {
+                let here = origin(absolute, parent);
+                pending.extend(node.children().iter().map(|child| (*child, here)));
+            }
         }
         if changes.added.len() != added.len() {
             return None;
@@ -309,6 +343,7 @@ impl RetainedSemantics {
             .filter_map(|id| self.session.node(*id).cloned())
             .map(|mut node| {
                 facts.host_node(&mut node);
+                facts.mark_field(&mut node);
                 node
             })
             .collect();
@@ -365,7 +400,10 @@ impl RetainedSemantics {
         while let Some(id) = pending.pop() {
             if let Some(&i) = self.index.get(&id) {
                 let node = &projection.tree.nodes[i].1;
-                if !node.is_hidden() && visible.insert(id) {
+                if !node.is_hidden()
+                    && visible.insert(id)
+                    && !inputs.facts.markers.contains_key(&id.0)
+                {
                     pending.extend(node.children());
                 }
             }
@@ -389,7 +427,7 @@ impl RetainedSemantics {
         let focused = inputs
             .facts
             .focused
-            .map(|node| DocumentA11yNodeId::new(inputs.dom.opaque_id(node)))
+            .map(|node| DocumentA11yNodeId::new(inputs.source.dom.opaque_id(node)))
             .filter(|id| {
                 self.session
                     .node(*id)
@@ -404,6 +442,39 @@ impl RetainedSemantics {
     }
 }
 
+impl<D: LayoutDom<NodeId = NodeId>> Inputs<'_, D> {
+    fn focus_in_field(&self) -> bool {
+        let dom = self.source.dom;
+        let above = |node| dom.parent(node);
+        self.facts.focused.is_some_and(|node| {
+            std::iter::successors(above(node), |node| above(*node))
+                .any(|node| self.facts.markers.contains_key(&dom.opaque_id(node)))
+        })
+    }
+}
+
+/// The session patches elements, so a change of text becomes one of the element that holds it.
+fn on_elements<D: LayoutDom<NodeId = NodeId>>(
+    dom: &D,
+    mutations: &[DomMutation<NodeId>],
+) -> Vec<DomMutation<NodeId>> {
+    let text = QualName::new(None, Namespace::default(), LocalName::from("#text"));
+    mutations
+        .iter()
+        .filter_map(|mutation| match mutation {
+            DomMutation::CharacterDataChanged { node } => {
+                let holder = dom.is_live(*node).then(|| dom.parent(*node)).flatten();
+                holder.map(|node| DomMutation::AttributeChanged {
+                    node,
+                    name: text.clone(),
+                    old_value: None,
+                })
+            },
+            mutation => Some(mutation.clone()),
+        })
+        .collect()
+}
+
 fn blocks_a_subtree(mutation: &DomMutation<NodeId>) -> bool {
     matches!(mutation, DomMutation::AttributeChanged { name, .. }
         if cambium::BLOCKING_ATTRIBUTES.contains(&&*name.local))
@@ -414,14 +485,10 @@ fn compose<D: LayoutDom<NodeId = NodeId>>(
     inputs: &Inputs<'_, D>,
 ) -> (DocumentA11ySupport, SemanticProjection) {
     let projection = session.projection();
-    let document = host_projection(&projection, inputs.facts, inputs.focus);
-    let composed = compose_from(
-        document,
-        inputs.facts,
-        inputs.leaves,
-        inputs.producers,
-        None,
-    );
+    let source = inputs.source;
+    let document = host_projection(&projection, inputs.facts, source.focus);
+    let (leaves, producers) = (source.leaves, source.producers);
+    let composed = compose_from(document, inputs.facts, leaves, producers, None);
     (projection.support().clone(), composed)
 }
 
@@ -434,15 +501,20 @@ fn rect(bounds: document_session_api::DocumentA11yBounds) -> Rect {
     )
 }
 
-fn placement_differs(node: &accesskit::Node, absolute: Option<Rect>, parent: (f64, f64)) -> bool {
+fn placement_differs(
+    node: &accesskit::Node,
+    absolute: Option<Rect>,
+    parent: (f64, f64),
+    (x, y): (f64, f64),
+) -> bool {
     let Some(want) = absolute else {
         return node.bounds().is_some() || node.transform().is_some();
     };
     let Some(bounds) = node.bounds() else {
         return true;
     };
-    translation(node) != (want.x0 - parent.0, want.y0 - parent.1)
-        || bounds != Rect::new(0.0, 0.0, want.width(), want.height())
+    translation(node) != (want.x0 - parent.0 - x, want.y0 - parent.1 - y)
+        || bounds != Rect::new(x, y, want.width() + x, want.height() + y)
 }
 
 pub(crate) fn index(projection: &SemanticProjection) -> HashMap<A11yNodeId, usize> {

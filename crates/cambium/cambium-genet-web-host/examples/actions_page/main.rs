@@ -6,7 +6,7 @@ use cambium_genet_web_host::mount;
 use cambium_rootstock::{CloseDisposition, HostFont, HostHooks, HostOptions, Init};
 use wasm_bindgen::prelude::*;
 
-use page::{Board, Child, DIAL};
+use page::{Board, DIAL, Logic};
 
 #[wasm_bindgen]
 pub async fn start(canvas_id: String) -> Result<(), JsValue> {
@@ -26,7 +26,7 @@ pub async fn start(canvas_id: String) -> Result<(), JsValue> {
         options,
         |_window, _commands, _wake| Init {
             state: Board::default(),
-            logic: page::page as fn(&Board) -> Child,
+            logic: page::page as Logic,
             sheet: page::SHEET.to_string(),
             fonts: vec![HostFont {
                 family: None,
@@ -48,7 +48,7 @@ pub async fn start(canvas_id: String) -> Result<(), JsValue> {
             after_frame: Box::new(|_ctx| {}),
             after_wake: Box::new(|_ctx| {}),
             close_request: Box::new(|_ctx, _request| CloseDisposition::KeepVisible),
-            focused_text: Box::new(|_runner| None),
+            focused_text: Box::new(page::focused_text),
             key_intercept: Box::new(|_runner, _press| false),
         },
     )

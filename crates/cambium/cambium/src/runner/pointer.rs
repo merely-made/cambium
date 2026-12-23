@@ -33,16 +33,13 @@ where
         true
     }
 
+    /// What a press focuses. One on a disabled control leaves the focus where it is.
     pub(crate) fn focus_target(&self, hit: NodeId) -> Option<NodeId> {
         let dom = self.dom.borrow();
-        let mut current = Some(hit);
-        while let Some(node) = current {
-            if self.ctx.is_focusable(node) {
-                return Some(node);
-            }
-            current = dom.parent(node);
+        if disabled::disabled_at(&dom, hit).is_some() {
+            return self.focus;
         }
-        None
+        disabled::climb(&dom, Some(hit), |node| self.ctx.is_focusable(node))
     }
 
     pub(crate) fn dispatch_click(
@@ -114,19 +111,7 @@ where
         if !self.node_is_admitted(target) {
             return Vec::new();
         }
-        let captured = {
-            let dom = self.dom.borrow();
-            let mut current = Some(target);
-            let mut found = None;
-            while let Some(node) = current {
-                if self.ctx.pointer_handler(node).is_some() {
-                    found = Some(node);
-                    break;
-                }
-                current = dom.parent(node);
-            }
-            found
-        };
+        let captured = self.pointer_target(target);
         if matches!(
             event.button,
             PointerButton::Primary | PointerButton::Auxiliary
@@ -211,18 +196,7 @@ where
     }
 
     pub(crate) fn pointer_target(&self, hit: NodeId) -> Option<NodeId> {
-        if !self.node_is_admitted(hit) {
-            return None;
-        }
-        let dom = self.dom.borrow();
-        let mut current = Some(hit);
-        while let Some(node) = current {
-            if self.ctx.pointer_handler(node).is_some() {
-                return Some(node);
-            }
-            current = dom.parent(node);
-        }
-        None
+        self.enabled_taker(hit, |node| self.ctx.pointer_handler(node).is_some())
     }
 
     pub(crate) fn dispatch_hover(
@@ -248,15 +222,8 @@ where
         if !self.node_is_admitted(hit) {
             return None;
         }
-        let dom = self.dom.borrow();
-        let mut current = Some(hit);
-        while let Some(node) = current {
-            if self.ctx.hover_handler(node).is_some() {
-                return Some(node);
-            }
-            current = dom.parent(node);
-        }
-        None
+        let hovers = |node| self.ctx.hover_handler(node).is_some();
+        disabled::climb(&self.dom.borrow(), Some(hit), hovers)
     }
 
     pub(super) fn route_hover(

@@ -2,7 +2,6 @@
 #![doc(html_root_url = "https://docs.rs/uxtree/0.0.2")]
 
 use std::collections::HashMap;
-use std::hash::{Hash, Hasher};
 
 use accesskit::{Action, Node, NodeId, Role, TreeId, TreeInfo, TreeUpdate};
 use inker::{Block, EngineDocument, FoldState, InlineSpan, MenuRow, inline_text};
@@ -48,10 +47,19 @@ impl UxTree {
     }
 }
 
+/// 64-bit FNV-1a over `parts` in order. Every derived id goes through it, because the algorithm is
+/// published and Rust's `DefaultHasher` may change with the compiler.
+pub fn fnv1a(parts: &[&[u8]]) -> u64 {
+    let bytes = parts.iter().copied().flatten();
+    bytes.fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(*byte)).wrapping_mul(0x0100_0000_01b3)
+    })
+}
+
+/// The address of `path` within one tree. It says where a node is, not which node it is, so store
+/// the authored key instead.
 pub fn node_id_for_path(path: &str) -> NodeId {
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    path.hash(&mut hasher);
-    NodeId(hasher.finish())
+    NodeId(fnv1a(&[path.as_bytes()]))
 }
 
 pub fn stitch(root_path: &str, root: Node, subtrees: Vec<UxTree>) -> UxTree {

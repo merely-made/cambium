@@ -191,34 +191,26 @@ fn a_grid_scroll_publishes_a_patch_equal_to_the_whole_tree() {
 }
 
 #[test]
-fn a_leaf_or_producer_publishes_the_whole_tree() {
+fn a_window_with_a_leaf_or_producer_is_composed_whole() {
     let seen = Rc::new(RefCell::new(Seen::default()));
     let mut host = grid_host(&seen);
     frame(&mut host, &seen);
-    host.s
-        .shared
-        .leaves
-        .insert(9, Box::new(super::republish_tests::Flag(false)));
-    host.relayout(400.0, 300.0);
-    host.sync_a11y();
-    assert_eq!(
-        seen.borrow().whole_syncs,
-        1,
-        "a leaf reads through callbacks"
-    );
-    assert!(host.s.a11y_retained.is_none(), "the session is dropped");
+    let scroll = |host: &mut GridHost, to: f32| {
+        let runner = host.s.runner.as_mut().unwrap();
+        runner.update(move |g| g.scroll = to);
+        frame(host, &seen)
+    };
+    let leaf = Box::new(super::republish_tests::Flag(false));
+    host.s.shared.leaves.insert(9, leaf);
+    assert_eq!(scroll(&mut host, 24.0), None, "a leaf is not in the patch");
     host.s.shared.leaves.remove(&9);
-    host.s
-        .shared
-        .producers
-        .register(9, super::republish_tests::Blank, &[])
-        .unwrap();
-    host.relayout(400.0, 300.0);
-    host.sync_a11y();
-    assert_eq!(seen.borrow().whole_syncs, 2, "so does a producer");
+    let producer = super::republish_tests::Blank;
+    let producers = &mut host.s.shared.producers;
+    producers.register(9, producer, &[]).unwrap();
+    assert_eq!(scroll(&mut host, 48.0), None, "nor is a producer");
     host.s.shared.producers.remove(9);
-    host.s.runner.as_mut().unwrap().update(|g| g.scroll = 24.0);
-    assert_eq!(frame(&mut host, &seen), None, "a new session starts whole");
+    assert!(scroll(&mut host, 72.0).is_some(), "then it patches again");
+    assert_eq!(seen.borrow().whole_syncs, 0);
 }
 
 #[test]

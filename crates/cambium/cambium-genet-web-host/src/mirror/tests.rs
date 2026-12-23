@@ -233,6 +233,29 @@ fn app_textbox_marker_runs_through_the_browser_mirror_as_a_leaf() {
 }
 
 #[test]
+fn a_password_is_a_named_text_box_of_masked_letters() {
+    let mut dom = ScriptedDom::new();
+    let root = dom.document();
+    dom.set_inner_html(
+        root,
+        "<div role=\"textbox\" aria-label=\"Password\" data-cambium-text-value=\"•••\" data-cambium-secret=\"\" style=\"width:240px;height:24px\">•••</div>",
+    );
+    let layout =
+        cambium_rootstock::OwnedLayout::new(&dom, &[""], 320.0, 180.0, &[], &Default::default());
+    let projection = cambium_rootstock::project_semantics(
+        &dom,
+        &layout,
+        &cambium_rootstock::LeafRegistry::new(),
+        &cambium_rootstock::ProducerRegistry::new(),
+        None,
+    );
+    let mirror = plan(&projection, 1.0);
+    let field = with_role(&mirror, "textbox")[0];
+    assert_eq!(attr(field, "aria-label"), Some("Password"));
+    assert_eq!(field.text.as_deref(), Some("•••"));
+}
+
+#[test]
 fn a_box_sits_where_the_layout_painted_its_node() {
     let h = laid_out_page();
     let press = h

@@ -78,7 +78,7 @@ impl OwnedLayout {
                     b: 0.98,
                     a: 1.0,
                 });
-            let caret = self.caret_rect_at(dom, node, caret.byte).map(|mut rect| {
+            let caret = self.caret_rect_at(dom, node, caret).map(|mut rect| {
                 rect.width = 2.0;
                 text_rect_command(rect, caret_color)
             });

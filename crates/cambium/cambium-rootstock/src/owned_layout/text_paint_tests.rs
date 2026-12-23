@@ -231,17 +231,13 @@ fn raw_decoration_geometry_inherits_nested_scroll_clip_opacity_and_transform_onc
     assert_eq!(layout.element_scroll()[&field], (0.0, 12.0));
     assert_eq!(layout.element_scroll()[&outer], (0.0, 8.0));
     layout.viewport_scroll = (3.0, 4.0);
-    let raw = layout.caret_rect_at(&dom, field, 10).unwrap();
+    let caret = VisualCaret {
+        byte: 10,
+        affinity: VisualAffinity::Downstream,
+    };
+    let raw = layout.caret_rect_at(&dom, field, caret).unwrap();
     let viewport = layout
-        .caret_rect_for_position(
-            &dom,
-            field,
-            VisualCaret {
-                byte: 10,
-                affinity: VisualAffinity::Downstream,
-            },
-            2.0,
-        )
+        .caret_rect_for_position(&dom, field, caret, 2.0)
         .unwrap();
     assert!((raw.y - viewport.y - 24.0).abs() < 0.01);
     let list = emitted(&dom, &mut layout, field);

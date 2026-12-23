@@ -4,6 +4,14 @@
 .setting-apply { justify-self:start; }
 .setting-unsupported { color:var(--cambium-setting-unsupported-text); }
 .select-box, [role="textbox"] { background-color:var(--cambium-text-field-background); border:1px solid var(--cambium-text-field-border); color:var(--cambium-text-field-text); padding:var(--cambium-text-field-padding); }
+[role="textbox"][aria-invalid="true"] { border-color:var(--cambium-text-field-invalid-border); }
+[role="textbox"][aria-disabled="true"] { color:var(--cambium-text-field-disabled-text); cursor:default; }
+.field-placeholder { color:var(--cambium-text-field-placeholder-text); }
+.form-field { display:grid; gap:var(--cambium-form-field-gap); }
+.form-field-label { color:var(--cambium-form-field-label-text); font-size:var(--cambium-form-field-label-font-size); }
+.form-field-required { color:var(--cambium-form-field-required-text); margin-left:0.2rem; }
+.form-field-hint { color:var(--cambium-form-field-hint-text); font-size:var(--cambium-form-field-hint-font-size); }
+.form-field-error { color:var(--cambium-form-field-error-text); font-size:var(--cambium-form-field-error-font-size); }
 [role="textbox"][aria-multiline="true"] { min-height:var(--cambium-text-field-multiline-min-height); box-sizing:border-box; max-width:100%; width:30rem; }
 .select-box:hover, .select-option:hover, .action-item:hover, .menu-row:hover, .menu-row-active:hover { background-color:var(--cambium-list-row-hover-background); }
 .checkbox, .toggle, .radio { color:var(--cambium-choice-row-text); display:block; padding:var(--cambium-choice-row-padding); }

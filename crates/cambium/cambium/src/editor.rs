@@ -88,7 +88,7 @@ pub fn wrap_selection(input: &mut TextInput, open: char) -> bool {
     let Some(close) = pair_close(open) else {
         return false;
     };
-    if !input.has_selection() {
+    if !input.has_selection() || input.is_secret() || input.is_read_only() {
         return false;
     }
     let (lo, hi) = input.selection_bytes();

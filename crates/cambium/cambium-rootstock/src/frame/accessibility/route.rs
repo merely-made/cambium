@@ -3,8 +3,8 @@ use super::admission::Target;
 use crate::{A11yDispatch, NodeId, ScrollAlign};
 use accesskit::{Action, ActionData};
 use cambium::{
-    CaretPosition, CaretSelection, ContextMenuEvent, DispatchOutcome, ExpandEvent, OperationKind,
-    StepEvent, TextCommand, ValueEvent,
+    ContextMenuEvent, DispatchOutcome, ExpandEvent, OperationKind, StepEvent, TextCommand,
+    ValueEvent,
 };
 
 impl From<DispatchOutcome> for A11yDispatch {
@@ -29,20 +29,14 @@ fn for_a_leaf(action: &A11yAction) -> Option<(Action, Option<ActionData>)> {
         A11yAction::SetText(value) => (Action::SetValue, text(value)),
         A11yAction::ReplaceSelectedText(value) => (Action::ReplaceSelectedText, text(value)),
         A11yAction::ShowContextMenu => (Action::ShowContextMenu, None),
-        A11yAction::Focus | A11yAction::ScrollIntoView(_) | A11yAction::SetTextSelection { .. } => {
-            return None;
-        },
+        A11yAction::Focus
+        | A11yAction::ScrollIntoView(_)
+        | A11yAction::ScrollTextIntoView { .. }
+        | A11yAction::SetTextSelection(_) => return None,
     })
 }
 
 type Placed = ((f32, f32), (f32, f32));
-
-fn caret(byte: usize) -> CaretPosition {
-    CaretPosition {
-        byte,
-        ..CaretPosition::default()
-    }
-}
 
 impl<State, Logic, V, T> Host<State, Logic, V, T>
 where
@@ -91,13 +85,11 @@ where
             A11yAction::ReplaceSelectedText(text) => {
                 self.edit(node, TextCommand::Insert(text.clone()))
             },
-            A11yAction::SetTextSelection { anchor, focus } => {
-                let selection = CaretSelection {
-                    anchor: caret(*anchor),
-                    focus: caret(*focus),
-                };
-                self.edit(node, TextCommand::SetSelection(selection))
+            A11yAction::SetTextSelection(selection) => {
+                self.edit(node, TextCommand::SetSelection(*selection))
             },
+            A11yAction::ScrollTextIntoView { byte, align } => self
+                .scroll_with(|layout, view| Some(layout.text_into_view(view, node, *byte, *align))),
             A11yAction::ShowContextMenu => self.context_menu(node, false).into(),
         }
     }
@@ -197,20 +189,31 @@ where
     }
 
     fn scroll_to(&mut self, node: NodeId, align: ScrollAlign) -> A11yDispatch {
+        self.scroll_with(|layout, view| {
+            let mut at = Some(node);
+            while let Some(node) = at.filter(|node| layout.painted_rect(view, *node).is_none()) {
+                at = view.parent(node);
+            }
+            Some(layout.scroll_into_view(view, at?, align))
+        })
+    }
+
+    fn scroll_with(
+        &mut self,
+        scroll: impl FnOnce(
+            &mut crate::OwnedLayout,
+            &crate::WindowDom<'_>,
+        ) -> Option<Vec<crate::ScrollTarget>>,
+    ) -> A11yDispatch {
         let (Some(runner), Some(layout)) = (self.s.runner.as_ref(), self.s.layout.as_mut()) else {
             return A11yDispatch::Unhandled;
         };
         let dom = runner.dom();
         let dom = dom.borrow();
         let view = crate::WindowDom::new(&dom, runner.mount());
-        let mut at = Some(node);
-        while let Some(node) = at.filter(|node| layout.painted_rect(&view, *node).is_none()) {
-            at = view.parent(node);
-        }
-        let Some(node) = at else {
+        let Some(moved) = scroll(layout, &view) else {
             return A11yDispatch::Unhandled;
         };
-        let moved = layout.scroll_into_view(&view, node, align);
         if moved.is_empty() {
             return A11yDispatch::Unchanged;
         }

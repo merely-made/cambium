@@ -32,17 +32,17 @@ pub struct Composition {
     pub selection: Option<(usize, usize)>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct TextSnapshot {
-    text: String,
+    pub(super) text: String,
     draft_facets: Option<Arc<[u8]>>,
-    caret: usize,
-    anchor: usize,
+    pub(super) caret: usize,
+    pub(super) anchor: usize,
     caret_affinity: CaretAffinity,
     anchor_affinity: CaretAffinity,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct TextInput {
     pub(super) text: String,
     pub(super) draft_facets: Option<Arc<[u8]>>,
@@ -55,6 +55,8 @@ pub struct TextInput {
     pub(super) goal_col: Option<usize>,
     pub(super) history: EditHistory,
     pub(super) log: Option<Vec<TextCommand>>,
+    pub(super) secret: bool,
+    pub(super) read_only: bool,
 }
 
 impl TextInput {
@@ -69,19 +71,22 @@ impl TextInput {
             text,
             draft_facets: facets,
             caret,
-            caret_affinity: CaretAffinity::Downstream,
             anchor: caret,
-            anchor_affinity: CaretAffinity::Downstream,
-            composition: None,
-            ghost: String::new(),
-            goal_col: None,
-            history: EditHistory::new(),
-            log: None,
+            ..Self::default()
         }
     }
 
     pub(super) fn reset_goal(&mut self) {
         self.goal_col = None;
+    }
+
+    /// Ends a move of the caret. One that does not extend the selection drops it.
+    pub(super) fn settle(&mut self, affinity: CaretAffinity, extend: bool) {
+        self.caret_affinity = affinity;
+        if !extend {
+            self.anchor = self.caret;
+            self.anchor_affinity = affinity;
+        }
     }
 
     pub fn text(&self) -> &str {
@@ -139,53 +144,35 @@ impl TextInput {
         self.text.push_str(&self.ghost);
         self.ghost.clear();
         self.caret = self.grapheme_count();
-        self.caret_affinity = CaretAffinity::Upstream;
-        self.anchor = self.caret;
-        self.anchor_affinity = self.caret_affinity;
+        self.settle(CaretAffinity::Upstream, false);
     }
 
     pub fn render_text(&self) -> String {
-        let Some(composition) = &self.composition else {
-            return self.text.clone();
-        };
-        let (lo, hi) = self.selection();
-        let start = self.byte_of(lo);
-        let end = self.byte_of(hi);
-        let mut s = String::with_capacity(self.text.len() - (end - start) + composition.text.len());
-        s.push_str(&self.text[..start]);
-        s.push_str(&composition.text);
-        s.push_str(&self.text[end..]);
-        s
+        let (before, preedit, after) = self.render_parts();
+        [before, preedit, after].concat()
     }
 
     pub fn caret_byte_in_render(&self) -> usize {
-        let (lo, _) = self.selection();
-        let start = self.byte_of(lo);
-        let Some(composition) = &self.composition else {
-            return self.byte_of(self.caret);
+        let Some(composition) = self.shown_composition() else {
+            return self.shown_byte_of(self.caret);
         };
         let within = composition
             .selection
             .map_or(composition.text.len(), |(_, focus)| focus);
-        start + within.min(composition.text.len())
+        self.shown_byte_of(self.selection().0) + within
     }
 
+    /// What stands before the caret, the text being composed there, and what follows. A
+    /// composition stands in for the selection.
     pub fn render_parts(&self) -> (String, String, String) {
-        if self.composition.is_none() {
-            let split = self.byte_of(self.caret);
-            return (
-                self.text[..split].to_string(),
-                String::new(),
-                self.text[split..].to_string(),
-            );
-        }
-        let (lo, hi) = self.selection();
-        let start = self.byte_of(lo);
-        let end = self.byte_of(hi);
+        let (lo, hi) = match self.composition {
+            Some(_) => self.selection(),
+            None => (self.caret, self.caret),
+        };
         (
-            self.text[..start].to_string(),
-            self.preedit().to_owned(),
-            self.text[end..].to_string(),
+            self.shown(&self.text[..self.byte_of(lo)]).into_owned(),
+            self.shown(self.preedit()).into_owned(),
+            self.shown(&self.text[self.byte_of(hi)..]).into_owned(),
         )
     }
 
@@ -195,7 +182,7 @@ impl TextInput {
 
     pub fn caret_position(&self) -> CaretPosition {
         CaretPosition {
-            byte: self.byte_of(self.caret),
+            byte: self.shown_byte_of(self.caret),
             affinity: self.caret_affinity,
         }
     }
@@ -207,7 +194,7 @@ impl TextInput {
     pub fn caret_selection(&self) -> CaretSelection {
         CaretSelection {
             anchor: CaretPosition {
-                byte: self.byte_of(self.anchor),
+                byte: self.shown_byte_of(self.anchor),
                 affinity: self.anchor_affinity,
             },
             focus: self.caret_position(),
@@ -222,14 +209,18 @@ impl TextInput {
         (self.anchor.min(self.caret), self.anchor.max(self.caret))
     }
 
+    /// What a copy would take, which is nothing in a secret field.
     pub fn selected_text(&self) -> &str {
+        if self.secret {
+            return "";
+        }
         let (lo, hi) = self.selection_bytes();
         &self.text[lo..hi]
     }
 
     pub fn selection_bytes(&self) -> (usize, usize) {
         let (lo, hi) = self.selection();
-        (self.byte_of(lo), self.byte_of(hi))
+        (self.shown_byte_of(lo), self.shown_byte_of(hi))
     }
 
     pub(super) fn grapheme_count(&self) -> usize {
@@ -259,9 +250,7 @@ impl TextInput {
         let end = self.byte_of(hi);
         self.text.replace_range(start..end, "");
         self.caret = lo;
-        self.caret_affinity = CaretAffinity::Downstream;
-        self.anchor = lo;
-        self.anchor_affinity = self.caret_affinity;
+        self.settle(CaretAffinity::Downstream, false);
     }
 
     pub fn insert_str(&mut self, s: &str) {
@@ -270,9 +259,7 @@ impl TextInput {
         let at = self.byte_of(self.caret);
         self.text.insert_str(at, s);
         self.caret += segments(s, BoundaryKind::ExtendedGrapheme).count();
-        self.caret_affinity = CaretAffinity::Downstream;
-        self.anchor = self.caret;
-        self.anchor_affinity = self.caret_affinity;
+        self.settle(CaretAffinity::Downstream, false);
     }
 
     pub fn backspace(&mut self) {
@@ -288,9 +275,7 @@ impl TextInput {
         let end = self.byte_of(self.caret);
         self.text.replace_range(start..end, "");
         self.caret -= 1;
-        self.caret_affinity = CaretAffinity::Downstream;
-        self.anchor = self.caret;
-        self.anchor_affinity = self.caret_affinity;
+        self.settle(CaretAffinity::Downstream, false);
     }
 
     pub fn delete(&mut self) {
@@ -305,9 +290,7 @@ impl TextInput {
         let start = self.byte_of(self.caret);
         let end = self.byte_of(self.caret + 1);
         self.text.replace_range(start..end, "");
-        self.caret_affinity = CaretAffinity::Downstream;
-        self.anchor = self.caret;
-        self.anchor_affinity = self.caret_affinity;
+        self.settle(CaretAffinity::Downstream, false);
     }
 
     pub fn move_left(&mut self, extend: bool) {
@@ -317,11 +300,7 @@ impl TextInput {
         } else {
             self.caret = self.caret.saturating_sub(1);
         }
-        self.caret_affinity = CaretAffinity::Downstream;
-        if !extend {
-            self.anchor = self.caret;
-            self.anchor_affinity = self.caret_affinity;
-        }
+        self.settle(CaretAffinity::Downstream, extend);
     }
 
     pub fn move_right(&mut self, extend: bool) {
@@ -331,31 +310,19 @@ impl TextInput {
         } else if self.caret < self.grapheme_count() {
             self.caret += 1;
         }
-        self.caret_affinity = CaretAffinity::Downstream;
-        if !extend {
-            self.anchor = self.caret;
-            self.anchor_affinity = self.caret_affinity;
-        }
+        self.settle(CaretAffinity::Downstream, extend);
     }
 
     pub fn home(&mut self, extend: bool) {
         self.reset_goal();
         self.caret = 0;
-        self.caret_affinity = CaretAffinity::Downstream;
-        if !extend {
-            self.anchor = 0;
-            self.anchor_affinity = self.caret_affinity;
-        }
+        self.settle(CaretAffinity::Downstream, extend);
     }
 
     pub fn end(&mut self, extend: bool) {
         self.reset_goal();
         self.caret = self.grapheme_count();
-        self.caret_affinity = CaretAffinity::Upstream;
-        if !extend {
-            self.anchor = self.caret;
-            self.anchor_affinity = self.caret_affinity;
-        }
+        self.settle(CaretAffinity::Upstream, extend);
     }
 
     pub fn set_caret_byte(&mut self, byte: usize, extend: bool) {
@@ -370,22 +337,8 @@ impl TextInput {
 
     pub fn set_caret_position(&mut self, position: CaretPosition, extend: bool) {
         self.reset_goal();
-        let byte = position.byte.min(self.text.len());
-        let byte = if byte == self.text.len() {
-            byte
-        } else {
-            segments(&self.text, BoundaryKind::ExtendedGrapheme)
-                .map(|segment| segment.start.utf8_bytes)
-                .take_while(|candidate| *candidate <= byte)
-                .last()
-                .unwrap_or(0)
-        };
-        self.caret = self.grapheme_of_byte(byte);
-        self.caret_affinity = position.affinity;
-        if !extend {
-            self.anchor = self.caret;
-            self.anchor_affinity = self.caret_affinity;
-        }
+        self.caret = self.grapheme_at(position.byte);
+        self.settle(position.affinity, extend);
     }
 
     pub fn set_caret_selection(&mut self, selection: CaretSelection) {
@@ -425,9 +378,8 @@ impl TextInput {
     }
 
     pub fn display(&self) -> String {
-        let at = self.byte_of(self.caret);
-        let mut shown = self.text.clone();
-        shown.insert(at, CARET_MARKER);
+        let mut shown = self.shown_text().into_owned();
+        shown.insert(self.shown_byte_of(self.caret), CARET_MARKER);
         shown
     }
 }

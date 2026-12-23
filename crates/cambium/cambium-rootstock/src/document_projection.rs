@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
-use accesskit::Action;
-use cambium::{FOCUSABLE_ATTRIBUTE, OperationKind};
+use accesskit::{Action, Role};
+use cambium::{DISABLED_ATTRIBUTE, FOCUSABLE_ATTRIBUTE, OperationKind, SECRET_ATTRIBUTE};
 use document_session_api::{
     DocumentA11yAction, DocumentA11yBounds, DocumentA11yNode, DocumentA11yProjection,
 };
@@ -15,12 +15,12 @@ pub(crate) const MULTILINE_ATTRIBUTE: &str = "aria-multiline";
 pub(crate) const SET_VALUE_ATTRIBUTE: &str = "data-cambium-set-value";
 pub(crate) const STEP_ATTRIBUTE: &str = "data-cambium-step";
 pub(crate) const PAGE_STEP_ATTRIBUTE: &str = "data-cambium-page-step";
-pub(crate) const DISABLED_ATTRIBUTE: &str = "aria-disabled";
+pub(crate) const ARIA_DISABLED_ATTRIBUTE: &str = "aria-disabled";
 const ON_STEP: &str = OperationKind::Step.attribute();
 const ON_EXPAND: &str = OperationKind::Expand.attribute();
 const ON_CONTEXT_MENU: &str = OperationKind::ContextMenu.attribute();
 const ON_LEAF: &str = OperationKind::Leaf.attribute();
-pub(crate) const HOST_ATTRIBUTES: [&str; 11] = [
+pub(crate) const HOST_ATTRIBUTES: [&str; 12] = [
     ROLE_ATTRIBUTE,
     TEXT_VALUE_ATTRIBUTE,
     MULTILINE_ATTRIBUTE,
@@ -32,6 +32,7 @@ pub(crate) const HOST_ATTRIBUTES: [&str; 11] = [
     ON_CONTEXT_MENU,
     ON_LEAF,
     FOCUSABLE_ATTRIBUTE,
+    SECRET_ATTRIBUTE,
 ];
 
 pub(crate) struct WalkedNode {
@@ -41,12 +42,21 @@ pub(crate) struct WalkedNode {
     pub content_origin: Option<(f64, f64)>,
 }
 
+/// A text field, as its view marks it.
+pub(crate) struct FieldMarker {
+    pub node: NodeId,
+    pub value: String,
+    pub multiline: bool,
+    pub secret: bool,
+    pub scroll: (f64, f64),
+}
+
 pub(crate) struct PaintedFacts<'a> {
     pub order: Vec<WalkedNode>,
     pub focused: Option<NodeId>,
     styled: HashMap<NodeId, (bool, (&'a str, &'a str))>,
     pub painted: HashMap<u64, DocumentA11yBounds>,
-    pub markers: HashMap<u64, (String, bool)>,
+    pub markers: HashMap<u64, FieldMarker>,
     offers: HashMap<u64, Offers>,
     menus: HashSet<u64>,
     leaves: HashSet<u64>,
@@ -96,6 +106,11 @@ impl<'a> PaintedFacts<'a> {
                 facts.focused = Some(node);
             }
             facts.read_attributes(dom, node, opaque);
+            if let Some(marker) = facts.markers.get_mut(&opaque)
+                && let Some((x, y)) = layout.element_scroll().get(&node)
+            {
+                marker.scroll = (f64::from(*x), f64::from(*y));
+            }
             let rendered = geometry.rendered && !facts.blocked.contains(&node);
             facts
                 .styled
@@ -150,13 +165,14 @@ impl<'a> PaintedFacts<'a> {
         if dom.kind(node) != NodeKind::Element {
             return;
         }
-        let (mut textbox, mut multiline, mut text) = (false, false, None);
+        let (mut textbox, mut multiline, mut secret, mut text) = (false, false, false, None);
         let mut offers = Offers::default();
         for attribute in dom.attributes(node) {
             let value = attribute.value;
             match &*attribute.name.local {
                 ROLE_ATTRIBUTE => textbox = value.trim().eq_ignore_ascii_case("textbox"),
                 MULTILINE_ATTRIBUTE => multiline = value == "true",
+                SECRET_ATTRIBUTE => secret = true,
                 TEXT_VALUE_ATTRIBUTE => text = Some(value),
                 FOCUSABLE_ATTRIBUTE => offers.focus = true,
                 SET_VALUE_ATTRIBUTE => offers.set_value = value == "true",
@@ -170,7 +186,10 @@ impl<'a> PaintedFacts<'a> {
                 ON_LEAF => {
                     self.leaves.insert(opaque);
                 },
-                DISABLED_ATTRIBUTE if value == "true" => {
+                DISABLED_ATTRIBUTE => {
+                    self.disabled.insert(opaque);
+                },
+                ARIA_DISABLED_ATTRIBUTE if value == "true" => {
                     self.disabled.insert(opaque);
                 },
                 name if cambium::blocks(name, value) => {
@@ -180,7 +199,14 @@ impl<'a> PaintedFacts<'a> {
             }
         }
         if let Some(value) = text.filter(|_| textbox) {
-            self.markers.insert(opaque, (value.to_owned(), multiline));
+            let marker = FieldMarker {
+                node,
+                value: value.to_owned(),
+                multiline,
+                secret,
+                scroll: (0.0, 0.0),
+            };
+            self.markers.insert(opaque, marker);
         }
         if offers != Offers::default() {
             self.offers.insert(opaque, offers);
@@ -217,6 +243,18 @@ impl<'a> PaintedFacts<'a> {
             || offers.set_value
             || offers.on_step
             || offers.on_expand
+    }
+
+    /// Reads a field as its marker says, in place of the elements that draw its text.
+    pub(crate) fn mark_field(&self, node: &mut DocumentA11yNode) -> bool {
+        let Some(marker) = self.markers.get(&node.id.get()) else {
+            return false;
+        };
+        node.value = Some(marker.value.clone());
+        node.state.multiline = marker.multiline;
+        node.state.editable = !node.state.disabled && !node.state.read_only;
+        node.children.clear();
+        true
     }
 
     pub(crate) fn host_node(&self, node: &mut DocumentA11yNode) {
@@ -258,6 +296,9 @@ impl PaintedFacts<'_> {
         }
         if let Some(step) = offers.page_step {
             node.set_numeric_value_jump(step);
+        }
+        if self.markers.get(&id).is_some_and(|marker| marker.secret) {
+            node.set_role(Role::PasswordInput);
         }
         if node.is_hidden() {
             return;
@@ -417,13 +458,8 @@ fn apply_markers(
     }
     nodes.retain(|node| !hidden.contains(&node.id));
     for node in nodes {
-        let Some((value, multiline)) = markers.get(&node.id.get()) else {
-            continue;
-        };
-        node.value = Some(value.clone());
-        node.state.multiline = *multiline;
-        node.state.editable = !node.state.disabled && !node.state.read_only;
-        node.children.clear();
-        node.state.focused |= focused_markers.contains(&node.id.get());
+        if facts.mark_field(node) {
+            node.state.focused |= focused_markers.contains(&node.id.get());
+        }
     }
 }

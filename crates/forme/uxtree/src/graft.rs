@@ -1,19 +1,14 @@
 use std::collections::{HashMap, HashSet};
-use std::hash::{Hash, Hasher};
 
 use crate::envelope::TreeAddress;
+use crate::fnv1a;
 
 use accesskit::{
     ActionRequest, Affine, Node, NodeId, Rect, Role, TreeId, TreeInfo, TreeUpdate, Uuid,
 };
 
 pub fn tree_id_for_path(path: &str) -> TreeId {
-    let half = |salt: &str| {
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        salt.hash(&mut hasher);
-        path.hash(&mut hasher);
-        hasher.finish()
-    };
+    let half = |salt: &str| fnv1a(&[salt.as_bytes(), path.as_bytes()]);
     let (high, low) = (half("uxtree.tree.high"), half("uxtree.tree.low"));
     let low = if high == 0 && low == 0 { 1 } else { low };
     TreeId(Uuid::from_u64_pair(high, low))
@@ -320,6 +315,13 @@ mod tests {
         assert_eq!(tree_id_for_path("pane/a#1"), tree_id_for_path("pane/a#1"));
         assert_ne!(tree_id_for_path("pane/a#1"), tree_id_for_path("pane/a#2"));
         assert_ne!(tree_id_for_path(""), TreeId::ROOT);
+        assert_eq!(
+            tree_id_for_path("pane/a#1"),
+            TreeId(Uuid::from_u64_pair(
+                0xb0af_deea_d270_ff2e,
+                0xe0b1_b829_7723_dcb8
+            ))
+        );
     }
 
     #[test]

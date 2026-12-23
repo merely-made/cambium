@@ -30,6 +30,9 @@ use workbench::{
     ContentSource, DocumentRef, TabStack, Tile, TileBranch, TileEvent, TileId, TileTree,
 };
 
+#[path = "support/form_fields.rs"]
+mod form_fields;
+
 fn theme() -> String {
     format!(
         "{}\n{}",
@@ -118,6 +121,7 @@ struct CatalogState {
     text: TextInput,
     multiline: TextInput,
     styled: TextInput,
+    forms: form_fields::Forms,
     settings_saves: usize,
     settings_last: String,
     pane_events: Vec<TileEvent>,
@@ -187,6 +191,7 @@ impl Default for CatalogState {
             text: TextInput::new("turnstone"),
             multiline: TextInput::new("First line\nSecond line"),
             styled: TextInput::new("let answer = 42;"),
+            forms: form_fields::Forms::default(),
             settings_saves: 0,
             settings_last: "none".into(),
             pane_events: Vec::new(),
@@ -1081,6 +1086,9 @@ fn catalog(state: &CatalogState) -> CatalogView {
     )
     .attr("id", "editors-section")
     .attr("class", "catalog-section");
+    let form_fields = lens(form_fields::view, |state: &mut CatalogState| {
+        &mut state.forms
+    });
 
     let actions = map_action(
         lens(
@@ -1405,6 +1413,7 @@ fn catalog(state: &CatalogState) -> CatalogView {
                 reorder_section,
                 disclosure_section,
                 editors,
+                form_fields,
                 navigation,
                 counter_section,
                 data,
@@ -1628,6 +1637,7 @@ fn assert_initial_surface(dom: &ScriptedDom, root: NodeId, width: CatalogWidth) 
         "reorder-section",
         "disclosure-section",
         "editors-section",
+        "form-fields-section",
         "navigation-section",
         "component-section",
         "data-section",
@@ -1884,6 +1894,7 @@ fn assert_initial_surface(dom: &ScriptedDom, root: NodeId, width: CatalogWidth) 
     .expect("styled textbox");
     assert_attr(dom, styled, "aria-label", "Styled editor");
     find_class(dom, styled_root, "syntax-keyword");
+    form_fields::assert_semantics(dom, root);
 
     let action_root = find_id(dom, root, "catalog-action-list");
     let action_combobox = find_where(dom, action_root, &|dom, node| {
@@ -2238,6 +2249,7 @@ fn run_interactions(runner: &mut CatalogRunner) {
     runner.set_focus(Some(text));
     runner.dispatch_key(KeyEvent::new(Key::Character("!".into())));
     assert_eq!(runner.state().text.text(), "turnstone!");
+    form_fields::run_interactions(runner, |runner| &runner.state().forms);
 
     let actions_root = find_id(&runner.dom().borrow(), root, "catalog-action-list");
     let actions = find_where(&runner.dom().borrow(), actions_root, &|dom, node| {

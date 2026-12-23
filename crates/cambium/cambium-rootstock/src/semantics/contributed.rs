@@ -32,8 +32,4 @@ impl Contributed {
     pub(crate) fn composed(&mut self, leaves: &LeafRegistry<u64>) {
         self.leaves = leaves.descriptions();
     }
-
-    pub(crate) fn is_empty(&self) -> bool {
-        self.leaves.is_empty() && self.producers.is_empty()
-    }
 }

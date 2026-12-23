@@ -42,6 +42,8 @@ pub use presentation::{
     backend_attempts,
 };
 mod owned_layout;
+/// How [`A11yAction::SetTextSelection`] says what to select.
+pub use cambium::{CaretAffinity, CaretPosition, CaretSelection};
 pub use genet_livery::VectorImage;
 pub use owned_layout::{HostVectors, OwnedLayout, ScrollAlign, ScrollTarget, SemanticStamp};
 pub mod producer;
@@ -189,8 +191,13 @@ pub enum A11yAction {
     SetValue(f64),
     SetText(String),
     ReplaceSelectedText(String),
-    SetTextSelection { anchor: usize, focus: usize },
+    SetTextSelection(CaretSelection),
     ScrollIntoView(ScrollAlign),
+    /// Scrolls a field so the character at `byte` of its text shows.
+    ScrollTextIntoView {
+        byte: usize,
+        align: ScrollAlign,
+    },
     ShowContextMenu,
 }
 

@@ -1,8 +1,8 @@
 use std::ops::Range;
 
-use crate::controls::{TextInput, edit, edit_multiline};
+use crate::controls::{TextFieldMode, TextInput, field_element, listening};
 use crate::pod::GenetElement;
-use crate::{AnyView, GenetCtx, KeyEvent, el, on_key};
+use crate::{AnyView, GenetCtx, el};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StyleRange {
@@ -78,61 +78,98 @@ pub fn styled_text_children<State: 'static, Action: 'static>(
 }
 
 pub(crate) fn field_children(input: &TextInput, styles: &[StyleRange]) -> Vec<FieldChild> {
-    field_children_impl::<TextInput, ()>(input, styles, false)
+    field_children_with(
+        input,
+        FieldLook {
+            styles,
+            ..FieldLook::default()
+        },
+    )
 }
 
 pub const FIELD_CARET_CLASS: &str = "field-caret";
 
 pub const FIELD_PREEDIT_CLASS: &str = "field-preedit";
 
-fn field_children_impl<State: 'static, Action: 'static>(
+pub const FIELD_PLACEHOLDER_CLASS: &str = "field-placeholder";
+
+/// Marks what a field shows that is not part of its value: a composition, a hint, a drawn caret.
+pub const TRANSIENT_ATTRIBUTE: &str = "data-cambium-transient";
+
+fn transient<State: 'static, Action: 'static>(
+    text: &str,
+    attributes: &[(&str, &str)],
+) -> FieldChild<State, Action> {
+    let mut span = el::<_, State, Action>("span", text.to_owned());
+    for (name, value) in attributes {
+        span = span.attr(*name, *value);
+    }
+    Box::new(span.attr(TRANSIENT_ATTRIBUTE, ""))
+}
+
+/// What a field shows besides its text.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct FieldLook<'a> {
+    pub styles: &'a [StyleRange],
+    pub caret: bool,
+    pub placeholder: Option<&'a str>,
+}
+
+pub(crate) fn field_children_with<State: 'static, Action: 'static>(
     input: &TextInput,
-    styles: &[StyleRange],
-    show_caret: bool,
+    look: FieldLook,
 ) -> Vec<FieldChild<State, Action>> {
-    let text = input.text();
+    let text = &*input.shown_text();
     let (before, preedit, after) = input.render_parts();
     let start = before.len();
     let end = text.len() - after.len();
+    // A style may tell what a secret holds.
+    let styles = if input.is_secret() { &[] } else { look.styles };
     let runs = flatten(text, styles);
 
     let mut kids: Vec<FieldChild<State, Action>> = Vec::new();
-    emit(&mut kids, text, &runs, 0, start);
-    let preedit_caret = input
-        .composition()
-        .and_then(|composition| composition.selection.map(|(_, focus)| focus))
-        .unwrap_or(preedit.len())
-        .min(preedit.len());
-    let preedit_caret = (0..=preedit_caret)
-        .rev()
-        .find(|&byte| preedit.is_char_boundary(byte))
-        .unwrap_or(0);
+    let split = look.caret || !preedit.is_empty() || start != end;
+    emit(
+        &mut kids,
+        text,
+        &runs,
+        0,
+        if split { start } else { text.len() },
+    );
+    let composing = !preedit.is_empty();
+    let preedit_caret = if composing {
+        input.caret_byte_in_render() - start
+    } else {
+        0
+    };
+    let underlined = [
+        ("class", FIELD_PREEDIT_CLASS),
+        ("style", "text-decoration-line: underline;"),
+    ];
     if !preedit[..preedit_caret].is_empty() {
-        kids.push(Box::new(
-            el::<_, State, Action>("span", preedit[..preedit_caret].to_owned())
-                .attr("class", FIELD_PREEDIT_CLASS)
-                .attr("style", "text-decoration-line: underline;"),
-        ));
+        kids.push(transient(&preedit[..preedit_caret], &underlined));
     }
-    if show_caret {
-        kids.push(Box::new(
-            el::<_, State, Action>("span", "|").attr("class", FIELD_CARET_CLASS),
-        ));
+    if look.caret {
+        kids.push(transient("|", &[("class", FIELD_CARET_CLASS)]));
     }
     if !preedit[preedit_caret..].is_empty() {
-        kids.push(Box::new(
-            el::<_, State, Action>("span", preedit[preedit_caret..].to_owned())
-                .attr("class", FIELD_PREEDIT_CLASS)
-                .attr("style", "text-decoration-line: underline;"),
-        ));
+        kids.push(transient(&preedit[preedit_caret..], &underlined));
     }
-    emit(&mut kids, text, &runs, end, text.len());
+    if split {
+        emit(&mut kids, text, &runs, end, text.len());
+    }
     let ghost = input.ghost();
     if !ghost.is_empty() {
-        kids.push(Box::new(
-            el::<_, State, Action>("span", ghost.to_string())
-                .attr("style", "color: #8b91a0; font-style: italic;"),
+        let style = "color: #8b91a0; font-style: italic;";
+        kids.push(transient(ghost, &[("style", style)]));
+    } else if let Some(placeholder) = look.placeholder.filter(|_| text.is_empty() && !composing) {
+        kids.push(transient(
+            placeholder,
+            &[("class", FIELD_PLACEHOLDER_CLASS)],
         ));
+    } else if text.ends_with('\n') && (!split || end < text.len()) {
+        // The line a last break starts has no height of its own. Browsers fill it as well.
+        kids.push(transient("\u{200b}", &[]));
     }
     kids
 }
@@ -141,34 +178,37 @@ pub fn caret_field_children<State: 'static, Action: 'static>(
     input: &TextInput,
     styles: &[StyleRange],
 ) -> Vec<FieldChild<State, Action>> {
-    field_children_impl::<State, Action>(input, styles, true)
+    field_children_with(
+        input,
+        FieldLook {
+            styles,
+            caret: true,
+            placeholder: None,
+        },
+    )
 }
 
 pub fn styled_textarea(input: &TextInput, styles: &[StyleRange]) -> crate::TextField {
-    on_key(
-        el::<_, TextInput, ()>("div", field_children(input, styles))
-            .attr("role", "textbox")
-            .attr("aria-multiline", "true")
-            .attr("data-cambium-text-value", input.text()),
-        edit_multiline as fn(&mut TextInput, KeyEvent),
+    let mode = TextFieldMode::Multiline;
+    listening(
+        field_element(input, mode, field_children(input, styles)),
+        mode,
     )
 }
 
 pub fn styled_text_field(input: &TextInput, styles: &[StyleRange]) -> crate::TextField {
-    on_key(
-        el::<_, TextInput, ()>("div", field_children(input, styles))
-            .attr("role", "textbox")
-            .attr("data-cambium-text-value", input.text()),
-        edit as fn(&mut TextInput, KeyEvent),
+    let mode = TextFieldMode::SingleLine;
+    listening(
+        field_element(input, mode, field_children(input, styles)),
+        mode,
     )
 }
 
 pub fn caret_text_field(input: &TextInput, styles: &[StyleRange]) -> crate::TextField {
-    on_key(
-        el::<_, TextInput, ()>("div", caret_field_children(input, styles))
-            .attr("role", "textbox")
-            .attr("data-cambium-text-value", input.text()),
-        edit as fn(&mut TextInput, KeyEvent),
+    let mode = TextFieldMode::SingleLine;
+    listening(
+        field_element(input, mode, caret_field_children(input, styles)),
+        mode,
     )
 }
 
@@ -303,6 +343,45 @@ mod tests {
         }
         assert_eq!(rendered, SOURCE);
         assert_eq!(classes, vec!["outer", "inner", "outer"]);
+    }
+
+    #[test]
+    fn a_field_splits_its_text_only_where_something_stands_in_it() {
+        use crate::{DomHandle, TextField, runner::GenetAppRunner};
+        use genet_scripted_dom::ScriptedDom;
+        use layout_dom_api::LayoutDom;
+        use std::cell::RefCell;
+        use std::rc::Rc;
+
+        fn view(input: &TextInput) -> TextField {
+            super::styled_textarea(input, &[])
+        }
+        let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
+        let mut runner = GenetAppRunner::new(dom.clone(), view, TextInput::new("one"));
+        let mut shows = |change: fn(&mut TextInput)| -> Vec<String> {
+            runner.update(change);
+            let dom = dom.borrow();
+            let children = dom.dom_children(runner.root());
+            let text = |node| match dom.text(node) {
+                Some(text) => text.to_owned(),
+                None => format!(
+                    "<{}>",
+                    dom.text(dom.dom_children(node).next().unwrap()).unwrap()
+                ),
+            };
+            children.map(text).collect()
+        };
+        assert_eq!(shows(|input| input.set_caret_byte(1, false)), ["one"]);
+        assert_eq!(shows(|input| input.set_preedit("X")), ["o", "<X>", "ne"]);
+        assert_eq!(shows(|input| input.set_preedit("")), ["one"]);
+        assert_eq!(shows(|input| input.set_ghost("more")), ["one", "<more>"]);
+        let end = |input: &mut TextInput| {
+            input.set_ghost("");
+            input.set_caret_byte(3, false);
+            input.insert_str("\n");
+        };
+        assert_eq!(shows(end), ["one\n", "<\u{200b}>"]);
+        assert_eq!(shows(|input| input.set_preedit("X")), ["one\n", "<X>"]);
     }
 
     #[test]

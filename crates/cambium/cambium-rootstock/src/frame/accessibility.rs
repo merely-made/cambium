@@ -75,7 +75,7 @@ where
     pub fn drain_a11y_actions(&mut self) -> Vec<crate::A11yDispatch> {
         let started = crate::Instant::now();
         let skip = self.a11y_publication_skip();
-        if self.s.a11y_unasked && skip.is_none() {
+        if skip.is_none() && self.s.a11y_unasked {
             return self.sync_a11y_tree();
         }
         let owner = crate::A11yOwner::new(&self.s.a11y_owner);
@@ -183,6 +183,7 @@ where
             dom: std::rc::Rc::downgrade(&dom),
             layout: layout.semantic_stamp(&view),
             focus: runner.focus().map(|node| view.opaque_id(node)),
+            selection: self.field_selection(),
             layout_scale: self.layout_scale().to_bits(),
             contributed: Contributed::read(&self.s.shared.leaves, &self.s.shared.producers),
         })
@@ -217,10 +218,12 @@ where
         self.s.a11y_admission = None;
         let layout_scale = self.layout_scale();
         let started = crate::Instant::now();
-        let bare = inputs
+        let consumes = self
+            .s
+            .a11y
             .as_ref()
-            .is_some_and(|inputs| inputs.contributed.is_empty());
-        let requests = if self.retains_a11y(bare) {
+            .is_some_and(|a11y| a11y.consumes_changes());
+        let requests = if consumes {
             self.sync_a11y_composed(layout_scale)
         } else {
             self.s.a11y_retained = None;
@@ -318,6 +321,7 @@ pub(crate) struct A11yInputs {
     dom: std::rc::Weak<std::cell::RefCell<crate::ScriptedDom>>,
     layout: crate::owned_layout::SemanticStamp,
     focus: Option<u64>,
+    selection: Option<crate::semantics::text::FieldSelection>,
     layout_scale: u64,
     contributed: Contributed,
 }
@@ -329,6 +333,7 @@ impl PartialEq for A11yInputs {
             && self.dom.ptr_eq(&other.dom)
             && self.layout == other.layout
             && self.focus == other.focus
+            && self.selection == other.selection
             && self.layout_scale == other.layout_scale
             && self.contributed == other.contributed
     }

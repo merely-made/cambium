@@ -2,7 +2,7 @@ use super::super::*;
 use crate::A11yRejection as Refusal;
 use crate::semantics::SemanticProjection;
 use crate::semantics::contributed::Contributed;
-use accesskit::{Action, NodeId as A11yNodeId};
+use accesskit::{Action, NodeId as A11yNodeId, Role};
 
 pub(crate) struct Admission {
     dom: std::rc::Weak<std::cell::RefCell<crate::ScriptedDom>>,
@@ -52,7 +52,11 @@ fn offered(access: &accesskit::Node, action: &A11yAction) -> bool {
             one_of(&[Action::SetValue]) && access.supports_action(Action::SetTextSelection)
         },
         A11yAction::ReplaceSelectedText(_) => one_of(&[Action::ReplaceSelectedText]),
-        A11yAction::SetTextSelection { .. } => one_of(&[Action::SetTextSelection]),
+        A11yAction::SetTextSelection(_) => one_of(&[Action::SetTextSelection]),
+        A11yAction::ScrollTextIntoView { .. } => matches!(
+            access.role(),
+            Role::TextInput | Role::MultilineTextInput | Role::PasswordInput
+        ),
         A11yAction::ScrollIntoView(_) => one_of(&[Action::ScrollIntoView]),
         A11yAction::ShowContextMenu => one_of(&[Action::ShowContextMenu]),
     }
@@ -79,7 +83,11 @@ fn admit(
     let mut semantic = access(id)
         .filter(|node| !node.is_hidden())
         .ok_or(Refusal::TargetAbsent)?;
-    if semantic.is_disabled() && !matches!(request.action, A11yAction::ScrollIntoView(_)) {
+    let scrolls = matches!(
+        request.action,
+        A11yAction::ScrollIntoView(_) | A11yAction::ScrollTextIntoView { .. }
+    );
+    if semantic.is_disabled() && !scrolls {
         return Err(Refusal::Disabled);
     }
     if let crate::A11yTarget::Produced(produced) = &request.target {

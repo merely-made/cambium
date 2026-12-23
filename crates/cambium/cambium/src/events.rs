@@ -158,6 +158,10 @@ impl Listeners {
         self.entries.get(&token).map(|entry| entry.path.as_slice())
     }
 
+    fn node(&self, token: u64) -> Option<NodeId> {
+        self.entries.get(&token).map(|entry| entry.node)
+    }
+
     pub(crate) fn has(&self, node: NodeId, kind: Kind) -> bool {
         self.of_node(node).any(|entry| entry.kind == kind)
     }
@@ -191,6 +195,12 @@ pub struct NativeOwner {
     queue: Rc<RefCell<VecDeque<Queued>>>,
 }
 
+impl NativeOwner {
+    pub(crate) fn is(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.queue, &other.queue)
+    }
+}
+
 impl Invoker for NativeOwner {
     fn invoke(&mut self, call: Invocation<'_>) -> InvokeResult {
         if call.listener.owner == CAMBIUM_OWNER {
@@ -219,6 +229,8 @@ where
     pub(crate) foreign: Option<&'a mut (dyn Invoker + 'static)>,
     pub(crate) message: &'a dyn Fn() -> DynMessage,
     pub(crate) prop: Option<&'a Propagation>,
+    /// Elements whose own handlers stay silent, since they are disabled.
+    pub(crate) muted: Vec<NodeId>,
     pub(crate) actions: Vec<Action>,
     pub(crate) invoked: usize,
     pub(crate) handled: usize,
@@ -281,7 +293,12 @@ where
                 None => InvokeResult::default(),
             };
         }
-        if !self.route(call.listener.token, (self.message)()) {
+        let token = call.listener.token;
+        let on = self.listeners.node(token);
+        if on.is_some_and(|node| self.muted.contains(&node)) {
+            return InvokeResult::default();
+        }
+        if !self.route(token, (self.message)()) {
             return InvokeResult::default();
         }
         self.prop

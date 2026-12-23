@@ -21,6 +21,17 @@ pub(crate) fn place(node: &mut Node, absolute: Option<Rect>, parent: (f64, f64))
     node.set_bounds(Rect::new(0.0, 0.0, rect.width(), rect.height()));
 }
 
+/// Scrolls what a node holds by moving its own space, so its children can stay where they are.
+pub(crate) fn scroll(node: &mut Node, by: (f64, f64)) {
+    let Some(bounds) = node.bounds().filter(|_| by != (0.0, 0.0)) else {
+        return;
+    };
+    let by = Vec2::new(by.0, by.1);
+    let place = node.transform().copied().unwrap_or_default();
+    node.set_transform(place * Affine::translate(-by));
+    node.set_bounds(bounds + by);
+}
+
 pub(crate) fn translation(node: &Node) -> (f64, f64) {
     node.transform().map_or((0.0, 0.0), |transform| {
         let [_, _, _, _, x, y] = transform.as_coeffs();

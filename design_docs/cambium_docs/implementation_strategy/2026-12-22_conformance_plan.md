@@ -1,6 +1,6 @@
 # Standards conformance: controls, assistive technology, automation and diagnostics
 
-**Status:** 2026-12-23: CF2 and CF12 are on main, and CF2's actions pass in Chromium and through Windows UI Automation. CF3 is being built. The other phases are not built. Three questions are with Mark (Open questions 1 to 3). The phases are written on the recommended answers and say what changes under the others. What waits on an answer stays unbuilt: Genet's half of CF1 and CF9, CF11, the default in CF7, and edits in other repositories.
+**Status:** 2026-12-23: CF2 and CF12 are on main, and CF2's actions pass in Chromium and through Windows UI Automation. CF3 is being built. The other phases are not built. Mark answered the first three questions on 2026-12-23 (Decisions), so nothing waits on him.
 
 **For:** everything in Cambium that a published accessibility or automation standard speaks to: what a control says and does, what assistive technology can do to it, how a script finds and operates it, and how the result is checked. Mark, 2026-12-22: "i authorize a max, ultra opus 5.6 thread to work on standards conformance. implementing ui staples, performance, really anything's good automation, diagnostics, accessibility, all sound reasonable to me. plans on hand?"
 
@@ -97,7 +97,7 @@ pub struct DocumentA11ySet {
 
 **Done when:** each row of the table has a test through both lowerings, the retained path and the web mirror; random attribute edits give equal trees from the full and retained paths; removing a popup drops the reference in the same publication; and an open `select` reads out its value, expanded state, list, highlighted option and "3 of 12" from the published tree.
 
-**Needs:** Open question 1. Under its answer C, Rootstock writes the same facts from DOM attributes on both of its paths, and web pages keep today's semantics.
+**Needs:** D1. Another session works in Genet at the same time and touches `genet-render/src/a11y.rs`, so the new parts go into files of their own beside it.
 
 ### CF2. Actions from assistive technology, and leaf events
 
@@ -109,8 +109,10 @@ Illustrative:
 pub enum A11yAction {
     Click, Focus, Increment, Decrement, Expand, Collapse,
     SetValue(f64), SetText(String), ReplaceSelectedText(String),
-    SetTextSelection { anchor: usize, focus: usize },
-    ScrollIntoView(ScrollAlign), ShowContextMenu,
+    SetTextSelection(CaretSelection),
+    ScrollIntoView(ScrollAlign),
+    ScrollTextIntoView { byte: usize, align: ScrollAlign },
+    ShowContextMenu,
 }
 
 pub enum A11yDispatch {
@@ -127,15 +129,15 @@ pub enum A11yDispatch {
 | Expand, Collapse | an expand handler that takes the wanted state | click, only when the state differs; an equal state is `Unchanged` |
 | SetValue | the value handler | `Unhandled` |
 | SetText, ReplaceSelectedText, SetTextSelection | the field's own edit path, so undo, change events, read-only and length rules hold | `Unhandled` |
-| ScrollIntoView | Rootstock's scroll request | `Unchanged` when already in view |
+| ScrollIntoView, ScrollTextIntoView | Rootstock's scroll request, for a control or for one letter of a field | `Unchanged` when already in view |
 | ShowContextMenu | the handler behind the secondary press and the menu key | `Unhandled` |
 
 - An action is advertised only when this table gives it somewhere to go. Click is the exception: Genet advertises it by role, and what handles a click cannot be read from the DOM. A click nothing takes is reported `Unhandled`, and CF8's checker finds the controls that offer one.
 - `on_step`, `on_expand`, `on_context_menu` and `on_leaf` mark their element (`data-cambium-on-step` and so on), and so does anything the keyboard can reach (`data-cambium-focusable`). Rootstock reads the marks to advertise, and the runner reads its own handler table to dispatch.
 - The runner's `dispatch_*` calls return the app's actions. `outcome()` says whether a handler ran; `Handled` rests on it.
-- A disabled group disables the controls inside it, for assistive requests and for leaf events. A subtree that is `hidden`, `inert` or parked is left out of the published tree, whatever the app's CSS says.
+- A disabled group disables the controls inside it, for assistive requests and for leaf events. What a press or a key does to a disabled control is CF3's rule. A subtree that is `hidden`, `inert` or parked is left out of the published tree, whatever the app's CSS says.
 - A click from assistive technology carries no pointer position. Today it says (0, 0). A handler that needs a place uses the centre of the node.
-- Text offsets are byte offsets on grapheme boundaries. The adapter converts AccessKit's run and character index.
+- Text offsets are byte offsets on grapheme boundaries. The adapter converts AccessKit's run and character index, and drops a request it cannot convert.
 - Rootstock owns this routing. That answers the diagnostics plan's open question "Who routes the wider action set now?", and its text changes when this lands.
 
 The leaf event follows C6a: "a routed event for a live occurrence and generation: interaction ID, phase, local hit or semantic action, and cancellation reason as applicable".
@@ -168,14 +170,77 @@ A leaf's paint sits inside an outer clip, and a splice whose clips, transforms, 
 
 ### CF3. Text fields that can be read and edited from outside
 
-**Where:** Rootstock `document_projection.rs` and `owned_layout/text_geometry.rs`; `cambium/src/{text,editor,styled_field,block_editor}.rs`.
+**Where:** Rootstock `semantics/text/`, `owned_layout/text_measure.rs` and `document_projection.rs`; the native adapter's `text_positions.rs`; `cambium/src/controls/{field,form_field}.rs`, `controls/text_input/`, `styled_field.rs`, `ids.rs` and `runner/disabled.rs`; Genet `genet-livery/src/text/clusters.rs` and its Parley fork.
+
+**Reading.**
 
 - A field gets one text run child per painted line, split where style or direction changes. Runs carry `character_lengths`, `character_positions`, `character_widths`, `word_starts` and the links along a line. The field carries `text_selection`. Positions come from the layout that was painted.
+- Runs exist on the native side only. `project_semantics` stays without them.
 - The value and runs hold committed text. A composition in progress is not part of them.
-- Fields accept a label, placeholder, required, read-only, disabled, and an error with its text. The error is linked only while the field is invalid.
-- A password field publishes one mask character per grapheme. Its text never enters the accessibility tree, web mirror, scenario captures or history.
+- Only text within one screen of what the field shows gets positions. Farther text is published with its letters and words and without rectangles, and gets them when it comes near. Where a letter stands is a pure function of the text, the layout and what is on screen, so the kept tree equals a fresh one.
+- A letter's place comes from one pass over the window's painted letters, whatever the number of fields:
 
-**Done when:** reading by character, word and line gives the right strings and rectangles over emoji, combining marks, Chinese, right-to-left text and a wrapped line; a selection set from outside moves the caret; replacing the selection makes one undo step; a read-only field refuses; and a search of all four outputs for a typed password finds nothing.
+```rust
+// Genet, LiveryLayout
+pub struct TextCluster<Id> { pub node: Id, pub range: Range<usize>, pub rect: TextRect, pub rtl: bool }
+pub fn text_clusters(&self) -> impl Iterator<Item = TextCluster<Id>>;
+pub fn shown_text(&self, node: Id) -> Option<&str>;
+```
+
+- Text whose painted form differs from the DOM's, as after `text-transform`, is published without positions.
+
+**What a field is.**
+
+```rust
+pub fn field_element(input: &TextInput, mode: TextFieldMode, children: Vec<FieldChild>) -> FieldElement;
+
+pub struct FieldSpec {
+    pub label: String,
+    pub placeholder: Option<String>,
+    pub hint: Option<String>,
+    pub error: Option<String>,      // the field is invalid while this is set
+    pub required: bool,
+    pub disabled: bool,
+    pub mode: TextFieldMode,
+}
+pub fn text_field_with(input: &TextInput, spec: &FieldSpec) -> TextField;    // the field alone
+pub fn form_field(input: &TextInput, spec: &FieldSpec) -> impl View;         // with its label, hint and error
+```
+
+- Read-only and secret belong to the input (`set_read_only`, `set_secret`), because every way into the text passes through it.
+- The error is linked with `aria-describedby`, after the hint, and only while the field is invalid. It is not also named by `aria-errormessage`: no native adapter of AccessKit passes that on, and a browser's screen reader would read it twice.
+- `with_ids(|ids| view)` gives a view's parts ids of its own, kept while the view lives. Two copies on a page never share one.
+- A password field shows and publishes one U+2022 per grapheme. `shown_text()` is what may leave the input. `text()` alone gives the secret away, so nothing but the app calls it. Copy and cut do nothing, `Debug` leaves it out, and styles are ignored.
+- A field's text stays in one piece in the DOM unless a drawn caret, a composition or a replaced selection stands in it. It used to be cut in two at the caret, which made every caret move an edit.
+
+**Disabled**, as in HTML. An element with the `disabled` attribute, whatever its value, takes itself and everything inside it out of use:
+
+| | |
+| --- | --- |
+| A click | Nobody hears it, not even what is around the control |
+| Pointer and wheel | The nearest handler above it |
+| Hover | Still heard, so a tip can explain |
+| A key | Skips handlers on it and inside it, and reaches those above |
+| Tab | Passes it over. From a control disabled while focused, Tab goes on from its place |
+| A press | Leaves the focus where it is |
+| Value, step, open, context menu and edit requests | Refused |
+
+`aria-disabled` alone says so to assistive technology and refuses its requests. Presses and keys still reach the app, because Knot and Turnstone answer a press on such a control with the reason.
+
+**Copy, cut and paste.** The host holds one clipboard and hands it to the key event, so `TextInput::apply_key` serves every field, including those an app wrote itself. The desktop opens Genet's system clipboard at first use and keeps it. The web answers the browser's own `copy`, `cut` and `paste` events. A field that is read-only copies, a secret one does neither.
+
+```rust
+pub type SharedClipboard = Rc<RefCell<dyn backstep::Clipboard>>;
+impl KeyEvent { pub fn with_clipboard(self, clipboard: SharedClipboard) -> Self; }
+```
+
+**The caret by what is painted.** Up and Down go to the painted line above or below and keep the place across they started from. Home and End go to the ends of the painted line, and with Ctrl to the ends of the text. Page Up and Page Down go by what the field shows. Left and Right follow the eye where text runs right to left, and leave plain left-to-right text to the field. A press lands on the nearest letter of the nearest line. All of it reads the letters that runs are measured from, so a caret and a screen reader agree on what a line is.
+
+**Input methods.** `HostWindow::set_text_input(Option<TextPurpose>)`, with `TextPurpose { Plain, Password }`, replaces a plain on and off. A password field turns the input method off on Windows and X11. On macOS and Wayland it stays on, marked as a password, because dead keys depend on it. A read-only or disabled field asks for none. Focus moving to another field commits what was being composed in the one it left. The key trace leaves out the key and its text while a secret field has the focus.
+
+**On the web** a text field is mirrored as an `input` or `textarea` the browser can edit. `beforeinput` becomes a text command and is prevented, composition keeps its events, and an edit that arrives without one becomes `ReplaceAll`. A password's mirror holds mask characters and turns completion off.
+
+**Done when:** reading by character, word and line gives the right strings and rectangles over emoji, combining marks, Chinese, right-to-left text and a wrapped line; a selection set from outside moves the caret; replacing the selection makes one undo step; a read-only field refuses; a search of all four outputs for a typed password finds nothing; text goes to the system clipboard and back from the keyboard on both hosts; Up, Down, Home and End follow a wrapped line; and a browser's input method composes into a field.
 
 **Needs:** CF2.
 
@@ -226,7 +291,7 @@ Callers that build a struct literal or depend on `select` committing per arrow k
 
 **Done when:** each row has a table-driven test of keys and attributes named after its pattern, every state is in the catalog, and CF8 finds nothing in the catalog.
 
-**Needs:** CF1 for what is published, CF4 for menus and popovers, and Open question 1 for callers in other repositories.
+**Needs:** CF1 for what is published, CF4 for menus and popovers, and D1 for callers in other repositories.
 
 ### CF6. The missing staples
 
@@ -272,7 +337,7 @@ pub enum PreferenceChoice<T> { System, Fixed(T) }
 
 **Done when:** changing each setting on Windows, macOS, Linux and in a browser changes a running catalog, an app override wins, and the catalog passes contrast and target checks in every Tabard theme and density, at 200% text and right-to-left.
 
-**Needs:** Open question 3. Under its answer B, `PreferenceChoice` defaults to the app's value.
+**Needs:** D3.
 
 ### CF8. A conformance checker
 
@@ -319,7 +384,7 @@ pub struct Locator {
 
 **Done when:** the catalog is driven by role and name alone, each check has a scenario that fails on it for the stated reason, and the existing scenarios pass unedited.
 
-**Needs:** Open question 1. Under answer C, the locator lives in Mandrake over the composed tree.
+**Needs:** D1.
 
 ### CF10. Interaction history
 
@@ -347,7 +412,7 @@ U4 in `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-06
 
 **Done when:** `uxtree` exports one named FNV-1a function that both use, a test pins the ids of known paths, and the docs say that a derived id is an address within one tree and is never stored. Scripts and stored records use the authored key, which the native adapter already publishes as AccessKit's `author_id`.
 
-**Needs:** Open question 2. Under its answer B, only the documentation changes.
+**Needs:** D2.
 
 ### CF12. Cheaper action handling and publication
 
@@ -379,14 +444,27 @@ Lanes that split along these rows can run side by side. CF2 and CF4 both touch t
 
 ## Decisions
 
-None yet. Mark's answers enter here as `conformance D1` onward, in his words.
+Asked 2026-12-22 and answered together on 2026-12-23. The project coordinator put the three recommendations to Mark, and he wrote: "i will accept those recommendations". Each entry quotes the recommendation as he read it.
+
+- **D1. Genet may change, and so may the callers that breaks in four repositories (Mark, 2026-12-23).**
+  Asked which repositories this plan may change, and offered Genet only with broken callers listed
+  for him, or Cambium only, he accepted "Genet, plus any callers it breaks in Turnstone, Cleromancy,
+  Woodshed and Knot". Graphshell and Isocosm are not in it: a change that would break a caller there
+  goes back to him first.
+  Links: area accessibility · summary the conformance plan may change Genet, and the callers its changes break in Turnstone, Cleromancy, Woodshed and Knot
+- **D2. Derived accessibility ids are hashed with FNV-1a (Mark, 2026-12-23).** Asked whether the
+  hash behind `uxtree`'s ids is fixed (U4 of Graphshell's uxtree spine plan), and offered leaving it
+  with ids that must never be stored, he accepted "yes, using FNV-1a. Every `uxtree` ID changes once,
+  then survives compiler updates."
+  Links: area accessibility · summary uxtree derives ids with FNV-1a, so they change once and then stay the same across compiler versions
+- **D3. Apps follow the system's settings unless they override them (Mark, 2026-12-23).** Asked
+  whether Cambium apps follow system contrast, text size and reduced motion by default, and offered
+  opting in, he accepted "yes, with each app able to override".
+  Links: area accessibility · summary Cambium apps follow the system's contrast, text size and reduced motion by default, and an app can override each
 
 ## Open questions
 
-1. **Which repositories may this change?** Asked 2026-12-22. A (recommended): Genet, plus the call sites these changes break in other repositories. B: Genet only, with broken call sites listed. C: Cambium only.
-2. **Is the derived id hash fixed?** (U4.) Asked 2026-12-22. A (recommended): FNV-1a in both places with pinned ids; every id `uxtree` derives changes once. B: unpinned, and documented as never stored.
-3. **Do Cambium apps follow the system's settings by default?** Asked 2026-12-22. A (recommended): yes, with an override in each app. B: opt in.
-4. **Does a colour picker belong in CF6?** Not asked yet. No published pattern covers it, and settings rows edit colour as text today (`control-tokens.md`, "Setting kinds for tokens").
+1. **Does a colour picker belong in CF6?** Not asked yet. No published pattern covers it, and settings rows edit colour as text today (`control-tokens.md`, "Setting kinds for tokens").
 
 ## Findings
 
@@ -405,6 +483,19 @@ Found by running CF2, 2026-12-23:
 - Genet advertises Focus by role or `tabindex`. An element that only Cambium makes focusable, such as a group or a custom-painted control, was published without it, so nothing outside could focus it and no key reached it. It now carries a mark that Rootstock reads.
 - The Windows adapter never sends Increment, Decrement, ShowContextMenu or ReplaceSelectedText. Those rows are tested from raw AccessKit requests through the native queue, and in the browser as keys and menu events.
 - The Windows adapter does not say that something is offscreen. A row scrolled out of its list can only be told by its rectangle. Nothing sets AccessKit's `clips_children`, which would leave such rows out of the tree altogether.
+
+Found by building CF3, 2026-12-23:
+
+- Genet placed letters wrongly past 65,535 bytes of one text node, because its Parley fork kept a cluster's offset in 16 bits. It also recorded each letter of a shaped run once for every style in that run, each copy further right. Both are fixed in Genet.
+- Typing one letter laid out the whole window: the attribute that carries a field's value counted as a change of style. A whole layout leaves no journal of what changed, so the accessibility tree was composed anew as well. A letter now lays out its field alone and sends that field's changes.
+- Two limits of Genet's retained layout remain. A field that changes size with its text, and a field that is the page's outermost element, still lay out everything.
+- A caret on an empty line, after a line break or at a soft wrap was drawn on the wrong line, and a move by word or line kept the side of the wrap it came from. Both are fixed.
+- A press on something else moved the caret of the field that had the focus. It now moves only in the field that was pressed.
+- An app names the field that has the caret through `HostHooks::focused_text`. A field it leaves out has no selection to publish, no drawn caret and no input method.
+- No host reads the system clipboard, and no app gives a field one, so copy and paste do nothing in a text field today.
+- The host's own caret movement overrides the field's. Its Home and End go to the ends of the whole text, also in a field of several lines, and Up and Down follow the text's lines rather than the painted ones.
+- `<label for>` names only what HTML can label, which a `div` with `role=textbox` is not. `form_field` uses `aria-labelledby`.
+- The default field border, `#8b96a8` on white, has a contrast of 2.99 to 1. WCAG 1.4.11 asks for 3 to 1. Moving the default look is its own decision (CF7).
 
 Who outside Cambium uses what CF2 changed, by `git grep` and reading in Turnstone, Graphshell, Woodshed, Knot, Isocosm, Cleromancy, Genet, Mere and Eidetic:
 

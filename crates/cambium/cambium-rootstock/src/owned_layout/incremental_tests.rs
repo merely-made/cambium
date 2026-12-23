@@ -96,6 +96,46 @@ fn cards_title_edits_use_retained_layout_and_match_fresh_paint() {
 }
 
 #[test]
+fn typing_in_a_field_uses_retained_layout_and_matches_fresh_paint() {
+    const VALUE: &str = "data-cambium-text-value";
+    const SHEET: &str = "
+        .list { display:block; }
+        .row { width:180px; overflow:hidden; white-space:pre-wrap; font-size:12px; line-height:18px; }
+        .row[data-cambium-text-value=''] { padding-top:4px; }";
+    let mut fields = List::new(0, SHEET);
+    for index in 0..12 {
+        let text = format!("Field {index}");
+        let node = fields.dom.create_element(name("div"));
+        let label = fields.dom.create_text(&text);
+        fields.dom.set_attribute(node, name("class"), "row");
+        fields.dom.set_attribute(node, name(VALUE), &text);
+        fields.dom.append_child(node, label);
+        fields.dom.append_child(fields.list, node);
+        fields.rows.push(Row { node, label });
+    }
+    fields.dom.drain_mutations(&mut Vec::new());
+    let mut layout = fields.session();
+    let Row { node, label } = fields.rows[5];
+    for (text, expected_retained) in [
+        ("Field 5a", true),
+        ("Field 5a\nwith a second line, so it grows", false),
+        ("Field 5a\nwith a second line, so it grew", true),
+        ("", false),
+    ] {
+        fields.dom.set_attribute(node, name(VALUE), text);
+        fields.dom.set_text(label, text);
+        let mut mutations = Vec::new();
+        fields.dom.drain_mutations(&mut mutations);
+        assert_eq!(
+            layout.rebuild(&fields.dom, VIEWPORT.0, VIEWPORT.1, &mutations, true),
+            expected_retained,
+            "{text}"
+        );
+        fields.assert_equivalent(&mut layout, true, text);
+    }
+}
+
+#[test]
 fn card_label_metadata_ignores_unrelated_structural_selectors() {
     let mut list = List::new(
         12,

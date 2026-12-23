@@ -27,6 +27,9 @@ mod retained_sync;
 #[cfg(test)]
 mod routing_tests;
 mod synchronization;
+mod text_positions;
+#[cfg(test)]
+mod text_tests;
 
 pub use forest_publisher::ForestPublisher;
 pub use genet_winit_host::BridgeStatus;
@@ -148,7 +151,17 @@ impl A11yHost {
             return None;
         }
         let mut request = self.requests.get(&target)?.clone();
-        request.action = action_map::action_of(action, data)?;
+        let native = self.native.as_ref();
+        request.action = match (action, data) {
+            (Action::SetTextSelection, Some(ActionData::SetTextSelection(selection))) => {
+                A11yAction::SetTextSelection(native?.selection(target, selection)?)
+            },
+            (action, data) if native.is_some_and(|native| native.is_run(target)) => {
+                let action = action_map::action_of(action, data)?;
+                native?.scroll_to_run(target, action)?
+            },
+            (action, data) => action_map::action_of(action, data)?,
+        };
         Some(request)
     }
 }

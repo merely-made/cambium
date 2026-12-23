@@ -80,12 +80,16 @@ impl SemanticProjection {
             return Err(PublicationIssue::OwnerEnded);
         }
         let wanted = |id: &A11yNodeId| ids.is_none_or(|ids| ids.contains(id));
-        let slots: HashSet<_> = self.producer_slots.values().copied().collect();
+        let runs = self.text_runs.iter().filter(|(id, _)| wanted(id));
+        let owners: HashSet<_> = runs
+            .map(|(_, field)| *field)
+            .chain(self.producer_slots.values().copied())
+            .collect();
         let mut dom_nodes = HashMap::new();
         let mut members = HashMap::new();
         for member in dom.members() {
             let id = A11yNodeId(dom.opaque_id(member.node()));
-            if wanted(&id) || slots.contains(&member.node()) {
+            if wanted(&id) || owners.contains(&member.node()) {
                 dom_nodes.insert(id, member);
                 members.insert(member.node(), member);
             }
@@ -96,6 +100,7 @@ impl SemanticProjection {
                 .produced_nodes
                 .get(id)
                 .map(|metadata| metadata.target.clone())
+                .or_else(|| self.text_runs.get(id).copied().map(NodeTarget::Node))
                 .or_else(|| {
                     dom_nodes
                         .get(id)
@@ -111,7 +116,9 @@ impl SemanticProjection {
             }
             .copied()
             .ok_or(PublicationIssue::UnknownNode(*id))?;
-            let dom_key = if let NodeTarget::Node(node) = &target {
+            let dom_key = if let NodeTarget::Node(node) = &target
+                && !self.text_runs.contains_key(id)
+            {
                 AUTHORED_KEY_ATTRIBUTES.into_iter().find_map(|name| {
                     dom.attribute(*node, &Namespace::default(), &LocalName::from(name))
                         .filter(|key| !key.is_empty())
@@ -146,6 +153,7 @@ impl SemanticProjection {
         for (id, mut request) in self
             .dom_targets
             .iter()
+            .chain(&self.text_runs)
             .filter(|(id, _)| wanted(id))
             .map(|(id, node)| {
                 (

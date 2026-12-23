@@ -26,6 +26,21 @@ fn document_root_is_role_document_with_title_and_lang() {
 }
 
 #[test]
+fn ids_are_the_same_in_every_build() {
+    let published = [
+        ("", 0xcbf2_9ce4_8422_2325),
+        ("a", 0xaf63_dc4c_8601_ec8c),
+        ("foobar", 0x8594_4171_f739_67e8),
+        ("turnstone/chrome/omnibar", 0x6752_9aac_8504_ac37),
+        ("engine:about:blank#blocks/0", 0xcde2_109a_1caa_3634),
+    ];
+    for (path, id) in published {
+        assert_eq!(node_id_for_path(path), NodeId(id), "{path:?}");
+    }
+    assert_eq!(fnv1a(&[b"foo", b"", b"bar"]), fnv1a(&[b"foobar"]));
+}
+
+#[test]
 fn ids_are_deterministic() {
     let doc = doc_with(vec![Block::Paragraph {
         spans: vec![InlineSpan::Text("hi".to_string())],

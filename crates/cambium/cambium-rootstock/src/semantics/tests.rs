@@ -121,6 +121,7 @@ fn fixture(extra: &str) -> (ScriptedDom, OwnedLayout, NodeId) {
 fn seeded_leaf_cannot_erase_host_name_geometry_or_restrictions() {
     for (extra, disabled) in [
         ("aria-disabled='true'", true),
+        ("disabled", true),
         ("aria-readonly='true'", false),
     ] {
         let (dom, layout, slot) = fixture(extra);

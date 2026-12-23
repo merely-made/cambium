@@ -1,6 +1,17 @@
+use std::ops::Range;
+
 use genet_text::{BoundaryKind, segments};
 
-use super::TextInput;
+use super::{CaretAffinity, TextInput};
+
+/// The words that moving by word stops at, in bytes. White space belongs to none.
+pub fn word_ranges(text: &str) -> impl Iterator<Item = Range<usize>> {
+    segments(text, BoundaryKind::Word).filter_map(|segment| {
+        let start = segment.start.utf8_bytes;
+        let blank = segment.text.chars().all(char::is_whitespace);
+        (!blank).then(|| start..start + segment.text.len())
+    })
+}
 
 impl TextInput {
     fn word_grapheme_of_byte(&self, byte: usize) -> usize {
@@ -8,47 +19,34 @@ impl TextInput {
     }
 
     fn word_boundary_right(&self, from: usize) -> usize {
-        for segment in segments(&self.text, BoundaryKind::Word) {
-            let start = segment.start.utf8_bytes;
-            let seg = segment.text;
-            let end = start + seg.len();
-            if end <= from || seg.chars().all(char::is_whitespace) {
-                continue;
-            }
-            return end;
+        if self.secret {
+            return self.text.len();
         }
-        self.text.len()
+        word_ranges(&self.text)
+            .find(|word| word.end > from)
+            .map_or(self.text.len(), |word| word.end)
     }
 
     fn word_boundary_left(&self, from: usize) -> usize {
-        let mut target = 0;
-        for segment in segments(&self.text, BoundaryKind::Word) {
-            let start = segment.start.utf8_bytes;
-            let seg = segment.text;
-            if start >= from {
-                break;
-            }
-            if !seg.chars().all(char::is_whitespace) {
-                target = start;
-            }
+        if self.secret {
+            return 0;
         }
-        target
+        word_ranges(&self.text)
+            .take_while(|word| word.start < from)
+            .last()
+            .map_or(0, |word| word.start)
     }
 
     pub fn move_word_left(&mut self, extend: bool) {
         self.reset_goal();
         self.caret = self.word_grapheme_of_byte(self.word_boundary_left(self.byte_of(self.caret)));
-        if !extend {
-            self.anchor = self.caret;
-        }
+        self.settle(CaretAffinity::Downstream, extend);
     }
 
     pub fn move_word_right(&mut self, extend: bool) {
         self.reset_goal();
         self.caret = self.word_grapheme_of_byte(self.word_boundary_right(self.byte_of(self.caret)));
-        if !extend {
-            self.anchor = self.caret;
-        }
+        self.settle(CaretAffinity::Downstream, extend);
     }
 
     pub fn delete_word_left(&mut self) {
@@ -62,7 +60,7 @@ impl TextInput {
         if target < from {
             self.text.replace_range(target..from, "");
             self.caret = self.word_grapheme_of_byte(target);
-            self.anchor = self.caret;
+            self.settle(CaretAffinity::Downstream, false);
         }
     }
 
@@ -76,7 +74,7 @@ impl TextInput {
         let target = self.word_boundary_right(from);
         if target > from {
             self.text.replace_range(from..target, "");
-            self.anchor = self.caret;
+            self.settle(CaretAffinity::Downstream, false);
         }
     }
 }

@@ -92,10 +92,7 @@ fn lower(
     if let Some(description) = node.description().filter(|s| !s.trim().is_empty()) {
         attrs.push(("aria-description", description.to_owned()));
     }
-    if matches!(
-        node.role(),
-        Role::TextInput | Role::MultilineTextInput | Role::ComboBox
-    ) {
+    if is_text_field(node.role()) || node.role() == Role::ComboBox {
         text = node.value().filter(|s| !s.is_empty()).map(str::to_owned);
     }
     attrs.extend(states(node));
@@ -159,11 +156,19 @@ pub fn produced_actions(nodes: &[MirrorNode]) -> Vec<(u64, cambium_rootstock::Pr
     out
 }
 
+fn is_text_field(role: Role) -> bool {
+    matches!(
+        role,
+        Role::TextInput | Role::MultilineTextInput | Role::PasswordInput
+    )
+}
+
 fn label_role(role: Role) -> bool {
     matches!(
         role,
         Role::TextInput
             | Role::MultilineTextInput
+            | Role::PasswordInput
             | Role::ComboBox
             | Role::Slider
             | Role::SpinButton
@@ -198,7 +203,14 @@ fn label_role(role: Role) -> bool {
             | Role::GraphicsSymbol
     )
 }
-pub use document_session_api::a11y::accesskit_aria_role as aria_role;
+
+/// ARIA has no role for a password, which is a text box that shows masked letters.
+pub fn aria_role(role: Role) -> Option<&'static str> {
+    match role {
+        Role::PasswordInput => Some("textbox"),
+        _ => document_session_api::a11y::accesskit_aria_role(role),
+    }
+}
 
 fn states(node: &Node) -> Vec<(&'static str, String)> {
     let mut attrs = Vec::new();
@@ -230,7 +242,7 @@ fn states(node: &Node) -> Vec<(&'static str, String)> {
         },
         toggled,
     );
-    if matches!(node.role(), Role::TextInput | Role::MultilineTextInput) {
+    if is_text_field(node.role()) {
         push(
             "aria-multiline",
             flag(node.role() == Role::MultilineTextInput),
