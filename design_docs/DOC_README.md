@@ -17,6 +17,7 @@ graphshell/design_docs/archive_docs/2026-12-14/2026-12-13_cambium_split_plan.md.
 
 - [Mere in desktop title bars](cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md) records the focused-pane, local browsing and owner-only access rulings.
 
+- [conformance_plan](cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md): **plan, 2026-12-22; nothing built**: controls against the ARIA patterns, WCAG 2.2 and Section 508; assistive-technology actions, readable text fields, focus scopes, missing controls, system settings, a conformance checker, role and name locators, interaction history; three questions open with Mark.
 - [incremental_relayout_adoption_plan](cambium_docs/implementation_strategy/2026-10-17_incremental_relayout_adoption_plan.md): **in progress, 2026-12-08**: P0 and P1 landed; P2 and P3 exist as text-edit and scroll-batch routes; later work is in the table projection plan.
 - [cambium_presentation_plan](cambium_docs/implementation_strategy/2026-10-28_cambium_presentation_plan.md): **in progress, revised 2026-12-21**: second browser viewport V1, browser tenants, UA widgets, portable tiles, operator presence; holds the open items of the archived composition and raster retention plans.
 - [app_composition_brief](cambium_docs/research/2026-10-06_app_composition_brief.md): **research, ruled AC1 to AC12; status revised 2026-12-08**: E1b owed, AC11 and AC12 unbuilt, AC10 probe unrun.
