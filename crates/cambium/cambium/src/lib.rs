@@ -249,8 +249,11 @@ pub use status_bar::{
 pub use surface::{
     ContainedSession, MereFocus, ResolvedSurfaceEvent, RetainedSurfaceSession, RunnerSurfaceSession,
     SessionFailure, SurfaceActionChoice, SurfaceActionField, SurfaceActionInput,
-    SurfaceActionOffer, SurfaceActionSubmission, SurfaceActions, SurfaceEffect, SurfaceRecord,
-    SurfaceViewport,
+    SurfaceActionOffer, SurfaceActionSubmission, SurfaceActions, SurfaceControl,
+    SurfaceControlKind, SurfaceControlOption, SurfaceControlSubmission, SurfaceControlValue,
+    SurfaceControls, SurfaceEffect, SurfaceRecord, SurfaceSearch, SurfaceSearchActivation,
+    SurfaceSearchQuery, SurfaceSearchRow, SurfaceSearchRows, SurfaceViewport, STALE_CONTROLS,
+    STALE_SEARCH,
 };
 pub use tabs::{
     TabAccentColors, TabBar, TabBarNames, TabItem, TabMark, TabStrip, TabStripPolicy, tab_bar_view,
@@ -290,8 +293,8 @@ pub use reading_find::{
     ReadEvent, ReadFind, find_failed, find_field, find_key, find_row, find_status, is_find_shortcut,
 };
 pub use reading_toolbar::{
-    ReadCommand, RelationshipPreviewCommand, read_toolbar, read_toolbar_with_trailing,
-    relationship_preview,
+    ReadCommand, ReadIdentity, RelationshipPreviewCommand, read_toolbar,
+    read_toolbar_with_identity, read_toolbar_with_trailing, relationship_preview,
 };
 pub mod scope_navigation;
 

@@ -46,10 +46,50 @@ pub fn read_toolbar_with_trailing<State: 'static, Action: 'static>(
     trailing: Vec<ShellSlot<State, Action>>,
     handler: impl Fn(&mut State, ReadEvent) + 'static,
 ) -> ShellSlot<State, Action> {
+    read_toolbar_with_identity(
+        text_size,
+        column_em,
+        text_controls,
+        find,
+        None,
+        trailing,
+        handler,
+    )
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ReadIdentity {
+    pub emblem: Option<String>,
+    pub warns: bool,
+    pub title: String,
+    pub host: Option<String>,
+}
+
+impl ReadIdentity {
+    pub fn line(&self) -> String {
+        match self.host.as_deref() {
+            Some(host) if !host.is_empty() => format!("{} · {host}", self.title),
+            _ => self.title.clone(),
+        }
+    }
+}
+
+pub fn read_toolbar_with_identity<State: 'static, Action: 'static>(
+    text_size: u16,
+    column_em: u16,
+    text_controls: bool,
+    find: Option<&ReadFind>,
+    identity: Option<&ReadIdentity>,
+    trailing: Vec<ShellSlot<State, Action>>,
+    handler: impl Fn(&mut State, ReadEvent) + 'static,
+) -> ShellSlot<State, Action> {
     let handler = Rc::new(handler);
     let find_open = find.is_some_and(|find| find.open && find.available);
     let appearance_open = find.is_some_and(|ui| ui.appearance_open);
     let mut header = Vec::new();
+    if let Some(identity) = identity {
+        header.push(read_identity(identity));
+    }
     for (label, name, command, disabled, expanded) in [
         ("Aa", "Reading appearance", ReadCommand::Appearance, !text_controls, appearance_open),
         ("Find", "Find in reading", ReadCommand::Find, find.is_none_or(|find| !find.available), find_open),
@@ -158,6 +198,36 @@ pub fn read_toolbar_with_trailing<State: 'static, Action: 'static>(
     ))
 }
 
+fn read_identity<State: 'static, Action: 'static>(
+    identity: &ReadIdentity,
+) -> ShellSlot<State, Action> {
+    let mut parts: Vec<ShellSlot<State, Action>> = Vec::new();
+    if let Some(emblem) = identity.emblem.as_deref().filter(|mark| !mark.is_empty()) {
+        parts.push(Box::new(el("span", emblem.to_owned()).attr(
+            "class",
+            if identity.warns {
+                "read-identity-emblem read-identity-warn"
+            } else {
+                "read-identity-emblem"
+            },
+        )));
+    }
+    parts.push(Box::new(
+        el("span", identity.title.clone()).attr("class", "read-identity-title"),
+    ));
+    if let Some(host) = identity.host.as_deref().filter(|host| !host.is_empty()) {
+        parts.push(Box::new(
+            el("span", format!("· {host}")).attr("class", "read-identity-host"),
+        ));
+    }
+    Box::new(
+        el("div", parts)
+            .attr("class", "read-identity")
+            .attr("role", "group")
+            .attr("aria-label", format!("Page: {}", identity.line())),
+    )
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RelationshipPreviewCommand { Read, ShowGraph, Close }
 pub fn relationship_preview<State:'static, Action:'static, OA:OptionalAction<Action>+'static>(
@@ -177,4 +247,24 @@ pub fn relationship_preview<State:'static, Action:'static, OA:OptionalAction<Act
     }
     children.push(Box::new(el("div",controls).attr("class","read-header")));
     Box::new(el("div",children).attr("class","cambium-relationship-preview").attr("role","group").attr("aria-label","Relationship preview"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ReadIdentity;
+
+    #[test]
+    fn an_identity_reads_as_title_then_host_and_drops_an_absent_host() {
+        let mut identity = ReadIdentity {
+            emblem: Some("https".into()),
+            warns: false,
+            title: "Field Notes".into(),
+            host: Some("example.org".into()),
+        };
+        assert_eq!(identity.line(), "Field Notes · example.org");
+        identity.host = Some(String::new());
+        assert_eq!(identity.line(), "Field Notes");
+        identity.host = None;
+        assert_eq!(identity.line(), "Field Notes");
+    }
 }

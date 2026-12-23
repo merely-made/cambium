@@ -691,6 +691,11 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-winit-a11y/src/native_queue.rs`
 - `crates/cambium/cambium/src/scope_navigation/compass_tests.rs`
 - `crates/cambium/cambium/src/surface/actions.rs`
+- `crates/cambium/cambium/src/surface/contained.rs`
+- `crates/cambium/cambium/src/surface/controls.rs`
+- `crates/cambium/cambium/src/surface/controls/tests.rs`
+- `crates/cambium/cambium/src/surface/search.rs`
+- `crates/cambium/cambium/src/surface/search/tests.rs`
 - `crates/cambium/cambium/src/validation_finding/tests.rs`
 - `crates/forme/uxtree/src/lint.rs`
 - `crates/forme/uxtree/src/lint/tests.rs`
