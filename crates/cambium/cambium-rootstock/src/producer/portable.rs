@@ -299,11 +299,13 @@ impl ProducerRegistry {
                     && old.alpha == source.alpha
                     && old.encoding == source.encoding
             });
-            let digest = |scene| {
-                paint_list_render::bundle::scene_digest(scene).map_err(PortableCaptureError::Bundle)
-            };
             let unchanged = match same_revision {
-                Some(old) if digest(&old.scene)? == digest(&source.scene)? => Some(old),
+                Some(old)
+                    if paint_list_render::bundle::same_scene(&old.scene, &source.scene)
+                        .map_err(PortableCaptureError::Bundle)? =>
+                {
+                    Some(old)
+                },
                 _ => None,
             };
             source.content_generation = if let Some(old) = unchanged {
