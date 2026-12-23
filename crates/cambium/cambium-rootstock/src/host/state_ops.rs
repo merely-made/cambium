@@ -61,6 +61,7 @@ where
             a11y_publication_sequence: 0,
             a11y_published_inputs: None,
             a11y_moving: None,
+            a11y_unasked: false,
             next_frame_requested: false,
             a11y_retained: None,
             a11y_admission: None,

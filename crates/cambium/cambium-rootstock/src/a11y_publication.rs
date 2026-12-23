@@ -20,6 +20,7 @@ pub enum A11yPublicationSkip {
     NoRunner,
     NoLayout,
     PendingPresentation,
+    NotRequested,
     OwnerEnded,
 }
 

@@ -5,6 +5,8 @@ use std::collections::HashMap;
 
 #[derive(Default)]
 struct Seen {
+    unasked: bool,
+    prepared: usize,
     whole_syncs: usize,
     composed: Vec<Composed>,
 }
@@ -29,6 +31,18 @@ fn submitted() -> A11yPublication {
 }
 
 impl Accessibility for Consuming {
+    fn prepare_native_window(&mut self) {
+        self.0.borrow_mut().prepared += 1;
+    }
+
+    fn wants_tree(&self) -> bool {
+        !self.0.borrow().unasked
+    }
+
+    fn drain_actions(&mut self, _: &crate::A11yOwner) -> Option<Vec<crate::A11yRequest>> {
+        Some(Vec::new())
+    }
+
     fn adapter_state(&self) -> A11yAdapterState {
         A11yAdapterState::Installed
     }
@@ -205,4 +219,43 @@ fn a_leaf_or_producer_publishes_the_whole_tree() {
     host.s.shared.producers.remove(9);
     host.s.runner.as_mut().unwrap().update(|g| g.scroll = 24.0);
     assert_eq!(frame(&mut host, &seen), None, "a new session starts whole");
+}
+
+#[test]
+fn nothing_is_composed_until_the_adapter_wants_a_tree() {
+    let seen = Rc::new(RefCell::new(Seen {
+        unasked: true,
+        ..Seen::default()
+    }));
+    let mut host = grid_host(&seen);
+    let scroll = |host: &mut GridHost, to: f32| {
+        let runner = host.s.runner.as_mut().unwrap();
+        runner.update(move |g| g.scroll = to);
+        host.relayout(400.0, 300.0);
+    };
+    for step in 0..5 {
+        scroll(&mut host, step as f32 * 24.0);
+        host.sync_a11y();
+        host.drain_a11y_actions();
+        assert_eq!(
+            host.a11y_publication().publication.outcome,
+            A11yPublicationOutcome::NotAttempted {
+                reason: crate::A11yPublicationSkip::NotRequested
+            }
+        );
+    }
+    let count = |seen: &Rc<RefCell<Seen>>| seen.borrow().composed.len();
+    assert_eq!((count(&seen), seen.borrow().whole_syncs), (0, 0));
+    assert!(host.s.a11y_retained.is_none());
+    assert_eq!(seen.borrow().prepared, 10, "the window is still made ready");
+
+    seen.borrow_mut().unasked = false;
+    host.drain_a11y_actions();
+    assert_eq!(count(&seen), 1, "the wake that asks is answered at once");
+    assert_eq!(host.a11y_publication().publication, submitted());
+    assert!(seen.borrow().composed[0].changes.is_none(), "with all of it");
+    host.drain_a11y_actions();
+    assert_eq!(count(&seen), 1, "and only once");
+    scroll(&mut host, 240.0);
+    assert!(frame(&mut host, &seen).is_some(), "then it is kept current");
 }

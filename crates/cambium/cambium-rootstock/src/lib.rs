@@ -261,6 +261,10 @@ pub trait Accessibility {
         layout_scale: f64,
     ) -> A11ySync;
 
+    fn wants_tree(&self) -> bool {
+        true
+    }
+
     fn consumes_changes(&self) -> bool {
         false
     }

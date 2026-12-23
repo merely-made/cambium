@@ -58,3 +58,10 @@ On cb777d1e (Genet a50379d, Netrender 65c0278) with CF2 and CF12, debug build:
   bounds that are now relative to the parent with window coordinates.
 - `cargo clippy --workspace --all-targets`: no errors, one warning on a line these changes add.
 - The browser page again: 21 of 21. Windows UI Automation again: 17 of 17.
+- After the lint fixes: `cambium --all-features --lib` 538 passed, the component catalog 2,
+  `cambium-a11y` 60, and the 99 leaf, accessibility and semantics tests of `cambium-rootstock`.
+
+With no tree composed until something asks, same base:
+
+- The accessibility and semantics tests of `cambium-rootstock` 87 passed, `cambium-a11y` 60.
+- Windows UI Automation: 17 of 17.

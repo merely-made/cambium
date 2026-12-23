@@ -74,6 +74,10 @@ where
 
     pub fn drain_a11y_actions(&mut self) -> Vec<crate::A11yDispatch> {
         let started = crate::Instant::now();
+        let skip = self.a11y_publication_skip();
+        if self.s.a11y_unasked && skip.is_none() {
+            return self.sync_a11y_tree();
+        }
         let owner = crate::A11yOwner::new(&self.s.a11y_owner);
         let requests = self
             .s
@@ -83,9 +87,7 @@ where
         let Some(requests) = requests else {
             return self.sync_a11y_tree();
         };
-        let reason = self
-            .a11y_publication_skip()
-            .unwrap_or(crate::A11yPublicationSkip::PendingPresentation);
+        let reason = skip.unwrap_or(crate::A11yPublicationSkip::PendingPresentation);
         self.record_a11y_skip(reason);
         let results = self.apply_a11y_requests(&requests);
         if let Some(profile) = self.s.last_frame_profile.as_mut() {
@@ -134,6 +136,8 @@ where
                 }) && self.input_layout_is_displayed()))
         {
             Some(Skip::PendingPresentation)
+        } else if self.s.a11y.as_ref().is_some_and(|a11y| !a11y.wants_tree()) {
+            Some(Skip::NotRequested)
         } else {
             None
         }
@@ -145,7 +149,9 @@ where
             reason == crate::A11yPublicationSkip::NoLayout && self.s.native_waiter.is_some();
         #[cfg(target_arch = "wasm32")]
         let first_busy = false;
-        if (reason == crate::A11yPublicationSkip::PendingPresentation || first_busy)
+        let unasked = reason == crate::A11yPublicationSkip::NotRequested;
+        self.s.a11y_unasked |= unasked;
+        if (reason == crate::A11yPublicationSkip::PendingPresentation || first_busy || unasked)
             && !self.s.hidden
             && !self.s.close_requested
             && !self.s.needs_recovery_surface
@@ -187,6 +193,7 @@ where
             self.record_a11y_skip(reason);
             return Vec::new();
         }
+        self.s.a11y_unasked = false;
         let mut inputs = self.a11y_inputs();
         if inputs.is_some() && inputs == self.s.a11y_published_inputs {
             let started = crate::Instant::now();

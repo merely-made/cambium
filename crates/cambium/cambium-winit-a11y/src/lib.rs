@@ -64,6 +64,10 @@ impl Accessibility for A11yHost {
         self.sync_inner(owner, dom, layout, leaves, producers, focus, layout_scale)
     }
 
+    fn wants_tree(&self) -> bool {
+        self.window.is_none() || self.bridge.activation_epoch() > 0
+    }
+
     fn consumes_changes(&self) -> bool {
         true
     }

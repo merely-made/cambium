@@ -353,9 +353,10 @@ U4 in `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-06
 
 - `admit_a11y_request` projects the whole window for every request. When the published inputs have not changed, it looks the node up in the retained tree.
 - `a11y_inputs` returns nothing as soon as the window holds a leaf or producer, so such a window composes its whole tree at every sync. What each leaf and producer says joins the inputs: a leaf is asked again from the node it last described, and a producer by its revision, or by its semantics and child lifetimes when it has none. A leaf that is not in the window costs nothing.
+- On the desktop nothing is composed until something asks. The window opens with a tree that holds only itself. The first request from an assistive technology wakes the host, which publishes the whole tree and keeps it current from then on. A client that reads once at that moment and does not wait sees only the window, as it already could before the first frame.
 - Measured before and after: requests, publication and focus traversal at 5,000 nodes; text runs at 10,000 lines; the checker over the catalog.
 
-**Done when:** a hundred requests against an unchanged window project it at most once; a window with an unchanged leaf skips composition as one without does; and both are asserted by counting projections, with timings in the receipts.
+**Done when:** a hundred requests against an unchanged window project it at most once; a window with an unchanged leaf skips composition as one without does; a window nobody has asked about composes nothing; and all three are asserted by counting projections, with timings in the receipts.
 
 ### CF13. Machine acceptance on native and web
 
@@ -429,5 +430,6 @@ Read from source:
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
 - 2026-12-23: CF2 runs end to end: every check passes on one page in Chromium and through UI Automation from another process on Windows. Its text rows on the web and selection through the native queue wait for CF3.
+- 2026-12-23: the desktop composes no tree until something asks for one, asserted by counting. The Windows checks pass with it.
 - 2026-12-23: CF12 built. A hundred requests against an unchanged window project it at most once, with and without a leaf, and an unchanged leaf or producer lets publication skip. Both are asserted by counting.
 - 2026-12-22: plan written and the baseline taken.
