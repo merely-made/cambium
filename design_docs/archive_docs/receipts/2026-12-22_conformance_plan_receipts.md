@@ -65,3 +65,19 @@ With no tree composed until something asks, same base:
 
 - The accessibility and semantics tests of `cambium-rootstock` 87 passed, `cambium-a11y` 60.
 - Windows UI Automation: 17 of 17.
+
+Both commits, before the push:
+
+- `cargo test --workspace`: 1,849 passed, 3 failed, 31 ignored, in 132 programs. The three are
+  the ones named above.
+- `cargo check --all-targets` of the repositories that use Cambium, with this branch in place of
+  theirs and Genet and Netrender moved to the revisions Cambium's main resolves:
+  - Compile: Knot c939c87; Turnstone a67c9903; Woodshed f2787ea0 with Hocket, Redshank and
+    Ringdown; Graphshell d1bb9571; Cleromancy 3c0f939; Isocosm e7a87902 with `cosmograph-host`,
+    `eponym`, `mesocosm` and `shared/isomere`.
+  - Turnstone's web port compiles for `wasm32-unknown-unknown` once its lock takes Graphshell,
+    Distillery and Murm from Turnstone's main workspace. On Windows itself `mere-ipfs-reader`
+    from Graphshell stops on two versions of `libp2p-identity`.
+  - Isocosm's `shared/isometer` stops in `cubecl-core` 0.12.0-pre.3, whose macros its lock takes
+    from 0.12.0-pre.4. `isometer`, `isometer-tactile`, `isometer-lens` and `isometer-render`
+    were checked before that.

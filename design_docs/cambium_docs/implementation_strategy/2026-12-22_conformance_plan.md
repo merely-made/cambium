@@ -1,6 +1,6 @@
 # Standards conformance: controls, assistive technology, automation and diagnostics
 
-**Status:** 2026-12-23: CF2 and CF12 are built, and CF2's actions pass in Chromium and through Windows UI Automation. The other phases are not built. Three questions are with Mark (Open questions 1 to 3). The phases are written on the recommended answers and say what changes under the others. What waits on an answer stays unbuilt: Genet's half of CF1 and CF9, CF11, the default in CF7, and edits in other repositories.
+**Status:** 2026-12-23: CF2 and CF12 are on main, and CF2's actions pass in Chromium and through Windows UI Automation. CF3 is being built. The other phases are not built. Three questions are with Mark (Open questions 1 to 3). The phases are written on the recommended answers and say what changes under the others. What waits on an answer stays unbuilt: Genet's half of CF1 and CF9, CF11, the default in CF7, and edits in other repositories.
 
 **For:** everything in Cambium that a published accessibility or automation standard speaks to: what a control says and does, what assistive technology can do to it, how a script finds and operates it, and how the result is checked. Mark, 2026-12-22: "i authorize a max, ultra opus 5.6 thread to work on standards conformance. implementing ui staples, performance, really anything's good automation, diagnostics, accessibility, all sound reasonable to me. plans on hand?"
 
@@ -412,7 +412,7 @@ Who outside Cambium uses what CF2 changed, by `git grep` and reading in Turnston
 - Woodshed has the only two `Leaf::event` implementations outside Cambium. Its waveform, notation, fretboard and note clock, and Isocosm's region map, paint without a clip of their own, so a mark at the very edge is now cut at the box.
 - Turnstone, Knot and Graphshell pass whatever `TextCommand` they get to an editor, so the added `ReplaceAll` needs nothing from them.
 - No test in Turnstone, Graphshell, Woodshed, Knot, Isocosm or Cleromancy compares whole Cambium markup, which the new `data-cambium-` attributes change. Redshank's tests in Woodshed check runs of neighbouring attributes. The focus mark is written after an element's other attributes, so it does not split them.
-- Checked with `cargo check --all-targets` against this branch: Knot c939c87 and Turnstone a67c9903 compile. Woodshed, Graphshell, Cleromancy and Isocosm are checked before the push.
+- Checked with `cargo check --all-targets` against this branch before the push, each on its own main: every workspace of Knot, Turnstone, Woodshed, Graphshell, Cleromancy and Isocosm compiles, except Isocosm's `shared/isometer`. That one stops in `cubecl-core` from crates.io, because its lock mixes 0.12.0-pre.3 with macros from 0.12.0-pre.4. Turnstone's web port is checked for `wasm32-unknown-unknown`.
 
 Read from source:
 
@@ -429,6 +429,7 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-23: CF2 and CF12 landed on main, after the full test run and a compile check of the six repositories that use Cambium.
 - 2026-12-23: CF2 runs end to end: every check passes on one page in Chromium and through UI Automation from another process on Windows. Its text rows on the web and selection through the native queue wait for CF3.
 - 2026-12-23: the desktop composes no tree until something asks for one, asserted by counting. The Windows checks pass with it.
 - 2026-12-23: CF12 built. A hundred requests against an unchanged window project it at most once, with and without a leaf, and an unchanged leaf or producer lets publication skip. Both are asserted by counting.
