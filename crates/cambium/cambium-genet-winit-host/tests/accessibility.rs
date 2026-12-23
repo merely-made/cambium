@@ -1,7 +1,7 @@
 use accesskit::{Action, ActionRequest, Role};
 use cambium::{
-    AnyView, GenetCtx, GenetElement, RangeScrubber, RangeScrubberEvent, clickable, el, focusable,
-    range_scrubber, text,
+    AnyView, FieldSpec, GenetCtx, GenetElement, RangeScrubber, RangeScrubberEvent, TextInput,
+    clickable, el, focusable, form_field, range_scrubber, text,
 };
 use cambium_genet_winit_host::{Harness, IdlePolicy};
 use cambium_winit_a11y::{A11yAction, A11yHost};
@@ -136,6 +136,34 @@ fn the_projection_carries_roles_names_and_boxes() {
         node_named(&tree, "Cancel").is_some(),
         "every control projects, not just the first",
     );
+}
+
+#[test]
+fn a_form_field_says_its_label_its_notes_and_its_state() {
+    fn form(mail: &TextInput) -> Box<dyn AnyView<TextInput, (), GenetCtx, GenetElement>> {
+        let spec = FieldSpec::new("Mail")
+            .with_hint("Where we write to.")
+            .with_error(Some("The part after @ is missing."))
+            .required(true)
+            .disabled(true);
+        Box::new(form_field(mail, &spec))
+    }
+    let mut h = Harness::new("", TextInput::new("mark@"), form as fn(&TextInput) -> _);
+    h.layout_at(300.0, 200.0);
+    let (tree, _) = h.a11y_tree();
+    let (_, field) = tree
+        .nodes
+        .iter()
+        .find(|(_, node)| node.role() == Role::TextInput)
+        .expect("a text field");
+    assert_eq!(field.label(), Some("Mail"));
+    assert_eq!(
+        field.description(),
+        Some("Where we write to. The part after @ is missing.")
+    );
+    assert_eq!(field.value(), Some("mark@"));
+    assert!(field.is_required());
+    assert!(field.is_disabled());
 }
 
 #[test]

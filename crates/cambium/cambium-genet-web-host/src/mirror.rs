@@ -85,27 +85,6 @@ fn lower(
     let offset = translation(node);
     let space = [place.space[0] + offset[0], place.space[1] + offset[1]];
     let origin = place.origin;
-    let role = aria_role(node.role());
-    let mut attrs = Vec::new();
-    if let Some(role) = role {
-        attrs.push(("role", role.to_owned()));
-    }
-    let mut text = None;
-    if let Some(name) = node.label().filter(|name| !name.trim().is_empty()) {
-        if label_role(node.role()) || (node.role() == Role::ListItem && !node.children().is_empty())
-        {
-            attrs.push(("aria-label", name.to_owned()));
-        } else {
-            text = Some(name.to_owned());
-        }
-    }
-    if let Some(description) = node.description().filter(|s| !s.trim().is_empty()) {
-        attrs.push(("aria-description", description.to_owned()));
-    }
-    if is_text_field(node.role()) || node.role() == Role::ComboBox {
-        text = node.value().filter(|s| !s.is_empty()).map(str::to_owned);
-    }
-    attrs.extend(states(node));
     let (rect, child_origin) = node.bounds().map_or((None, origin), |bounds| {
         let (x0, y0) = (bounds.x0 + space[0], bounds.y0 + space[1]);
         (
@@ -123,6 +102,27 @@ fn lower(
         origin: child_origin,
     };
     let children = lower_children(nodes, node, place, scale, actions);
+    let role = aria_role(node.role());
+    let mut attrs = Vec::new();
+    if let Some(role) = role {
+        attrs.push(("role", role.to_owned()));
+    }
+    let mut text = None;
+    if let Some(name) = node.label().filter(|name| !name.trim().is_empty()) {
+        // What such a control holds says the name already.
+        if label_role(node.role()) || (named_by_content(node.role()) && !children.is_empty()) {
+            attrs.push(("aria-label", name.to_owned()));
+        } else {
+            text = Some(name.to_owned());
+        }
+    }
+    if let Some(description) = node.description().filter(|s| !s.trim().is_empty()) {
+        attrs.push(("aria-description", description.to_owned()));
+    }
+    if is_text_field(node.role()) || node.role() == Role::ComboBox {
+        text = node.value().filter(|s| !s.is_empty()).map(str::to_owned);
+    }
+    attrs.extend(states(node));
     let field = field_kind(node.role()).filter(|_| children.is_empty());
     if let Some(field) = field {
         leave_to_browser(field, &mut attrs);
@@ -199,6 +199,28 @@ fn field_kind(role: Role) -> Option<FieldKind> {
 
 fn is_text_field(role: Role) -> bool {
     field_kind(role).is_some()
+}
+
+fn named_by_content(role: Role) -> bool {
+    matches!(
+        role,
+        Role::Button
+            | Role::Link
+            | Role::CheckBox
+            | Role::RadioButton
+            | Role::Switch
+            | Role::Tab
+            | Role::MenuItem
+            | Role::MenuItemCheckBox
+            | Role::MenuItemRadio
+            | Role::TreeItem
+            | Role::ListItem
+            | Role::Heading
+            | Role::Cell
+            | Role::GridCell
+            | Role::ColumnHeader
+            | Role::RowHeader
+    )
 }
 
 fn label_role(role: Role) -> bool {

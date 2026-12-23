@@ -520,6 +520,43 @@ fn boxes_are_relative_to_their_parent_and_hidden_nodes_are_left_out() {
 }
 
 #[test]
+fn a_control_says_its_name_once() {
+    let mut dom = ScriptedDom::new();
+    let root = dom.document();
+    dom.set_inner_html(
+        root,
+        r#"<div role="radio" aria-label="Map" aria-checked="true" style="width:80px;height:20px"><span>Map</span></div>
+        <div role="tab" style="width:80px;height:20px"><b>Notes</b> <i>(3)</i></div>
+        <div role="button" aria-label="Close" style="width:80px;height:20px"><span>x</span></div>
+        <div role="button" style="width:80px;height:20px">Save</div>"#,
+    );
+    let layout =
+        cambium_rootstock::OwnedLayout::new(&dom, &[""], 360.0, 180.0, &[], &Default::default());
+    let projection = cambium_rootstock::document_projection(
+        &cambium_rootstock::WindowDom::document(&dom),
+        &layout,
+        None,
+    );
+    let named: Vec<_> = plan_document(&projection, 1.0)
+        .iter()
+        .map(|node| {
+            let own = node.text.clone();
+            (attr(node, "aria-label").map(str::to_owned), own)
+        })
+        .collect();
+    let words = |text: &str| Some(text.to_owned());
+    assert_eq!(
+        named,
+        [
+            (words("Map"), None),
+            (words("Notes (3)"), None),
+            (words("Close"), None),
+            (None, words("Save")),
+        ]
+    );
+}
+
+#[test]
 fn an_option_keeps_its_name_without_duplicating_its_child_content() {
     let mut dom = ScriptedDom::new();
     let root = dom.document();

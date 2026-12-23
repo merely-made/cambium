@@ -92,6 +92,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-genet-winit-host/tests/status_bar_collapse.rs`
 - `crates/cambium/cambium-genet-winit-host/tests/status_bar_squeeze.rs`
 - `crates/cambium/cambium-genet-winit-host/tests/status_bar_switch.rs`
+- `crates/cambium/cambium-genet-winit-host/tests/system_clipboard.rs`
 - `crates/cambium/cambium-genet-winit-host/tests/text_caret.rs`
 - `crates/cambium/cambium-genet-winit-host/tests/ui_zoom.rs`
 - `crates/cambium/cambium-genet-winit-host/tests/vector_images.rs`
@@ -363,6 +364,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/mandrake/src/probe.rs`
 - `crates/cambium/mandrake/src/probe_tests.rs`
 - `crates/cambium/mandrake/src/scenario.rs`
+- `crates/cambium/mandrake/src/secret_tests.rs`
 - `crates/cambium/mandrake/src/tests.rs`
 - `crates/cambium/mandrake/src/wheel.rs`
 - `crates/cambium/meristem/src/reactive_trace.rs`

@@ -1,5 +1,4 @@
 use super::*;
-use crate::HostTree as _;
 use cambium::{
     AnyView, CaretAffinity, Clipboard as _, ClipboardCommand, DispatchOutcome, GenetCtx,
     GenetElement, MemoryClipboard, TextFieldMode, el, lens, on_key, textarea,

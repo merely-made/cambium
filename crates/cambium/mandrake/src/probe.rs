@@ -10,6 +10,9 @@ use crate::{Checkpoints, Ctx, Lane, Product, pixels};
 #[cfg(test)]
 #[path = "probe_tests.rs"]
 mod owner_tests;
+#[cfg(test)]
+#[path = "secret_tests.rs"]
+mod secret_tests;
 
 pub(crate) struct Probe<'a, 'c, P: Product> {
     pub(crate) ctx: &'a mut Ctx<'c, P>,

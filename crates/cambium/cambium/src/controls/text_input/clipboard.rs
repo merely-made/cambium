@@ -288,7 +288,7 @@ mod tests {
         ] {
             let mut clipboard = holding(None);
             let mut input = TextInput::new("one");
-            let mut press = |input: &mut TextInput, key: &KeyEvent, clipboard: &SharedClipboard| {
+            let press = |input: &mut TextInput, key: &KeyEvent, clipboard: &SharedClipboard| {
                 input.apply_key(&key.clone().with_clipboard(clipboard.clone()), LINE)
             };
             input.apply(TextCommand::SelectAll);

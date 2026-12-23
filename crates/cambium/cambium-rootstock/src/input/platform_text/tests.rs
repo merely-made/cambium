@@ -99,7 +99,7 @@ fn a_press_in_the_same_field_ends_a_composition() {
 #[test]
 fn the_window_is_told_what_a_field_is_for() {
     let (mut host, window) = in_a_window(open("ab"));
-    let mut told = |host: &mut TestHost| {
+    let told = |host: &mut TestHost| {
         host.after_dispatch();
         std::mem::take(&mut *window.0.borrow_mut())
     };
@@ -192,7 +192,8 @@ fn a_part_of_a_letter_is_replaced_with_the_letter() {
     assert_eq!(app(&host).notes.text(), "xe\u{300}y");
     host.replace_in_focused_field(2..2, "f");
     assert_eq!(app(&host).notes.text(), "xef\u{300}y");
-    for outside in [3..2, 0..99, 4..4] {
+    let backwards = Range { start: 3, end: 2 };
+    for outside in [backwards, 0..99, 4..4] {
         assert_eq!(
             host.replace_in_focused_field(outside, "z"),
             DispatchOutcome::Unhandled
