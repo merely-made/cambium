@@ -2,7 +2,10 @@ use paint_list_api::ColorF;
 use paint_list_api::items::DashPattern;
 
 use crate::path::Path;
-use crate::{Leaf, PaintCx, Size, SizeHint, round_stroke};
+use crate::{
+    Leaf, LeafAction, LeafButton, LeafEvent, LeafInput, LeafKey, LeafPhase, PaintCx, Size,
+    SizeHint, round_stroke,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GraphGlyphNode {
@@ -357,12 +360,19 @@ impl Leaf for Meter {
 const KNOB_START: f32 = 135.0 * std::f32::consts::PI / 180.0;
 const KNOB_SWEEP: f32 = 270.0 * std::f32::consts::PI / 180.0;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct KnobValue(pub f32);
+
 pub struct Knob {
     value: f32,
     pub track_color: ColorF,
     pub value_color: ColorF,
     pub needle_color: ColorF,
     pub arc_width: f32,
+    pub step: f32,
+    pub page_step: f32,
+    pub travel: f32,
+    grab: Option<(f32, f32)>,
     intrinsic: Size,
     dirty: bool,
 }
@@ -390,6 +400,10 @@ impl Knob {
                 a: 1.0,
             },
             arc_width: 3.0,
+            step: 0.01,
+            page_step: 0.1,
+            travel: 160.0,
+            grab: None,
             intrinsic,
             dirty: true,
         }
@@ -406,14 +420,70 @@ impl Knob {
     pub fn value(&self) -> f32 {
         self.value
     }
+
+    fn turned_to(&mut self, value: f32) -> LeafAction {
+        self.set_value(value);
+        LeafAction::new(KnobValue(self.value))
+    }
+
+    fn drag(&mut self, y: f32, event: &LeafEvent) -> Option<LeafAction> {
+        if event.phase == LeafPhase::Begin {
+            self.grab = Some((y, self.value));
+            event.request_capture();
+            return None;
+        }
+        let (from, value) = self.grab?;
+        if event.phase != LeafPhase::Update {
+            self.grab = None;
+        }
+        let turned = match event.phase {
+            LeafPhase::Cancel(_) => value,
+            _ => value + (from - y) / self.travel.max(1.0),
+        };
+        Some(self.turned_to(turned))
+    }
+
+    fn turned_by_key(&self, key: &LeafKey) -> Option<f32> {
+        Some(match key {
+            LeafKey::Right | LeafKey::Up => self.value + self.step,
+            LeafKey::Left | LeafKey::Down => self.value - self.step,
+            LeafKey::PageUp => self.value + self.page_step,
+            LeafKey::PageDown => self.value - self.page_step,
+            LeafKey::Home => 0.0,
+            LeafKey::End => 1.0,
+            _ => return None,
+        })
+    }
 }
 
 impl Leaf for Knob {
+    fn event(&mut self, event: &LeafEvent) -> Option<LeafAction> {
+        use accesskit::{Action, ActionData};
+        let turned = match &event.input {
+            LeafInput::Pointer {
+                local,
+                button: LeafButton::Primary,
+                ..
+            } => return self.drag(local.1, event),
+            LeafInput::Key { key, .. } => self.turned_by_key(key)?,
+            LeafInput::Semantic { action, data } => match (action, data) {
+                (Action::Increment, _) => self.value + self.step,
+                (Action::Decrement, _) => self.value - self.step,
+                (Action::SetValue, Some(ActionData::NumericValue(value))) => *value as f32,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        Some(self.turned_to(turned))
+    }
+
     fn accessibility(&self, node: &mut accesskit::Node) {
         node.set_role(accesskit::Role::Slider);
         node.set_numeric_value(self.value as f64);
         node.set_min_numeric_value(0.0);
         node.set_max_numeric_value(1.0);
+        node.set_numeric_value_step(f64::from(self.step));
+        node.set_numeric_value_jump(f64::from(self.page_step));
         node.add_action(accesskit::Action::SetValue);
         node.add_action(accesskit::Action::Increment);
         node.add_action(accesskit::Action::Decrement);

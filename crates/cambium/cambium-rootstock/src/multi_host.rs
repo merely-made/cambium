@@ -3,8 +3,9 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use cambium::{
-    DomHandle, FileEvent, FileRequest, GenetMultiRunner, HoverEvent, KeyEvent, PointerClick,
-    PointerEvent, ProjectionId, ValueEvent, WheelEvent,
+    DispatchOutcome, DomHandle, FileEvent, FileRequest, GenetMultiRunner, HoverEvent, KeyEvent,
+    Operation, OperationKind, PointerClick, PointerEvent, ProjectionId, TextCommand, ValueEvent,
+    WheelEvent,
 };
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{DomMutation, LayoutDom as _, LayoutDomMut as _};
@@ -129,6 +130,38 @@ where
 
     fn default_prevented(&self) -> bool {
         self.runner.default_prevented(self.window)
+    }
+
+    fn outcome(&self) -> DispatchOutcome {
+        self.runner.outcome(self.window)
+    }
+
+    fn takes_value(&self, node: NodeId) -> bool {
+        self.runner.takes_value(self.window, node)
+    }
+
+    fn takes_operation(&self, node: NodeId, kind: OperationKind) -> bool {
+        self.runner.takes_operation(self.window, node, kind)
+    }
+
+    fn operation_target(&self, hit: NodeId, kind: OperationKind) -> Option<NodeId> {
+        self.runner.operation_target(self.window, hit, kind)
+    }
+
+    fn focus_target(&self, hit: NodeId) -> Option<NodeId> {
+        self.runner.focus_target(self.window, hit)
+    }
+
+    fn dispatch_activation(&mut self, target: NodeId, event: PointerClick) {
+        self.runner.dispatch_activation(self.window, target, event);
+    }
+
+    fn dispatch_operation<E: Operation>(&mut self, target: NodeId, event: E) {
+        self.runner.dispatch_operation(self.window, target, event);
+    }
+
+    fn dispatch_edit(&mut self, target: NodeId, edit: TextCommand) {
+        self.runner.dispatch_edit(self.window, target, edit);
     }
 
     fn pointer_capture_owner(&self) -> Option<(i32, cambium::PointerButton)> {

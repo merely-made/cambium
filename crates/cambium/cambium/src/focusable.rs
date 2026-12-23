@@ -20,6 +20,8 @@ pub struct FocusableState<S> {
     phantom: PhantomData<()>,
 }
 
+pub const FOCUSABLE_ATTRIBUTE: &str = "data-cambium-focusable";
+
 pub fn focusable<V>(child: V) -> Focusable<V> {
     focusable_if(child, true)
 }
@@ -53,6 +55,7 @@ where
             let node = element.node;
             if self.enabled {
                 ctx.register_focusable(node);
+                ctx.mark_focusable(node);
             }
             (
                 element,
@@ -94,6 +97,7 @@ where
                 if view_state.enabled && !self.enabled && !ctx.is_focusable(prev_node) {
                     ctx.request_blur(prev_node);
                 }
+                ctx.mark_focusable(node);
                 view_state.node = node;
                 view_state.enabled = self.enabled;
             }
@@ -139,4 +143,42 @@ where
     Action: 'static,
     V: ElementView<State, Action>,
 {
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use genet_scripted_dom::ScriptedDom;
+    use layout_dom_api::LayoutDom;
+
+    use super::*;
+    use crate::{AnyView, GenetAppRunner, KeyEvent, attr_qual, el, on_key};
+
+    type Child = Box<dyn AnyView<u8, (), GenetCtx, GenetElement>>;
+
+    const TAB: u8 = 1;
+    const KEYS: u8 = 2;
+
+    fn view(on: &u8) -> Child {
+        let keyed = on_key(el::<_, u8, ()>("div", ()), |_: &mut u8, _: KeyEvent| {});
+        Box::new(focusable_if(keyed.focusable(on & KEYS != 0), on & TAB != 0))
+    }
+
+    #[test]
+    fn an_element_is_marked_exactly_while_the_keyboard_can_reach_it() {
+        let dom = Rc::new(RefCell::new(ScriptedDom::new()));
+        let mut runner = GenetAppRunner::new(dom.clone(), view as fn(&u8) -> Child, 0u8);
+        for on in [0, TAB, TAB | KEYS, KEYS, 0, KEYS, TAB] {
+            runner.update(|state| *state = on);
+            let mark = attr_qual(FOCUSABLE_ATTRIBUTE);
+            let marked = dom
+                .borrow()
+                .attribute(runner.root(), &mark.ns, &mark.local)
+                .is_some();
+            assert_eq!(marked, on != 0, "{on}");
+            assert_eq!(!runner.focusables().is_empty(), on != 0, "{on}");
+        }
+    }
 }

@@ -235,3 +235,60 @@ fn a_full_layout_in_between_composes_everything() {
     table.layout.journal_full_layout();
     assert_eq!(table.frame(), None);
 }
+
+const EDITS: [(&str, &[&str]); 17] = [
+    ("inert", &[""]),
+    ("hidden", &[""]),
+    ("data-cambium-parked", &["true"]),
+    ("aria-hidden", &["true", "false"]),
+    ("aria-disabled", &["true", "false"]),
+    ("aria-expanded", &["true", "false"]),
+    ("aria-readonly", &["true"]),
+    ("aria-valuenow", &["1", "2"]),
+    ("aria-label", &["Picked", "Kept"]),
+    ("tabindex", &["0", "-1"]),
+    ("role", &["button", "row", "slider", "textbox", "group"]),
+    ("data-cambium-on-expand", &["true"]),
+    ("data-cambium-on-step", &["true"]),
+    ("data-cambium-on-context-menu", &["true"]),
+    ("data-cambium-set-value", &["true"]),
+    ("data-cambium-step", &["0.5", "-1"]),
+    ("data-cambium-text-value", &["one", "two"]),
+];
+
+#[test]
+fn edits_and_moves_in_any_order_match_the_whole_tree() {
+    let mut seed = 0x2545_F491_4F6C_DD1Du64;
+    let mut pick = |count: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % count as u64) as usize
+    };
+    let mut table = Table::new(8);
+    let mut patched = 0;
+    for _ in 0..800 {
+        let row = table.rows[pick(table.rows.len())];
+        let node = match pick(8) {
+            0 => table.strip,
+            1 | 2 => table.dom.dom_children(row).nth(pick(3)).unwrap(),
+            _ => row,
+        };
+        let (attribute, values) = EDITS[pick(EDITS.len())];
+        match pick(6) {
+            0 => {
+                let before = table.rows[pick(table.rows.len())];
+                if before != row {
+                    table.dom.insert_before(table.strip, row, Some(before));
+                }
+            },
+            1 | 2 => table.dom.remove_attribute(node, name(attribute)),
+            _ => {
+                let value = values[pick(values.len())];
+                table.dom.set_attribute(node, name(attribute), value);
+            },
+        }
+        patched += usize::from(table.frame().is_some());
+    }
+    assert!(patched > 80, "{patched} of 800 edits were patched");
+}

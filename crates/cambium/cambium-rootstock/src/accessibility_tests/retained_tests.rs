@@ -184,7 +184,7 @@ fn a_leaf_or_producer_publishes_the_whole_tree() {
     host.s
         .shared
         .leaves
-        .insert(9, Box::new(super::republish_tests::Flag));
+        .insert(9, Box::new(super::republish_tests::Flag(false)));
     host.relayout(400.0, 300.0);
     host.sync_a11y();
     assert_eq!(

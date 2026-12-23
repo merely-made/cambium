@@ -336,13 +336,13 @@ fn semantic_click_and_accessibility_action_reach_the_same_named_control() {
         let (_, target) = shared_action(&mut h);
         assert_eq!(
             h.a11y_request(cambium_winit_a11y::A11yAction::Focus, target),
-            A11yDispatch::Dispatched,
+            A11yDispatch::Handled,
         );
         assert_eq!(h.state().count, 0, "reader focus must not activate");
         assert_eq!(h.focus(), Some(target));
         assert_eq!(
             h.a11y_request(cambium_winit_a11y::A11yAction::Click, target),
-            A11yDispatch::Dispatched,
+            A11yDispatch::Handled,
         );
         assert_eq!(
             h.state().count,

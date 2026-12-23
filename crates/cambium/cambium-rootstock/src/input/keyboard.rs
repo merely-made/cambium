@@ -70,6 +70,13 @@ where
             }
             return;
         };
+        if self.leaf_keyed(&kev) {
+            if trace {
+                eprintln!("[cambium-host]   taken by a leaf");
+            }
+            self.after_key();
+            return;
+        }
         if trace {
             eprintln!("[cambium-host]   dispatching {:?}", kev.key);
         }
@@ -81,13 +88,27 @@ where
             runner.dispatch_key(kev);
             runner.default_prevented()
         };
-        if !prevented {
+        if press.opens_context_menu() {
+            self.s.menu_taken = prevented || self.key_context_menu();
+        } else if !prevented {
             self.move_focused_text_visual(press, base);
         }
         self.after_dispatch();
+        self.after_key();
+    }
+
+    fn after_key(&mut self) {
         let (width, height) = self.s.layout_size;
         self.relayout(width, height);
         self.hover();
+    }
+
+    fn key_context_menu(&mut self) -> bool {
+        let Some(runner) = self.s.runner.as_ref() else {
+            return false;
+        };
+        let node = runner.focus().unwrap_or_else(|| runner.root());
+        self.context_menu(node, false) != cambium::DispatchOutcome::Unhandled
     }
 
     pub(super) fn zoom_chord(&mut self, press: &KeyPress) -> bool {

@@ -48,7 +48,7 @@ fn lifetime_tests_leaf_replacement_refuses_queued_values_but_updates_keep_the_li
             .set_value(2.0);
         host.relayout(320.0, 240.0);
         host.drain_pointer();
-        assert_eq!(current.result(), Some(D::Dispatched));
+        assert_eq!(current.result(), Some(D::Handled));
         assert_eq!(*host.s.runner.as_ref().unwrap().state(), 4);
     }
 }
@@ -128,12 +128,12 @@ fn lifetime_tests_reused_producer_registration_refuses_old_queue_and_accepts_cur
         revision.set(1);
         host.relayout(320.0, 240.0);
         host.drain_pointer();
-        assert_eq!(current.result(), Some(D::Dispatched));
+        assert_eq!(current.result(), Some(D::Handled));
         assert_eq!(calls.get(), 1);
         drop(host);
         assert_eq!(
             current.result(),
-            Some(D::Dispatched),
+            Some(D::Handled),
             "disposal preserves the result"
         );
     }
@@ -216,5 +216,5 @@ fn lifetime_tests_queue_binding_distinguishes_mounts_in_one_live_document() {
         &host.s.shared.leaves
     ));
     host.drain_pointer();
-    assert_eq!(receipt.result(), Some(crate::A11yDispatch::Dispatched));
+    assert_eq!(receipt.result(), Some(crate::A11yDispatch::Handled));
 }

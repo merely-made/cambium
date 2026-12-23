@@ -4,6 +4,7 @@ mod outcome_tests;
 mod publication_tests;
 mod republish_tests;
 mod retained_tests;
+mod routing_tests;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -295,7 +296,7 @@ fn selector_tests_queued_actions_acknowledge_current_admission_per_request() {
     host.with_ctx(crate::Hook::AfterFrame);
     assert_eq!(*host.s.runner.as_ref().unwrap().state(), 1);
     let replies = replies.borrow();
-    assert_eq!(replies[0].result(), Some(crate::A11yDispatch::Dispatched));
+    assert_eq!(replies[0].result(), Some(crate::A11yDispatch::Handled));
     assert_eq!(
         replies[1].result(),
         Some(crate::A11yDispatch::Rejected(
@@ -350,7 +351,7 @@ fn selector_tests_post_dispatch_semantic_requests_wait_for_the_next_batch() {
     assert_eq!(replies.borrow().len(), 2);
     assert_eq!(
         replies.borrow()[0].result(),
-        Some(crate::A11yDispatch::Dispatched)
+        Some(crate::A11yDispatch::Handled)
     );
     assert_eq!(
         replies.borrow()[1].result(),
@@ -360,7 +361,8 @@ fn selector_tests_post_dispatch_semantic_requests_wait_for_the_next_batch() {
     host.drain_pointer();
     assert_eq!(
         replies.borrow()[1].result(),
-        Some(crate::A11yDispatch::Dispatched)
+        Some(crate::A11yDispatch::Unchanged),
+        "the first request already moved focus there"
     );
 }
 
@@ -373,6 +375,7 @@ fn defer_lifetime_request(
     if host.s.a11y_owner.get() {
         host.hooks.after_frame = Box::new(|ctx| {
             let node = ctx.runner.focusables()[0];
+            ctx.runner.set_focus(None);
             ctx.queue_a11y(A11yRequest::node(crate::A11yAction::Focus, node));
         });
         host.hooks.after_dispatch = Box::new(move |ctx| {

@@ -9,8 +9,11 @@ use genet_scripted_dom::NodeId;
 use crate::meristem_bounds::RootView;
 use crate::{Host, Key, KeyPress, NamedKey};
 
+mod leaf;
 mod presented;
 mod trace;
+
+pub(crate) use leaf::LeafGesture;
 
 pub(crate) fn to_visual_caret(caret: CaretPosition) -> VisualCaret {
     VisualCaret {
@@ -69,6 +72,9 @@ where
     pub fn pointer_moved(&mut self, x: f32, y: f32) {
         let _trace = trace::InputSpan::start("pointer-move");
         self.s.cursor = (x, y);
+        if self.leaf_moved() {
+            return;
+        }
         let captured = self
             .s
             .runner
@@ -92,6 +98,9 @@ where
             return;
         };
         if !self.producer_admits_pointer(node) {
+            return;
+        }
+        if self.leaf_pressed(node, PointerButton::Primary) {
             return;
         }
         let Some((local, _)) = self.input_local(node) else {
@@ -135,11 +144,20 @@ where
         self.pointer_press(PointerButton::Secondary);
     }
 
+    pub fn took_context_menu(&self) -> bool {
+        self.s.menu_taken
+    }
+
     pub fn pointer_press(&mut self, button: PointerButton) {
+        self.s.menu_taken = false;
         let Some(node) = self.hit_at_cursor() else {
             return;
         };
         if !self.producer_admits_pointer(node) {
+            return;
+        }
+        if self.leaf_pressed(node, button) {
+            self.s.menu_taken = true;
             return;
         }
         let target = self
@@ -158,6 +176,11 @@ where
                     .with_pointer_id(self.s.pointer_id)
                     .with_modifiers(self.s.modifiers.into()),
             );
+            self.s.menu_taken = runner.default_prevented();
+        }
+        if button == PointerButton::Secondary && !self.s.menu_taken {
+            self.s.menu_taken =
+                self.context_menu(node, true) != cambium::DispatchOutcome::Unhandled;
         }
         self.after_dispatch();
     }
@@ -193,6 +216,9 @@ where
     }
 
     pub fn release_button(&mut self, button: PointerButton) {
+        if self.leaf_released(button) {
+            return;
+        }
         let capture = self
             .s
             .runner
@@ -215,6 +241,7 @@ where
     }
 
     pub fn cancel_pointer(&mut self) {
+        self.cancel_leaf(sprigging::CancelReason::CaptureLost);
         let capture = self
             .s
             .runner

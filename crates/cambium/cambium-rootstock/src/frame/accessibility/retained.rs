@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use super::super::*;
 use crate::semantics::retained::RetainedSemantics;
 
@@ -9,7 +11,16 @@ pub(crate) struct RetainedPublication {
     semantics: RetainedSemantics,
 }
 
-use std::rc::Rc;
+impl RetainedPublication {
+    pub(super) fn published(
+        &self,
+    ) -> (
+        &crate::SemanticProjection,
+        &HashMap<accesskit::NodeId, usize>,
+    ) {
+        self.semantics.published()
+    }
+}
 
 impl<State, Logic, V, T> Host<State, Logic, V, T>
 where

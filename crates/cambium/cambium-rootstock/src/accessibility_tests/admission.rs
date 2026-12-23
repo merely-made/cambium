@@ -11,7 +11,7 @@ fn current_target_admission_rechecks_each_request_and_reports_refusals() {
     ];
     assert_eq!(
         host.apply_a11y_requests(&requests),
-        [Dispatch::Dispatched, Dispatch::Rejected(Refusal::Disabled)]
+        [Dispatch::Handled, Dispatch::Rejected(Refusal::Disabled)]
     );
     assert_eq!(*host.s.runner.as_ref().unwrap().state(), 1);
     assert_eq!(
@@ -232,7 +232,7 @@ fn identity_tests_current_admission_refuses_ambiguous_producer_action_without_di
     *duplicate.borrow_mut() = false;
     assert_eq!(
         host.apply_a11y_requests(&[request.clone()]),
-        [A11yDispatch::Dispatched]
+        [A11yDispatch::Handled]
     );
     assert_eq!(*calls.borrow(), 1);
     *duplicate.borrow_mut() = true;
@@ -269,7 +269,7 @@ fn current_leaf_contribution_can_admit_a_numeric_action() {
         .1;
     assert_eq!(
         host.apply_a11y_requests(&[A11yRequest::node(A11yAction::SetValue(4.0), slot)]),
-        [A11yDispatch::Dispatched]
+        [A11yDispatch::Handled]
     );
     assert_eq!(*host.s.runner.as_ref().unwrap().state(), 4);
     use layout_dom_api::LayoutDomMut as _;
@@ -320,7 +320,7 @@ fn action_admission_gives_context_sensitive_leaf_the_published_seed() {
         .set_attribute(slot, cambium::attr_qual("aria-label"), "Gain");
     assert_eq!(
         host.apply_a11y_requests(&[A11yRequest::node(A11yAction::SetValue(4.0), slot)]),
-        [A11yDispatch::Dispatched]
+        [A11yDispatch::Handled]
     );
     assert_eq!(*host.s.runner.as_ref().unwrap().state(), 4);
     dom.borrow_mut()

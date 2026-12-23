@@ -1,6 +1,12 @@
 use super::*;
+#[path = "accessibility/admission.rs"]
+mod admission;
 #[path = "accessibility/retained.rs"]
 mod retained;
+#[path = "accessibility/route.rs"]
+mod route;
+use crate::semantics::contributed::Contributed;
+pub(crate) use admission::Admission;
 pub(crate) use retained::RetainedPublication;
 
 impl<State, Logic, V, T> Host<State, Logic, V, T>
@@ -159,9 +165,6 @@ where
     }
 
     fn a11y_inputs(&self) -> Option<A11yInputs> {
-        if !self.s.shared.leaves.is_empty() || !self.s.shared.producers.is_empty() {
-            return None;
-        }
         let adapter = self.s.a11y.as_deref()?;
         let runner = self.s.runner.as_ref()?;
         let layout = self.s.layout.as_ref()?;
@@ -175,6 +178,7 @@ where
             layout: layout.semantic_stamp(&view),
             focus: runner.focus().map(|node| view.opaque_id(node)),
             layout_scale: self.layout_scale().to_bits(),
+            contributed: Contributed::read(&self.s.shared.leaves, &self.s.shared.producers),
         })
     }
 
@@ -183,7 +187,7 @@ where
             self.record_a11y_skip(reason);
             return Vec::new();
         }
-        let inputs = self.a11y_inputs();
+        let mut inputs = self.a11y_inputs();
         if inputs.is_some() && inputs == self.s.a11y_published_inputs {
             let started = crate::Instant::now();
             let owner = crate::A11yOwner::new(&self.s.a11y_owner);
@@ -203,9 +207,13 @@ where
             }
         }
         self.s.a11y_published_inputs = None;
+        self.s.a11y_admission = None;
         let layout_scale = self.layout_scale();
         let started = crate::Instant::now();
-        let requests = if self.retains_a11y(inputs.is_some()) {
+        let bare = inputs
+            .as_ref()
+            .is_some_and(|inputs| inputs.contributed.is_empty());
+        let requests = if self.retains_a11y(bare) {
             self.sync_a11y_composed(layout_scale)
         } else {
             self.s.a11y_retained = None;
@@ -241,6 +249,9 @@ where
             crate::A11yPublicationOutcome::Submitted { .. }
                 | crate::A11yPublicationOutcome::Mirrored { .. }
         ) {
+            if let Some(inputs) = inputs.as_mut() {
+                inputs.contributed.composed(&self.s.shared.leaves);
+            }
             self.s.a11y_published_inputs = inputs;
         }
         self.record_a11y_publication(requests.publication);
@@ -261,7 +272,7 @@ where
     ) -> Vec<crate::A11yDispatch> {
         use crate::A11yDispatch;
         let mut results = Vec::with_capacity(requests.len());
-        let mut dispatched = false;
+        let mut attempted = false;
         for request in requests {
             let mut request = request.clone();
             if let Some(runner) = self.s.runner.as_ref() {
@@ -274,156 +285,22 @@ where
                     &self.s.shared.producers,
                 );
             }
-            let node = match self.admit_a11y_request(&request) {
-                Ok(node) => node,
+            let target = match self.admit_a11y_request(&request) {
+                Ok(target) => target,
                 Err(reason) => {
                     results.push(A11yDispatch::Rejected(reason));
                     continue;
                 },
             };
-            let runner = self.s.runner.as_mut().expect("admission requires a runner");
-            let result = match &request.target {
-                crate::A11yTarget::Produced(produced) => {
-                    if request.action == A11yAction::Click {
-                        match self.s.shared.producers.act_checked(
-                            produced,
-                            request.provenance.as_ref().and_then(|p| p.child()),
-                        ) {
-                            crate::ProducerActionDispatch::Dispatched => {
-                                runner.set_focus(Some(node));
-                                A11yDispatch::Dispatched
-                            },
-                            crate::ProducerActionDispatch::Declined => {
-                                A11yDispatch::ProducerDeclined
-                            },
-                            crate::ProducerActionDispatch::StaleTarget => {
-                                A11yDispatch::Rejected(crate::A11yRejection::StaleTarget)
-                            },
-                        }
-                    } else {
-                        runner.set_focus(Some(node));
-                        A11yDispatch::Dispatched
-                    }
-                },
-                crate::A11yTarget::Node(_) => {
-                    match request.action {
-                        A11yAction::Click => {
-                            runner.dispatch_click(node, PointerClick::at((0.0, 0.0)));
-                        },
-                        A11yAction::Focus => runner.set_focus(Some(node)),
-                        A11yAction::SetValue(value) => {
-                            runner.dispatch_value(node, cambium::ValueEvent { value });
-                        },
-                    }
-                    A11yDispatch::Dispatched
-                },
-            };
-            dispatched |= result == A11yDispatch::Dispatched;
+            let result = self.route_a11y_request(&request, &target);
+            attempted |= !matches!(result, A11yDispatch::Rejected(_) | A11yDispatch::Unchanged);
             results.push(result);
         }
-        if dispatched {
+        if attempted {
             self.hover();
             self.after_dispatch();
         }
         results
-    }
-
-    pub(super) fn admit_a11y_request(
-        &mut self,
-        request: &crate::A11yRequest,
-    ) -> Result<crate::NodeId, crate::A11yRejection> {
-        use crate::A11yRejection as Refusal;
-        use layout_dom_api::LayoutDom as _;
-        if !self.s.a11y_owner.get() {
-            return Err(Refusal::Cancelled);
-        }
-        if self.s.hidden || self.s.close_requested || !self.native_a11y_context_available() {
-            return Err(Refusal::Unavailable);
-        }
-        if matches!(request.action, A11yAction::SetValue(value) if !value.is_finite()) {
-            return Err(Refusal::InvalidValue);
-        }
-        let (Some(runner), Some(layout)) = (self.s.runner.as_ref(), self.s.layout.as_ref()) else {
-            return Err(Refusal::Unavailable);
-        };
-        let dom = runner.dom();
-        let dom = dom.borrow();
-        let view = crate::WindowDom::new(&dom, runner.mount());
-        if !request.publication_is_current(
-            &crate::A11yOwner::new(&self.s.a11y_owner),
-            &view,
-            &self.s.shared.leaves,
-            &self.s.shared.producers,
-        ) {
-            return Err(Refusal::StaleTarget);
-        }
-        if let crate::A11yTarget::Node(node) = request.target {
-            if !view.contains(node) {
-                return Err(Refusal::TargetAbsent);
-            }
-        }
-        let projection = crate::project_semantics(
-            &view,
-            layout,
-            &mut self.s.shared.leaves,
-            &mut self.s.shared.producers,
-            runner.focus().map(|node| view.opaque_id(node)),
-        );
-        let node = match &request.target {
-            crate::A11yTarget::Node(node) => *node,
-            crate::A11yTarget::Produced(produced) => *projection
-                .producer_slots
-                .get(&produced.slot)
-                .ok_or(Refusal::TargetAbsent)?,
-        };
-        let id = accesskit::NodeId(view.opaque_id(node));
-        if !projection.dom_targets.contains_key(&id) {
-            return Err(Refusal::TargetAbsent);
-        }
-        let semantic = projection
-            .tree
-            .nodes
-            .iter()
-            .find(|(candidate, _)| *candidate == id)
-            .map(|(_, node)| node)
-            .filter(|node| !node.is_hidden())
-            .ok_or(Refusal::TargetAbsent)?;
-        if semantic.is_disabled() {
-            return Err(Refusal::Disabled);
-        }
-        let action = match request.action {
-            A11yAction::Click => accesskit::Action::Click,
-            A11yAction::Focus => accesskit::Action::Focus,
-            A11yAction::SetValue(_) => accesskit::Action::SetValue,
-        };
-        let semantic = if let crate::A11yTarget::Produced(produced) = &request.target {
-            let id = projection
-                .produced_targets
-                .iter()
-                .find_map(|(id, target)| (target == produced).then_some(*id))
-                .ok_or(Refusal::Unsupported)?;
-            projection
-                .tree
-                .nodes
-                .iter()
-                .find(|(candidate, _)| *candidate == id)
-                .map(|(_, node)| node)
-                .ok_or(Refusal::TargetAbsent)?
-        } else {
-            semantic
-        };
-        if !semantic.supports_action(action) {
-            return Err(Refusal::Unsupported);
-        }
-        if !request.publication_is_current(
-            &crate::A11yOwner::new(&self.s.a11y_owner),
-            &view,
-            &self.s.shared.leaves,
-            &self.s.shared.producers,
-        ) {
-            return Err(Refusal::StaleTarget);
-        }
-        Ok(node)
     }
 }
 
@@ -435,6 +312,7 @@ pub(crate) struct A11yInputs {
     layout: crate::owned_layout::SemanticStamp,
     focus: Option<u64>,
     layout_scale: u64,
+    contributed: Contributed,
 }
 
 impl PartialEq for A11yInputs {
@@ -445,5 +323,6 @@ impl PartialEq for A11yInputs {
             && self.layout == other.layout
             && self.focus == other.focus
             && self.layout_scale == other.layout_scale
+            && self.contributed == other.contributed
     }
 }

@@ -33,6 +33,18 @@ where
         true
     }
 
+    pub(crate) fn focus_target(&self, hit: NodeId) -> Option<NodeId> {
+        let dom = self.dom.borrow();
+        let mut current = Some(hit);
+        while let Some(node) = current {
+            if self.ctx.is_focusable(node) {
+                return Some(node);
+            }
+            current = dom.parent(node);
+        }
+        None
+    }
+
     pub(crate) fn dispatch_click(
         &mut self,
         logic: &mut impl FnMut(&State) -> V,
@@ -40,27 +52,28 @@ where
         target: NodeId,
         event: PointerClick,
     ) -> Vec<Action> {
+        self.click(logic, state, target, event, false)
+    }
+
+    pub(super) fn click(
+        &mut self,
+        logic: &mut impl FnMut(&State) -> V,
+        state: &mut State,
+        target: NodeId,
+        event: PointerClick,
+        keep_focus: bool,
+    ) -> Vec<Action> {
+        self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if !self.node_is_admitted(target) {
             self.last_default_prevented = false;
             return Vec::new();
         }
 
-        let new_focus: Option<NodeId> = {
-            let dom = self.dom.borrow();
-            let mut current = Some(target);
-            let mut focus = None;
-            while let Some(node) = current {
-                if self.ctx.is_focusable(node) {
-                    focus = Some(node);
-                    break;
-                }
-                current = dom.parent(node);
-            }
-            focus
-        };
-
         let old_focus = self.focus;
+        let new_focus = self
+            .focus_target(target)
+            .or(old_focus.filter(|_| keep_focus));
         self.focus = new_focus;
         if old_focus != new_focus {
             self.prepared_ime_commit = None;
@@ -73,6 +86,7 @@ where
         });
         actions.extend(walk.actions);
 
+        self.last_outcome = DispatchOutcome::of(walk.handled > 0);
         self.last_default_prevented = event.prop.default_prevented();
 
         if walk.invoked == 0 {
@@ -95,6 +109,7 @@ where
         event: PointerEvent,
     ) -> Vec<Action> {
         self.last_default_prevented = false;
+        self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if !self.node_is_admitted(target) {
             return Vec::new();
@@ -151,6 +166,7 @@ where
         event: PointerEvent,
     ) -> Vec<Action> {
         self.last_default_prevented = false;
+        self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if self
             .pointer_owner
@@ -171,6 +187,7 @@ where
         event: PointerEvent,
     ) -> Vec<Action> {
         self.last_default_prevented = false;
+        self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if self.pointer_owner.is_some_and(|(id, button)| {
             id != event.pointer_id
@@ -216,6 +233,7 @@ where
         event: HoverEvent,
     ) -> Vec<Action> {
         self.last_default_prevented = false;
+        self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if !self.node_is_admitted(target) {
             return Vec::new();
@@ -251,28 +269,7 @@ where
         let Some(path) = self.ctx.hover_handler(node).map(<[ViewId]>::to_vec) else {
             return Vec::new();
         };
-        let mut actions = Vec::new();
-        {
-            let Self {
-                view,
-                view_state,
-                root,
-                dom,
-                mount,
-                ..
-            } = self;
-            let mut message = MessageCtx::new(path, DynMessage::new(event.clone()));
-            let element = GenetElementMut {
-                node: &mut root.node,
-                dom: dom.clone(),
-                parent: Some(*mount),
-            };
-            if let MessageResult::Action(action) =
-                view.message(view_state, &mut message, element, state)
-            {
-                actions.push(action);
-            }
-        }
+        let actions = self.deliver(state, path, DynMessage::new(event.clone()));
         self.last_default_prevented = event.prop.default_prevented();
         if !event.rebuild_is_deferred() {
             self.rebuild(logic, state);
@@ -290,26 +287,7 @@ where
         let Some(path) = self.ctx.pointer_handler(node).map(<[ViewId]>::to_vec) else {
             return Vec::new();
         };
-        let mut actions = Vec::new();
-        {
-            let Self {
-                view,
-                view_state,
-                root,
-                dom,
-                mount,
-                ..
-            } = self;
-            let mut msg = MessageCtx::new(path, DynMessage::new(event.clone()));
-            let mut_ref = GenetElementMut {
-                node: &mut root.node,
-                dom: dom.clone(),
-                parent: Some(*mount),
-            };
-            if let MessageResult::Action(a) = view.message(view_state, &mut msg, mut_ref, state) {
-                actions.push(a);
-            }
-        }
+        let actions = self.deliver(state, path, DynMessage::new(event.clone()));
         self.last_default_prevented = event.prop.default_prevented();
         if !event.rebuild_is_deferred() {
             self.rebuild(logic, state);

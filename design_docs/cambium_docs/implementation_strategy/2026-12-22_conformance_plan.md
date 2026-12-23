@@ -1,6 +1,6 @@
 # Standards conformance: controls, assistive technology, automation and diagnostics
 
-**Status:** 2026-12-22: plan; nothing is built. Three questions are with Mark (Open questions 1 to 3). The phases are written on the recommended answers and say what changes under the others.
+**Status:** 2026-12-23: CF2 and CF12 are built, and CF2's actions pass in Chromium and through Windows UI Automation. The other phases are not built. Three questions are with Mark (Open questions 1 to 3). The phases are written on the recommended answers and say what changes under the others. What waits on an answer stays unbuilt: Genet's half of CF1 and CF9, CF11, the default in CF7, and edits in other repositories.
 
 **For:** everything in Cambium that a published accessibility or automation standard speaks to: what a control says and does, what assistive technology can do to it, how a script finds and operates it, and how the result is checked. Mark, 2026-12-22: "i authorize a max, ultra opus 5.6 thread to work on standards conformance. implementing ui staples, performance, really anything's good automation, diagnostics, accessibility, all sound reasonable to me. plans on hand?"
 
@@ -37,7 +37,7 @@ The tooltip and window splitter patterns are marked as work in progress by their
 
 ## Where Cambium stands
 
-Read from source at 94d3bcb6. None of it has been run yet; CF13 runs it.
+Read from source at 94d3bcb6, before any of this was built. Findings has what was then measured. CF13 measures through the platforms themselves.
 
 | What is asked | Today | Phase |
 | --- | --- | --- |
@@ -110,7 +110,7 @@ pub enum A11yAction {
     Click, Focus, Increment, Decrement, Expand, Collapse,
     SetValue(f64), SetText(String), ReplaceSelectedText(String),
     SetTextSelection { anchor: usize, focus: usize },
-    ScrollIntoView, ShowContextMenu,
+    ScrollIntoView(ScrollAlign), ShowContextMenu,
 }
 
 pub enum A11yDispatch {
@@ -130,8 +130,10 @@ pub enum A11yDispatch {
 | ScrollIntoView | Rootstock's scroll request | `Unchanged` when already in view |
 | ShowContextMenu | the handler behind the secondary press and the menu key | `Unhandled` |
 
-- An action is advertised only when this table gives it somewhere to go.
-- The runner's `dispatch_*` calls return the app's actions and do not say whether a handler ran. They gain that answer; `Handled` rests on it.
+- An action is advertised only when this table gives it somewhere to go. Click is the exception: Genet advertises it by role, and what handles a click cannot be read from the DOM. A click nothing takes is reported `Unhandled`, and CF8's checker finds the controls that offer one.
+- `on_step`, `on_expand`, `on_context_menu` and `on_leaf` mark their element (`data-cambium-on-step` and so on), and so does anything the keyboard can reach (`data-cambium-focusable`). Rootstock reads the marks to advertise, and the runner reads its own handler table to dispatch.
+- The runner's `dispatch_*` calls return the app's actions. `outcome()` says whether a handler ran; `Handled` rests on it.
+- A disabled group disables the controls inside it, for assistive requests and for leaf events. A subtree that is `hidden`, `inert` or parked is left out of the published tree, whatever the app's CSS says.
 - A click from assistive technology carries no pointer position. Today it says (0, 0). A handler that needs a place uses the centre of the node.
 - Text offsets are byte offsets on grapheme boundaries. The adapter converts AccessKit's run and character index.
 - Rootstock owns this routing. That answers the diagnostics plan's open question "Who routes the wider action set now?", and its text changes when this lands.
@@ -143,17 +145,24 @@ pub struct LeafEvent {
     pub occurrence: LeafLifetime,
     pub interaction: InteractionId,
     pub phase: LeafPhase,     // Begin, Update, Commit, Cancel(CancelReason)
-    pub input: LeafInput,     // Pointer, Wheel, Key, Semantic(A11yAction)
+    pub input: LeafInput,     // Pointer, Wheel, Key, Semantic
+    pub size: Size,
 }
 
-pub struct LeafResponse {
-    pub action: Option<LeafAction>,   // a step or a typed intention
-    pub redraw: bool,
-    pub capture: Option<CaptureRequest>,
-}
+fn event(&mut self, event: &LeafEvent) -> Option<LeafAction>;
 ```
 
-A leaf's paint sits inside an outer clip, and a splice whose `PushClip` and `PopClip` do not balance is refused with the leaf named (D22).
+The leaf asks for the pointer with `request_capture` and keeps the press from the element with `prevent_default`, both on the event. The signature of `Leaf::event` did not change, so the two leaves that forward it in Woodshed still compile. `LeafAction` holds one typed value, and its `Debug` prints the type and not the value.
+
+- Only an element marked by `on_leaf` gets events, so existing leaves behave as before.
+- The leaf sees a press first. If it answers, asks for the pointer or prevents the default, no click, pointer or menu handler runs for that press. Focus still moves.
+- With the pointer held, each move is an `Update` and the release of the same button is the `Commit`, wherever the pointer is. Other buttons do nothing meanwhile.
+- Escape, losing the pointer, replacing or removing the leaf, and blocking or disabling it each cancel once. A leaf that was replaced hears nothing more; the app hears a cancel only for a gesture it had heard of.
+- A wheel turn, a key and an assistive action are each one `Commit`. Tab never goes to a leaf. An assistive action goes to the leaf only when nothing on its element took it.
+
+A leaf's paint sits inside an outer clip, and a splice whose clips, transforms, layers or shadows do not balance is refused with the leaf named (D22). This cuts what a leaf drew past its box until now, such as half a line's width at the edge.
+
+**On the web:** a page is not told about assistive actions as such. WebKit turns a screen reader's step into an arrow key ([bug 213744](https://bugs.webkit.org/show_bug.cgi?id=213744)); Chromium's own handling was not checked. So a control that offers steps also answers the arrow keys, and scrolling into view stays the browser's own scrolling of the mirror. Text rows need a mirror element the browser can edit, which CF3 decides.
 
 **Done when:** every row runs through the native queue and the web mirror and asserts that one handler ran and what was reported; a disabled, hidden or inert target is refused before any handler; a leaf gets begin, update and commit, exactly one cancel when capture is lost and nothing after it; a replaced leaf gets none of the old gesture; an unbalanced splice is refused.
 
@@ -343,7 +352,7 @@ U4 in `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-06
 ### CF12. Cheaper action handling and publication
 
 - `admit_a11y_request` projects the whole window for every request. When the published inputs have not changed, it looks the node up in the retained tree.
-- `a11y_inputs` returns nothing as soon as the window holds a leaf or producer, so such a window composes its whole tree at every sync. Leaf and producer revisions join the inputs.
+- `a11y_inputs` returns nothing as soon as the window holds a leaf or producer, so such a window composes its whole tree at every sync. What each leaf and producer says joins the inputs: a leaf is asked again from the node it last described, and a producer by its revision, or by its semantics and child lifetimes when it has none. A leaf that is not in the window costs nothing.
 - Measured before and after: requests, publication and focus traversal at 5,000 nodes; text runs at 10,000 lines; the checker over the catalog.
 
 **Done when:** a hundred requests against an unchanged window project it at most once; a window with an unchanged leaf skips composition as one without does; and both are asserted by counting projections, with timings in the receipts.
@@ -353,7 +362,7 @@ U4 in `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-06
 - **Windows:** a UI Automation client in its own process opens a disclosure, picks a `select` option, types into a field, steps a slider and closes a dialog in the catalog, reading each result back.
 - **macOS and Linux:** the same flows through each platform's accessibility API on a fleet machine.
 - **Browser:** a published ARIA checker over the mirror DOM in Chromium, and the same flows by keyboard.
-- The baseline of the Windows flows is recorded on 94d3bcb6 first, so "Where Cambium stands" is measured and not only read.
+- `scripts/windows-actions-receipt.ps1` and `cambium-genet-web-host/examples/actions_page/run.mjs` already drive one shared page on Windows and in Chromium for the actions CF2 routes. These flows extend them.
 
 **Done when:** each flow has a run on the platform it names, recorded as a machine run.
 
@@ -382,6 +391,30 @@ None yet. Mark's answers enter here as `conformance D1` onward, in his words.
 
 All 2026-12-22, read from source and not run, unless stated.
 
+Measured on ea026ad3 before CF2, in a debug build on Windows:
+
+- Of thirteen AccessKit actions, the native adapter passed on three: Click, Focus and a numeric SetValue.
+- A click on a `role=button` that nothing handles was reported as `Dispatched`.
+- In a modal dialog the second Tab lands behind it. An assistive click on a button behind it runs that button's handler. The dialog is published with `is_modal` false.
+- `select` changes the selection on each Down, and Escape leaves it changed. It publishes no value, controlled list or highlighted option, and its options have no position, set size or Click.
+- With 500 buttons, one projection took 37 ms and ten focus requests 402 ms. With 5,000 it was 443 ms and 4.26 s: each request projected the window again.
+
+Found by running CF2, 2026-12-23:
+
+- Genet advertises Focus by role or `tabindex`. An element that only Cambium makes focusable, such as a group or a custom-painted control, was published without it, so nothing outside could focus it and no key reached it. It now carries a mark that Rootstock reads.
+- The Windows adapter never sends Increment, Decrement, ShowContextMenu or ReplaceSelectedText. Those rows are tested from raw AccessKit requests through the native queue, and in the browser as keys and menu events.
+- The Windows adapter does not say that something is offscreen. A row scrolled out of its list can only be told by its rectangle. Nothing sets AccessKit's `clips_children`, which would leave such rows out of the tree altogether.
+
+Who outside Cambium uses what CF2 changed, by `git grep` and reading in Turnstone, Graphshell, Woodshed, Knot, Isocosm, Cleromancy, Genet, Mere and Eidetic:
+
+- Turnstone's canvas reader tests use `A11yAction::Click` by value. Nobody uses `A11yDispatch`. Turnstone matches `cambium::Key` exhaustively, so it gained no variant.
+- Woodshed has the only two `Leaf::event` implementations outside Cambium. Its waveform, notation, fretboard and note clock, and Isocosm's region map, paint without a clip of their own, so a mark at the very edge is now cut at the box.
+- Turnstone, Knot and Graphshell pass whatever `TextCommand` they get to an editor, so the added `ReplaceAll` needs nothing from them.
+- No test in Turnstone, Graphshell, Woodshed, Knot, Isocosm or Cleromancy compares whole Cambium markup, which the new `data-cambium-` attributes change. Redshank's tests in Woodshed check runs of neighbouring attributes. The focus mark is written after an element's other attributes, so it does not split them.
+- Checked with `cargo check --all-targets` against this branch: Knot c939c87 and Turnstone a67c9903 compile. Woodshed, Graphshell, Cleromancy and Isocosm are checked before the push.
+
+Read from source:
+
 - `map_parts` (`cambium-winit-a11y/src/lib.rs`) maps Click, Focus and finite numeric SetValue. Every other action returns `None`.
 - In `accesskit_windows` 0.35.3, `set_expanded` sends Expand or Collapse, `IValueProvider::SetValue` sends text, `ScrollIntoView` sends ScrollIntoView, and selecting an item sends Click. In `accesskit_consumer` 0.39.3, `is_invocable` is false for anything that supports toggle or expand and collapse.
 - Genet's `neutral_actions` (`genet-render/src/a11y.rs`) advertises Click for thirteen roles. Option, tree item, grid cell, row and column header are not among them, so selecting an option through UI Automation is refused as unsupported.
@@ -393,5 +426,8 @@ All 2026-12-22, read from source and not run, unless stated.
 
 ## Progress
 
-- 2026-12-22: plan written. `cargo clippy --workspace --all-targets` on 94d3bcb6 finishes without errors, with existing warnings.
-- 2026-12-22: baseline tests on 94d3bcb6, Windows, debug build: 1,287 pass and none fail. By crate: `cambium` 505 and 2 for the component catalog, `cambium-a11y` 66, `cambium-winit` 5, `cambium-desktop` 205, `cambium-rootstock` 303, `mandrake` 55, `meristem` 53, `sprigging` 30, `uxtree` 41, `workbench` 22. Another 26 are marked ignored because they open windows or use the GPU, and were not run.
+Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
+
+- 2026-12-23: CF2 runs end to end: every check passes on one page in Chromium and through UI Automation from another process on Windows. Its text rows on the web and selection through the native queue wait for CF3.
+- 2026-12-23: CF12 built. A hundred requests against an unchanged window project it at most once, with and without a leaf, and an unchanged leaf or producer lets publication skip. Both are asserted by counting.
+- 2026-12-22: plan written and the baseline taken.

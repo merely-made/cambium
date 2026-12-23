@@ -1,6 +1,8 @@
 use super::relative::{origin, place, translation};
 use super::{SemanticProjection, compose_from};
-use crate::document_projection::{HOST_ATTRIBUTES, PaintedFacts, host_projection};
+use crate::document_projection::{
+    DISABLED_ATTRIBUTE, HOST_ATTRIBUTES, PaintedFacts, host_projection, is_operable,
+};
 use crate::owned_layout::A11yJournal;
 use crate::{LeafRegistry, NodeId, OwnedLayout, ProducerRegistry};
 use accesskit::{NodeId as A11yNodeId, Rect, Role};
@@ -93,6 +95,10 @@ impl RetainedSemantics {
         retained
     }
 
+    pub(crate) fn published(&self) -> (&SemanticProjection, &HashMap<A11yNodeId, usize>) {
+        (&self.projection, &self.index)
+    }
+
     pub(crate) fn composed<'a>(
         &'a self,
         leaves: &'a LeafRegistry<u64>,
@@ -127,7 +133,8 @@ impl RetainedSemantics {
             leaves,
             producers,
         };
-        let batch = journal.filter(|journal| !journal.full);
+        let batch = journal
+            .filter(|journal| !journal.full && !journal.mutations.iter().any(blocks_a_subtree));
         let (restyled, mutations) = batch
             .as_ref()
             .map_or((None, &[][..]), |j| (j.restyled.as_ref(), &j.mutations[..]));
@@ -194,7 +201,11 @@ impl RetainedSemantics {
         };
         if mutations.iter().any(|mutation| {
             matches!(mutation, DomMutation::AttributeChanged { node, name, .. }
-                if dom.is_live(*node) && host_read(&name.local) && !entering(*node))
+                if dom.is_live(*node)
+                    && !entering(*node)
+                    && (host_read(&name.local)
+                        || (&*name.local == DISABLED_ATTRIBUTE
+                            && self.holds_controls(dom.opaque_id(*node)))))
         }) {
             return false;
         }
@@ -222,6 +233,23 @@ impl RetainedSemantics {
                 .focused
                 .map(|node| A11yNodeId(dom.opaque_id(node)))
                 .is_none_or(|id| id == focus)
+    }
+
+    fn holds_controls(&self, id: u64) -> bool {
+        let published = |id| {
+            let at = self.index.get(&id)?;
+            Some(&self.projection.tree.nodes[*at].1)
+        };
+        let mut pending: Vec<_> = published(A11yNodeId(id)).into_iter().collect();
+        while let Some(node) = pending.pop() {
+            for child in node.children().iter().filter_map(|id| published(*id)) {
+                if child.is_disabled() || is_operable(child) {
+                    return true;
+                }
+                pending.push(child);
+            }
+        }
+        false
     }
 
     fn patch<D: LayoutDom<NodeId = NodeId>>(
@@ -300,6 +328,7 @@ impl RetainedSemantics {
             if multiline.contains(&id) {
                 node.set_role(Role::MultilineTextInput);
             }
+            facts.finish(id.0, &mut node);
             touched.insert(id);
             let nodes = &mut self.projection.tree.nodes;
             match self.index.get(&id) {
@@ -375,6 +404,11 @@ impl RetainedSemantics {
     }
 }
 
+fn blocks_a_subtree(mutation: &DomMutation<NodeId>) -> bool {
+    matches!(mutation, DomMutation::AttributeChanged { name, .. }
+        if cambium::BLOCKING_ATTRIBUTES.contains(&&*name.local))
+}
+
 fn compose<D: LayoutDom<NodeId = NodeId>>(
     session: &A11ySession<NodeId>,
     inputs: &Inputs<'_, D>,
@@ -411,7 +445,7 @@ fn placement_differs(node: &accesskit::Node, absolute: Option<Rect>, parent: (f6
         || bounds != Rect::new(0.0, 0.0, want.width(), want.height())
 }
 
-fn index(projection: &SemanticProjection) -> HashMap<A11yNodeId, usize> {
+pub(crate) fn index(projection: &SemanticProjection) -> HashMap<A11yNodeId, usize> {
     projection
         .tree
         .nodes

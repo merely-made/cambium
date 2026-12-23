@@ -7,6 +7,7 @@ use std::rc::Rc;
 
 use crate::DomHandle;
 use crate::events::{Kind, Listeners, NativeOwner};
+use crate::operation::OperationKind;
 use crate::pod::{GenetElement, GenetElementMut};
 use genet_events::Registry;
 use genet_scripted_dom::NodeId;
@@ -33,6 +34,7 @@ pub struct GenetCtx {
     file_handlers: HashMap<NodeId, Vec<ViewId>>,
     hover_handlers: HashMap<NodeId, Vec<ViewId>>,
     wheel_handlers: HashMap<NodeId, Vec<ViewId>>,
+    operation_handlers: HashMap<(NodeId, OperationKind), Vec<ViewId>>,
     focus_request: Option<FocusRequest>,
     file_request: Option<crate::FileRequest>,
     nursery: HashMap<TypeId, Box<dyn NurseryBucket>>,
@@ -112,6 +114,7 @@ impl GenetCtx {
             file_handlers: HashMap::new(),
             hover_handlers: HashMap::new(),
             wheel_handlers: HashMap::new(),
+            operation_handlers: HashMap::new(),
             focus_request: None,
             file_request: None,
             nursery: HashMap::new(),
@@ -328,6 +331,16 @@ impl GenetCtx {
         self.listeners.has_focusable_key(node) || self.focusable.contains_key(&node)
     }
 
+    pub(crate) fn mark_focusable(&self, node: NodeId) {
+        let mark = crate::attr_qual(crate::FOCUSABLE_ATTRIBUTE);
+        let mut dom = self.dom.borrow_mut();
+        if self.is_focusable(node) {
+            dom.set_attribute(node, mark, "true");
+        } else if dom.is_live(node) {
+            dom.remove_attribute(node, mark);
+        }
+    }
+
     pub fn register_focus(&mut self, node: NodeId, path: Vec<ViewId>) {
         self.listeners.remove_all(node, Kind::Focus);
         self.listeners.add(node, Kind::Focus, path, false, false);
@@ -395,6 +408,20 @@ impl GenetCtx {
 
     pub fn wheel_handler(&self, node: NodeId) -> Option<&[ViewId]> {
         self.wheel_handlers.get(&node).map(Vec::as_slice)
+    }
+
+    pub fn register_operation(&mut self, node: NodeId, kind: OperationKind, path: Vec<ViewId>) {
+        self.operation_handlers.insert((node, kind), path);
+    }
+
+    pub fn unregister_operation(&mut self, node: NodeId, kind: OperationKind) {
+        self.operation_handlers.remove(&(node, kind));
+    }
+
+    pub fn operation_handler(&self, node: NodeId, kind: OperationKind) -> Option<&[ViewId]> {
+        self.operation_handlers
+            .get(&(node, kind))
+            .map(Vec::as_slice)
     }
 }
 

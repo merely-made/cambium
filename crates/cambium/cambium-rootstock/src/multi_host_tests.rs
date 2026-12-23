@@ -522,7 +522,7 @@ fn accessibility_action_admission_refuses_a_sibling_windows_live_node() {
             h.apply_a11y_requests(&[A11yRequest::node(A11yAction::Click, button)])
         })
         .unwrap();
-    assert_eq!(result, [A11yDispatch::Dispatched]);
+    assert_eq!(result, [A11yDispatch::Handled]);
     assert_eq!(multi.state().clicks, 1);
 }
 

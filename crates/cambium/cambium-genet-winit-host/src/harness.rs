@@ -404,7 +404,7 @@ where
                             action.clone(),
                         )]);
                 self.relayout();
-                return result == [cambium_rootstock::A11yDispatch::Dispatched];
+                return result == [cambium_rootstock::A11yDispatch::Handled];
             },
         };
         self.host.s.pending_scroll.push(

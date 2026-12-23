@@ -2,7 +2,9 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use cambium_rootstock::{A11yRequest, Accessibility, LeafRegistry, OwnedLayout, WindowDom};
+use cambium_rootstock::{
+    A11yAction, A11yRequest, Accessibility, LeafRegistry, OwnedLayout, WindowDom,
+};
 use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, HtmlCanvasElement, HtmlElement, Text};
 
@@ -28,33 +30,61 @@ pub(crate) struct MirrorHandle {
 #[derive(Default)]
 struct Shared {
     requests: HashMap<u64, A11yRequest>,
+    presses: HashMap<u64, A11yAction>,
     elements: HashMap<u64, HtmlElement>,
     focused: Option<HtmlElement>,
+}
+
+impl Shared {
+    fn id_of(&self, element: &Element) -> Option<u64> {
+        let id = element.get_attribute(NODE_ATTR)?.parse().ok()?;
+        self.elements
+            .get(&id)?
+            .is_same_node(Some(element.as_ref()))
+            .then_some(id)
+    }
+
+    fn clear(&mut self) {
+        *self = Self::default();
+    }
 }
 
 impl MirrorHandle {
     pub fn request_of(
         &self,
         event_target: Option<web_sys::EventTarget>,
-        action: cambium_rootstock::A11yAction,
+        action: A11yAction,
     ) -> Option<A11yRequest> {
-        let element = event_target?.dyn_into::<Element>().ok()?;
-        let element = element.closest(&format!("[{NODE_ATTR}]")).ok()??;
-        if !self.root.contains(Some(element.as_ref())) {
-            return None;
-        }
-        let id: u64 = element.get_attribute(NODE_ATTR)?.parse().ok()?;
+        let element = self.mirrored_at(event_target)?;
         let shared = self.shared.borrow();
-        if !shared
-            .elements
-            .get(&id)?
-            .is_same_node(Some(element.as_ref()))
-        {
-            return None;
-        }
-        let mut request = shared.requests.get(&id)?.clone();
+        let mut request = shared.requests.get(&shared.id_of(&element)?)?.clone();
         request.action = action;
         Some(request)
+    }
+
+    pub fn press_of(&self, event_target: Option<web_sys::EventTarget>) -> Option<A11yRequest> {
+        let shared = self.shared.borrow();
+        let mut at = self.mirrored_at(event_target);
+        while let Some(element) = at {
+            let id = shared.id_of(&element)?;
+            if let Some(press) = shared.presses.get(&id) {
+                let mut request = shared.requests.get(&id)?.clone();
+                request.action = press.clone();
+                return Some(request);
+            }
+            at = element
+                .parent_element()
+                .filter(|parent| parent.has_attribute(NODE_ATTR));
+        }
+        None
+    }
+
+    fn mirrored_at(&self, event_target: Option<web_sys::EventTarget>) -> Option<Element> {
+        let element = event_target?.dyn_into::<Element>().ok()?;
+        let element = element.closest(&format!("[{NODE_ATTR}]")).ok()??;
+        self.root
+            .contains(Some(element.as_ref()))
+            .then_some(element)
     }
 
     pub fn take_focus(&self) {
@@ -98,10 +128,7 @@ pub struct DomAccessibility {
 impl Drop for DomAccessibility {
     fn drop(&mut self) {
         self.handle.root.remove();
-        let mut shared = self.handle.shared.borrow_mut();
-        shared.requests.clear();
-        shared.elements.clear();
-        shared.focused = None;
+        self.handle.shared.borrow_mut().clear();
     }
 }
 
@@ -159,10 +186,7 @@ impl DomAccessibility {
         for (_, old) in self.elements.drain() {
             old.element.remove();
         }
-        let mut shared = self.handle.shared.borrow_mut();
-        shared.requests.clear();
-        shared.elements.clear();
-        shared.focused = None;
+        self.handle.shared.borrow_mut().clear();
         self.focus = None;
     }
 
@@ -474,6 +498,7 @@ impl Accessibility for DomAccessibility {
                 })
                 .collect();
             shared.requests = requests;
+            shared.presses = mirror::presses(plan);
             shared.focused = focused;
         }
         if focus != self.focus || focused_proxy_replaced {

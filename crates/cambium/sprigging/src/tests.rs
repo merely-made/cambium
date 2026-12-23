@@ -2,7 +2,9 @@ use super::*;
 use std::cell::Cell;
 use std::rc::Rc;
 
+mod event_tests;
 mod scene_leaf;
+mod splice_tests;
 
 struct FlagLeaf {
     dirty: Rc<Cell<bool>>,
@@ -127,7 +129,14 @@ fn replacement_repaints_even_when_clean_and_cannot_inherit_a_scene() {
         assert_ne!(reg.lifetime(&3).as_ref(), Some(&old_life));
         assert_eq!(reg.render_into(sized, &mut out), 1);
         assert_eq!(out.scenes().count(), 0, "no former contributor scene");
-        assert!(matches!(out.get(3).unwrap(), [PaintCmd::DrawRect(_)]));
+        assert!(matches!(
+            out.get(3).unwrap(),
+            [
+                PaintCmd::PushClip(_),
+                PaintCmd::DrawRect(_),
+                PaintCmd::PopClip
+            ]
+        ));
         assert!(out.path_a_entries().next().unwrap().1 > scene_epoch);
         assert_eq!(reg.render_into(sized, &mut out), 0);
     }

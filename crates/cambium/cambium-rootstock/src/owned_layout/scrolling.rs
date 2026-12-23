@@ -236,6 +236,7 @@ impl OwnedLayout {
         let to_bottom = top + height - (area_top + area_height);
         let delta = match align {
             ScrollAlign::Start => to_top,
+            ScrollAlign::End => to_bottom,
             ScrollAlign::Nearest if to_top < 0.0 => to_top,
             ScrollAlign::Nearest if to_bottom > 0.0 => to_bottom.min(to_top),
             ScrollAlign::Nearest => 0.0,

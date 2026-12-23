@@ -149,7 +149,7 @@ fn a_click_request_activates_the_control() {
 
     assert_eq!(
         h.a11y_request(A11yAction::Click, dom_node),
-        cambium_rootstock::A11yDispatch::Dispatched
+        cambium_rootstock::A11yDispatch::Handled
     );
     assert_eq!(h.state().activated, vec!["install"]);
 }
@@ -165,7 +165,7 @@ fn a_focus_request_focuses_without_activating() {
 
     assert_eq!(
         h.a11y_request(A11yAction::Focus, dom_node),
-        cambium_rootstock::A11yDispatch::Dispatched
+        cambium_rootstock::A11yDispatch::Handled
     );
     assert_eq!(
         h.state().activated,
@@ -191,7 +191,7 @@ fn a_set_value_request_updates_a_numeric_control() {
 
     assert_eq!(
         h.a11y_set_value(dom_node, 7.4),
-        cambium_rootstock::A11yDispatch::Dispatched
+        cambium_rootstock::A11yDispatch::Handled
     );
     assert_eq!(h.state().value, 7.0, "the shared step policy quantizes");
 }

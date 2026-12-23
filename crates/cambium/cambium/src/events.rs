@@ -221,6 +221,7 @@ where
     pub(crate) prop: Option<&'a Propagation>,
     pub(crate) actions: Vec<Action>,
     pub(crate) invoked: usize,
+    pub(crate) handled: usize,
 }
 
 impl<State, V, Action> Routing<'_, State, V, Action>
@@ -239,13 +240,14 @@ where
             dom: self.dom.clone(),
             parent: Some(self.mount),
         };
-        if let MessageResult::Action(action) =
-            self.view
-                .message(self.view_state, &mut message, element, self.state)
-        {
+        let result = self
+            .view
+            .message(self.view_state, &mut message, element, self.state);
+        self.invoked += 1;
+        self.handled += usize::from(!matches!(result, MessageResult::Stale));
+        if let MessageResult::Action(action) = result {
             self.actions.push(action);
         }
-        self.invoked += 1;
         true
     }
 
@@ -273,6 +275,7 @@ where
             return match self.foreign.as_mut() {
                 Some(foreign) => {
                     self.invoked += 1;
+                    self.handled += 1;
                     foreign.invoke(call)
                 },
                 None => InvokeResult::default(),

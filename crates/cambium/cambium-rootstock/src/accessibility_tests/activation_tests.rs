@@ -149,7 +149,7 @@ fn activation_rechecks_after_the_last_admission_callback_for_raw_and_bound_reque
         assert_eq!(hooks.get(), 0);
         assert_eq!(
             host.apply_a11y_requests(&[lifetime_produced()]),
-            [D::Dispatched]
+            [D::Handled]
         );
         assert_eq!(calls.get(), 1);
         assert_eq!(hooks.get(), 1);

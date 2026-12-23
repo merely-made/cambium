@@ -228,6 +228,8 @@ where
     .attr("data-step", number(aria_step))
     .attr("data-page-step", number(aria_page_step))
     .attr("data-cambium-set-value", (!disabled).to_string())
+    .attr("data-cambium-step", number(aria_step))
+    .attr("data-cambium-page-step", number(aria_page_step))
     .attr("tabindex", if disabled { "-1" } else { "0" });
 
     let handler = Rc::new(on_event);

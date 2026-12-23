@@ -2,10 +2,12 @@ use crate::input::{
     CompositionKind, composition_from_dom, key_press_from_dom, wheel_delta_from_dom,
 };
 use crate::{
-    MountLifetime, WHEEL_LINE_PX, WHEEL_PAGE_PX, a11y::MirrorHandle, mount::draw,
+    MountLifetime, WHEEL_LINE_PX, WHEEL_PAGE_PX, a11y::MirrorHandle, menu::MenuGate, mount::draw,
     surface::WebWindow,
 };
-use cambium_rootstock::{A11yAction, A11yRequest, Host, HostWindow, meristem_bounds::RootView};
+use cambium_rootstock::{
+    A11yAction, A11yDispatch, A11yRequest, Host, HostWindow, meristem_bounds::RootView,
+};
 use std::rc::Rc;
 use wasm_bindgen::prelude::Closure;
 use web_sys::HtmlCanvasElement;
@@ -13,21 +15,28 @@ use web_sys::HtmlCanvasElement;
 pub(crate) type InputTarget<State, Logic, V> =
     Rc<dyn Fn(&mut dyn FnMut(&mut Host<State, Logic, V>))>;
 
-fn reader_act<State, Logic, V>(host: &InputTarget<State, Logic, V>, request: A11yRequest)
+fn reader_act<State, Logic, V>(
+    host: &InputTarget<State, Logic, V>,
+    request: A11yRequest,
+) -> Option<A11yDispatch>
 where
     State: 'static,
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
+    let mut said = None;
     host(&mut |host| {
-        host.apply_a11y_requests(std::slice::from_ref(&request));
+        let results = host.apply_a11y_requests(std::slice::from_ref(&request));
+        said = results.first().copied();
         draw(host);
     });
+    said
 }
 
 fn on_key<State, Logic, V>(
     host: &InputTarget<State, Logic, V>,
     window: &WebWindow,
+    gate: &MenuGate,
 ) -> impl FnMut(web_sys::KeyboardEvent) + 'static
 where
     State: 'static,
@@ -36,13 +45,18 @@ where
 {
     let h = host.clone();
     let w = window.clone();
+    let gate = gate.clone();
     move |e: web_sys::KeyboardEvent| {
         let press = key_press_from_dom(&e);
         if !press.modifiers.is_command_chord() {
             e.prevent_default();
         }
+        gate.reset();
         h(&mut |host| {
             host.key(&press);
+            if press.opens_context_menu() {
+                gate.opened(host.took_context_menu(), e.time_stamp());
+            }
         });
         w.request_redraw();
     }
@@ -83,14 +97,17 @@ where
         }};
     }
 
+    let gate = MenuGate::default();
     let h = host.clone();
     let c = canvas.clone();
     let w = window.clone();
+    let g = gate.clone();
     listen!(
         canvas,
         "pointerdown",
         web_sys::PointerEvent,
         move |e: web_sys::PointerEvent| {
+            g.reset();
             h(&mut |host| {
                 host.s.pointer_id = e.pointer_id();
                 host.s.modifiers = cambium_rootstock::Modifiers {
@@ -104,7 +121,10 @@ where
                 match e.button() {
                     0 => host.click(),
                     1 => host.pointer_press(cambium::PointerButton::Auxiliary),
-                    2 => host.secondary_press(),
+                    2 => {
+                        host.secondary_press();
+                        g.opened(host.took_context_menu(), e.time_stamp());
+                    },
                     _ => return,
                 }
                 let _ = c.set_pointer_capture(e.pointer_id());
@@ -174,17 +194,38 @@ where
         web_sys::PointerEvent,
         move |e: web_sys::PointerEvent| {
             h(&mut |host| {
-                if host
-                    .s
-                    .runner
-                    .as_ref()
-                    .and_then(|r| r.pointer_capture_owner())
-                    .is_some_and(|(id, _)| id == e.pointer_id())
-                {
+                if host.holds_pointer(e.pointer_id()) {
                     host.cancel_pointer();
                     w.request_redraw();
                 }
             });
+        }
+    );
+
+    let h = host.clone();
+    let c = canvas.clone();
+    let w = window.clone();
+    let g = gate.clone();
+    listen!(
+        canvas,
+        "contextmenu",
+        web_sys::MouseEvent,
+        move |e: web_sys::MouseEvent| {
+            let taken = g.follow(e.time_stamp()).unwrap_or_else(|| {
+                let mut taken = false;
+                h(&mut |host| {
+                    let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
+                    host.pointer_moved(x, y);
+                    host.secondary_press();
+                    host.release_button(cambium::PointerButton::Secondary);
+                    taken = host.took_context_menu();
+                    w.request_redraw();
+                });
+                taken
+            });
+            if taken {
+                e.prevent_default();
+            }
         }
     );
 
@@ -215,13 +256,13 @@ where
         canvas,
         "keydown",
         web_sys::KeyboardEvent,
-        on_key(host, window)
+        on_key(host, window, &gate)
     );
     listen!(
         root,
         "keydown",
         web_sys::KeyboardEvent,
-        on_key(host, window)
+        on_key(host, window, &gate)
     );
 
     let key_targets: [&web_sys::EventTarget; 2] = [canvas.as_ref(), root.as_ref()];
@@ -275,8 +316,25 @@ where
         "click",
         web_sys::MouseEvent,
         move |e: web_sys::MouseEvent| {
-            if let Some(request) = m.request_of(e.target(), A11yAction::Click) {
+            if let Some(request) = m.press_of(e.target()) {
                 reader_act(&h, request);
+            }
+        }
+    );
+    let h = host.clone();
+    let m = mirror.clone();
+    listen!(
+        root,
+        "contextmenu",
+        web_sys::MouseEvent,
+        move |e: web_sys::MouseEvent| {
+            let taken = gate.follow(e.time_stamp()).unwrap_or_else(|| {
+                let request = m.request_of(e.target(), A11yAction::ShowContextMenu);
+                let said = request.and_then(|request| reader_act(&h, request));
+                said == Some(A11yDispatch::Handled)
+            });
+            if taken {
+                e.prevent_default();
             }
         }
     );

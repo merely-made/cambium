@@ -90,7 +90,7 @@ fn producer_child_reuse_refuses_published_and_queued_actions_even_with_live_old_
     let current = published(&host, lifetime_produced());
     host.relayout(320., 240.);
     assert!(current.same_publication_target(&published(&host, lifetime_produced())));
-    assert_eq!(host.apply_a11y_requests(&[current]), [D::Dispatched]);
+    assert_eq!(host.apply_a11y_requests(&[current]), [D::Handled]);
     assert_eq!(calls.get(), 1);
 
     let current = published(&host, lifetime_produced());
@@ -174,7 +174,7 @@ fn publication_binding_refuses_leaf_replacement_and_retains_mutable_updates() {
         .unwrap()
         .set_value(2.);
     assert!(current.same_publication_target(&published(&host, request)));
-    assert_eq!(host.apply_a11y_requests(&[current]), [D::Dispatched]);
+    assert_eq!(host.apply_a11y_requests(&[current]), [D::Handled]);
 }
 
 #[test]
@@ -197,7 +197,7 @@ fn publication_owner_cannot_follow_identical_document_and_mount_to_another_host(
     assert_eq!(*second.s.runner.as_ref().unwrap().state(), 0);
     let current = published(&second, raw);
     assert!(!old.same_publication_target(&current));
-    assert_eq!(second.apply_a11y_requests(&[current]), [D::Dispatched]);
+    assert_eq!(second.apply_a11y_requests(&[current]), [D::Handled]);
     assert_eq!(*second.s.runner.as_ref().unwrap().state(), 1);
 }
 

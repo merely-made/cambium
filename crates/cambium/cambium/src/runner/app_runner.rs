@@ -125,6 +125,45 @@ where
             .dispatch_value(&mut self.logic, &mut self.state, target, event)
     }
 
+    pub fn dispatch_activation(&mut self, target: NodeId, event: PointerClick) -> Vec<Action> {
+        self.tree
+            .dispatch_activation(&mut self.logic, &mut self.state, target, event)
+    }
+
+    pub fn dispatch_operation<E: crate::Operation>(
+        &mut self,
+        node: NodeId,
+        event: E,
+    ) -> Vec<Action> {
+        self.tree
+            .dispatch_operation(&mut self.logic, &mut self.state, node, event)
+    }
+
+    pub fn dispatch_edit(&mut self, target: NodeId, edit: crate::TextCommand) -> Vec<Action> {
+        self.tree
+            .dispatch_edit(&mut self.logic, &mut self.state, target, edit)
+    }
+
+    pub fn outcome(&self) -> DispatchOutcome {
+        self.tree.outcome()
+    }
+
+    pub fn takes_value(&self, node: NodeId) -> bool {
+        self.tree.takes_value(node)
+    }
+
+    pub fn takes_operation(&self, node: NodeId, kind: crate::OperationKind) -> bool {
+        self.tree.takes_operation(node, kind)
+    }
+
+    pub fn operation_target(&self, hit: NodeId, kind: crate::OperationKind) -> Option<NodeId> {
+        self.tree.operation_target(hit, kind)
+    }
+
+    pub fn focus_target(&self, hit: NodeId) -> Option<NodeId> {
+        self.tree.focus_target(hit)
+    }
+
     pub fn take_file_request(&mut self) -> Option<crate::FileRequest> {
         self.tree.take_file_request()
     }

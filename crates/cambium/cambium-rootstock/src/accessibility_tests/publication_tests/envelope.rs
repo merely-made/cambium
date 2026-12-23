@@ -53,7 +53,7 @@ fn envelope_route_refuses_ended_child_even_when_old_marker_is_retained() {
         [D::Rejected(R::StaleTarget)]
     );
     assert_eq!(calls.get(), 0);
-    assert_eq!(host.apply_a11y_requests(&[frozen(&host)]), [D::Dispatched]);
+    assert_eq!(host.apply_a11y_requests(&[frozen(&host)]), [D::Handled]);
     assert_eq!(calls.get(), 1);
     drop(retained_old_marker);
 }
@@ -77,6 +77,6 @@ fn action_id_refuses_a_replaced_producer_at_the_same_address() {
         [D::Rejected(R::StaleTarget)]
     );
     assert_eq!(calls.get(), 0);
-    assert_eq!(host.apply_a11y_requests(&[replacement]), [D::Dispatched]);
+    assert_eq!(host.apply_a11y_requests(&[replacement]), [D::Handled]);
     assert_eq!(calls.get(), 1);
 }

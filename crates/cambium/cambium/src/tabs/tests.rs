@@ -141,8 +141,8 @@ fn a_label_strip_keeps_the_dom_it_always_had() {
     assert_eq!(
         dom.borrow().outer_html(runner.root()),
         "<div role=\"tablist\" class=\"tablist\" aria-label=\"Roster\">\
-             <div role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" class=\"tab\">One</div>\
-             <div role=\"tab\" aria-selected=\"true\" tabindex=\"0\" class=\"tab selected\">Two</div>\
+             <div role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" class=\"tab\" data-cambium-focusable=\"true\">One</div>\
+             <div role=\"tab\" aria-selected=\"true\" tabindex=\"0\" class=\"tab selected\" data-cambium-focusable=\"true\">Two</div>\
              </div>",
     );
 
@@ -221,8 +221,8 @@ fn a_closable_tab_carries_a_close_control() {
         dom.outer_html(tab),
         "<div role=\"tab\" aria-selected=\"false\" tabindex=\"-1\" class=\"tab\" \
              data-tabkey=\"two\" \
-             style=\"background-color: rgb(1, 2, 3); color: rgb(250, 251, 252);\">Two\
-             <span class=\"tab-close\" role=\"button\" aria-label=\"Close Two\">\u{00d7}</span>\
+             style=\"background-color: rgb(1, 2, 3); color: rgb(250, 251, 252);\" data-cambium-focusable=\"true\">Two\
+             <span class=\"tab-close\" role=\"button\" aria-label=\"Close Two\" data-cambium-focusable=\"true\">\u{00d7}</span>\
              </div>",
     );
 }

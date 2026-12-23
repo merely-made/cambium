@@ -1,9 +1,11 @@
 use std::collections::{HashMap, HashSet};
 
+use accesskit::Action;
+use cambium::{FOCUSABLE_ATTRIBUTE, OperationKind};
 use document_session_api::{
     DocumentA11yAction, DocumentA11yBounds, DocumentA11yNode, DocumentA11yProjection,
 };
-use layout_dom_api::{LayoutDom, LocalName, Namespace, NodeKind};
+use layout_dom_api::{LayoutDom, NodeKind};
 
 use crate::{NodeId, OwnedLayout};
 
@@ -11,20 +13,26 @@ pub(crate) const ROLE_ATTRIBUTE: &str = "role";
 pub(crate) const TEXT_VALUE_ATTRIBUTE: &str = "data-cambium-text-value";
 pub(crate) const MULTILINE_ATTRIBUTE: &str = "aria-multiline";
 pub(crate) const SET_VALUE_ATTRIBUTE: &str = "data-cambium-set-value";
-pub(crate) const HOST_ATTRIBUTES: [&str; 4] = [
+pub(crate) const STEP_ATTRIBUTE: &str = "data-cambium-step";
+pub(crate) const PAGE_STEP_ATTRIBUTE: &str = "data-cambium-page-step";
+pub(crate) const DISABLED_ATTRIBUTE: &str = "aria-disabled";
+const ON_STEP: &str = OperationKind::Step.attribute();
+const ON_EXPAND: &str = OperationKind::Expand.attribute();
+const ON_CONTEXT_MENU: &str = OperationKind::ContextMenu.attribute();
+const ON_LEAF: &str = OperationKind::Leaf.attribute();
+pub(crate) const HOST_ATTRIBUTES: [&str; 11] = [
     ROLE_ATTRIBUTE,
     TEXT_VALUE_ATTRIBUTE,
     MULTILINE_ATTRIBUTE,
     SET_VALUE_ATTRIBUTE,
+    STEP_ATTRIBUTE,
+    PAGE_STEP_ATTRIBUTE,
+    ON_STEP,
+    ON_EXPAND,
+    ON_CONTEXT_MENU,
+    ON_LEAF,
+    FOCUSABLE_ATTRIBUTE,
 ];
-
-fn attribute<'d, D: LayoutDom<NodeId = NodeId>>(
-    dom: &'d D,
-    node: NodeId,
-    name: &str,
-) -> Option<&'d str> {
-    dom.attribute(node, &Namespace::default(), &LocalName::from(name))
-}
 
 pub(crate) struct WalkedNode {
     pub node: NodeId,
@@ -39,7 +47,29 @@ pub(crate) struct PaintedFacts<'a> {
     styled: HashMap<NodeId, (bool, (&'a str, &'a str))>,
     pub painted: HashMap<u64, DocumentA11yBounds>,
     pub markers: HashMap<u64, (String, bool)>,
-    pub numeric: HashSet<u64>,
+    offers: HashMap<u64, Offers>,
+    menus: HashSet<u64>,
+    leaves: HashSet<u64>,
+    disabled: HashSet<u64>,
+    blocked: HashSet<NodeId>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Offers {
+    focus: bool,
+    set_value: bool,
+    on_step: bool,
+    on_expand: bool,
+    step: Option<f64>,
+    page_step: Option<f64>,
+}
+
+fn positive(value: &str) -> Option<f64> {
+    value
+        .trim()
+        .parse::<f64>()
+        .ok()
+        .filter(|step| step.is_finite() && *step > 0.0)
 }
 
 impl<'a> PaintedFacts<'a> {
@@ -54,16 +84,22 @@ impl<'a> PaintedFacts<'a> {
             styled: HashMap::new(),
             painted: HashMap::new(),
             markers: HashMap::new(),
-            numeric: HashSet::new(),
+            offers: HashMap::new(),
+            menus: HashSet::new(),
+            leaves: HashSet::new(),
+            disabled: HashSet::new(),
+            blocked: HashSet::new(),
         };
         layout.walk_painted_geometry(dom, |node, geometry| {
             let opaque = dom.opaque_id(node);
             if focus == Some(opaque) {
                 facts.focused = Some(node);
             }
+            facts.read_attributes(dom, node, opaque);
+            let rendered = geometry.rendered && !facts.blocked.contains(&node);
             facts
                 .styled
-                .insert(node, (geometry.rendered, geometry.generated_text));
+                .insert(node, (rendered, geometry.generated_text));
             if let Some((x, y, width, height)) = geometry.border_rect {
                 facts.painted.insert(
                     opaque,
@@ -74,17 +110,6 @@ impl<'a> PaintedFacts<'a> {
                         height,
                     },
                 );
-            }
-            if dom.kind(node) == NodeKind::Element
-                && attribute(dom, node, ROLE_ATTRIBUTE)
-                    .is_some_and(|role| role.trim().eq_ignore_ascii_case("textbox"))
-                && let Some(value) = attribute(dom, node, TEXT_VALUE_ATTRIBUTE)
-            {
-                let multiline = attribute(dom, node, MULTILINE_ATTRIBUTE) == Some("true");
-                facts.markers.insert(opaque, (value.to_owned(), multiline));
-            }
-            if attribute(dom, node, SET_VALUE_ATTRIBUTE) == Some("true") {
-                facts.numeric.insert(opaque);
             }
             let content_origin = geometry
                 .content_rect
@@ -99,6 +124,67 @@ impl<'a> PaintedFacts<'a> {
             });
         });
         facts
+    }
+
+    fn read_attributes<D: LayoutDom<NodeId = NodeId>>(
+        &mut self,
+        dom: &D,
+        node: NodeId,
+        opaque: u64,
+    ) {
+        if let Some(parent) = dom.parent(node) {
+            let above = dom.opaque_id(parent);
+            if self.menus.contains(&above) {
+                self.menus.insert(opaque);
+            }
+            if self.leaves.contains(&above) {
+                self.leaves.insert(opaque);
+            }
+            if self.disabled.contains(&above) {
+                self.disabled.insert(opaque);
+            }
+            if self.blocked.contains(&parent) {
+                self.blocked.insert(node);
+            }
+        }
+        if dom.kind(node) != NodeKind::Element {
+            return;
+        }
+        let (mut textbox, mut multiline, mut text) = (false, false, None);
+        let mut offers = Offers::default();
+        for attribute in dom.attributes(node) {
+            let value = attribute.value;
+            match &*attribute.name.local {
+                ROLE_ATTRIBUTE => textbox = value.trim().eq_ignore_ascii_case("textbox"),
+                MULTILINE_ATTRIBUTE => multiline = value == "true",
+                TEXT_VALUE_ATTRIBUTE => text = Some(value),
+                FOCUSABLE_ATTRIBUTE => offers.focus = true,
+                SET_VALUE_ATTRIBUTE => offers.set_value = value == "true",
+                STEP_ATTRIBUTE => offers.step = positive(value),
+                PAGE_STEP_ATTRIBUTE => offers.page_step = positive(value),
+                ON_STEP => offers.on_step = true,
+                ON_EXPAND => offers.on_expand = true,
+                ON_CONTEXT_MENU => {
+                    self.menus.insert(opaque);
+                },
+                ON_LEAF => {
+                    self.leaves.insert(opaque);
+                },
+                DISABLED_ATTRIBUTE if value == "true" => {
+                    self.disabled.insert(opaque);
+                },
+                name if cambium::blocks(name, value) => {
+                    self.blocked.insert(node);
+                },
+                _ => {},
+            }
+        }
+        if let Some(value) = text.filter(|_| textbox) {
+            self.markers.insert(opaque, (value.to_owned(), multiline));
+        }
+        if offers != Offers::default() {
+            self.offers.insert(opaque, offers);
+        }
     }
 
     pub(crate) fn generated<D: LayoutDom<NodeId = NodeId>>(
@@ -124,19 +210,128 @@ impl<'a> PaintedFacts<'a> {
             .map_or_else(|| layout.rendered_visible(dom, node), |fact| fact.0)
     }
 
+    fn operable(&self, id: u64) -> bool {
+        let offers = self.offers.get(&id).copied().unwrap_or_default();
+        self.markers.contains_key(&id)
+            || offers.focus
+            || offers.set_value
+            || offers.on_step
+            || offers.on_expand
+    }
+
     pub(crate) fn host_node(&self, node: &mut DocumentA11yNode) {
-        if self.numeric.contains(&node.id.get())
-            && node.actions.contains(&DocumentA11yAction::Click)
+        let id = node.id.get();
+        if self.disabled.contains(&id) && (!node.actions.is_empty() || self.operable(id)) {
+            node.state.disabled = true;
+            node.actions.clear();
+        }
+        if let Some(offers) = self.offers.get(&id)
             && !node.state.disabled
             && !node.state.read_only
-            && !node.actions.contains(&DocumentA11yAction::SetValue)
         {
-            node.actions.push(DocumentA11yAction::SetValue);
+            let sets = offers.set_value && node.actions.contains(&DocumentA11yAction::Click);
+            let steps =
+                offers.on_step || (sets && offers.step.is_some() && node.numeric_value.is_some());
+            for (action, offered) in [
+                (DocumentA11yAction::SetValue, sets),
+                (DocumentA11yAction::Increment, steps),
+                (DocumentA11yAction::Decrement, steps),
+            ] {
+                if offered && !node.actions.contains(&action) {
+                    node.actions.push(action);
+                }
+            }
         }
         if node.bounds.is_some()
             && let Some(bounds) = self.painted.get(&node.id.get())
         {
             node.bounds = Some(*bounds);
+        }
+    }
+}
+
+impl PaintedFacts<'_> {
+    pub(crate) fn finish(&self, id: u64, node: &mut accesskit::Node) {
+        let offers = self.offers.get(&id).copied().unwrap_or_default();
+        if let Some(step) = offers.step {
+            node.set_numeric_value_step(step);
+        }
+        if let Some(step) = offers.page_step {
+            node.set_numeric_value_jump(step);
+        }
+        if node.is_hidden() {
+            return;
+        }
+        if self.order.first().is_none_or(|root| root.opaque != id) {
+            node.add_action(Action::ScrollIntoView);
+        }
+        if node.is_disabled() {
+            return;
+        }
+        if offers.focus {
+            node.add_action(Action::Focus);
+        }
+        if let Some(expanded) = node.is_expanded()
+            && (offers.on_expand || node.supports_action(Action::Click))
+        {
+            node.add_action(if expanded {
+                Action::Collapse
+            } else {
+                Action::Expand
+            });
+        }
+        if self.menus.contains(&id) && !self.disabled.contains(&id) {
+            node.add_action(Action::ShowContextMenu);
+        }
+        if self.markers.contains_key(&id) {
+            node.add_action(Action::SetTextSelection);
+            if !node.is_read_only() {
+                node.add_action(Action::SetValue);
+                node.add_action(Action::ReplaceSelectedText);
+            }
+        }
+    }
+}
+
+const OPERATIONS: [Action; 10] = [
+    Action::Click,
+    Action::Focus,
+    Action::Increment,
+    Action::Decrement,
+    Action::Expand,
+    Action::Collapse,
+    Action::SetValue,
+    Action::ReplaceSelectedText,
+    Action::SetTextSelection,
+    Action::ShowContextMenu,
+];
+
+pub(crate) fn is_operable(node: &accesskit::Node) -> bool {
+    OPERATIONS
+        .iter()
+        .any(|action| node.supports_action(*action))
+}
+
+impl PaintedFacts<'_> {
+    pub(crate) fn finish_leaf(&self, id: u64, node: &mut accesskit::Node) {
+        if self.disabled.contains(&id) && is_operable(node) {
+            node.set_disabled();
+        }
+        if self.leaves.contains(&id) {
+            return;
+        }
+        let offers = self.offers.get(&id).copied().unwrap_or_default();
+        let steps = offers.on_step
+            || (node.supports_action(Action::SetValue)
+                && node.numeric_value().is_some()
+                && node.numeric_value_step().is_some());
+        if !steps {
+            node.remove_action(Action::Increment);
+            node.remove_action(Action::Decrement);
+        }
+        if !offers.on_expand && !node.supports_action(Action::Click) {
+            node.remove_action(Action::Expand);
+            node.remove_action(Action::Collapse);
         }
     }
 }

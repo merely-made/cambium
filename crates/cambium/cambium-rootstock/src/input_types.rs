@@ -109,6 +109,16 @@ impl KeyPress {
         self
     }
 
+    pub fn opens_context_menu(&self) -> bool {
+        match self.key {
+            Key::Named(NamedKey::ContextMenu) => true,
+            Key::Named(NamedKey::F10) => {
+                self.modifiers.shift && !self.modifiers.alt && !self.modifiers.is_command_chord()
+            },
+            _ => false,
+        }
+    }
+
     pub fn injected_text(&self) -> Option<&str> {
         if !matches!(self.key, Key::Unidentified) {
             return None;

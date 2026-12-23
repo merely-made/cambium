@@ -62,6 +62,7 @@ where
             preparing_ime_commit: false,
             prepared_ime_commit: None,
             last_default_prevented: false,
+            last_outcome: DispatchOutcome::Unhandled,
             focus_exits: false,
             focus_exit: None,
             file_request,

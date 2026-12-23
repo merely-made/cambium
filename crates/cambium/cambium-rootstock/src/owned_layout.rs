@@ -46,6 +46,7 @@ pub enum ScrollAlign {
     #[default]
     Start,
     Nearest,
+    End,
 }
 
 #[derive(Clone)]

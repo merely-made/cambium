@@ -129,6 +129,7 @@ where
         event: KeyEvent,
     ) -> Vec<Action> {
         self.last_default_prevented = false;
+        self.last_outcome = DispatchOutcome::Unhandled;
         event.prop.take_tab_focus();
         event.prop.set_key_target(None);
         self.scrub_dead_interaction_handles();
@@ -137,6 +138,7 @@ where
         let Some(focus) = self.focus else {
             if matches!(event.key, Key::Named(NamedKey::Tab)) {
                 self.focus_traverse(logic, state, !event.mods.shift);
+                self.last_outcome = DispatchOutcome::of(self.focus.is_some());
             }
             return Vec::new();
         };
@@ -169,6 +171,7 @@ where
             DynMessage::new(event.clone())
         });
         let routed = walk.invoked > 0;
+        self.last_outcome = DispatchOutcome::of(walk.handled > 0);
         let mut actions = walk.actions;
         if routed {
             match &event.key {
@@ -204,17 +207,21 @@ where
             match event.key {
                 Key::Named(NamedKey::Tab) => {
                     self.focus_traverse(logic, state, !event.mods.shift);
+                    let moved = DispatchOutcome::of(self.focus != Some(focus));
+                    self.last_outcome = self.last_outcome.max(moved);
                     return actions;
                 },
                 Key::Named(NamedKey::Enter | NamedKey::Space)
                     if self.ctx.has_click(focus) && !self.ctx.has_key(focus) && activates =>
                 {
+                    let reached = self.last_outcome;
                     actions.extend(self.dispatch_click(
                         logic,
                         state,
                         focus,
                         PointerClick::at((0.0, 0.0)),
                     ));
+                    self.last_outcome = self.last_outcome.max(reached);
                     self.last_default_prevented = true;
                     return actions;
                 },

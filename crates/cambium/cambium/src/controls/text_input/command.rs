@@ -1,3 +1,6 @@
+use std::borrow::Cow;
+
+use crate::propagation::EditProgress;
 use crate::{CompositionEvent, Key, KeyEvent, NamedKey};
 
 use super::{CaretSelection, TextInput};
@@ -26,6 +29,7 @@ pub enum CaretMove {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TextCommand {
     Insert(String),
+    ReplaceAll(String),
     Backspace,
     Delete,
     DeleteWordLeft,
@@ -47,7 +51,33 @@ pub enum TextCommand {
     Redo,
 }
 
+impl TextCommand {
+    fn for_mode(self, mode: TextFieldMode) -> Self {
+        if mode == TextFieldMode::Multiline {
+            return self;
+        }
+        match self {
+            Self::Insert(text) => Self::Insert(one_line(&text).into_owned()),
+            Self::ReplaceAll(text) => Self::ReplaceAll(one_line(&text).into_owned()),
+            other => other,
+        }
+    }
+}
+
+fn one_line(text: &str) -> Cow<'_, str> {
+    let breaks = ['\r', '\n'];
+    let text = text.trim_end_matches(breaks);
+    if text.contains(breaks) {
+        Cow::Owned(text.replace("\r\n", " ").replace(breaks, " "))
+    } else {
+        Cow::Borrowed(text)
+    }
+}
+
 pub fn text_command_from_key(event: &KeyEvent, mode: TextFieldMode) -> Option<TextCommand> {
+    if event.carries_edit() {
+        return event.take_edit().map(|edit| edit.for_mode(mode));
+    }
     let extend = event.mods.shift;
     let primary = event.mods.ctrl || event.mods.meta;
     let word = event.mods.ctrl || event.mods.alt;
@@ -225,6 +255,17 @@ impl TextInput {
                     input.insert_str(&text);
                 })
             },
+            TextCommand::ReplaceAll(text) => {
+                if self.text == text && self.composition.is_none() {
+                    return false;
+                }
+                self.history.break_coalesce();
+                self.apply_committed_edit(false, move |input| {
+                    input.clear_preedit();
+                    input.select_all();
+                    input.insert_str(&text);
+                })
+            },
             TextCommand::Backspace => self.apply_committed_edit(false, |input| input.backspace()),
             TextCommand::Delete => self.apply_committed_edit(false, |input| input.delete()),
             TextCommand::DeleteWordLeft => {
@@ -268,7 +309,14 @@ impl TextInput {
     }
 
     pub fn apply_key(&mut self, event: &KeyEvent, mode: TextFieldMode) -> bool {
-        text_command_from_key(event, mode).is_some_and(|command| self.apply(command))
+        let Some(command) = text_command_from_key(event, mode) else {
+            return false;
+        };
+        let changed = self.apply(command);
+        if event.carries_edit() && !changed {
+            event.prop.set_edit(EditProgress::Unchanged);
+        }
+        changed
     }
 
     pub fn replace_range(

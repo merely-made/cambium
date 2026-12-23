@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -9,19 +10,26 @@ use paint_list_api::{CommonPlacement, LayoutPoint, LayoutRect, RectItem};
 mod angle;
 mod arrange;
 mod dimension;
+mod event;
 mod glyphs;
 mod grid;
 mod path;
+mod splice;
 
 pub use angle::{AngleStrip, AngleStripMark};
 pub use arrange::{Placement, VirtualWindow};
 pub use dimension::{DimensionLine, DimensionLineTraversal};
+pub use event::{
+    CancelReason, InteractionId, LeafAction, LeafButton, LeafEvent, LeafInput, LeafKey,
+    LeafModifiers, LeafPhase,
+};
 pub use glyphs::{
     GraphAtlasCompoundPath, GraphAtlasPolygon, GraphCanvas, GraphGlyph, GraphGlyphNode,
-    GraphGlyphRelation, GraphViewport, Knob, Meter, RelationLine,
+    GraphGlyphRelation, GraphViewport, Knob, KnobValue, Meter, RelationLine,
 };
 pub use grid::{GridColumn, GridSpec};
 pub use path::Path;
+pub use splice::{LeafRefusal, Nesting, SpliceFault, check_splice};
 pub use paint_list_api::items::{DashPattern, PathData, StrokeCap, StrokeJoin, StrokeStyle};
 pub use paint_list_api::{ColorF, PaintCmd};
 
@@ -137,12 +145,6 @@ pub fn round_stroke(color: ColorF, width: f32) -> StrokeStyle {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct LeafEvent;
-
-#[derive(Clone, Copy, Debug)]
-pub struct LeafAction;
-
 pub trait Leaf: std::any::Any {
     fn measure(&mut self, known: SizeHint, available: SizeHint) -> Size;
 
@@ -159,6 +161,10 @@ pub trait Leaf: std::any::Any {
     fn layout_dirty(&self) -> bool {
         false
     }
+
+    fn name(&self) -> &'static str {
+        std::any::type_name::<Self>()
+    }
 }
 
 pub struct LeafRegistry<K: Eq + Hash> {
@@ -168,6 +174,14 @@ pub struct LeafRegistry<K: Eq + Hash> {
 struct LeafEntry {
     leaf: Box<dyn Leaf>,
     lifetime: Arc<()>,
+    seed: RefCell<Option<accesskit::Node>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct LeafDescription<K> {
+    pub key: K,
+    pub lifetime: LeafLifetime,
+    pub node: Option<accesskit::Node>,
 }
 
 #[derive(Clone, Debug)]
@@ -199,6 +213,7 @@ impl<K: Eq + Hash> LeafRegistry<K> {
             LeafEntry {
                 leaf,
                 lifetime: Arc::new(()),
+                seed: RefCell::new(None),
             },
         );
     }
@@ -235,6 +250,38 @@ impl<K: Eq + Hash> LeafRegistry<K> {
         self.leaves.contains_key(key)
     }
 
+    pub fn describe(&self, key: &K, node: &mut accesskit::Node) -> bool {
+        let Some(entry) = self.leaves.get(key) else {
+            return false;
+        };
+        entry.seed.replace(Some(node.clone()));
+        entry.leaf.accessibility(node);
+        true
+    }
+
+    pub fn descriptions(&self) -> Vec<LeafDescription<K>>
+    where
+        K: Clone + Ord,
+    {
+        let mut said: Vec<_> = self
+            .leaves
+            .iter()
+            .map(|(key, entry)| {
+                let mut node = entry.seed.borrow().clone();
+                if let Some(node) = node.as_mut() {
+                    entry.leaf.accessibility(node);
+                }
+                LeafDescription {
+                    key: key.clone(),
+                    lifetime: LeafLifetime(Arc::downgrade(&entry.lifetime)),
+                    node,
+                }
+            })
+            .collect();
+        said.sort_unstable_by(|a, b| a.key.cmp(&b.key));
+        said
+    }
+
     pub fn is_empty(&self) -> bool {
         self.leaves.is_empty()
     }
@@ -251,6 +298,7 @@ struct RenderedLeaf {
 #[derive(Default)]
 pub struct RenderedLeaves {
     map: HashMap<u64, RenderedLeaf>,
+    refused: Vec<LeafRefusal>,
 }
 
 impl RenderedLeaves {
@@ -275,6 +323,10 @@ impl RenderedLeaves {
             .map(|(k, r)| (*k, r.epoch, r.splice.as_slice()))
     }
 
+    pub fn refused(&self) -> &[LeafRefusal] {
+        &self.refused
+    }
+
     pub fn is_empty(&self) -> bool {
         self.map.is_empty()
     }
@@ -297,6 +349,7 @@ impl LeafRegistry<u64> {
         use paint_list_api::items::ExternalTextureItem;
         let mut painted = 0;
         static NEXT_PAINT_EPOCH: AtomicU64 = AtomicU64::new(1);
+        out.refused.clear();
         out.map.retain(|key, cached| {
             self.leaves
                 .get(key)
@@ -342,7 +395,17 @@ impl LeafRegistry<u64> {
                 None => RenderedLeaf {
                     lifetime,
                     size,
-                    splice: cmds,
+                    splice: match check_splice(&cmds) {
+                        Ok(()) => splice::contained(cmds, size),
+                        Err(fault) => {
+                            out.refused.push(LeafRefusal {
+                                key: *key,
+                                leaf: leaf.name(),
+                                fault,
+                            });
+                            Vec::new()
+                        },
+                    },
                     scene: None,
                     epoch,
                 },

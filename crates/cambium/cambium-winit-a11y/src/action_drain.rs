@@ -11,7 +11,7 @@ impl A11yHost {
         self.resolve_native_actions(owner, actions)
     }
 
-    fn resolve_native_actions(
+    pub(super) fn resolve_native_actions(
         &mut self,
         owner: &A11yOwner,
         actions: impl IntoIterator<Item = A11yActionRequest>,

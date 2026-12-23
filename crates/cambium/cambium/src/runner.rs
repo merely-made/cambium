@@ -21,9 +21,28 @@ pub enum FocusExit {
     Backward,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
+pub enum DispatchOutcome {
+    #[default]
+    Unhandled,
+    Unchanged,
+    Handled,
+}
+
+impl DispatchOutcome {
+    fn of(handled: bool) -> Self {
+        if handled {
+            Self::Handled
+        } else {
+            Self::Unhandled
+        }
+    }
+}
+
 struct Walk<Action> {
     actions: Vec<Action>,
     invoked: usize,
+    handled: usize,
 }
 
 impl<Action> Default for Walk<Action> {
@@ -31,6 +50,7 @@ impl<Action> Default for Walk<Action> {
         Self {
             actions: Vec::new(),
             invoked: 0,
+            handled: 0,
         }
     }
 }
@@ -55,6 +75,7 @@ where
     preparing_ime_commit: bool,
     prepared_ime_commit: Option<(NodeId, String)>,
     last_default_prevented: bool,
+    last_outcome: DispatchOutcome,
     focus_exits: bool,
     focus_exit: Option<FocusExit>,
     file_request: Option<crate::FileRequest>,
@@ -81,6 +102,7 @@ where
         node: NodeId,
         event: crate::FileEvent,
     ) -> Vec<Action> {
+        self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if !self.node_is_live(node) {
             return Vec::new();
@@ -88,30 +110,37 @@ where
         let Some(path) = self.ctx.file_handler(node).map(<[ViewId]>::to_vec) else {
             return Vec::new();
         };
-        let mut actions = Vec::new();
-        {
-            let Self {
-                view,
-                view_state,
-                root,
-                dom,
-                mount,
-                ..
-            } = self;
-            let mut message = MessageCtx::new(path, DynMessage::new(event));
-            let element = GenetElementMut {
-                node: &mut root.node,
-                dom: dom.clone(),
-                parent: Some(*mount),
-            };
-            if let MessageResult::Action(action) =
-                view.message(view_state, &mut message, element, state)
-            {
-                actions.push(action);
-            }
-        }
+        let actions = self.deliver(state, path, DynMessage::new(event));
         self.rebuild(logic, state);
         actions
+    }
+
+    fn deliver(
+        &mut self,
+        state: &mut State,
+        path: Vec<ViewId>,
+        message: DynMessage,
+    ) -> Vec<Action> {
+        let Self {
+            view,
+            view_state,
+            root,
+            dom,
+            mount,
+            ..
+        } = self;
+        let mut message = MessageCtx::new(path, message);
+        let element = GenetElementMut {
+            node: &mut root.node,
+            dom: dom.clone(),
+            parent: Some(*mount),
+        };
+        let result = view.message(view_state, &mut message, element, state);
+        self.last_outcome = DispatchOutcome::of(!matches!(result, MessageResult::Stale));
+        match result {
+            MessageResult::Action(action) => vec![action],
+            _ => Vec::new(),
+        }
     }
 
     fn walk(
@@ -165,12 +194,14 @@ where
             prop,
             actions: Vec::new(),
             invoked: 0,
+            handled: 0,
         };
         genet_events::dispatch(&events, path, &init, &mut routing);
         routing.run_queued();
         Walk {
             actions: routing.actions,
             invoked: routing.invoked,
+            handled: routing.handled,
         }
     }
 
@@ -186,6 +217,10 @@ where
         self.last_default_prevented
     }
 
+    pub(crate) fn outcome(&self) -> DispatchOutcome {
+        self.last_outcome
+    }
+
     pub(crate) fn dispatch_value(
         &mut self,
         logic: &mut impl FnMut(&State) -> V,
@@ -193,6 +228,7 @@ where
         node: NodeId,
         event: ValueEvent,
     ) -> Vec<Action> {
+        self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if !event.value.is_finite()
             || !node_is_accessibility_admitted_in_dom(&self.dom.borrow(), node)
@@ -202,28 +238,7 @@ where
         let Some(path) = self.ctx.value_handler(node).map(<[ViewId]>::to_vec) else {
             return Vec::new();
         };
-        let mut actions = Vec::new();
-        {
-            let Self {
-                view,
-                view_state,
-                root,
-                dom,
-                mount,
-                ..
-            } = self;
-            let mut message = MessageCtx::new(path, DynMessage::new(event));
-            let element = GenetElementMut {
-                node: &mut root.node,
-                dom: dom.clone(),
-                parent: Some(*mount),
-            };
-            if let MessageResult::Action(action) =
-                view.message(view_state, &mut message, element, state)
-            {
-                actions.push(action);
-            }
-        }
+        let actions = self.deliver(state, path, DynMessage::new(event));
         self.rebuild(logic, state);
         actions
     }
@@ -236,6 +251,7 @@ where
         event: WheelEvent,
     ) -> Vec<Action> {
         self.last_default_prevented = false;
+        self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if !self.node_is_admitted(target) {
             return Vec::new();
@@ -284,26 +300,7 @@ where
         let Some(path) = self.ctx.wheel_handler(node).map(<[ViewId]>::to_vec) else {
             return Vec::new();
         };
-        let mut actions = Vec::new();
-        {
-            let Self {
-                view,
-                view_state,
-                root,
-                dom,
-                mount,
-                ..
-            } = self;
-            let mut msg = MessageCtx::new(path, DynMessage::new(event.clone()));
-            let mut_ref = GenetElementMut {
-                node: &mut root.node,
-                dom: dom.clone(),
-                parent: Some(*mount),
-            };
-            if let MessageResult::Action(a) = view.message(view_state, &mut msg, mut_ref, state) {
-                actions.push(a);
-            }
-        }
+        let actions = self.deliver(state, path, DynMessage::new(event.clone()));
         self.last_default_prevented = event.prop.default_prevented();
         self.rebuild(logic, state);
         actions
@@ -342,6 +339,16 @@ fn collect_focusables(dom: &ScriptedDom, ctx: &GenetCtx, node: NodeId, out: &mut
     }
 }
 
+pub const BLOCKING_ATTRIBUTES: [&str; 3] = ["hidden", "inert", "data-cambium-parked"];
+
+pub fn blocks(attribute: &str, value: &str) -> bool {
+    match attribute {
+        "hidden" | "inert" => true,
+        "data-cambium-parked" => is_true_token(value),
+        _ => false,
+    }
+}
+
 fn is_true_token(value: &str) -> bool {
     matches!(
         value.trim().to_ascii_lowercase().as_str(),
@@ -355,9 +362,9 @@ fn node_is_admitted_in_dom(dom: &ScriptedDom, node: NodeId) -> bool {
     }
     let mut current = Some(node);
     while let Some(ancestor) = current {
-        if attr(dom, ancestor, "hidden").is_some()
-            || attr(dom, ancestor, "inert").is_some()
-            || attr(dom, ancestor, "data-cambium-parked").is_some_and(is_true_token)
+        if BLOCKING_ATTRIBUTES
+            .iter()
+            .any(|name| attr(dom, ancestor, name).is_some_and(|value| blocks(name, value)))
         {
             return false;
         }
@@ -410,6 +417,9 @@ pub use app_runner::PreparationPurpose;
 
 #[path = "runner/keyboard.rs"]
 mod keyboard;
+
+#[path = "runner/operation.rs"]
+mod operation;
 
 #[path = "runner/pointer.rs"]
 mod pointer;

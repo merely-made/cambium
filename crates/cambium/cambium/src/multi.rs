@@ -327,6 +327,99 @@ where
         actions
     }
 
+    pub fn dispatch_activation(
+        &mut self,
+        id: ProjectionId,
+        target: NodeId,
+        event: crate::PointerClick,
+    ) -> Vec<Action> {
+        let Self {
+            state, projections, ..
+        } = self;
+        let Some(Some(projection)) = projections.get_mut(id.0) else {
+            return Vec::new();
+        };
+        let actions =
+            projection
+                .tree
+                .dispatch_activation(&mut projection.logic, state, target, event);
+        self.rebuild_others(id);
+        actions
+    }
+
+    pub fn dispatch_operation<E: crate::Operation>(
+        &mut self,
+        id: ProjectionId,
+        node: NodeId,
+        event: E,
+    ) -> Vec<Action> {
+        let Self {
+            state, projections, ..
+        } = self;
+        let Some(Some(projection)) = projections.get_mut(id.0) else {
+            return Vec::new();
+        };
+        let actions = projection
+            .tree
+            .dispatch_operation(&mut projection.logic, state, node, event);
+        self.rebuild_others(id);
+        actions
+    }
+
+    pub fn dispatch_edit(
+        &mut self,
+        id: ProjectionId,
+        target: NodeId,
+        edit: crate::TextCommand,
+    ) -> Vec<Action> {
+        let Self {
+            state, projections, ..
+        } = self;
+        let Some(Some(projection)) = projections.get_mut(id.0) else {
+            return Vec::new();
+        };
+        let actions = projection
+            .tree
+            .dispatch_edit(&mut projection.logic, state, target, edit);
+        self.rebuild_others(id);
+        actions
+    }
+
+    pub fn outcome(&self, id: ProjectionId) -> crate::DispatchOutcome {
+        self.projection(id)
+            .map(|p| p.tree.outcome())
+            .unwrap_or_default()
+    }
+
+    pub fn takes_value(&self, id: ProjectionId, node: NodeId) -> bool {
+        self.projection(id)
+            .is_some_and(|p| p.tree.takes_value(node))
+    }
+
+    pub fn takes_operation(
+        &self,
+        id: ProjectionId,
+        node: NodeId,
+        kind: crate::OperationKind,
+    ) -> bool {
+        self.projection(id)
+            .is_some_and(|p| p.tree.takes_operation(node, kind))
+    }
+
+    pub fn operation_target(
+        &self,
+        id: ProjectionId,
+        hit: NodeId,
+        kind: crate::OperationKind,
+    ) -> Option<NodeId> {
+        self.projection(id)
+            .and_then(|p| p.tree.operation_target(hit, kind))
+    }
+
+    pub fn focus_target(&self, id: ProjectionId, hit: NodeId) -> Option<NodeId> {
+        self.projection(id).and_then(|p| p.tree.focus_target(hit))
+    }
+
     pub fn focusables(&self, id: ProjectionId) -> Vec<NodeId> {
         self.projection(id)
             .map(|p| p.tree.focusables())

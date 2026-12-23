@@ -1,8 +1,17 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) enum EditProgress {
+    #[default]
+    Offered,
+    Taken,
+    Unchanged,
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 struct Flags {
+    edit: EditProgress,
     stop: bool,
     stop_immediate: bool,
     default_prevented: bool,
@@ -54,6 +63,16 @@ impl Propagation {
         let request = flags.tab_focus.take();
         self.flags.set(flags);
         request
+    }
+
+    pub(crate) fn edit(&self) -> EditProgress {
+        self.flags.get().edit
+    }
+
+    pub(crate) fn set_edit(&self, edit: EditProgress) {
+        let mut flags = self.flags.get();
+        flags.edit = edit;
+        self.flags.set(flags);
     }
 
     pub fn new() -> Self {

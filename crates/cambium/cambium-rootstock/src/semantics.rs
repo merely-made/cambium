@@ -11,6 +11,7 @@ use document_session_api::{DocumentA11yProjection, DocumentA11yRole};
 use layout_dom_api::LayoutDom;
 use sceno::SourceRef;
 use std::collections::{HashMap, HashSet};
+pub(crate) mod contributed;
 mod publication;
 pub(crate) mod relative;
 pub(crate) mod retained;
@@ -110,6 +111,16 @@ fn compose_semantics<D: LayoutDom<NodeId = NodeId>>(
     compose_from(document, &facts, leaves, producers, retained_list)
 }
 
+#[cfg(test)]
+thread_local! {
+    static PROJECTIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn take_projections() -> usize {
+    PROJECTIONS.take()
+}
+
 pub(crate) fn compose_from(
     document: DocumentA11yProjection,
     facts: &PaintedFacts<'_>,
@@ -117,7 +128,12 @@ pub(crate) fn compose_from(
     producers: &ProducerRegistry,
     retained_list: Option<(&crate::ProducerLabelRevision, Option<&str>)>,
 ) -> SemanticProjection {
+    #[cfg(test)]
+    PROJECTIONS.set(PROJECTIONS.get() + 1);
     let mut result = SemanticProjection::from_document(document);
+    for (id, node) in &mut result.tree.nodes {
+        facts.finish(id.0, node);
+    }
     let indices: HashMap<_, _> = result
         .tree
         .nodes
@@ -167,7 +183,7 @@ pub(crate) fn compose_from(
                     },
                     Err(issue) => result.producer_issues.push(issue),
                 }
-            } else if let Some(leaf) = leaves.get(&key) {
+            } else if leaves.contains(&key) {
                 let access = &mut result.tree.nodes[index].1;
                 let label = access.label().map(str::to_owned);
                 let bounds = access.bounds();
@@ -178,7 +194,8 @@ pub(crate) fn compose_from(
                     access.is_hidden(),
                     access.is_read_only(),
                 );
-                leaf.accessibility(access);
+                leaves.describe(&key, access);
+                facts.finish_leaf(id.0, access);
                 if let Some(label) = label {
                     access.set_label(label);
                 }
@@ -242,7 +259,11 @@ pub(crate) fn compose_from(
 
 fn restrict_actions(node: &mut accesskit::Node) {
     if node.is_disabled() || node.is_hidden() {
+        let scrolls = node.supports_action(Action::ScrollIntoView) && !node.is_hidden();
         node.clear_actions();
+        if scrolls {
+            node.add_action(Action::ScrollIntoView);
+        }
     }
     if node.is_read_only() {
         for action in [Action::SetValue, Action::Increment, Action::Decrement] {

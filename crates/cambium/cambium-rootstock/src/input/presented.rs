@@ -233,6 +233,9 @@ where
         let hit = self.hit_at_cursor();
         let mut prevented = false;
         if let Some(node) = hit {
+            if self.leaf_wheeled(node, (dx, dy)) {
+                return;
+            }
             let target = self
                 .s
                 .runner

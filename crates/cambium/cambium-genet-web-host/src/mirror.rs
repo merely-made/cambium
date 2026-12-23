@@ -1,5 +1,5 @@
 use accesskit::{Action, HasPopup, Live, Node, NodeId, Orientation, Role, Toggled};
-use cambium_rootstock::SemanticProjection;
+use cambium_rootstock::{A11yAction, SemanticProjection};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -9,6 +9,7 @@ pub struct MirrorNode {
     pub text: Option<String>,
     pub rect: Option<[f32; 4]>,
     pub focusable: bool,
+    pub press: Option<A11yAction>,
     pub action: Option<cambium_rootstock::ProducedAction>,
     pub children: Vec<MirrorNode>,
 }
@@ -120,9 +121,30 @@ fn lower(
         text,
         rect,
         focusable: node.supports_action(Action::Focus),
+        press: press_of(node),
         action: actions.get(&id).cloned(),
         children: lower_children(nodes, node, place, scale, actions),
     }
+}
+
+fn press_of(node: &Node) -> Option<A11yAction> {
+    [
+        (Action::Click, A11yAction::Click),
+        (Action::Expand, A11yAction::Expand),
+        (Action::Collapse, A11yAction::Collapse),
+    ]
+    .into_iter()
+    .find_map(|(offered, asked)| node.supports_action(offered).then_some(asked))
+}
+
+pub fn presses(nodes: &[MirrorNode]) -> HashMap<u64, A11yAction> {
+    let mut out = HashMap::new();
+    let mut stack: Vec<&MirrorNode> = nodes.iter().collect();
+    while let Some(node) = stack.pop() {
+        out.extend(node.press.clone().map(|press| (node.id, press)));
+        stack.extend(node.children.iter());
+    }
+    out
 }
 
 pub fn produced_actions(nodes: &[MirrorNode]) -> Vec<(u64, cambium_rootstock::ProducedAction)> {

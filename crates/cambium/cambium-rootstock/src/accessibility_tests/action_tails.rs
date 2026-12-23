@@ -191,7 +191,7 @@ fn repeated_native_submission_tails_drain_without_duplicate_projection() {
 fn an_accepted_tree_action_requests_model_demand_without_republication() {
     let (mut host, counts, pending) = fixture(false);
     pending.borrow_mut().push(click(&host));
-    assert_eq!(host.drain_a11y_actions(), [D::Dispatched]);
+    assert_eq!(host.drain_a11y_actions(), [D::Handled]);
     assert_eq!(*host.s.runner.as_ref().unwrap().state(), 1);
     assert!(host.s.native_dirty);
     assert_eq!(counts.redraws.get(), 1);
@@ -207,7 +207,7 @@ fn draining_revalidates_each_action_after_the_previous_action_disables_it() {
     pending.borrow_mut().extend([request.clone(), request]);
     assert_eq!(
         host.drain_a11y_actions(),
-        [D::Dispatched, D::Rejected(R::Disabled)]
+        [D::Handled, D::Rejected(R::Disabled)]
     );
     assert_eq!(*host.s.runner.as_ref().unwrap().state(), 1);
     assert_eq!(counts.publications.get(), 1);
@@ -263,7 +263,7 @@ fn revoked_owner_consumes_the_queue_and_never_dispatches() {
 fn adapters_without_the_independent_drain_keep_their_combined_action_service() {
     let (mut host, counts, pending) = fixture(true);
     pending.borrow_mut().push(click(&host));
-    assert_eq!(host.drain_a11y_actions(), [D::Dispatched]);
+    assert_eq!(host.drain_a11y_actions(), [D::Handled]);
     assert_eq!(counts.publications.get(), 2, "legacy fallback is explicit");
     assert_eq!(*host.s.runner.as_ref().unwrap().state(), 1);
 }

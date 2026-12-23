@@ -55,6 +55,8 @@ pub fn slider(state: &Slider) -> impl View<Slider, (), GenetCtx, Element = Genet
             .attr("aria-valuenow", state.value.clamp(0.0, 1.0).to_string())
             .attr("aria-valuetext", format!("{pct:.0}%"))
             .attr("data-cambium-set-value", "true")
+            .attr("data-cambium-step", state.step.to_string())
+            .attr("data-cambium-page-step", state.page_step.to_string())
             .attr("tabindex", "0")
             .attr("style", "position: relative;"),
         |s: &mut Slider, e: PointerEvent| {

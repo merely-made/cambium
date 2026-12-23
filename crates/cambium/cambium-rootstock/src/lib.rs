@@ -178,16 +178,27 @@ pub(crate) fn retire_fragment(core: &genet_render_host::RenderCore, id: u64) {
     let _ = core.renderer().remove_fragment(id);
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum A11yAction {
     Click,
     Focus,
+    Increment,
+    Decrement,
+    Expand,
+    Collapse,
     SetValue(f64),
+    SetText(String),
+    ReplaceSelectedText(String),
+    SetTextSelection { anchor: usize, focus: usize },
+    ScrollIntoView(ScrollAlign),
+    ShowContextMenu,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum A11yDispatch {
-    Dispatched,
+    Handled,
+    Unchanged,
+    Unhandled,
     Rejected(A11yRejection),
     ProducerDeclined,
 }

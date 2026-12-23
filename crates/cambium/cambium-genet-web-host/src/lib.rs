@@ -8,6 +8,9 @@ mod lifetime;
 pub use lifetime::{MountLifetime, MountPhase, MountStatus, stopped_by_panic};
 
 #[cfg(any(target_arch = "wasm32", test))]
+mod menu;
+
+#[cfg(any(target_arch = "wasm32", test))]
 fn wheel_delta_pixels(x: f64, y: f64, mode: u32, line_px: f32, page_px: f32) -> (f32, f32) {
     let scale = match mode {
         1 => line_px,

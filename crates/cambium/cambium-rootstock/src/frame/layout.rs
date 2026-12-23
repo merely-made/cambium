@@ -34,6 +34,7 @@ where
         if self.s.runner.is_none() {
             return false;
         }
+        self.settle_leaf_gesture();
         let layout_update_started = crate::Instant::now();
         let now_s = self.s.anim_base.elapsed().as_secs_f64();
         let titlebar_moved = self.publish_titlebar_area(lw);
@@ -177,6 +178,12 @@ where
             },
             &mut self.s.shared.rendered,
         );
+        for refusal in self.s.shared.rendered.refused() {
+            eprintln!(
+                "[cambium-host] leaf {} ({}) was not drawn: {}",
+                refusal.key, refusal.leaf, refusal.fault
+            );
+        }
         self.s.last_layout_update_us = layout_update_us;
         self.s.last_layout_tick_us = tick_us;
         self.s.last_layout_apply_us = apply_us;

@@ -56,6 +56,7 @@ mod keyed;
 mod menu;
 mod multi;
 mod opened_link;
+mod operation;
 mod optional_action;
 mod overlay;
 mod overlay_surface;
@@ -164,7 +165,7 @@ pub use event::{OnClick, OnClickState, PointerClick, clickable, on_click};
 pub use events::{CAMBIUM_OWNER, NativeOwner};
 pub use focus::{FocusEvent, FocusPhase, OnFocus, OnFocusState, on_focus};
 pub use focus_request::{FocusRequest, FocusRequestState, request_focus};
-pub use focusable::{Focusable, FocusableState, focusable, focusable_if};
+pub use focusable::{FOCUSABLE_ATTRIBUTE, Focusable, FocusableState, focusable, focusable_if};
 pub use fold_projection::{
     FOLD_GUTTER_CLASS, FOLD_LINE_CLASS, FOLD_MARKER_ACCESSIBLE_LABEL, FOLD_MARKER_CLASS,
     FOLD_ROW_CLASS, FOLD_ROWS_CSS, FoldProjection, FoldProjectionError, FoldProjectionLine,
@@ -180,6 +181,10 @@ pub use hover::{HoverEvent, HoverPhase, OnHover, OnHoverState, on_hover};
 pub use key::{CompositionEvent, Key, KeyEvent, Modifiers, NamedKey, OnKey, OnKeyState, on_key};
 pub use keyed::Keyed;
 pub use multi::{GenetMultiRunner, Projection as RunnerProjection, ProjectionId};
+pub use operation::{
+    ContextMenuEvent, ExpandEvent, LeafSignal, OnOperation, OnOperationState, Operation,
+    OperationKind, StepEvent, on_context_menu, on_expand, on_leaf, on_step,
+};
 pub use optional_action::{Action, OptionalAction};
 pub use overlay::{Placement, anchor_point, anchor_point_clamped, overlay_at, overlay_rect};
 pub use overlay_surface::{OverlayDismiss, OverlayRole, OverlaySurface, overlay_surface};
@@ -201,7 +206,9 @@ pub use retained_composition::{
     RetainedState,
 };
 pub use retained_mount::{RetainedMount, RetainedMountView};
-pub use runner::{FocusExit, GenetAppRunner, PreparationPurpose};
+pub use runner::{
+    BLOCKING_ATTRIBUTES, DispatchOutcome, FocusExit, GenetAppRunner, PreparationPurpose, blocks,
+};
 pub use select::{SelectState, select};
 pub use selection_bar::{
     Orientation, SelectionBarConfig, SelectionBarKind, SelectionItem, SelectionState,

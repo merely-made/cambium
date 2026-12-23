@@ -1,6 +1,6 @@
 use cambium::{
-    DomHandle, FileEvent, FileRequest, GenetAppRunner, HoverEvent, KeyEvent, PointerClick,
-    PointerEvent, ValueEvent, WheelEvent,
+    DispatchOutcome, DomHandle, FileEvent, FileRequest, GenetAppRunner, HoverEvent, KeyEvent,
+    Operation, OperationKind, PointerClick, PointerEvent, TextCommand, ValueEvent, WheelEvent,
 };
 use genet_scripted_dom::NodeId;
 use layout_dom_api::{DomMutation, LayoutDom as _, LayoutDomMut as _};
@@ -22,6 +22,11 @@ pub trait HostTree<State>: sealed::Sealed {
     fn set_focus(&mut self, node: Option<NodeId>);
     fn focusables(&self) -> Vec<NodeId>;
     fn default_prevented(&self) -> bool;
+    fn outcome(&self) -> DispatchOutcome;
+    fn takes_value(&self, node: NodeId) -> bool;
+    fn takes_operation(&self, node: NodeId, kind: OperationKind) -> bool;
+    fn operation_target(&self, hit: NodeId, kind: OperationKind) -> Option<NodeId>;
+    fn focus_target(&self, hit: NodeId) -> Option<NodeId>;
     fn pointer_capture(&self) -> Option<NodeId>;
     fn pointer_capture_owner(&self) -> Option<(i32, cambium::PointerButton)>;
     fn pointer_target(&self, hit: NodeId) -> Option<NodeId>;
@@ -29,7 +34,10 @@ pub trait HostTree<State>: sealed::Sealed {
     fn hover_target(&self, hit: NodeId) -> Option<NodeId>;
     fn take_file_request(&mut self) -> Option<FileRequest>;
     fn dispatch_click(&mut self, target: NodeId, event: PointerClick);
+    fn dispatch_activation(&mut self, target: NodeId, event: PointerClick);
     fn dispatch_value(&mut self, target: NodeId, event: ValueEvent);
+    fn dispatch_operation<E: Operation>(&mut self, target: NodeId, event: E);
+    fn dispatch_edit(&mut self, target: NodeId, edit: TextCommand);
     fn dispatch_file(&mut self, target: NodeId, event: FileEvent);
     fn dispatch_key(&mut self, event: KeyEvent);
     fn dispatch_pointer_down(&mut self, target: NodeId, event: PointerEvent);
@@ -95,6 +103,38 @@ where
 
     fn default_prevented(&self) -> bool {
         GenetAppRunner::default_prevented(self)
+    }
+
+    fn outcome(&self) -> DispatchOutcome {
+        GenetAppRunner::outcome(self)
+    }
+
+    fn takes_value(&self, node: NodeId) -> bool {
+        GenetAppRunner::takes_value(self, node)
+    }
+
+    fn takes_operation(&self, node: NodeId, kind: OperationKind) -> bool {
+        GenetAppRunner::takes_operation(self, node, kind)
+    }
+
+    fn operation_target(&self, hit: NodeId, kind: OperationKind) -> Option<NodeId> {
+        GenetAppRunner::operation_target(self, hit, kind)
+    }
+
+    fn focus_target(&self, hit: NodeId) -> Option<NodeId> {
+        GenetAppRunner::focus_target(self, hit)
+    }
+
+    fn dispatch_activation(&mut self, target: NodeId, event: PointerClick) {
+        GenetAppRunner::dispatch_activation(self, target, event);
+    }
+
+    fn dispatch_operation<E: Operation>(&mut self, target: NodeId, event: E) {
+        GenetAppRunner::dispatch_operation(self, target, event);
+    }
+
+    fn dispatch_edit(&mut self, target: NodeId, edit: TextCommand) {
+        GenetAppRunner::dispatch_edit(self, target, edit);
     }
 
     fn pointer_capture_owner(&self) -> Option<(i32, cambium::PointerButton)> {

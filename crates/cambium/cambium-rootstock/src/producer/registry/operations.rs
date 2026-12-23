@@ -1,4 +1,5 @@
 use super::*;
+use crate::semantics::contributed::{Said, SemanticInput};
 
 impl ProducerRegistry {
     pub fn new() -> Self {
@@ -90,6 +91,35 @@ impl ProducerRegistry {
             return accepted.semantics.clone();
         }
         entry.producer.semantics()
+    }
+
+    pub(crate) fn semantic_inputs(&self) -> Vec<SemanticInput> {
+        self.entries
+            .iter()
+            .map(|(key, entry)| {
+                #[cfg(not(target_arch = "wasm32"))]
+                let live = entry.accepted_semantics.is_none();
+                #[cfg(target_arch = "wasm32")]
+                let live = true;
+                let revision = live.then(|| entry.producer.semantic_revision()).flatten();
+                let said = match revision {
+                    Some(revision) => Said::Revision(revision, entry.producer.semantic_geometry()),
+                    None => {
+                        let semantics = self.semantics(*key);
+                        let children = semantics.iter().flat_map(|said| &said.children);
+                        let lifetimes = children
+                            .map(|child| self.child_lifetime(*key, child.key))
+                            .collect();
+                        Said::Semantics(semantics, lifetimes)
+                    },
+                };
+                SemanticInput {
+                    key: *key,
+                    registration: entry.renderer_key,
+                    said,
+                }
+            })
+            .collect()
     }
 
     pub(crate) fn producer_content_rect(

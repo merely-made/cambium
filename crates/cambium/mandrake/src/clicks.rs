@@ -127,7 +127,7 @@ impl Clicks {
     {
         if let Some((command, receipt)) = self.produced.take() {
             return match receipt.result() {
-                Some(cambium_rootstock::A11yDispatch::Dispatched) => Ok(true),
+                Some(cambium_rootstock::A11yDispatch::Handled) => Ok(true),
                 Some(result) => Err(format!("{command}: semantic routing {result:?}")),
                 None => {
                     Err(format!(

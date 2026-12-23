@@ -1,11 +1,13 @@
 use core::marker::PhantomData;
+use std::rc::Rc;
 
 use genet_scripted_dom::NodeId;
 use layout_dom_api::LayoutDom;
 use meristem::{MessageCtx, MessageResult, Mut, View, ViewId, ViewMarker, ViewPathTracker};
 
 use crate::pod::GenetElement;
-use crate::{ElementView, GenetCtx, OptionalAction};
+use crate::propagation::EditProgress;
+use crate::{ElementView, GenetCtx, OptionalAction, TextCommand};
 
 const ON_KEY_ID: ViewId = ViewId::new(0x78C7_6F33);
 
@@ -62,15 +64,12 @@ pub struct KeyEvent {
     pub key: Key,
     pub mods: Modifiers,
     pub prop: crate::Propagation,
+    edit: Option<Rc<TextCommand>>,
 }
 
 impl KeyEvent {
     pub fn new(key: Key) -> Self {
-        Self {
-            key,
-            mods: Modifiers::default(),
-            prop: crate::Propagation::new(),
-        }
+        Self::with_mods(key, Modifiers::default())
     }
 
     pub fn with_mods(key: Key, mods: Modifiers) -> Self {
@@ -78,7 +77,27 @@ impl KeyEvent {
             key,
             mods,
             prop: crate::Propagation::new(),
+            edit: None,
         }
+    }
+
+    pub(crate) fn carrying(edit: TextCommand) -> Self {
+        Self {
+            edit: Some(Rc::new(edit)),
+            ..Self::new(Key::Named(NamedKey::Other))
+        }
+    }
+
+    pub(crate) fn carries_edit(&self) -> bool {
+        self.edit.is_some()
+    }
+
+    pub(crate) fn take_edit(&self) -> Option<TextCommand> {
+        let edit = self.edit.as_deref()?;
+        (self.prop.edit() == EditProgress::Offered).then(|| {
+            self.prop.set_edit(EditProgress::Taken);
+            edit.clone()
+        })
     }
 
     pub fn stop_propagation(&self) {
@@ -164,6 +183,9 @@ where
             let node = element.node;
             let path = ctx.view_path().to_vec();
             ctx.register_key(node, path.clone(), self.capture, self.focusable);
+            if self.focusable {
+                ctx.mark_focusable(node);
+            }
             (
                 element,
                 OnKeyState {
@@ -203,6 +225,9 @@ where
                 ctx.register_key(node, path.clone(), self.capture, self.focusable);
                 if prev.focusable && !self.focusable && !ctx.is_focusable(prev_node) {
                     ctx.request_blur(prev_node);
+                }
+                if prev.focusable || self.focusable {
+                    ctx.mark_focusable(node);
                 }
                 view_state.node = node;
                 view_state.path = path;

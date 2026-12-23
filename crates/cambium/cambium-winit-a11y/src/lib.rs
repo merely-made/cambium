@@ -9,6 +9,7 @@ use sprigging::LeafRegistry;
 use winit::window::Window;
 
 mod action_drain;
+mod action_map;
 mod bootstrap;
 mod forest_namespace;
 mod forest_publisher;
@@ -23,6 +24,8 @@ mod publication;
 mod publication_tests;
 mod remap;
 mod retained_sync;
+#[cfg(test)]
+mod routing_tests;
 mod synchronization;
 
 pub use forest_publisher::ForestPublisher;
@@ -140,19 +143,8 @@ impl A11yHost {
         if tree != accesskit::TreeId::ROOT {
             return None;
         }
-        let action = match action {
-            Action::Click => A11yAction::Click,
-            Action::Focus => A11yAction::Focus,
-            Action::SetValue => match data {
-                Some(ActionData::NumericValue(value)) if value.is_finite() => {
-                    A11yAction::SetValue(value)
-                },
-                _ => return None,
-            },
-            _ => return None,
-        };
         let mut request = self.requests.get(&target)?.clone();
-        request.action = action;
+        request.action = action_map::action_of(action, data)?;
         Some(request)
     }
 }
