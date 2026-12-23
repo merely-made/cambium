@@ -128,3 +128,122 @@ fn escaped_commented_and_mixed_case_hover_rules_still_apply() {
         assert_eq!(layout.painted_rect(&dom, a).unwrap().3, 80.0, "{selector}");
     }
 }
+
+fn name(local: &str) -> QualName {
+    QualName::new(None, Namespace::from(""), LocalName::from(local))
+}
+
+fn rows(sheet: &str) -> (ScriptedDom, OwnedLayout, [NodeId; 2], [NodeId; 2]) {
+    let mut dom = ScriptedDom::new();
+    let list = dom.create_element(name("div"));
+    let document = dom.document();
+    dom.append_child(document, list);
+    let mut rows = [list; 2];
+    let mut labels = [list; 2];
+    for at in 0..2 {
+        rows[at] = dom.create_element(name("div"));
+        dom.set_attribute(rows[at], name("class"), "row");
+        dom.append_child(list, rows[at]);
+        labels[at] = dom.create_element(name("span"));
+        dom.append_child(rows[at], labels[at]);
+        let text = dom.create_text("A row");
+        dom.append_child(labels[at], text);
+    }
+    let layout = OwnedLayout::new(&dom, &[sheet], 300.0, 100.0, &[], &Default::default());
+    (dom, layout, rows, labels)
+}
+
+fn height(layout: &OwnedLayout, dom: &ScriptedDom, node: NodeId) -> f32 {
+    layout.painted_rect(dom, node).unwrap().3
+}
+
+#[test]
+fn a_hovered_child_counts_for_the_elements_around_it() {
+    let (dom, mut layout, rows, labels) =
+        rows(".row { height: 40px; } .row:hover { height: 80px; }");
+    assert!(layout.set_interaction(&dom, Some(labels[0]), None));
+    assert_eq!(height(&layout, &dom, rows[0]), 80.0);
+    assert_eq!(height(&layout, &dom, rows[1]), 40.0);
+
+    assert!(!layout.set_interaction(&dom, Some(rows[0]), None));
+    assert_eq!(layout.stage_timings(), (0, 0, 0));
+
+    assert!(layout.set_interaction(&dom, Some(labels[1]), None));
+    assert_eq!(height(&layout, &dom, rows[0]), 40.0);
+    assert_eq!(height(&layout, &dom, rows[1]), 80.0);
+}
+
+#[test]
+fn only_what_a_hover_rule_can_reach_is_styled_again() {
+    let (dom, mut layout, rows, labels) =
+        rows("div { height: 40px; } span:hover { color: red; } .row:focus { height: 90px; }");
+    assert!(!layout.set_interaction(&dom, Some(rows[0]), None));
+    assert_eq!(layout.stage_timings(), (0, 0, 0));
+    assert!(layout.set_interaction(&dom, Some(labels[0]), None));
+    assert_eq!(layout.restyled_elements(), 1);
+
+    assert!(!layout.set_interaction(&dom, Some(labels[0]), Some(labels[1])));
+    assert!(layout.set_interaction(&dom, Some(labels[0]), Some(rows[1])));
+    assert_eq!(height(&layout, &dom, rows[1]), 90.0);
+}
+
+#[test]
+fn a_class_given_under_a_still_pointer_takes_its_hover_style() {
+    let (mut dom, mut layout, rows, labels) =
+        rows("div { height: 40px; } .open:hover { height: 80px; }");
+    assert!(!layout.set_interaction(&dom, Some(labels[0]), None));
+    dom.set_attribute(rows[0], name("class"), "row open");
+    layout.rebuild_drained(&mut dom, 300.0, 100.0);
+    assert_eq!(height(&layout, &dom, rows[0]), 80.0);
+    dom.set_attribute(rows[0], name("class"), "row");
+    layout.rebuild_drained(&mut dom, 300.0, 100.0);
+    assert_eq!(height(&layout, &dom, rows[0]), 40.0);
+}
+
+#[test]
+fn a_hovered_element_that_leaves_the_document_is_let_go() {
+    let (mut dom, mut layout, rows, labels) =
+        rows(".row { height: 40px; } .row:hover { height: 80px; }");
+    assert!(layout.set_interaction(&dom, Some(labels[0]), None));
+    dom.remove(rows[0]);
+    layout.rebuild_drained(&mut dom, 300.0, 100.0);
+    assert_eq!(height(&layout, &dom, rows[1]), 40.0);
+    assert!(layout.set_interaction(&dom, Some(rows[1]), None));
+    assert_eq!(height(&layout, &dom, rows[1]), 80.0);
+}
+
+#[test]
+fn rules_name_the_elements_they_can_reach() {
+    for (selector, every, classes, names) in [
+        (
+            ".a.b:hover, .c > .d:hover .e",
+            false,
+            vec!["a", "d"],
+            vec![],
+        ),
+        ("button.a:hover::before", false, vec!["a"], vec![]),
+        (
+            "button[title=\"x, .y:hover\"]:hover span",
+            false,
+            vec![],
+            vec!["button"],
+        ),
+        ("#top.a:HOVER", false, vec!["a"], vec![]),
+        (".a .b", false, vec![], vec![]),
+        ("*:hover", true, vec![], vec![]),
+        ("#top:hover", true, vec![], vec![]),
+        ("[role=menu]:hover", true, vec![], vec![]),
+        (".a:not(:hover)", true, vec![], vec![]),
+    ] {
+        let mut reach = Reach::default();
+        for compound in compounds(selector) {
+            reach.note(&compound, ":hover");
+        }
+        let expected = Reach {
+            every,
+            classes: classes.into_iter().map(str::to_owned).collect(),
+            names: names.into_iter().map(str::to_owned).collect(),
+        };
+        assert_eq!(reach, expected, "{selector}");
+    }
+}

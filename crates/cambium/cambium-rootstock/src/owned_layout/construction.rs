@@ -57,6 +57,8 @@ impl OwnedLayout {
             interactions,
             hovered: None,
             focused: None,
+            marked_hovered: Vec::new(),
+            marked_focused: Vec::new(),
             style,
             styles: Rc::new(styles),
             fragments: Rc::new(fragments),
@@ -93,6 +95,7 @@ impl OwnedLayout {
         let stable_viewport = self.viewport == (width, height);
         self.viewport = (width, height);
         self.device.set_viewport_size(width, height);
+        self.note_interaction(dom, self.hovered, self.focused);
         self.update_style(dom, mutations);
         self.borrowed_work = Default::default();
         let phase = crate::Instant::now();

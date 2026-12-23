@@ -343,6 +343,14 @@ run before it.
 **Rootstock.** `rebuild` and `set_interaction` share `retain_layout`, so hover and focus take the
 same route. A change of style that resolves to the same values keeps the layout.
 
+`:hover` holds for the element under the pointer and for every element around it, `:focus` for the
+focused element alone. Only elements that a hover or focus rule can match are marked, going by the
+class, or else the tag, in the part of the selector that carries the pseudo-class. So moving the
+pointer into a panel does not style the panel again. A rule that names neither (an id, an
+attribute, `*`, or a pseudo-class inside `:not()` or `:is()`) marks every element, and so does one
+with an escape or a comment. The marks are worked out again on each `rebuild`: a class that changes
+under a still pointer takes its hover style.
+
 **Still a full layout:** a changed viewport or stylesheet, container queries, and changes whose
 rebuilt boxes include a table. Floats, columns, vertical text and boxes with positioned descendants
 placed outside them are laid out again rather than reused.

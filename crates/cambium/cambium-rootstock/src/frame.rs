@@ -463,7 +463,7 @@ where
         let restyled = if settled {
             layout.set_interaction(&view, hovered_node, focused_node)
         } else {
-            layout.note_interaction(hovered_node, focused_node)
+            layout.note_interaction(&view, hovered_node, focused_node)
         };
         if restyled {
             if settled {

@@ -80,6 +80,8 @@ pub struct OwnedLayout {
     interactions: InteractionStates<NodeId>,
     hovered: Option<NodeId>,
     focused: Option<NodeId>,
+    marked_hovered: Vec<NodeId>,
+    marked_focused: Vec<NodeId>,
     style: IncrementalStyle<NodeId>,
     styles: Rc<StylePlane<NodeId>>,
     fragments: Rc<LiveryLayout<NodeId>>,
