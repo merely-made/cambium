@@ -43,6 +43,7 @@ netrender = { workspace = true, features = ["classic-vello"] }
 
 [dev-dependencies]
 genet-document-resources = { workspace = true }
+netrender = { workspace = true, features = ["vello-cpu"] }
 
 [lints]
 workspace = true

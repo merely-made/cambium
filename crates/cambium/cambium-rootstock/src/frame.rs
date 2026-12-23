@@ -262,7 +262,7 @@ where
             .s
             .shared
             .producers
-            .admit_portable(plan, PaintEnvelope::from_list(&list))?;
+            .admit_portable(plan, shadows::as_shapes(PaintEnvelope::from_list(&list)))?;
         if let Some((profile, plan_started, assembly_started)) = timing {
             profile.portable_producer_plan_us =
                 elapsed_us(assembly_started.duration_since(plan_started));
@@ -532,6 +532,9 @@ where
 
 #[path = "frame/layout.rs"]
 mod layout;
+
+#[path = "frame/shadows.rs"]
+mod shadows;
 
 #[path = "frame/accessibility.rs"]
 mod accessibility;

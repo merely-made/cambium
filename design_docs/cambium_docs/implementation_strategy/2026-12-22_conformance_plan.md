@@ -1,6 +1,6 @@
 # Standards conformance: controls, assistive technology, automation and diagnostics
 
-**Status:** 2026-12-23: CF2 and CF12 are on main, and CF2's actions pass in Chromium and through Windows UI Automation. CF3 is being built. The other phases are not built. Mark answered the first three questions on 2026-12-23 (Decisions), so nothing waits on him.
+**Status:** 2026-12-23: CF2, CF3, CF11 and CF12 are on main, and pass in Chromium and through Windows UI Automation. CF4 is being built. The other phases are not built. Mark answered the first three questions on 2026-12-23 (Decisions). The open questions below are his too, and hold nothing up.
 
 **For:** everything in Cambium that a published accessibility or automation standard speaks to: what a control says and does, what assistive technology can do to it, how a script finds and operates it, and how the result is checked. Mark, 2026-12-22: "i authorize a max, ultra opus 5.6 thread to work on standards conformance. implementing ui staples, performance, really anything's good automation, diagnostics, accessibility, all sound reasonable to me. plans on hand?"
 
@@ -37,7 +37,7 @@ The tooltip and window splitter patterns are marked as work in progress by their
 
 ## Where Cambium stands
 
-Read from source at 94d3bcb6, before any of this was built. Findings has what was then measured. CF13 measures through the platforms themselves.
+Read from source at 94d3bcb6, before any of this was built; the last six rows on 2026-12-23, when the plan was held against each criterion of WCAG 2.2 at levels A and AA. Findings has what was then measured. CF13 measures through the platforms themselves.
 
 | What is asked | Today | Phase |
 | --- | --- | --- |
@@ -50,6 +50,12 @@ Read from source at 94d3bcb6, before any of this was built. Findings has what wa
 | Dragging has another way (2.5.7) | `reorderable_list` has none for a pointer | CF5 |
 | Targets are 24 by 24 px or spaced (2.5.8) | Two controls are below it: the scope trail button and the document rail's tab close, 20 px at regular density and 18 px at compact | CF7 |
 | The system's contrast, colour and text size are honoured (503.2) | Cambium's hosts read none of them. Turnstone follows light and dark itself | CF7 |
+| A press can be called off (2.5.2) | A control acts when the pointer goes down, so letting go elsewhere does not stop it | CF5 |
+| The focus can be seen (2.4.7) | The basic controls have no focus style. The sheets that do have one use `:focus-visible` and `outline`, and Genet knows neither | CF7 |
+| Colour is not the only sign of a state (1.4.1) | An active tree row differs by its background alone, and an invalid field without an error text by the colour of its border | CF7 |
+| A page fits a width of 320 px (1.4.10) | The narrow catalog page is 420 px | CF7 |
+| A text says which language it is in (3.1.1, 3.1.2) | Nothing reads `lang`, and nothing is published. All three native adapters would pass it on | CF1 |
+| A field says what it is for (1.3.5) | Nothing says it | CF6 |
 
 The first row matters most on Windows. AccessKit withholds the Invoke pattern from anything with an expanded state or a popup, and offers ExpandCollapse instead. ExpandCollapse is what gets dropped, so a client working through those patterns cannot open a disclosure, `select`, menu button or tree branch.
 
@@ -78,7 +84,7 @@ pub struct DocumentA11ySet {
 }
 ```
 
-`DocumentA11yNode` gains `relations`, `set`, `placeholder`, `role_description`, `key_shortcuts`, `numeric_step` and `numeric_jump`. `DocumentA11yState` gains `modal`, `busy`, `multiselectable`, `invalid`, `current` and `autocomplete`. Each is `#[serde(default)]`. Roles that fall to a generic container today get their own: tooltip, alert dialog, search, search box, meter, row group, complementary, banner, scroll bar.
+`DocumentA11yNode` gains `relations`, `set`, `placeholder`, `role_description`, `key_shortcuts`, `language`, `numeric_step` and `numeric_jump`. `DocumentA11yState` gains `modal`, `busy`, `multiselectable`, `invalid`, `current` and `autocomplete`. Each is `#[serde(default)]`. Roles that fall to a generic container today get their own: tooltip, alert dialog, search, search box, meter, row group, complementary, banner, scroll bar.
 
 | ARIA | AccessKit | Rule |
 | --- | --- | --- |
@@ -90,6 +96,7 @@ pub struct DocumentA11ySet {
 | `aria-placeholder`, `aria-roledescription`, `aria-keyshortcuts` | `set_placeholder`, `set_role_description`, `set_keyboard_shortcut` | |
 | Step and page step of a range | `set_numeric_value_step`, `set_numeric_value_jump` | Windows SmallChange and LargeChange |
 
+- `lang` is published on the element that has it, and the app's own language on the root. The web mirror writes both.
 - Position and size are counted from the DOM when they are not authored, over items of the same role in the nearest container. A set whose authored size is unknown is not counted.
 - A `select` publishes its current value. `aria-label` alone leaves a reader with the label and no value.
 - Option and tree item advertise Click by role. Rows, cells and column headers advertise it when they can be activated.
@@ -170,7 +177,7 @@ A leaf's paint sits inside an outer clip, and a splice whose clips, transforms, 
 
 ### CF3. Text fields that can be read and edited from outside
 
-**Where:** Rootstock `semantics/text/`, `owned_layout/text_measure.rs` and `document_projection.rs`; the native adapter's `text_positions.rs`; `cambium/src/controls/{field,form_field}.rs`, `controls/text_input/`, `styled_field.rs`, `ids.rs` and `runner/disabled.rs`; Genet `genet-livery/src/text/clusters.rs` and its Parley fork.
+**Where:** Rootstock `semantics/text/`, `owned_layout/{text_measure,caret_motion}.rs`, `input/{focused_text,platform_text,cadence}.rs` and `document_projection.rs`; the native adapter's `text_positions.rs`; `cambium/src/controls/{field,form_field}.rs`, `controls/text_input/`, `styled_field.rs`, `ids.rs` and `runner/disabled.rs`; the desktop's `clipboard.rs` and `text_input.rs`; the web host's `field_text.rs`, `a11y/fields.rs` and `events/fields.rs`; Genet `genet-livery/src/text/clusters.rs`, its Parley fork and `genet-clipboard`.
 
 **Reading.**
 
@@ -227,18 +234,42 @@ pub fn form_field(input: &TextInput, spec: &FieldSpec) -> impl View;         // 
 
 `aria-disabled` alone says so to assistive technology and refuses its requests. Presses and keys still reach the app, because Knot and Turnstone answer a press on such a control with the reason.
 
-**Copy, cut and paste.** The host holds one clipboard and hands it to the key event, so `TextInput::apply_key` serves every field, including those an app wrote itself. The desktop opens Genet's system clipboard at first use and keeps it. The web answers the browser's own `copy`, `cut` and `paste` events. A field that is read-only copies, a secret one does neither.
+**Copy, cut and paste.** The host holds one clipboard and hands it along with the key event, so `TextInput::apply_key` serves every field, including those an app wrote itself. The desktop opens the system clipboard through Genet's `genet-clipboard` at first use and keeps it. Tests get one in memory, and scripts have the verbs `clipboard` and `clipboard-is`. A read-only field copies. A secret one takes a paste and gives nothing away, also when only the app knows that it is secret (`data-cambium-secret`, or `type="password"`).
 
 ```rust
-pub type SharedClipboard = Rc<RefCell<dyn backstep::Clipboard>>;
+pub struct SharedClipboard(Arc<Mutex<dyn backstep::Clipboard + Send>>);
 impl KeyEvent { pub fn with_clipboard(self, clipboard: SharedClipboard) -> Self; }
+pub struct AppCtx<'a> { pub clipboard: &'a mut Option<SharedClipboard>, .. }    // for an app that brings its own
 ```
 
-**The caret by what is painted.** Up and Down go to the painted line above or below and keep the place across they started from. Home and End go to the ends of the painted line, and with Ctrl to the ends of the text. Page Up and Page Down go by what the field shows. Left and Right follow the eye where text runs right to left, and leave plain left-to-right text to the field. A press lands on the nearest letter of the nearest line. All of it reads the letters that runs are measured from, so a caret and a screen reader agree on what a line is.
+**The caret by what is painted.**
 
-**Input methods.** `HostWindow::set_text_input(Option<TextPurpose>)`, with `TextPurpose { Plain, Password }`, replaces a plain on and off. A password field turns the input method off on Windows and X11. On macOS and Wayland it stays on, marked as a password, because dead keys depend on it. A read-only or disabled field asks for none. Focus moving to another field commits what was being composed in the one it left. The key trace leaves out the key and its text while a secret field has the focus.
+| Key or press | Goes to |
+| --- | --- |
+| Up, Down | The painted line above or below, keeping the place across it started from. Past the first or last line, the start or end of the text |
+| Page Up, Page Down | As far as the field shows |
+| Home, End | The ends of the painted line, and with Ctrl the ends of the text. On macOS also Command and an arrow |
+| Left, Right | Where the eye goes when text runs right to left. Plain left-to-right text is left to the field |
+| A press | The nearest letter of the nearest line. Two take a word, three a paragraph, and a drag goes on by the same unit |
+| A press with Shift | Extends what is selected |
 
-**On the web** a text field is mirrored as an `input` or `textarea` the browser can edit. `beforeinput` becomes a text command and is prevented, composition keeps its events, and an edit that arrives without one becomes `ReplaceAll`. A password's mirror holds mask characters and turns completion off.
+All of it reads the letters that runs are measured from, so a caret and a screen reader agree on what a line is. The host only refines a move that the field made itself. A field or an app that has another use for Up and Down, such as a list of suggestions, keeps its keys.
+
+**Input methods.** `HostWindow::set_text_input(Option<TextPurpose>)`, with `TextPurpose { Plain, Password }`, replaces a plain on and off. A password field turns the input method off on Windows and X11. On macOS and Wayland it stays on, marked as a password, because dead keys depend on it. A read-only or disabled field asks for none. A composition belongs to the field where it was begun: a press, or a move of the focus, leaves it there as text and has the platform forget it. The key trace leaves out the key and its text while a secret field has the focus.
+
+**On the web** a text field is mirrored as a real `input` or `textarea` that holds the app's text, selection, look and scroll position, and the browser's focus goes into it. Letters are left to the browser, so dead keys, phone keyboards, corrections, input methods and autofill work as on any page. What it did is handed on:
+
+| In the browser's field | In the app's |
+| --- | --- |
+| Letters at the caret, a line break, one letter deleted | The key for it, so an app's own handling of keys applies |
+| Any other change | The changed stretch alone, in one step |
+| A composition | The same composition, and one edit when it ends |
+| A moved selection | The selection |
+| Copy, cut, paste | The same, with the browser's clipboard |
+| Undo and redo from a menu | The app's undo and redo |
+| A change without the focus, as autofill makes | The whole text, by the way an assistive technology takes |
+
+The app's field then says what both show, so a change that it refuses is gone from the browser's too. The markup holds the app's text as the default value. A password's field holds mask characters.
 
 **Done when:** reading by character, word and line gives the right strings and rectangles over emoji, combining marks, Chinese, right-to-left text and a wrapped line; a selection set from outside moves the caret; replacing the selection makes one undo step; a read-only field refuses; a search of all four outputs for a typed password finds nothing; text goes to the system clipboard and back from the keyboard on both hosts; Up, Down, Home and End follow a wrapped line; and a browser's input method composes into a field.
 
@@ -286,6 +317,9 @@ Three shared pieces, so each rule is written and tested once:
 | `grid`, projection table | Selection on rows and cells; Page Up, Page Down, Ctrl+Home, Ctrl+End; Enter goes into a cell's control and Escape comes out |
 | Tree and disclosure | Type-ahead, `*` to open siblings, level and position |
 | Links | Enter only; an element without a role stops taking Space |
+| Radio group, scope trail, selection bar, paged and sectioned lists, reading toolbar | Not yet compared with their patterns, which is the first thing this phase does |
+
+**When a click happens** (open question 2). A press does at once what has to follow the pointer: it moves the focus and the caret, and reaches pointer handlers and leaves. The click comes with the release, to the nearest element that holds both what was pressed and what is under the pointer then. Letting go elsewhere, a cancel, or a drag that a handler has taken calls it off. Scripts and assistive requests click in one step as before.
 
 Callers that build a struct literal or depend on `select` committing per arrow key need a change. Users of `select` outside this repository: Turnstone (`ports/graphshell/src/web_tree/`), Cleromancy (`src/ui/view/`), Woodshed (`woodshed-views`, `ringdown-views`, `hocket-genet`) and Knot (`apps/desktop/src/composition/recipe/`).
 
@@ -312,6 +346,8 @@ Callers that build a struct literal or depend on `select` committing per arrow k
 | Link | `link` | Enter only |
 | Date field and calendar | `spinbutton` parts and a `grid` in a dialog | Typed or picked; week start and format follow the locale |
 
+A field can also name its purpose, from the list in WCAG 1.3.5 (name, email, one-time code and so on). The web mirror writes it as `autocomplete`. AccessKit has no property for it.
+
 **Done when:** each is in the catalog in every state with its keys and attributes tested, works by pointer, keyboard, assistive request and script, and CF8 finds nothing.
 
 **Needs:** CF3, CF4 and CF5's shared pieces.
@@ -331,11 +367,14 @@ pub enum PreferenceChoice<T> { System, Fixed(T) }
 
 - Each host reads what its platform publishes and reports changes while running. Rootstock resolves it against the app's choice.
 - Motion drives Tabard's `motion` measure, which no sheet reads today, and the scrollbar fade. Contrast picks Tabard's high-contrast themes. Text scale multiplies `Typography`.
+- What has the focus after a key shows a ring, drawn from one token in every control's sheet. For that Genet matches `:focus-visible` and paints `outline` and `outline-offset`, which also brings out the rules that Turnstone, Woodshed, Graphshell, Isocosm and Cleromancy already have.
+- Genet draws a shadow without blur along the box's rounded corners, which is what the apps' own rings need.
+- A state that colour shows is shown a second way as well.
 - Contrast is measured on what was laid out: 4.5 to 1 for text, 3 to 1 for large text, control edges, states and the focus ring.
 - A target under 24 px passes on spacing, or its hit box grows and its drawn size stays.
 - `ListNavigation::reversed` and logical properties in the sheets carry right-to-left. Genet already lays out `direction: rtl`.
 
-**Done when:** changing each setting on Windows, macOS, Linux and in a browser changes a running catalog, an app override wins, and the catalog passes contrast and target checks in every Tabard theme and density, at 200% text and right-to-left.
+**Done when:** changing each setting on Windows, macOS, Linux and in a browser changes a running catalog, an app override wins, and the catalog passes contrast and target checks in every Tabard theme and density, at 200% text, 320 px wide and right-to-left.
 
 **Needs:** D3.
 
@@ -355,6 +394,8 @@ pub enum PreferenceChoice<T> { System, Fixed(T) }
 | Hidden and inert nodes hold no focus; one modal is on top and focus is inside it | 2.4.3 |
 | The focused control is not fully covered | 2.4.11 |
 | Contrast and target size (CF7) | 1.4.3, 1.4.11, 2.5.8 |
+| What has the focus looks different from when it has not | 2.4.7 |
+| The tree says which language it is in | 3.1.1 |
 
 A finding names the rule, node, authored key, role, name and measured value. A waiver names the rule and node, and carries a reason.
 
@@ -465,6 +506,8 @@ Asked 2026-12-22 and answered together on 2026-12-23. The project coordinator pu
 ## Open questions
 
 1. **Does a colour picker belong in CF6?** Not asked yet. No published pattern covers it, and settings rows edit colour as text today (`control-tokens.md`, "Setting kinds for tokens").
+2. **Does a click happen when the pointer is released?** Not asked yet. Today it happens on the press. WCAG 2.5.2 asks for a way to call a press off, and every platform does it by letting go elsewhere. It changes the feel of every app, Graphshell and Isocosm among them, and the order in which handlers run: pointer down, pointer up, then click. Recommended: yes, as CF5 describes.
+3. **May this plan change Netrender?** Not asked yet. Its portable renderer refuses rounded and blurred shadows, and Rootstock now draws those as shapes for everything Cambium paints. Drawn in Netrender itself, a producer's own blurred shadow would work too, and an app that draws without Rootstock. Recommended: yes, for shadows.
 
 ## Findings
 
@@ -492,10 +535,27 @@ Found by building CF3, 2026-12-23:
 - A caret on an empty line, after a line break or at a soft wrap was drawn on the wrong line, and a move by word or line kept the side of the wrap it came from. Both are fixed.
 - A press on something else moved the caret of the field that had the focus. It now moves only in the field that was pressed.
 - An app names the field that has the caret through `HostHooks::focused_text`. A field it leaves out has no selection to publish, no drawn caret and no input method.
-- No host reads the system clipboard, and no app gives a field one, so copy and paste do nothing in a text field today.
-- The host's own caret movement overrides the field's. Its Home and End go to the ends of the whole text, also in a field of several lines, and Up and Down follow the text's lines rather than the painted ones.
+- No host read the system clipboard, and no app gave a field one, so copy and paste did nothing in a text field.
+- The host's own caret movement overrode the field's. Its Home and End went to the ends of the whole text, also in a field of several lines, and Up and Down followed the text's lines rather than the painted ones.
+- winit 0.31.0-beta.5 holds its window's lock while it turns an input method off on Windows, and an open composition would then wait for that lock. The desktop host has the composition given up first. Read in winit's source, not run.
+- A control's name stood twice in the page's mirror, once as its own text and once in its parts, so a browser's reader had "Map Map" to say. Turnstone's web scripts allow for a repeated name; they match a single one as well.
+- A browser's own handling of a letter carries autocorrection, text expansion and dead keys, so letters are left to it and come back as changes of the field.
 - `<label for>` names only what HTML can label, which a `div` with `role=textbox` is not. `form_field` uses `aria-labelledby`.
 - The default field border, `#8b96a8` on white, has a contrast of 2.99 to 1. WCAG 1.4.11 asks for 3 to 1. Moving the default look is its own decision (CF7).
+
+Found by going through WCAG 2.2, 2026-12-23:
+
+- Genet's selectors know `:focus` and `:focus-within` and not `:focus-visible`, so every rule that uses it is dropped. Its painter has no `outline` and no `text-decoration`. Apps draw focus rings themselves, with borders or inset shadows.
+- `Host::click_again` runs the click handler and then the pointer handler, both on the press.
+- Not named in this plan because they are met or are the app's to meet: 1.4.4, 2.1.1, 2.2.2, 3.2.2, 3.3.1, 3.3.2 and 3.3.8. Cambium's caret does not blink, and a password field takes a paste.
+
+Found by following a frozen page, 2026-12-23:
+
+- Netrender's portable renderer refuses a whole frame over one shadow with rounded corners or a blur. The page then keeps its last picture, or none, while everything else on it goes on working. A web host uses that renderer when `wgpu_portable_scene` is set, and always on WebGL2. Turnstone's Companion is the one app that does.
+- A selected radio button had such a shadow, and so had every open menu of the menu bar and every overlay panel. Rootstock now draws shadows as shapes before that renderer sees them, and the browser's console says why a frame was refused. A test draws the whole component catalog and an open menu.
+- The same renderer still refuses a blurred shadow in a producer's own scene, text shadows, inverted or elliptical rounded clips, all but six blend modes, filters, masks, tiled gradients, image borders, dotted or dashed lines, and some border styles. An app's sheet that uses one of these stops the page.
+- On the desktop a shadow without blur is drawn with square corners. Hocket, Redshank and Cleromancy make their focus rings of inset shadows, which then do not follow a rounded control. Read, not looked at on a screen.
+- Genet makes no box for an `::after` in the flow whose content is empty, whatever size the sheet gives it. A positioned one works.
 
 Who outside Cambium uses what CF2 changed, by `git grep` and reading in Turnstone, Graphshell, Woodshed, Knot, Isocosm, Cleromancy, Genet, Mere and Eidetic:
 
@@ -520,6 +580,9 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-23: a page with a selected radio button, an open menu or an overlay panel no longer stands still on the portable renderer. Found by Turnstone's Companion. Rootstock draws shadows as shapes for it, and the browser's console names what it refuses.
+- 2026-12-23: the rest of CF3 landed on main: copy, cut and paste, the caret by painted line, double and triple presses, input methods on the desktop, and real text fields in the web page. Every check passes in Chromium and through Windows UI Automation, and text goes to Windows' own clipboard and back.
+- 2026-12-23: CF11 and the first three parts of CF3 landed on main: reading, what a field is, and disabled. Every check passes in Chromium and through Windows UI Automation. Genet places letters past 64 KiB of text and lists where each is painted, on its own main.
 - 2026-12-23: CF2 and CF12 landed on main, after the full test run and a compile check of the six repositories that use Cambium.
 - 2026-12-23: CF2 runs end to end: every check passes on one page in Chromium and through UI Automation from another process on Windows. Its text rows on the web and selection through the native queue wait for CF3.
 - 2026-12-23: the desktop composes no tree until something asks for one, asserted by counting. The Windows checks pass with it.

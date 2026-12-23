@@ -81,3 +81,80 @@ Both commits, before the push:
   - Isocosm's `shared/isometer` stops in `cubecl-core` 0.12.0-pre.3, whose macros its lock takes
     from 0.12.0-pre.4. `isometer`, `isometer-tactile`, `isometer-lens` and `isometer-render`
     were checked before that.
+
+CF3's reading part and CF11, on fe4e7934 with Genet 7940d7f, Windows, debug build:
+
+- `cargo test --workspace`: 1,909 passed, 3 failed, 32 ignored, in 132 programs. The three are
+  the ones named above.
+- `cargo clippy --workspace --all-targets`: no errors. One warning is on a line these changes
+  add, in a test that asks for a range running backwards on purpose.
+- Chromium 151 headless, `examples/actions_page` through `run.mjs`: 25 of 25 checks.
+- Windows UI Automation from a separate process, `scripts/windows-actions-receipt.ps1`: 32 of 32.
+  The new ones read a field whole, by letter, by word and by painted line, with an accent and a
+  joined emoji kept together, letter boxes side by side and Hebrew running left; select from
+  outside; scroll to the first and the last line; and find a read-only field kept and a password
+  stated and unreadable.
+- `uxtree`: 33 passed. The pinned ids were computed separately in Python, which also gives the
+  published FNV-1a vectors.
+
+Text runs in one field, `cambium-a11y` release build
+(`timings_with_long_text -- --ignored --nocapture`), the best of six runs while the processor ran
+at 40 % of its nominal speed. Each cell is layout and publication in ms. Every step took one round
+and changed at most 54 nodes.
+
+| Lines (bytes) | Open | Caret one letter on | Type a letter | Caret to the middle | Type there |
+| --- | --- | --- | --- | --- | --- |
+| 10 (189) | 25.3 | 0.03 + 0.12 | 1.36 + 0.36 | | |
+| 100 (1,989) | 19.1 | 0.10 + 0.20 | 5.4 + 0.71 | 0.24 + 1.6 | 5.2 + 1.1 |
+| 1,000 (20,889) | 95.9 | 0.63 + 1.1 | 42 + 4.0 | 2.2 + 7.6 | 44 + 7.8 |
+| 5,000 (108,889) | 446 | 3.1 + 5.7 | 243 + 24 | 12 + 41 | 236 + 41 |
+| 10,000 (218,889) | 873 | 6.7 + 12.5 | 465 + 50 | 25 + 83 | 479 + 91 |
+
+Genet 7940d7f, which CF3 needs:
+
+- `genet-livery`, `genet-render` and `genet-parley` on 44ae1711 with the change: 1,196 passed, none
+  failed, 6 ignored. `genet-documents`, `genet-presenter`, `genet-scripted`, `taproot` and
+  `genet-wpt` on 143dd3f0 with it: 375 passed, 4 failed, 33 ignored. The four are timeouts of the
+  script worker in `genet-scripted` and also fail on 143dd3f0 alone.
+- Laying out one typed letter with the change and on 44ae1711, twelve alternating rounds, release
+  build, best (median) in ms: 100 lines 2.66 (3.30) and 2.14 (3.24), 1,000 lines 21.67 (27.91) and
+  21.72 (28.31), 10,000 lines 231 (304) and 252 (297).
+
+The repositories that use Cambium against 66caf5f0, `cargo check --all-targets` with Genet 7940d7f:
+
+- Compile: Knot 90f64cb2 with `knot-document`; Woodshed 45f9bb8c with Hocket and Ringdown;
+  Isocosm's `eponym`, `mesocosm`, `shared/isomere` and `shared/isometer` at ed8f29dc.
+- Turnstone 39211565 stops on roster fields that Graphshell 95032779 had removed. Its own main has
+  followed since.
+- Redshank, Graphshell, Cleromancy, Isocosm itself and its `cosmograph-host` never compiled: each
+  gave up after 15 minutes of waiting for cargo's lock. The pass below has them.
+
+The rest of CF3, and shadows as shapes, on 6d537d4d with Genet a24a99b, Windows, debug build:
+
+- `cargo test --workspace`: 1,964 passed, 3 failed, 32 ignored, in 113 programs. The three are the
+  ones named above. One of the 1,964 failed in the full run, where its own markup lacked a space,
+  and passed once that was corrected; one was written after the full run and passed alone.
+- The component catalog, `--example component_catalog --all-features`: 2 passed, with the committed
+  pages unchanged.
+- Doc tests: 2 passed. `cargo clippy --workspace --all-targets`: no errors, and three warnings on
+  lines these changes add, each for a call into Windows marked `unsafe`.
+- Chromium 151 headless, `examples/actions_page` through `run.mjs`: 61 of 61 checks with WebGPU,
+  with the portable renderer and with WebGL2. Without the shapes for shadows the same page passes
+  51 with the portable renderer and fails the first one that looks at it: it never draws, and the
+  console names the refused shadow.
+- Windows UI Automation from a separate process: 32 of 32.
+- Windows' own clipboard, `cambium-desktop` `tests/system_clipboard.rs`: text goes from a field to
+  the clipboard and from there into another. It runs in the logon session's second window station,
+  and `GetClipboardSequenceNumber` of the person at the machine read 611 before and after.
+- Shadows as shapes against an exact Gaussian, each pixel of 40 shadows: at most 0.063 of the
+  shadow's opacity off, and 0.111 at fully round ends with a wide blur.
+- `cargo check --all-targets` of `cambium`, `cambium-rootstock`, `mandrake`, `cambium-a11y` and
+  `cambium-desktop` from Windows for `x86_64-unknown-linux-gnu` and `aarch64-apple-darwin`: no
+  errors. A stand-in answered for the C compiler, so types were checked and nothing was linked.
+- The repositories that use Cambium, each at its main of the day with `cargo check --all-targets`:
+  Turnstone 52631abe with its web workspace for wasm32; Graphshell 8f7a29c2; Knot 574f5183 with
+  `knot-document`; Woodshed 739f880b with Hocket, Redshank and Ringdown; Cleromancy 026ce650;
+  Isocosm 3b86a21e with `cosmograph-host`, `eponym`, `mesocosm`, `shared/isomere` and
+  `shared/isometer`. All 16 compile. Each kept the lockfile recorded for its commit, with Genet and
+  Netrender moved to the revisions Cambium was tested with.
+- Not run: an input method in a window, which takes a person typing; the web fields on a phone.

@@ -4,22 +4,25 @@ import { mkdtempSync, existsSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { checkFields } from "./fields.mjs";
+import { checkLooks } from "./looks.mjs";
 
 const [dir, browser, out, ...extra] = process.argv.slice(2);
 if (!dir || !browser || !out) {
-  console.error("usage: node run.mjs <built page folder> <browser> <output folder> [browser flags]");
+  console.error("usage: node run.mjs <built page folder> <browser> <output folder> [?portable | ?webgl] [browser flags]");
   process.exit(2);
 }
+const query = extra[0]?.startsWith("?") ? extra.shift() : "";
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm" };
 const server = createServer((request, response) => {
-  const path = join(dir, request.url === "/" ? "index.html" : request.url.slice(1));
+  const { pathname } = new URL(request.url, "http://localhost");
+  const path = join(dir, pathname === "/" ? "index.html" : pathname.slice(1));
   if (!existsSync(path)) return response.writeHead(404).end();
   response.writeHead(200, { "content-type": types[extname(path)] ?? "text/plain" });
   response.end(readFileSync(path));
 });
 await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
-const url = `http://127.0.0.1:${server.address().port}/`;
+const url = `http://127.0.0.1:${server.address().port}/${query}`;
 
 const profile = mkdtempSync(join(tmpdir(), "cambium-actions-"));
 const flags = ["--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`];
@@ -126,6 +129,15 @@ try {
     const { data } = await send("Page.captureScreenshot", { format: "png" });
     writeFileSync(join(out, `${name}.png`), Buffer.from(data, "base64"));
   };
+  const colours = async (places) => {
+    const { data } = await send("Page.captureScreenshot", { format: "png" });
+    return evaluate(`(async () => {
+      const picture = await createImageBitmap(await (await fetch("data:image/png;base64,${data}")).blob());
+      const context = new OffscreenCanvas(picture.width, picture.height).getContext("2d");
+      context.drawImage(picture, 0, 0);
+      return ${JSON.stringify(places)}.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data]);
+    })()`);
+  };
   const last = (text) => text.split("; ").at(-1);
   const menu = "new MouseEvent('contextmenu', { bubbles: true, cancelable: true })";
 
@@ -176,6 +188,7 @@ try {
   const notes = await evaluate("at('textbox', 'Notes').value");
   check("a field of several lines is mirrored whole", [true, true], [notes.startsWith("Cafe\u0301"), notes.endsWith("\n\nThe end")]);
   await checkFields({ check, click, evaluate, key, picture, send, settle });
+  await checkLooks({ check, click, colours, evaluate, printed, settle, webgl: query === "?webgl" });
 
   const { nodes } = await send("Accessibility.getFullAXTree");
   const tree = nodes

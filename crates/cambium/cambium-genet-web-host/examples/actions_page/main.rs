@@ -3,13 +3,15 @@
 mod page;
 
 use cambium_genet_web_host::mount;
-use cambium_rootstock::{CloseDisposition, HostFont, HostHooks, HostOptions, Init};
+use cambium_rootstock::{
+    CloseDisposition, HostFont, HostHooks, HostOptions, Init, PresentationChoice,
+};
 use wasm_bindgen::prelude::*;
 
 use page::{Board, DIAL, Logic};
 
 #[wasm_bindgen]
-pub async fn start(canvas_id: String) -> Result<(), JsValue> {
+pub async fn start(canvas_id: String, renderer: String) -> Result<(), JsValue> {
     console_error_panic_hook::set_once();
     let canvas = web_sys::window()
         .and_then(|window| window.document())
@@ -17,17 +19,21 @@ pub async fn start(canvas_id: String) -> Result<(), JsValue> {
         .ok_or_else(|| JsValue::from_str(&format!("no element with id {canvas_id:?}")))?
         .dyn_into::<web_sys::HtmlCanvasElement>()
         .map_err(|_| JsValue::from_str(&format!("{canvas_id:?} is not a canvas")))?;
-    let options = HostOptions {
+    let mut options = HostOptions {
         title: "Actions page".into(),
+        wgpu_portable_scene: renderer == "portable",
         ..Default::default()
     };
+    if renderer == "webgl" {
+        options.presentation_choice = PresentationChoice::WebGl2;
+    }
     mount(
         canvas,
         options,
         |_window, _commands, _wake| Init {
             state: Board::default(),
             logic: page::page as Logic,
-            sheet: page::SHEET.to_string(),
+            sheet: page::sheet(),
             fonts: vec![HostFont {
                 family: None,
                 bytes: include_bytes!("../../../../../testing/assets/fonts/Roboto-Regular.ttf")

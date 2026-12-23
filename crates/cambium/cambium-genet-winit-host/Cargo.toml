@@ -44,6 +44,8 @@ taproot = { workspace = true, features = ["estimated-probe-fixtures"] }
 workbench = { workspace = true }
 serde_json = { workspace = true }
 mandrake = { version = ">=0.1.0", path = "../mandrake" }
+netrender = { workspace = true, features = ["vello-cpu"] }
+paint_list_render = { workspace = true, features = ["resource-bundle"] }
 sceno = { workspace = true }
 scenograph = { workspace = true }
 scenomise = { workspace = true }

@@ -1,8 +1,8 @@
 use cambium::{
     AnyView, ContextMenuEvent, ExpandEvent, GenetCtx, GenetElement, Key, KeyEvent, LeafSignal,
-    NamedKey, PointerClick, Slider, StepEvent, TextInput, button, custom_leaf, el, focusable, lens,
-    on_click, on_context_menu, on_expand, on_key, on_leaf, on_step, slider, text_field_typed,
-    textarea_typed,
+    NamedKey, PointerClick, RadioGroup, SHELL_CSS, Slider, StepEvent, TextInput, button,
+    custom_leaf, el, focusable, lens, on_click, on_context_menu, on_expand, on_key, on_leaf,
+    on_step, radio_group, slider, text_field_typed, textarea_typed,
 };
 use cambium_rootstock::{FocusedTextSlot, Runner};
 use layout_dom_api::LayoutDom as _;
@@ -26,6 +26,7 @@ pub struct Board {
     pub code: TextInput,
     pub password: TextInput,
     pub gain: f32,
+    pub view: RadioGroup,
 }
 
 impl Default for Board {
@@ -45,6 +46,7 @@ impl Default for Board {
             code,
             password,
             gain: 0.0,
+            view: RadioGroup::new(0),
         }
     }
 }
@@ -80,7 +82,7 @@ pub fn focused_text(runner: &Runner<Board, Logic, Child>) -> Option<FocusedTextS
 pub type Child = Box<dyn AnyView<Board, (), GenetCtx, GenetElement>>;
 pub type Logic = fn(&Board) -> Child;
 
-pub const SHEET: &str = "\
+const SHEET: &str = "\
     :root { font-family: Roboto, sans-serif; font-size: 16px; color: #1d1d1f; background: #fafaf7; } \
     main { display: flex; flex-direction: column; gap: 8px; padding: 16px; } \
     [role=\"textbox\"] { width: 200px; height: 24px; border: 1px solid #888; } \
@@ -89,7 +91,14 @@ pub const SHEET: &str = "\
     .item { width: 200px; height: 24px; background: #e8e4d8; } \
     .list { width: 200px; height: 72px; overflow-y: auto; } \
     .texts { position: absolute; left: 260px; top: 16px; } \
+    .looks { position: absolute; left: 500px; top: 16px; } \
+    .card { width: 120px; height: 20px; margin-top: 8px; border-radius: 8px; \
+        background: #fff; box-shadow: 0 4px 12px #0008; } \
     [aria-multiline=\"true\"] { height: 96px; overflow-y: auto; white-space: pre-wrap; }";
+
+pub fn sheet() -> String {
+    format!("{SHELL_CSS} {SHEET}")
+}
 
 impl Board {
     fn say(&mut self, said: impl Into<String>) {
@@ -227,6 +236,18 @@ fn texts() -> Child {
     Box::new(el("div", fields).attr("class", "texts"))
 }
 
+fn looks() -> Child {
+    let card = el("div", ())
+        .attr("class", "card")
+        .attr("role", "group")
+        .attr("aria-label", "Card");
+    let views = lens(
+        |view: &mut RadioGroup| radio_group(view, &["Map", "List"]),
+        |board: &mut Board| &mut board.view,
+    );
+    Box::new(el("div", (views, card)).attr("class", "looks"))
+}
+
 pub fn page(board: &Board) -> Child {
     let file = el("div", "File")
         .attr("id", "file")
@@ -269,7 +290,7 @@ pub fn page(board: &Board) -> Child {
                 },
                 |board: &mut Board| &mut board.name,
             ),
-            texts(),
+            (texts(), looks()),
             on_context_menu(
                 focusable(file),
                 |board: &mut Board, event: ContextMenuEvent| {

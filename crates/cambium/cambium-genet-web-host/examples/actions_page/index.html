@@ -14,7 +14,7 @@
   import init, { start } from './actions_page.js';
   try {
     await init();
-    await start('page');
+    await start('page', location.search.slice(1));
     document.body.dataset.mounted = 'yes';
   } catch (error) {
     document.body.dataset.mounted = 'failed';

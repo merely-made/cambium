@@ -1,4 +1,12 @@
+use wasm_bindgen::prelude::wasm_bindgen;
+
 use super::*;
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = console, js_name = error)]
+    fn console_error(message: &str);
+}
 
 pub(super) fn schedule_frames<State, Logic, V>(
     host: &Rc<RefCell<Host<State, Logic, V>>>,
@@ -36,6 +44,7 @@ where
     let window = window.clone();
     let mut last_size = window.physical_size();
     let mut attempts = 0u64;
+    let mut stands_still = false;
 
     *next.borrow_mut() = Some(Closure::new(move |timestamp_ms: f64| {
         request.set(None);
@@ -73,6 +82,13 @@ where
             }
             if !host.s.hidden && poll_quality(&mut host) && window.take_pending_frame() {
                 draw_at(&mut host, timestamp_ms);
+                let refused = host.s.last_presentation_failure.as_ref();
+                if let Some(reason) = refused.filter(|_| !stands_still) {
+                    console_error(&format!(
+                        "Cambium could not draw this page, so its last picture stays: {reason}"
+                    ));
+                }
+                stands_still = refused.is_some();
                 mirror.show(&host);
                 if window
                     .canvas()

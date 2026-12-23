@@ -12,7 +12,7 @@ use genet_winit_host::A11yActionRequest;
 
 #[path = "../../cambium-genet-web-host/examples/actions_page/page.rs"]
 mod page;
-use page::{Board, Child, DIAL, ROWS, SHEET};
+use page::{Board, Child, DIAL, ROWS, sheet};
 
 type Logic = fn(&Board) -> Child;
 
@@ -126,7 +126,7 @@ impl Window {
         let native = Published::new();
         let mut s = HostState::new();
         let dom = Rc::new(RefCell::new(genet_scripted_dom::ScriptedDom::new()));
-        s.shared.sheet = SHEET.into();
+        s.shared.sheet = sheet();
         s.runner = Some(Runner::new(dom, page::page as Logic, Board::default()));
         s.shared.leaves.insert(DIAL, Box::new(page::dial()));
         s.a11y = Some(Box::new(Windowless(native.clone())));

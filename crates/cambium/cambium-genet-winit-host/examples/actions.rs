@@ -23,7 +23,7 @@ fn main() -> Result<(), winit::error::EventLoopError> {
         |_, _, _| Init {
             state: Board::default(),
             logic: page::page as Logic,
-            sheet: page::SHEET.into(),
+            sheet: page::sheet(),
             fonts: vec![HostFont {
                 family: None,
                 bytes: include_bytes!("../../../../testing/assets/fonts/Roboto-Regular.ttf")
