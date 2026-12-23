@@ -1,9 +1,9 @@
 use std::borrow::Cow;
 
 use crate::propagation::EditProgress;
-use crate::{CompositionEvent, Key, KeyEvent, NamedKey};
+use crate::{CompositionEvent, Key, KeyEvent, Modifiers, NamedKey};
 
-use super::{CaretSelection, TextInput};
+use super::{CaretSelection, SharedClipboard, TextInput, clipboard_command_from_key};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TextFieldMode {
@@ -20,6 +20,8 @@ pub enum CaretMove {
     WordRight,
     LineUp,
     LineDown,
+    PageUp,
+    PageDown,
     LineHome,
     LineEnd,
     BufferHome,
@@ -49,6 +51,12 @@ pub enum TextCommand {
     AcceptGhost,
     Undo,
     Redo,
+    /// Puts the selected text on the clipboard.
+    Copy(SharedClipboard),
+    /// The same, and removes it once it is there.
+    Cut(SharedClipboard),
+    /// Inserts text from a clipboard as an undo step of its own.
+    Paste(String),
 }
 
 impl TextCommand {
@@ -56,6 +64,7 @@ impl TextCommand {
         match self {
             Self::Insert(text) => Self::Insert(mode.fit(&text).into_owned()),
             Self::ReplaceAll(text) => Self::ReplaceAll(mode.fit(&text).into_owned()),
+            Self::Paste(text) => Self::Paste(mode.fit(&text).into_owned()),
             other => other,
         }
     }
@@ -77,9 +86,42 @@ impl TextFieldMode {
     }
 }
 
+fn caret_move(key: NamedKey, mods: Modifiers, mode: TextFieldMode) -> Option<CaretMove> {
+    let lines = mode == TextFieldMode::Multiline;
+    let primary = mods.ctrl || mods.meta;
+    let word = mods.ctrl || mods.alt;
+    Some(match key {
+        // Command and an arrow, as on macOS. Elsewhere the system keeps these keys to itself.
+        NamedKey::ArrowLeft if mods.meta && lines => CaretMove::LineHome,
+        NamedKey::ArrowLeft if mods.meta => CaretMove::BufferHome,
+        NamedKey::ArrowRight if mods.meta && lines => CaretMove::LineEnd,
+        NamedKey::ArrowRight if mods.meta => CaretMove::BufferEnd,
+        NamedKey::ArrowUp if mods.meta && lines => CaretMove::BufferHome,
+        NamedKey::ArrowDown if mods.meta && lines => CaretMove::BufferEnd,
+        NamedKey::ArrowLeft if word => CaretMove::WordLeft,
+        NamedKey::ArrowLeft => CaretMove::GraphemeLeft,
+        NamedKey::ArrowRight if word => CaretMove::WordRight,
+        NamedKey::ArrowRight => CaretMove::GraphemeRight,
+        NamedKey::ArrowUp if lines => CaretMove::LineUp,
+        NamedKey::ArrowDown if lines => CaretMove::LineDown,
+        NamedKey::PageUp if lines && !primary => CaretMove::PageUp,
+        NamedKey::PageDown if lines && !primary => CaretMove::PageDown,
+        NamedKey::Home if lines && !primary => CaretMove::LineHome,
+        NamedKey::Home => CaretMove::BufferHome,
+        NamedKey::End if lines && !primary => CaretMove::LineEnd,
+        NamedKey::End => CaretMove::BufferEnd,
+        _ => return None,
+    })
+}
+
 pub fn text_command_from_key(event: &KeyEvent, mode: TextFieldMode) -> Option<TextCommand> {
     if event.carries_edit() {
         return event.take_edit().map(|edit| edit.for_mode(mode));
+    }
+    if let Some(clipboard) = event.clipboard()
+        && let Some(command) = clipboard_command_from_key(event)
+    {
+        return command.edit(clipboard, mode);
     }
     let extend = event.mods.shift;
     let primary = event.mods.ctrl || event.mods.meta;
@@ -91,6 +133,10 @@ pub fn text_command_from_key(event: &KeyEvent, mode: TextFieldMode) -> Option<Te
                 text: text.clone(),
                 selection: *selection,
             })
+        },
+        // Windows says this when a composition was given up. Nothing may take the selection's place.
+        Key::Composition(CompositionEvent::Commit(text)) if text.is_empty() => {
+            Some(TextCommand::CancelComposition)
         },
         Key::Composition(CompositionEvent::Commit(text)) => {
             Some(TextCommand::CommitComposition(mode.fit(text).into_owned()))
@@ -118,63 +164,8 @@ pub fn text_command_from_key(event: &KeyEvent, mode: TextFieldMode) -> Option<Te
         Key::Named(NamedKey::Backspace) => Some(TextCommand::Backspace),
         Key::Named(NamedKey::Delete) if word => Some(TextCommand::DeleteWordRight),
         Key::Named(NamedKey::Delete) => Some(TextCommand::Delete),
-        Key::Named(NamedKey::ArrowLeft) if word => Some(TextCommand::Move {
-            movement: CaretMove::WordLeft,
-            extend,
-        }),
-        Key::Named(NamedKey::ArrowLeft) => Some(TextCommand::Move {
-            movement: CaretMove::GraphemeLeft,
-            extend,
-        }),
-        Key::Named(NamedKey::ArrowRight) if word => Some(TextCommand::Move {
-            movement: CaretMove::WordRight,
-            extend,
-        }),
-        Key::Named(NamedKey::ArrowRight) => Some(TextCommand::Move {
-            movement: CaretMove::GraphemeRight,
-            extend,
-        }),
-        Key::Named(NamedKey::ArrowUp) if mode == TextFieldMode::Multiline => {
-            Some(TextCommand::Move {
-                movement: CaretMove::LineUp,
-                extend,
-            })
-        },
-        Key::Named(NamedKey::ArrowDown) if mode == TextFieldMode::Multiline => {
-            Some(TextCommand::Move {
-                movement: CaretMove::LineDown,
-                extend,
-            })
-        },
-        Key::Named(NamedKey::Home) if mode == TextFieldMode::Multiline && primary => {
-            Some(TextCommand::Move {
-                movement: CaretMove::BufferHome,
-                extend,
-            })
-        },
-        Key::Named(NamedKey::Home) if mode == TextFieldMode::Multiline => Some(TextCommand::Move {
-            movement: CaretMove::LineHome,
-            extend,
-        }),
-        Key::Named(NamedKey::Home) => Some(TextCommand::Move {
-            movement: CaretMove::BufferHome,
-            extend,
-        }),
-        Key::Named(NamedKey::End) if mode == TextFieldMode::Multiline && primary => {
-            Some(TextCommand::Move {
-                movement: CaretMove::BufferEnd,
-                extend,
-            })
-        },
-        Key::Named(NamedKey::End) if mode == TextFieldMode::Multiline => Some(TextCommand::Move {
-            movement: CaretMove::LineEnd,
-            extend,
-        }),
-        Key::Named(NamedKey::End) => Some(TextCommand::Move {
-            movement: CaretMove::BufferEnd,
-            extend,
-        }),
-        Key::Named(_) => None,
+        Key::Named(key) => caret_move(*key, event.mods, mode)
+            .map(|movement| TextCommand::Move { movement, extend }),
     }
 }
 
@@ -183,7 +174,10 @@ impl TextInput {
         if !self.permits(&command) {
             return false;
         }
-        if let Some(log) = &mut self.log {
+        // A cut is logged as the deletion it makes. A copy changes nothing.
+        if let Some(log) = &mut self.log
+            && !matches!(command, TextCommand::Copy(_) | TextCommand::Cut(_))
+        {
             log.push(command.clone());
             if matches!(command, TextCommand::Undo | TextCommand::Redo) {
                 return false;
@@ -227,6 +221,8 @@ impl TextInput {
                     CaretMove::WordRight => self.move_word_right(extend),
                     CaretMove::LineUp => self.move_up(extend),
                     CaretMove::LineDown => self.move_down(extend),
+                    CaretMove::PageUp => self.page_up(extend),
+                    CaretMove::PageDown => self.page_down(extend),
                     CaretMove::LineHome => self.home_line(extend),
                     CaretMove::LineEnd => self.end_line(extend),
                     CaretMove::BufferHome => self.home(extend),
@@ -260,6 +256,20 @@ impl TextInput {
                     input.clear_preedit();
                     input.insert_str(&text);
                 })
+            },
+            TextCommand::Copy(mut clipboard) => {
+                let _ = self.copy_to(&mut clipboard);
+                false
+            },
+            TextCommand::Cut(mut clipboard) => self.cut_to(&mut clipboard).unwrap_or(false),
+            TextCommand::Paste(text) => {
+                self.history.break_coalesce();
+                let changed = self.apply_committed_edit(false, move |input| {
+                    input.clear_preedit();
+                    input.insert_str(&text);
+                });
+                self.history.break_coalesce();
+                changed
             },
             TextCommand::ReplaceAll(text) => {
                 if self.text == text && self.composition.is_none() {

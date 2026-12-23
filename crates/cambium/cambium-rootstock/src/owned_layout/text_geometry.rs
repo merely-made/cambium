@@ -30,7 +30,9 @@ impl OwnedLayout {
         caret: VisualCaret,
     ) -> Option<genet_livery::TextRect> {
         let upstream = caret.affinity == VisualAffinity::Upstream;
-        self.caret_box(node, &LaidText::of(dom, node), caret.byte, upstream)
+        let text = LaidText::of(dom, node);
+        self.text_plane()
+            .caret_box(node, &text, caret.byte, upstream)
     }
 
     pub(crate) fn caret_rect_for_position<D: LayoutDom<NodeId = NodeId>>(
@@ -235,36 +237,6 @@ impl OwnedLayout {
             })
             .map(|selection| selection.rects)
             .unwrap_or_default()
-    }
-
-    pub(crate) fn selection_visual_move<D: LayoutDom<NodeId = NodeId>>(
-        &self,
-        dom: &D,
-        node: NodeId,
-        selection: VisualSelection,
-        movement: VisualMovement,
-        extend: bool,
-    ) -> Option<VisualSelection> {
-        let text = node_text(dom, node);
-        let len = text.len();
-        let mut byte = selection.focus.byte.min(len);
-        byte = match movement {
-            VisualMovement::PreviousCluster => previous_boundary(&text, byte),
-            VisualMovement::NextCluster => next_boundary(&text, byte),
-            VisualMovement::PreviousWord => previous_word(&text, byte),
-            VisualMovement::NextWord => next_word(&text, byte),
-            VisualMovement::LineStart => 0,
-            VisualMovement::LineEnd => len,
-            VisualMovement::PreviousLine | VisualMovement::NextLine => return None,
-        };
-        let focus = VisualCaret {
-            byte,
-            affinity: VisualAffinity::Downstream,
-        };
-        Some(VisualSelection {
-            anchor: if extend { selection.anchor } else { focus },
-            focus,
-        })
     }
 
     pub(crate) fn selection_style<D: LayoutDom<NodeId = NodeId>>(

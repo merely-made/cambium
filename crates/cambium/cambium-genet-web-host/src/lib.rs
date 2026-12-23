@@ -3,6 +3,8 @@ pub mod mirror;
 pub mod portable;
 
 #[cfg(any(target_arch = "wasm32", test))]
+mod field_text;
+#[cfg(any(target_arch = "wasm32", test))]
 mod lifetime;
 #[cfg(target_arch = "wasm32")]
 pub use lifetime::{MountLifetime, MountPhase, MountStatus, stopped_by_panic};

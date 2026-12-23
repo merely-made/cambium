@@ -1,4 +1,4 @@
-use crate::{CompositionEvent, Key, KeyEvent, Modifiers};
+use crate::{CompositionEvent, Key, KeyEvent, Modifiers, NamedKey};
 
 use super::*;
 
@@ -228,4 +228,77 @@ fn undo_restores_buffer_byte_exactly_for_edit_sequences() {
             }
         }
     }
+}
+
+#[test]
+fn keys_move_the_caret_by_page_and_as_on_macos() {
+    use NamedKey::{ArrowDown, ArrowLeft, ArrowRight, ArrowUp, PageDown, PageUp};
+    let meta = Modifiers {
+        meta: true,
+        ..Modifiers::default()
+    };
+    let none = Modifiers::default();
+    let moves = |key, mods, mode| match text_command_from_key(
+        &KeyEvent::with_mods(Key::Named(key), mods),
+        mode,
+    ) {
+        Some(TextCommand::Move {
+            movement,
+            extend: false,
+        }) => Some(movement),
+        other => {
+            assert_eq!(other, None);
+            None
+        },
+    };
+    let keys = [
+        (PageUp, none, Some(CaretMove::PageUp), None),
+        (PageDown, none, Some(CaretMove::PageDown), None),
+        (ArrowUp, meta, Some(CaretMove::BufferHome), None),
+        (ArrowDown, meta, Some(CaretMove::BufferEnd), None),
+        (
+            ArrowLeft,
+            meta,
+            Some(CaretMove::LineHome),
+            Some(CaretMove::BufferHome),
+        ),
+        (
+            ArrowRight,
+            meta,
+            Some(CaretMove::LineEnd),
+            Some(CaretMove::BufferEnd),
+        ),
+    ];
+    for (key, mods, in_lines, in_a_line) in keys {
+        assert_eq!(moves(key, mods, TextFieldMode::Multiline), in_lines);
+        assert_eq!(moves(key, mods, TextFieldMode::SingleLine), in_a_line);
+    }
+
+    let mut input = TextInput::new("0\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11");
+    input.set_caret_byte(0, false);
+    let mut page = |key| {
+        input.apply_key(&KeyEvent::new(Key::Named(key)), TextFieldMode::Multiline);
+        input.caret_selection().focus.byte
+    };
+    assert_eq!([page(PageDown), page(PageDown), page(PageUp)], [20, 25, 2]);
+}
+
+#[test]
+fn a_composition_given_up_takes_nothing_away() {
+    let mut input = TextInput::new("abc");
+    input.select_all();
+    for event in [
+        CompositionEvent::Preedit {
+            text: "漢".to_owned(),
+            selection: None,
+        },
+        CompositionEvent::Commit(String::new()),
+    ] {
+        input.apply_key(
+            &KeyEvent::new(Key::Composition(event)),
+            TextFieldMode::SingleLine,
+        );
+    }
+    assert_eq!((input.text(), input.selected_text()), ("abc", "abc"));
+    assert_eq!(input.composition(), None);
 }

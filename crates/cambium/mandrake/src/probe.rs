@@ -1,3 +1,4 @@
+use cambium::Clipboard as _;
 use cambium_rootstock::{HostPointer, WindowCommand};
 use taproot::{
     Automatable, AutomatableExt, Driveable, Hit, ProbeSnapshot, ProbeSurface, Selector,
@@ -159,35 +160,26 @@ impl<P: Product> Driveable for Probe<'_, '_, P> {
             }
             return Ok(());
         }
+        if let Some((verb, text)) = line.split_once(' ')
+            && let "clipboard" | "clipboard-is" = verb
+        {
+            let clipboard = self.ctx.clipboard.as_mut().ok_or("no clipboard")?;
+            if verb == "clipboard" {
+                return clipboard.write_text(text).map_err(|why| why.to_string());
+            }
+            let held = clipboard.read_text().map_err(|why| why.to_string())?;
+            return (held == text)
+                .then_some(())
+                .ok_or_else(|| "the clipboard holds another text".to_owned());
+        }
         let words: Vec<_> = line.split_whitespace().collect();
         match words.as_slice() {
             ["cost-begin", name] => self.lane.costs.begin(name)?,
             ["cost-end"] => self.lane.costs.end()?,
             ["key", name] => {
-                use cambium::{Key, KeyEvent, NamedKey};
-                let (shift, base) = match name.strip_prefix("Shift+") {
-                    Some(base) => (true, base),
-                    None => (false, *name),
-                };
-                let key = match base {
-                    "Tab" => Key::Named(NamedKey::Tab),
-                    "Enter" => Key::Named(NamedKey::Enter),
-                    "Space" => Key::Named(NamedKey::Space),
-                    "Escape" => Key::Named(NamedKey::Escape),
-                    "ArrowLeft" => Key::Named(NamedKey::ArrowLeft),
-                    "ArrowRight" => Key::Named(NamedKey::ArrowRight),
-                    "ArrowUp" => Key::Named(NamedKey::ArrowUp),
-                    "ArrowDown" => Key::Named(NamedKey::ArrowDown),
-                    "Home" => Key::Named(NamedKey::Home),
-                    "End" => Key::Named(NamedKey::End),
-                    "PageUp" => Key::Named(NamedKey::PageUp),
-                    "PageDown" => Key::Named(NamedKey::PageDown),
-                    base if base.chars().count() == 1 => Key::Character(base.into()),
-                    _ => return Err(format!("unsupported scenario key {name}")),
-                };
-                let mut event = KeyEvent::new(key);
-                event.mods.shift = shift;
-                self.ctx.runner.dispatch_key(event);
+                let event =
+                    scenario_key(name).ok_or_else(|| format!("unsupported scenario key {name}"))?;
+                self.ctx.press_key(event);
             },
             ["wheel", ..] => {
                 let step = crate::wheel::parse(line)?;
@@ -293,6 +285,45 @@ impl<P: Product> Driveable for Probe<'_, '_, P> {
     }
 }
 
+/// A key by its name or character, after any of `Ctrl+`, `Shift+`, `Alt+` and `Meta+`.
+fn scenario_key(name: &str) -> Option<cambium::KeyEvent> {
+    use cambium::{Key, KeyEvent, Modifiers, NamedKey};
+    let mut mods = Modifiers::default();
+    let mut base = name;
+    while let Some((modifier, rest)) = base.split_once('+').filter(|(_, rest)| !rest.is_empty()) {
+        match modifier {
+            "Ctrl" => mods.ctrl = true,
+            "Shift" => mods.shift = true,
+            "Alt" => mods.alt = true,
+            "Meta" => mods.meta = true,
+            _ => return None,
+        }
+        base = rest;
+    }
+    let named = match base {
+        "Tab" => NamedKey::Tab,
+        "Enter" => NamedKey::Enter,
+        "Space" => NamedKey::Space,
+        "Escape" => NamedKey::Escape,
+        "ArrowLeft" => NamedKey::ArrowLeft,
+        "ArrowRight" => NamedKey::ArrowRight,
+        "ArrowUp" => NamedKey::ArrowUp,
+        "ArrowDown" => NamedKey::ArrowDown,
+        "Home" => NamedKey::Home,
+        "End" => NamedKey::End,
+        "PageUp" => NamedKey::PageUp,
+        "PageDown" => NamedKey::PageDown,
+        "Insert" => NamedKey::Insert,
+        "Delete" => NamedKey::Delete,
+        "Backspace" => NamedKey::Backspace,
+        _ if base.chars().count() == 1 => {
+            return Some(KeyEvent::with_mods(Key::Character(base.into()), mods));
+        },
+        _ => return None,
+    };
+    Some(KeyEvent::with_mods(Key::Named(named), mods))
+}
+
 fn input_text_events(line: &str) -> Option<[cambium::KeyEvent; 2]> {
     let mut rest = line.strip_prefix("input-text")?.chars();
     if !rest.next()?.is_whitespace() {
@@ -325,6 +356,22 @@ mod tests {
         }
         assert!(super::input_text_events("input-textual title").is_none());
         assert!(super::input_text_events("key Enter").is_none());
+    }
+
+    #[test]
+    fn a_key_takes_any_modifiers_and_may_be_a_plus() {
+        use cambium::{Key, NamedKey};
+        let paste = super::scenario_key("Ctrl+Shift+v").expect("a chord");
+        assert!(matches!(paste.key, Key::Character(ref letter) if letter == "v"));
+        assert!(paste.mods.ctrl && paste.mods.shift && !paste.mods.alt && !paste.mods.meta);
+        let back = super::scenario_key("Shift+Tab").expect("a named key");
+        assert!(matches!(back.key, Key::Named(NamedKey::Tab)) && back.mods.shift);
+        for name in ["+", "Ctrl++"] {
+            let plus = super::scenario_key(name).expect("a plus");
+            assert!(matches!(plus.key, Key::Character(ref sign) if sign == "+"));
+        }
+        assert!(super::scenario_key("Hyper+a").is_none());
+        assert!(super::scenario_key("Tabulator").is_none());
     }
 }
 
@@ -377,7 +424,7 @@ mod text_tests {
         fn scale_factor(&self) -> f64 {
             1.0
         }
-        fn set_ime_allowed(&self, _: bool) {}
+        fn set_text_input(&self, _: Option<cambium_rootstock::TextPurpose>) {}
         fn set_ime_cursor_area(&self, _: f64, _: f64, _: f64, _: f64) {}
     }
     #[test]

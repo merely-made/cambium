@@ -72,6 +72,13 @@ where
         layout.hit_test(&view, x, y)
     }
 
+    /// Sends a key to the focus, along with the clipboard. The caret goes by the text alone here;
+    /// what a key does by painted lines, or without any handler, takes `Host::key`.
+    pub fn press_key(&mut self, event: cambium::KeyEvent) {
+        let event = crate::input::with_clipboard(event, self.clipboard.as_ref(), self.runner);
+        self.runner.dispatch_key(event);
+    }
+
     pub fn text_position_at(&self, node: NodeId, point: (f32, f32)) -> Option<usize> {
         if !point.0.is_finite() || !point.1.is_finite() {
             return None;

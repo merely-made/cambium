@@ -14,6 +14,7 @@ use std::{cell::RefCell, rc::Rc};
 mod caption_controls;
 mod mere_button;
 pub use mere_button::{mere_button, mere_button_action, open_mere_panel};
+mod clipboard;
 mod decorations;
 mod files;
 mod harness;
@@ -26,6 +27,7 @@ mod native_diagnostics;
 mod placement;
 mod redraw_turn;
 mod scene_producer;
+mod text_input;
 mod windows;
 #[cfg(target_os = "windows")]
 mod windows_snap;
@@ -48,6 +50,7 @@ pub use caption_controls::{
     CaptionLabels, caption_controls_for_frame, desktop_window, platform_caption_controls,
     platform_window_frame, window_caption_controls, window_caption_controls_with_state,
 };
+pub use clipboard::system_clipboard;
 pub use files::{DialogFileChooser, choose_save_path, read_file};
 pub use harness::{Harness, inert_hooks};
 pub use scene_producer::SceneProducer;
@@ -186,8 +189,8 @@ impl HostWindow for WinitWindow {
         self.0.scale_factor()
     }
 
-    fn set_ime_allowed(&self, allowed: bool) {
-        self.0.set_ime_allowed(allowed);
+    fn set_text_input(&self, purpose: Option<cambium_rootstock::TextPurpose>) {
+        text_input::set(self.0.as_ref(), purpose);
     }
 
     fn set_ime_cursor_area(&self, x: f64, y: f64, width: f64, height: f64) {
@@ -247,6 +250,7 @@ fn named_from_winit(named: &winit::keyboard::NamedKey) -> NamedKey {
         N::Alt => NamedKey::Alt,
         N::PageUp => NamedKey::PageUp,
         N::PageDown => NamedKey::PageDown,
+        N::Insert => NamedKey::Insert,
         _ => NamedKey::Other,
     }
 }
@@ -275,11 +279,37 @@ fn key_press_from_winit(event: &winit::event::KeyEvent, modifiers: Modifiers) ->
         modifiers,
         repeat: event.repeat,
     }
+    .with_letter_at(letter_at(event.physical_key))
+}
+fn letter_at(place: winit::keyboard::PhysicalKey) -> Option<char> {
+    use winit::keyboard::{KeyCode as C, PhysicalKey};
+    #[rustfmt::skip]
+    const LETTERS: [C; 26] = [
+        C::KeyA, C::KeyB, C::KeyC, C::KeyD, C::KeyE, C::KeyF, C::KeyG, C::KeyH, C::KeyI,
+        C::KeyJ, C::KeyK, C::KeyL, C::KeyM, C::KeyN, C::KeyO, C::KeyP, C::KeyQ, C::KeyR,
+        C::KeyS, C::KeyT, C::KeyU, C::KeyV, C::KeyW, C::KeyX, C::KeyY, C::KeyZ,
+    ];
+    let PhysicalKey::Code(code) = place else {
+        return None;
+    };
+    ('a'..='z')
+        .zip(LETTERS)
+        .find_map(|(letter, key)| (key == code).then_some(letter))
 }
 
 #[cfg(test)]
 mod menu_entry_key_tests {
     use super::*;
+
+    #[test]
+    fn a_place_on_the_keyboard_has_a_latin_letter_or_none() {
+        use winit::keyboard::{KeyCode, PhysicalKey};
+        let letter = |code| letter_at(PhysicalKey::Code(code));
+        assert_eq!(letter(KeyCode::KeyA), Some('a'));
+        assert_eq!(letter(KeyCode::KeyV), Some('v'));
+        assert_eq!(letter(KeyCode::KeyZ), Some('z'));
+        assert_eq!(letter(KeyCode::Digit1), None);
+    }
 
     #[test]
     fn winit_menu_entry_keys_reach_the_runner_through_host_press() {
@@ -306,6 +336,7 @@ where
     pub(crate) native_window: Option<Arc<dyn Window>>,
     pub(crate) resize_hint: Option<winit::window::ResizeDirection>,
     pub(crate) cadence: ClickCadence,
+    pub(crate) presses: cambium_rootstock::PressCadence,
     pub(crate) restored_geometry: Option<WindowGeometry>,
     #[cfg(target_os = "linux")]
     pub(crate) published_frame_scale: Option<f64>,
@@ -348,6 +379,7 @@ where
             native_window: None,
             resize_hint: None,
             cadence: ClickCadence::new(),
+            presses: Default::default(),
             restored_geometry: None,
             #[cfg(target_os = "linux")]
             published_frame_scale: None,
@@ -841,6 +873,7 @@ where
         a11y.attach(window.clone())?;
         self.s.a11y = Some(Box::new(a11y));
         self.s.files = Some(Box::new(DialogFileChooser));
+        self.s.shared.clipboard.get_or_insert_with(system_clipboard);
         self.native_window = Some(window.clone());
         self.s.window = Some(Box::new(WinitWindow(window)));
         self.restored_geometry = restored;
@@ -935,15 +968,13 @@ where
                 state: ElementState::Pressed,
                 button: winit::event::ButtonSource::Mouse(MouseButton::Left),
                 ..
-            } => {
-                match self.edge_under_cursor() {
-                    Some(dir) => {
-                        if let Some(w) = self.native_window.as_ref() {
-                            let _ = w.drag_resize_window(dir);
-                        }
-                    },
-                    None => self.press_left(),
-                }
+            } => match self.edge_under_cursor() {
+                Some(dir) => {
+                    if let Some(w) = self.native_window.as_ref() {
+                        let _ = w.drag_resize_window(dir);
+                    }
+                },
+                None => self.press_left(),
             },
             WindowEvent::PointerButton {
                 state: ElementState::Pressed,

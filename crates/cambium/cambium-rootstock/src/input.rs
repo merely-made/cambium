@@ -7,13 +7,21 @@ use genet_render::{VisualAffinity, VisualCaret, VisualSelection};
 use genet_scripted_dom::NodeId;
 
 use crate::meristem_bounds::RootView;
+use crate::owned_layout::PressUnit;
 use crate::{Host, Key, KeyPress, NamedKey};
 
+mod cadence;
+mod focused_text;
 mod leaf;
+mod platform_text;
 mod presented;
 mod trace;
 
+pub use cadence::PressCadence;
+pub(crate) use focused_text::{TextDrag, TextGoal, with_clipboard};
 pub(crate) use leaf::LeafGesture;
+pub(crate) use platform_text::Composing;
+pub use platform_text::{FocusedField, TextPurpose};
 
 pub(crate) fn to_visual_caret(caret: CaretPosition) -> VisualCaret {
     VisualCaret {
@@ -93,7 +101,13 @@ where
     }
 
     pub fn click(&mut self) {
+        self.click_again(1);
+    }
+
+    /// A press that is the `count`th of several in one place, as `PressCadence` counts them.
+    pub fn click_again(&mut self, count: u8) {
         self.s.text_drag = None;
+        self.finish_composition_at_press();
         let Some(node) = self.hit_at_cursor() else {
             return;
         };
@@ -107,6 +121,7 @@ where
             return;
         };
         let pressed = self.path_from(node);
+        let before = self.focused_text_selection();
         let mut prevented = {
             let Some(runner) = self.s.runner.as_mut() else {
                 return;
@@ -136,7 +151,12 @@ where
             }
         }
         if !prevented && self.focused_text_is_on(&pressed) {
-            self.place_caret_at_cursor();
+            let unit = match count {
+                0 | 1 => PressUnit::Place,
+                2 => PressUnit::Word,
+                _ => PressUnit::Paragraph,
+            };
+            self.place_caret_at_cursor(unit, before);
         }
         self.after_dispatch();
     }

@@ -227,6 +227,7 @@ where
                 zoom_changed,
                 leaves: &mut self.s.shared.leaves,
                 files: &mut self.s.files,
+                clipboard: &mut self.s.shared.clipboard,
                 producers: &mut self.s.shared.producers,
                 set_sheet: &mut self.s.pending_sheet,
                 set_ui_zoom: &mut self.s.pending_ui_zoom,
@@ -304,6 +305,7 @@ where
                 zoom_changed,
                 leaves: &mut self.s.shared.leaves,
                 files: &mut self.s.files,
+                clipboard: &mut self.s.shared.clipboard,
                 producers: &mut self.s.shared.producers,
                 set_sheet: &mut self.s.pending_sheet,
                 set_ui_zoom: &mut self.s.pending_ui_zoom,
@@ -409,17 +411,12 @@ where
 
     pub fn after_dispatch(&mut self) {
         self.s.native_dirty = true;
+        self.finish_composition_elsewhere();
         self.with_ctx(Hook::AfterDispatch);
         self.open_requested_file();
-        let Some(window) = self.s.window.as_ref() else {
-            return;
-        };
-        window.set_ime_allowed(
-            self.s
-                .runner
-                .as_ref()
-                .is_some_and(|runner| (self.hooks.focused_text)(runner).is_some()),
-        );
-        window.request_redraw();
+        self.ready_text_input();
+        if let Some(window) = self.s.window.as_ref() {
+            window.request_redraw();
+        }
     }
 }

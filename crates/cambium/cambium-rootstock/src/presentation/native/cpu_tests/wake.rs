@@ -12,7 +12,7 @@ impl HostWindow for CountingWindow {
     fn scale_factor(&self) -> f64 {
         2.
     }
-    fn set_ime_allowed(&self, _: bool) {}
+    fn set_text_input(&self, _: Option<crate::TextPurpose>) {}
     fn set_ime_cursor_area(&self, _: f64, _: f64, _: f64, _: f64) {}
 }
 fn counted() -> (Fixture, Rc<Cell<usize>>, Rc<Cell<usize>>) {

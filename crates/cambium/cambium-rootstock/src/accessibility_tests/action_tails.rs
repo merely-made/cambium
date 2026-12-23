@@ -80,7 +80,7 @@ impl HostWindow for Window {
     fn scale_factor(&self) -> f64 {
         1.
     }
-    fn set_ime_allowed(&self, _: bool) {}
+    fn set_text_input(&self, _: Option<crate::TextPurpose>) {}
     fn set_ime_cursor_area(&self, _: f64, _: f64, _: f64, _: f64) {}
 }
 type TestHost = Host<u32, CounterLogic, CounterChild>;

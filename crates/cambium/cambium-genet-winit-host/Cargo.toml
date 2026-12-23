@@ -27,6 +27,7 @@ cambium-winit = { version = ">=0.4.0", path = "../cambium-winit" }
 cambium-a11y = { version = ">=0.3.0", path = "../cambium-winit-a11y", default-features = false }
 sprigging = { version = ">=0.4.0", path = "../sprigging" }
 taproot = { workspace = true }
+genet-clipboard = { workspace = true }
 genet-scripted-dom = { workspace = true }
 genet-winit = { workspace = true }
 layout_dom_api = { workspace = true }
@@ -63,6 +64,7 @@ windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
     "Win32_UI_HiDpi",
+    "Win32_UI_Input_Ime",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }

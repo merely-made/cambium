@@ -115,9 +115,7 @@ impl HostWindow for WebWindow {
             .unwrap_or(1.0)
     }
 
-    fn set_ime_allowed(&self, _allowed: bool) {
-    }
+    fn set_text_input(&self, _: Option<cambium_rootstock::TextPurpose>) {}
 
-    fn set_ime_cursor_area(&self, _x: f64, _y: f64, _width: f64, _height: f64) {
-    }
+    fn set_ime_cursor_area(&self, _x: f64, _y: f64, _width: f64, _height: f64) {}
 }

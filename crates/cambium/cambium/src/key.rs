@@ -7,7 +7,7 @@ use meristem::{MessageCtx, MessageResult, Mut, View, ViewId, ViewMarker, ViewPat
 
 use crate::pod::GenetElement;
 use crate::propagation::EditProgress;
-use crate::{ElementView, GenetCtx, OptionalAction, TextCommand};
+use crate::{ElementView, GenetCtx, OptionalAction, SharedClipboard, TextCommand};
 
 const ON_KEY_ID: ViewId = ViewId::new(0x78C7_6F33);
 
@@ -48,6 +48,7 @@ pub enum NamedKey {
     Alt,
     PageUp,
     PageDown,
+    Insert,
     Other,
 }
 
@@ -65,6 +66,7 @@ pub struct KeyEvent {
     pub mods: Modifiers,
     pub prop: crate::Propagation,
     edit: Option<Rc<TextCommand>>,
+    clipboard: Option<SharedClipboard>,
 }
 
 impl KeyEvent {
@@ -78,7 +80,21 @@ impl KeyEvent {
             mods,
             prop: crate::Propagation::new(),
             edit: None,
+            clipboard: None,
         }
+    }
+
+    /// The clipboard that copy, cut and paste use. The host brings it.
+    #[must_use]
+    pub fn with_clipboard(self, clipboard: SharedClipboard) -> Self {
+        Self {
+            clipboard: Some(clipboard),
+            ..self
+        }
+    }
+
+    pub fn clipboard(&self) -> Option<&SharedClipboard> {
+        self.clipboard.as_ref()
     }
 
     pub(crate) fn carrying(edit: TextCommand) -> Self {

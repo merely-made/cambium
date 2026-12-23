@@ -93,6 +93,8 @@ where
     pub set_ui_zoom: &'a mut Option<f32>,
     pub leaves: &'a mut sprigging::LeafRegistry<u64>,
     pub files: &'a mut Option<Box<dyn crate::FileChooser>>,
+    /// What copy, cut and paste in text fields use.
+    pub clipboard: &'a mut Option<cambium::SharedClipboard>,
     pub producers: &'a mut crate::ProducerRegistry,
     pub set_sheet: &'a mut Option<String>,
     pub close: &'a mut bool,
@@ -154,6 +156,7 @@ pub struct AppShared {
     pub producers: crate::ProducerRegistry,
     pub rendered: sprigging::RenderedLeaves,
     pub leaf_fragments: std::collections::HashMap<u64, (u64, u64)>,
+    pub clipboard: Option<cambium::SharedClipboard>,
     pub(crate) sheet_generation: u64,
     pub(crate) held_elsewhere: std::collections::HashSet<u64>,
 }
@@ -230,7 +233,10 @@ where
     pub cursor: (f32, f32),
     pub pointer_id: i32,
     pub modifiers: Modifiers,
-    pub text_drag: Option<NodeId>,
+    pub(crate) text_drag: Option<crate::input::TextDrag>,
+    pub(crate) text_goal: Option<crate::input::TextGoal>,
+    pub(crate) composing: Option<crate::input::Composing>,
+    pub(crate) text_input: Option<(NodeId, crate::TextPurpose)>,
     pub last_hover: Option<u64>,
     pub last_focus: Option<u64>,
     pub last_hover_hit: Option<NodeId>,

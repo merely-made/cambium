@@ -51,6 +51,9 @@ where
             pointer_id: 0,
             modifiers: Modifiers::NONE,
             text_drag: None,
+            text_goal: None,
+            composing: None,
+            text_input: None,
             last_hover: None,
             last_focus: None,
             last_hover_hit: None,
@@ -171,6 +174,7 @@ impl Default for AppShared {
             producers: crate::ProducerRegistry::new(),
             rendered: sprigging::RenderedLeaves::new(),
             leaf_fragments: std::collections::HashMap::new(),
+            clipboard: None,
             sheet_generation: 0,
             held_elsewhere: std::collections::HashSet::new(),
         }

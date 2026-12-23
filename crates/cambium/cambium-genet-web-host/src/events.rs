@@ -6,17 +6,22 @@ use crate::{
     surface::WebWindow,
 };
 use cambium_rootstock::{
-    A11yAction, A11yDispatch, A11yRequest, Host, HostWindow, meristem_bounds::RootView,
+    A11yAction, A11yDispatch, A11yRequest, Host, HostWindow, Instant, PressCadence,
+    meristem_bounds::RootView,
 };
 use std::rc::Rc;
 use wasm_bindgen::prelude::Closure;
 use web_sys::HtmlCanvasElement;
+
+mod fields;
+use fields::KeyGoes;
 
 pub(crate) type InputTarget<State, Logic, V> =
     Rc<dyn Fn(&mut dyn FnMut(&mut Host<State, Logic, V>))>;
 
 fn reader_act<State, Logic, V>(
     host: &InputTarget<State, Logic, V>,
+    mirror: &MirrorHandle,
     request: A11yRequest,
 ) -> Option<A11yDispatch>
 where
@@ -29,12 +34,14 @@ where
         let results = host.apply_a11y_requests(std::slice::from_ref(&request));
         said = results.first().copied();
         draw(host);
+        mirror.show(host);
     });
     said
 }
 
 fn on_key<State, Logic, V>(
     host: &InputTarget<State, Logic, V>,
+    mirror: &MirrorHandle,
     window: &WebWindow,
     gate: &MenuGate,
 ) -> impl FnMut(web_sys::KeyboardEvent) + 'static
@@ -44,16 +51,21 @@ where
     V: RootView<State>,
 {
     let h = host.clone();
+    let m = mirror.clone();
     let w = window.clone();
     let gate = gate.clone();
     move |e: web_sys::KeyboardEvent| {
         let press = key_press_from_dom(&e);
-        if !press.modifiers.is_command_chord() {
-            e.prevent_default();
+        let field = m.field_of(e.target()).map(|(_, field)| field);
+        match fields::key_goes(&e, &press, field.as_ref()) {
+            KeyGoes::ToBrowser => return,
+            KeyGoes::ToApp => e.prevent_default(),
+            KeyGoes::ToBoth => {},
         }
         gate.reset();
         h(&mut |host| {
             host.key(&press);
+            m.show(host);
             if press.opens_context_menu() {
                 gate.opened(host.took_context_menu(), e.time_stamp());
             }
@@ -102,6 +114,7 @@ where
     let c = canvas.clone();
     let w = window.clone();
     let g = gate.clone();
+    let mut presses = PressCadence::default();
     listen!(
         canvas,
         "pointerdown",
@@ -119,7 +132,7 @@ where
                 let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
                 host.pointer_moved(x, y);
                 match e.button() {
-                    0 => host.click(),
+                    0 => host.click_again(presses.press((x, y), Instant::now())),
                     1 => host.pointer_press(cambium::PointerButton::Auxiliary),
                     2 => {
                         host.secondary_press();
@@ -157,6 +170,7 @@ where
     );
 
     let h = host.clone();
+    let m = mirror.clone();
     let c = canvas.clone();
     let w = window.clone();
     listen!(
@@ -164,6 +178,7 @@ where
         "pointerup",
         web_sys::PointerEvent,
         move |e: web_sys::PointerEvent| {
+            let touch = e.pointer_type() != "mouse" && e.button() == 0;
             h(&mut |host| {
                 host.s.pointer_id = e.pointer_id();
                 host.s.modifiers = cambium_rootstock::Modifiers {
@@ -182,7 +197,13 @@ where
                 }
                 let _ = c.release_pointer_capture(e.pointer_id());
                 w.request_redraw();
+                if touch {
+                    draw(host);
+                }
             });
+            if touch {
+                m.call_keyboard();
+            }
         }
     );
 
@@ -256,13 +277,13 @@ where
         canvas,
         "keydown",
         web_sys::KeyboardEvent,
-        on_key(host, window, &gate)
+        on_key(host, mirror, window, &gate)
     );
     listen!(
         root,
         "keydown",
         web_sys::KeyboardEvent,
-        on_key(host, window, &gate)
+        on_key(host, mirror, window, &gate)
     );
 
     let key_targets: [&web_sys::EventTarget; 2] = [canvas.as_ref(), root.as_ref()];
@@ -291,11 +312,12 @@ where
             ("compositionend", CompositionKind::End),
         ] {
             let h = host.clone();
+            let m = mirror.clone();
             let w = window.clone();
             let listener_lifetime = lifetime.clone();
             let closure = Closure::<dyn FnMut(web_sys::CompositionEvent)>::new(
                 move |e: web_sys::CompositionEvent| {
-                    if !listener_lifetime.admitted() {
+                    if !listener_lifetime.admitted() || m.field_of(e.target()).is_some() {
                         return;
                     }
                     h(&mut |host| {
@@ -317,7 +339,7 @@ where
         web_sys::MouseEvent,
         move |e: web_sys::MouseEvent| {
             if let Some(request) = m.press_of(e.target()) {
-                reader_act(&h, request);
+                reader_act(&h, &m, request);
             }
         }
     );
@@ -330,7 +352,7 @@ where
         move |e: web_sys::MouseEvent| {
             let taken = gate.follow(e.time_stamp()).unwrap_or_else(|| {
                 let request = m.request_of(e.target(), A11yAction::ShowContextMenu);
-                let said = request.and_then(|request| reader_act(&h, request));
+                let said = request.and_then(|request| reader_act(&h, &m, request));
                 said == Some(A11yDispatch::Handled)
             });
             if taken {
@@ -350,7 +372,7 @@ where
                 return;
             }
             if let Some(request) = m.request_of(e.target(), A11yAction::Focus) {
-                reader_act(&h, request);
+                reader_act(&h, &m, request);
             }
         });
     let callback = focus_listener.as_ref().clone();
@@ -365,6 +387,8 @@ where
         web_sys::FocusEvent,
         move |_: web_sys::FocusEvent| m.take_focus()
     );
+
+    fields::listen(mirror, host, window, lifetime)?;
 
     let _ = canvas.set_attribute("tabindex", "0");
     Ok(())

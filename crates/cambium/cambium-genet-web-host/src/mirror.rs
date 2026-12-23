@@ -11,7 +11,17 @@ pub struct MirrorNode {
     pub focusable: bool,
     pub press: Option<A11yAction>,
     pub action: Option<cambium_rootstock::ProducedAction>,
+    pub field: Option<FieldKind>,
     pub children: Vec<MirrorNode>,
+}
+
+/// The browser's own field that stands for a text field. A text box with parts of its own has
+/// none.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldKind {
+    Line,
+    Lines,
+    Password,
 }
 
 pub fn plan(projection: &SemanticProjection, scale: f32) -> Vec<MirrorNode> {
@@ -112,6 +122,11 @@ fn lower(
         space,
         origin: child_origin,
     };
+    let children = lower_children(nodes, node, place, scale, actions);
+    let field = field_kind(node.role()).filter(|_| children.is_empty());
+    if let Some(field) = field {
+        leave_to_browser(field, &mut attrs);
+    }
     MirrorNode {
         id: id.0,
         attrs,
@@ -120,7 +135,24 @@ fn lower(
         focusable: node.supports_action(Action::Focus),
         press: press_of(node),
         action: actions.get(&id).cloned(),
-        children: lower_children(nodes, node, place, scale, actions),
+        field,
+        children,
+    }
+}
+
+/// What a field of the browser's own says by itself. A disabled one stays within reach of a
+/// reader.
+fn leave_to_browser(field: FieldKind, attrs: &mut Vec<(&'static str, String)>) {
+    let fixed = attrs
+        .iter()
+        .any(|(name, _)| matches!(*name, "aria-readonly" | "aria-disabled"));
+    attrs.retain(|(name, _)| match *name {
+        "aria-readonly" | "aria-multiline" => false,
+        "role" => field != FieldKind::Password,
+        _ => true,
+    });
+    if fixed {
+        attrs.push(("readonly", String::new()));
     }
 }
 
@@ -156,11 +188,17 @@ pub fn produced_actions(nodes: &[MirrorNode]) -> Vec<(u64, cambium_rootstock::Pr
     out
 }
 
+fn field_kind(role: Role) -> Option<FieldKind> {
+    match role {
+        Role::TextInput => Some(FieldKind::Line),
+        Role::MultilineTextInput => Some(FieldKind::Lines),
+        Role::PasswordInput => Some(FieldKind::Password),
+        _ => None,
+    }
+}
+
 fn is_text_field(role: Role) -> bool {
-    matches!(
-        role,
-        Role::TextInput | Role::MultilineTextInput | Role::PasswordInput
-    )
+    field_kind(role).is_some()
 }
 
 fn label_role(role: Role) -> bool {

@@ -1,5 +1,5 @@
 use super::style::TextStyle;
-use crate::owned_layout::on_one_line;
+use crate::owned_layout::{on_one_line, union};
 use genet_livery::TextRect;
 use std::ops::Range;
 use std::rc::Rc;
@@ -71,16 +71,6 @@ impl Open<'_> {
             positions,
             widths,
         }
-    }
-}
-
-pub(super) fn union(a: TextRect, b: TextRect) -> TextRect {
-    let (x, y) = (a.x.min(b.x), a.y.min(b.y));
-    TextRect {
-        x,
-        y,
-        width: (a.x + a.width).max(b.x + b.width) - x,
-        height: (a.y + a.height).max(b.y + b.height) - y,
     }
 }
 

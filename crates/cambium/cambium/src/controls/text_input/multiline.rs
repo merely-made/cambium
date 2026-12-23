@@ -1,6 +1,9 @@
 use super::{CaretAffinity, TextInput};
 use genet_text::{BoundaryKind, segments};
 
+/// Lines in a page for a field that nobody told how many it shows.
+const PAGE: usize = 10;
+
 impl TextInput {
     fn line_starts(&self) -> Vec<usize> {
         let mut starts = vec![0];
@@ -52,6 +55,18 @@ impl TextInput {
             self.offset_at(line + 1, goal)
         };
         self.settle(CaretAffinity::Downstream, extend);
+    }
+
+    pub fn page_up(&mut self, extend: bool) {
+        for _ in 0..PAGE {
+            self.move_up(extend);
+        }
+    }
+
+    pub fn page_down(&mut self, extend: bool) {
+        for _ in 0..PAGE {
+            self.move_down(extend);
+        }
     }
 
     pub fn home_line(&mut self, extend: bool) {

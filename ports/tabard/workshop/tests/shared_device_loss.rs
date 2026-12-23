@@ -4,7 +4,7 @@ use cambium::{AnyView, GenetCtx, GenetElement, custom_leaf};
 use cambium_genet_winit_host::SceneProducer;
 use cambium_rootstock::{
     AppCtx, CaptureRefusal, Host, HostHooks, HostOptions, HostState, HostWake, HostWindow,
-    ProducerRole, ProducerSemantics, Runner, ScriptedDom, Surface,
+    ProducerRole, ProducerSemantics, Runner, ScriptedDom, Surface, TextPurpose,
 };
 use genet_render_host::{
     DeviceLossNotice, PendingRgbaReadback, ReadbackFailure, RecoveryStatus, RenderCore, RgbaFrame,
@@ -45,7 +45,7 @@ impl HostWindow for HeadlessWindow {
     fn scale_factor(&self) -> f64 {
         1.0
     }
-    fn set_ime_allowed(&self, _: bool) {}
+    fn set_text_input(&self, _: Option<TextPurpose>) {}
     fn set_ime_cursor_area(&self, _: f64, _: f64, _: f64, _: f64) {}
 }
 

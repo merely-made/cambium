@@ -14,7 +14,9 @@ use cambium_rootstock::{
     A11yPublicationSkip, A11ySync,
 };
 
+mod fields;
 mod labels;
+pub(crate) use fields::{Field, Held};
 use labels::{LabelPublication, SyncInputs};
 
 pub(crate) const NODE_ATTR: &str = "data-node";
@@ -32,6 +34,7 @@ struct Shared {
     requests: HashMap<u64, A11yRequest>,
     presses: HashMap<u64, A11yAction>,
     elements: HashMap<u64, HtmlElement>,
+    fields: HashMap<u64, Field>,
     focused: Option<HtmlElement>,
 }
 
@@ -42,6 +45,11 @@ impl Shared {
             .get(&id)?
             .is_same_node(Some(element.as_ref()))
             .then_some(id)
+    }
+
+    fn has_focus_in(&self, element: &Element) -> bool {
+        let focused = self.focused.as_ref();
+        focused.is_some_and(|focused| element.contains(Some(focused.as_ref())))
     }
 
     fn clear(&mut self) {
@@ -112,6 +120,7 @@ struct Written {
 
 struct Mirrored {
     element: HtmlElement,
+    field: Option<Field>,
     text: Option<Text>,
     written: Written,
 }
@@ -122,6 +131,8 @@ pub struct DomAccessibility {
     handle: MirrorHandle,
     elements: HashMap<u64, Mirrored>,
     focus: Option<u64>,
+    /// The focused element had to be made anew.
+    focus_lost: bool,
     labels: Option<LabelPublication>,
 }
 
@@ -173,6 +184,7 @@ impl DomAccessibility {
             },
             elements: HashMap::new(),
             focus: None,
+            focus_lost: false,
             labels: None,
         })
     }
@@ -228,7 +240,23 @@ impl DomAccessibility {
         };
         for node in nodes {
             live.insert(node.id);
-            let mirrored = mirrored(&mut self.elements, &self.document, node.id)?;
+            let kind_of = |old: &Mirrored| old.field.as_ref().map(|field| field.kind);
+            if self
+                .elements
+                .get(&node.id)
+                .is_some_and(|old| kind_of(old) != node.field)
+                && let Some(old) = self.elements.remove(&node.id)
+            {
+                if cursor
+                    .as_ref()
+                    .is_some_and(|at| at.is_same_node(Some(old.element.as_ref())))
+                {
+                    cursor = old.element.next_sibling();
+                }
+                self.focus_lost |= self.handle.shared.borrow().has_focus_in(&old.element);
+                old.element.remove();
+            }
+            let mirrored = mirrored(&mut self.elements, &self.document, node)?;
             let element = mirrored.element.clone();
             let wanted = Written {
                 attrs: node.attrs.clone(),
@@ -256,14 +284,26 @@ impl DomAccessibility {
 fn mirrored<'a>(
     elements: &'a mut HashMap<u64, Mirrored>,
     document: &Document,
-    id: u64,
+    node: &MirrorNode,
 ) -> Result<&'a mut Mirrored, wasm_bindgen::JsValue> {
+    let id = node.id;
     if let std::collections::hash_map::Entry::Vacant(entry) = elements.entry(id) {
-        let element: HtmlElement = document.create_element("div")?.unchecked_into();
+        let field = node
+            .field
+            .map(|kind| Field::new(document, kind))
+            .transpose()?;
+        let element: HtmlElement = match &field {
+            Some(field) => field.element().clone(),
+            None => document.create_element("div")?.unchecked_into(),
+        };
         element.set_attribute(NODE_ATTR, &id.to_string())?;
-        element.style().set_css_text(MIRRORED_STYLE);
+        let plain = if field.is_some() { fields::PLAIN } else { "" };
+        element
+            .style()
+            .set_css_text(&format!("{MIRRORED_STYLE}{plain}"));
         entry.insert(Mirrored {
             element,
+            field,
             text: None,
             written: Written::default(),
         });
@@ -292,7 +332,14 @@ fn update(
             element.set_attribute(name, value)?;
         }
     }
-    if old.text != wanted.text {
+    if let Some(field) = &mirrored.field {
+        if old.text != wanted.text {
+            field.write_app_text(wanted.text.as_deref().unwrap_or(""));
+        }
+        if old.rect != wanted.rect {
+            field.place(wanted.rect)?;
+        }
+    } else if old.text != wanted.text {
         match (&mirrored.text, &wanted.text) {
             (Some(node), Some(text)) => node.set_data(text),
             (None, Some(text)) => {
@@ -307,7 +354,7 @@ fn update(
             (None, None) => {},
         }
     }
-    if old.rect != wanted.rect {
+    if old.rect != wanted.rect && mirrored.field.is_none() {
         let [x, y, width, height] = wanted.rect.unwrap_or_default();
         element.style().set_css_text(&format!(
             "{MIRRORED_STYLE}left:{x}px;top:{y}px;width:{width}px;height:{height}px;"
@@ -437,7 +484,7 @@ impl Accessibility for DomAccessibility {
         let held_before = active_before.as_ref().is_some_and(|active| {
             active.is_same_node(Some(self.canvas.as_ref())) || root.contains(Some(active.as_ref()))
         });
-        let mut focused_proxy_replaced = false;
+        self.focus_lost = false;
         {
             let shared = self.handle.shared.borrow();
             for (id, old) in &shared.requests {
@@ -446,10 +493,7 @@ impl Accessibility for DomAccessibility {
                     .is_none_or(|new| !old.same_publication_target(new))
                 {
                     if let Some(old) = self.elements.remove(id) {
-                        focused_proxy_replaced |= shared
-                            .focused
-                            .as_ref()
-                            .is_some_and(|focused| old.element.contains(Some(focused.as_ref())));
+                        self.focus_lost |= shared.has_focus_in(&old.element);
                         old.element.remove();
                     }
                 }
@@ -497,11 +541,15 @@ impl Accessibility for DomAccessibility {
                         .map(|element| (*id, element.element.clone()))
                 })
                 .collect();
+            let fields = self.elements.iter();
+            shared.fields = fields
+                .filter_map(|(id, mirrored)| Some((*id, mirrored.field.clone()?)))
+                .collect();
             shared.requests = requests;
             shared.presses = mirror::presses(plan);
             shared.focused = focused;
         }
-        if focus != self.focus || focused_proxy_replaced {
+        if focus != self.focus || self.focus_lost {
             self.focus = focus;
             let active = self.document.active_element();
             let holds = active.as_ref().is_some_and(|active| {

@@ -16,7 +16,7 @@ fn gpu_host_timestamps_and_visibility_reach_the_producer() {
         fn scale_factor(&self) -> f64 {
             1.0
         }
-        fn set_ime_allowed(&self, _: bool) {}
+        fn set_text_input(&self, _: Option<crate::TextPurpose>) {}
         fn set_ime_cursor_area(&self, _: f64, _: f64, _: f64, _: f64) {}
     }
 

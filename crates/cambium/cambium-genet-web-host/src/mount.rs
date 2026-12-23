@@ -10,7 +10,7 @@ use wasm_bindgen::prelude::Closure;
 use web_sys::HtmlCanvasElement;
 
 use crate::MountLifetime;
-use crate::a11y::DomAccessibility;
+use crate::a11y::{DomAccessibility, MirrorHandle};
 use crate::events::install_listeners;
 use crate::files::WebFileChooser;
 use crate::presentation::boot::{WebGpuFactory, default_factory};
@@ -435,6 +435,7 @@ where
     install_listeners(&canvas, &mirror, &target, &window, &lifetime)?;
     schedule_frames(
         &host,
+        mirror,
         &window,
         bridge,
         &lifetime,
@@ -453,5 +454,5 @@ where
 }
 
 mod frames;
-pub(crate) use frames::{draw, resize};
 use frames::schedule_frames;
+pub(crate) use frames::{draw, resize};

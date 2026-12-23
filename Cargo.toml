@@ -78,6 +78,7 @@ genet-documents = { git = "https://github.com/merely-made/genet.git", branch = "
 genet-document-resources = { git = "https://github.com/merely-made/genet.git", branch = "main" }
 genet-render = { version = ">=0.2.0", git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false, features = ["livery", "accesskit"] }
 genet-presenter = { version = ">=0.2.0", git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false }
+genet-clipboard = { version = ">=0.1.0", git = "https://github.com/merely-made/genet.git", branch = "main" }
 genet-winit = { version = ">=0.2.0", git = "https://github.com/merely-made/genet.git", branch = "main" }
 genet-scripted = { git = "https://github.com/merely-made/genet.git", branch = "main", default-features = false }
 document-session-api = { version = ">=0.1.2", git = "https://github.com/merely-made/genet.git", branch = "main" }
@@ -143,3 +144,4 @@ netrender_device = { git = "https://github.com/merely-made/netrender.git", branc
 webcue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }
 wgpu-cue = { git = "https://github.com/merely-made/wgpu-cue.git", branch = "main" }
 dirs-sys = { git = "https://github.com/mark-ik/dirs-sys-rs", branch = "mark-ik/0.5" }
+arboard = { git = "https://github.com/mark-ik/arboard", branch = "mark-ik/x11rb-0.14" }

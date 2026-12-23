@@ -1,3 +1,4 @@
+use super::focused_text::{focus_is_secret, with_clipboard};
 use super::*;
 
 impl<State, Logic, V, T> Host<State, Logic, V, T>
@@ -15,14 +16,18 @@ where
 
     pub fn key(&mut self, press: &KeyPress) {
         let trace = key_trace();
+        let secret = trace && self.s.runner.as_ref().is_some_and(focus_is_secret);
         if trace {
-            eprintln!(
-                "[cambium-host] key {:?} text={:?} mods={:?} focus={:?}",
-                press.key,
-                press.text,
-                press.modifiers,
-                self.s.runner.as_ref().and_then(|r| r.focus()),
-            );
+            let focus = self.s.runner.as_ref().and_then(|r| r.focus());
+            let mods = press.modifiers;
+            if secret {
+                eprintln!("[cambium-host] key in a secret field mods={mods:?} focus={focus:?}");
+            } else {
+                eprintln!(
+                    "[cambium-host] key {:?} text={:?} mods={mods:?} focus={focus:?}",
+                    press.key, press.text,
+                );
+            }
         }
         if self.options.spatial_focus {
             if let Key::Named(NamedKey::Tab) = press.key {
@@ -70,6 +75,10 @@ where
             }
             return;
         };
+        let kev = match self.s.runner.as_ref() {
+            Some(runner) => with_clipboard(kev, self.s.shared.clipboard.as_ref(), runner),
+            None => return,
+        };
         if self.leaf_keyed(&kev) {
             if trace {
                 eprintln!("[cambium-host]   taken by a leaf");
@@ -77,10 +86,10 @@ where
             self.after_key();
             return;
         }
-        if trace {
+        if trace && !secret {
             eprintln!("[cambium-host]   dispatching {:?}", kev.key);
         }
-        let base = self.focused_text_selection();
+        let plan = self.plan_caret(press);
         let prevented = {
             let Some(runner) = self.s.runner.as_mut() else {
                 return;
@@ -90,14 +99,14 @@ where
         };
         if press.opens_context_menu() {
             self.s.menu_taken = prevented || self.key_context_menu();
-        } else if !prevented {
-            self.move_focused_text_visual(press, base);
+        } else if !prevented && let Some(plan) = plan {
+            self.follow_plan(plan);
         }
         self.after_dispatch();
         self.after_key();
     }
 
-    fn after_key(&mut self) {
+    pub(super) fn after_key(&mut self) {
         let (width, height) = self.s.layout_size;
         self.relayout(width, height);
         self.hover();
@@ -127,18 +136,5 @@ where
         let _ = stepped;
         self.after_dispatch();
         true
-    }
-
-    pub fn ime(&mut self, composition: cambium::CompositionEvent) {
-        let Some(runner) = self.s.runner.as_mut() else {
-            return;
-        };
-        if (self.hooks.focused_text)(runner).is_none() {
-            return;
-        }
-        runner.dispatch_key(cambium::KeyEvent::new(cambium::Key::Composition(
-            composition,
-        )));
-        self.after_dispatch();
     }
 }

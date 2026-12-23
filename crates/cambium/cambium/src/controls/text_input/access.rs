@@ -116,6 +116,7 @@ impl TextInput {
                     | TextCommand::SelectAll
                     | TextCommand::SetSelection(_)
                     | TextCommand::CancelComposition
+                    | TextCommand::Copy(_)
             )
     }
 }

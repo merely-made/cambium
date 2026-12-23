@@ -6,7 +6,7 @@ use genet_livery::{
     emit_paint_list_with_text_system_scrolled_with_images, hit_test_with_scroll,
     layout_with_text_system,
 };
-use genet_render::{VisualAffinity, VisualCaret, VisualMovement, VisualSelection};
+use genet_render::{VisualAffinity, VisualCaret, VisualSelection};
 use genet_scripted_dom::NodeId;
 use layout_dom_api::{DomMutation, LayoutDom, LocalName, Namespace, NodeKind};
 use paint_list_api::{
@@ -479,48 +479,19 @@ fn node_text<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId) -> String {
     text
 }
 
-fn previous_boundary(text: &str, byte: usize) -> usize {
-    text[..byte]
-        .char_indices()
-        .next_back()
-        .map_or(0, |(index, _)| index)
-}
-
-fn next_boundary(text: &str, byte: usize) -> usize {
-    text[byte..]
-        .char_indices()
-        .nth(1)
-        .map_or(text.len(), |(index, _)| byte + index)
-}
-
-fn previous_word(text: &str, byte: usize) -> usize {
-    let prefix = &text[..byte];
-    let trimmed = prefix.trim_end_matches(char::is_whitespace);
-    trimmed
-        .rfind(char::is_whitespace)
-        .map_or(0, |index| index + 1)
-}
-
-fn next_word(text: &str, byte: usize) -> usize {
-    let suffix = &text[byte..];
-    let skipped = suffix
-        .char_indices()
-        .find(|(_, ch)| !ch.is_whitespace())
-        .map_or(suffix.len(), |(index, _)| index);
-    let rest = &suffix[skipped..];
-    byte + skipped
-        + rest
-            .char_indices()
-            .find(|(_, ch)| ch.is_whitespace())
-            .map_or(rest.len(), |(index, _)| index)
-}
-
 #[path = "owned_layout/text_geometry.rs"]
 mod text_geometry;
 
+#[path = "owned_layout/caret_motion.rs"]
+mod caret_motion;
+pub(crate) use caret_motion::{CaretStep, PlacedText, PressUnit};
+#[cfg(test)]
+mod caret_motion_tests;
+
 #[path = "owned_layout/text_measure.rs"]
 mod text_measure;
-pub(crate) use text_measure::{BlankLines, LINE_BREAKS, LaidText, on_one_line};
+use text_measure::TextPlane;
+pub(crate) use text_measure::{BlankLines, LaidText, Letter, on_one_line, union};
 #[cfg(test)]
 mod text_measure_tests;
 

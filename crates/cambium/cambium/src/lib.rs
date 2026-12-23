@@ -156,12 +156,12 @@ pub use setting_row_session::{
 pub use controls::{
     CaretAffinity, CaretMove, CaretPosition, CaretSelection, CheckElement, Checkbox,
     ClipboardCommand, Composition, FieldElement, FieldSpec, MASK, SECRET_ATTRIBUTE,
-    SINGLE_LINE_FIELD_STYLE, TextCommand, TextField, TextFieldMode, TextInput, button, button_with,
+    SINGLE_LINE_FIELD_STYLE, SharedClipboard, TextCommand, TextField, TextFieldMode, TextInput, button, button_with,
     checkbox, checkbox_disabled, checkbox_typed, clipboard_command_from_key, field_element,
     form_field, text_command_from_key, text_field, text_field_typed, text_field_with, textarea,
     textarea_typed, toggle, word_ranges,
 };
-pub use backstep::{Clipboard, ClipboardError, NoClipboard};
+pub use backstep::{Clipboard, ClipboardError, MemoryClipboard, NoClipboard};
 pub use element::{El, Element, ElementView, el};
 pub use event::{OnClick, OnClickState, PointerClick, clickable, on_click};
 pub use events::{CAMBIUM_OWNER, NativeOwner};

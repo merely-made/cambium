@@ -1,21 +1,9 @@
 use super::*;
 use crate::{CaretAffinity, CaretMove, CaretPosition, CaretSelection, ClipboardCommand};
 use crate::{TextFieldMode, wrap_selection};
-use backstep::{Clipboard, ClipboardError};
+use backstep::MemoryClipboard;
 
 const FAMILY: &str = "\u{1f468}\u{200d}\u{1f469}\u{200d}\u{1f467}";
-
-struct Memory(Option<String>);
-
-impl Clipboard for Memory {
-    fn read_text(&mut self) -> Result<String, ClipboardError> {
-        self.0.clone().ok_or(ClipboardError::Empty)
-    }
-    fn write_text(&mut self, text: &str) -> Result<(), ClipboardError> {
-        self.0 = Some(text.to_owned());
-        Ok(())
-    }
-}
 
 fn marks(count: usize) -> String {
     MASK.to_string().repeat(count)
@@ -108,7 +96,7 @@ fn debug_output_never_holds_a_secret() {
 
 #[test]
 fn a_secret_is_pasted_into_but_not_copied_out_of() {
-    let mut clipboard = Memory(Some("pear\n".into()));
+    let mut clipboard = MemoryClipboard(Some("pear\n".into()));
     let mut input = secret("");
     let mode = TextFieldMode::SingleLine;
     assert_eq!(
@@ -153,7 +141,7 @@ fn a_read_only_field_moves_selects_and_copies_but_takes_no_edit() {
     input.apply(TextCommand::Insert("!".into()));
     input.set_ghost("more");
     input.set_read_only(true);
-    let mut clipboard = Memory(Some("x".into()));
+    let mut clipboard = MemoryClipboard(Some("x".into()));
     let edits = [
         TextCommand::Insert("x".into()),
         TextCommand::ReplaceAll("x".into()),
@@ -204,7 +192,7 @@ fn line_breaks_from_outside_fit_the_field() {
     assert_eq!(TextFieldMode::SingleLine.fit(text), "a b c d");
     assert_eq!(TextFieldMode::Multiline.fit(text), "a\nb\nc\nd\n");
     let mut input = TextInput::default();
-    let mut clipboard = Memory(Some(text.into()));
+    let mut clipboard = MemoryClipboard(Some(text.into()));
     let mode = TextFieldMode::Multiline;
     assert_eq!(
         input.apply_clipboard(ClipboardCommand::Paste, mode, &mut clipboard),

@@ -1,8 +1,8 @@
 use cambium::{
-    AnyView, CaretPosition, CaretSelection, GenetCtx, GenetElement, StyleRange, TextCommand,
-    TextInput, el, lens, styled_textarea,
+    AnyView, CaretPosition, CaretSelection, Clipboard as _, GenetCtx, GenetElement, StyleRange,
+    TextCommand, TextInput, el, lens, styled_textarea,
 };
-use cambium_genet_winit_host::{FocusedTextSlot, Harness, HostHooks, Init, inert_hooks};
+use cambium_genet_winit_host::{FocusedTextSlot, Harness, HostHooks, Init, Modifiers, inert_hooks};
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
 
@@ -144,4 +144,24 @@ fn a_selection_across_the_span_boundary_paints_on_both_lines() {
         "first\nsecond",
         "and hides no text"
     );
+}
+
+#[test]
+fn a_double_press_takes_a_word_that_goes_to_the_clipboard_and_back() {
+    let mut host = host();
+    let field = host.focus().expect("focused");
+    let (x, y, _, _) = host.painted_rect(field).expect("it paints");
+    host.press_again_at(x + 4.0, y + 4.0, 2);
+    host.release_at(x + 4.0, y + 4.0);
+    assert_eq!(host.state().text.selected_text(), "first");
+    host.set_modifiers(Modifiers {
+        ctrl: true,
+        ..Modifiers::NONE
+    });
+    host.key_char("c");
+    let mut clipboard = host.clipboard().expect("a clipboard of its own");
+    assert_eq!(clipboard.read_text().as_deref(), Ok("first"));
+    select(&mut host, 12, 12);
+    host.key_char("v");
+    assert_eq!(host.state().text.text(), "first\nsecondfirst");
 }

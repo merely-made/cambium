@@ -8,7 +8,7 @@ use cambium::ProjectionId;
 use cambium_rootstock::meristem_bounds::RootView;
 use cambium_rootstock::{
     AppShared, Host, HostFont, HostHooks, HostImage, HostOptions, HostState, HostWake, HostWindow,
-    IdlePolicy, MultiHost, TitlebarInsets, WindowSlot, WindowTree,
+    IdlePolicy, MultiHost, TextPurpose, TitlebarInsets, WindowSlot, WindowTree,
 };
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
@@ -35,8 +35,8 @@ impl HostWindow for PacedWindow {
         self.window.scale_factor()
     }
 
-    fn set_ime_allowed(&self, allowed: bool) {
-        self.window.set_ime_allowed(allowed);
+    fn set_text_input(&self, purpose: Option<TextPurpose>) {
+        self.window.set_text_input(purpose);
     }
 
     fn set_ime_cursor_area(&self, x: f64, y: f64, width: f64, height: f64) {

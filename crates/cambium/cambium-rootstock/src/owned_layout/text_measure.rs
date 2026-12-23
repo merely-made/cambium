@@ -3,6 +3,36 @@ use cambium::TRANSIENT_ATTRIBUTE;
 use genet_livery::TextRect;
 use std::ops::Range;
 
+/// The styles and boxes that text is painted by: the latest ones, or those still on the screen.
+#[derive(Clone, Copy)]
+pub(crate) struct TextPlane<'a> {
+    pub styles: &'a StylePlane<NodeId>,
+    pub fragments: &'a LiveryLayout<NodeId>,
+}
+
+/// How wide a caret is before a host gives it its width.
+const CARET: f32 = 1.0;
+
+/// A character, or a part of one, and its box in the document.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Letter {
+    pub bytes: Range<usize>,
+    pub rect: TextRect,
+    pub rtl: bool,
+}
+
+impl Letter {
+    /// How far across it starts and ends, in the direction it is read.
+    pub fn edges(&self) -> (f32, f32) {
+        let (left, right) = (self.rect.x, self.rect.x + self.rect.width);
+        if self.rtl {
+            (right, left)
+        } else {
+            (left, right)
+        }
+    }
+}
+
 /// The text under an element and the text nodes that paint it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct LaidText<'a> {
@@ -53,9 +83,9 @@ impl<'a> LaidText<'a> {
 
     /// Whether the screen shows this text, and not another as after `text-transform` or where white
     /// space collapses.
-    pub fn is_shown(&self, layout: &OwnedLayout) -> bool {
+    pub fn is_shown(&self, plane: TextPlane<'_>) -> bool {
         self.parts.iter().all(|(node, _, text)| {
-            let shown = layout.fragments.shown_text(*node);
+            let shown = plane.fragments.shown_text(*node);
             shown.is_some_and(|shown| reads_the_same(shown, text))
         })
     }
@@ -65,11 +95,6 @@ impl<'a> LaidText<'a> {
             self.parts.push((node, self.len, text));
             self.len += text.len();
         }
-    }
-
-    /// Every text node with the byte it starts at.
-    pub fn parts(&self) -> impl Iterator<Item = (NodeId, usize, &'a str)> {
-        self.parts.iter().copied()
     }
 
     /// The line breaks that follow each other before and after a byte.
@@ -121,25 +146,32 @@ fn reads_the_same(a: &str, b: &str) -> bool {
     a.len() == b.len() && a.bytes().zip(b.bytes()).all(|(a, b)| same(a, b))
 }
 
-/// Whether a character can only be read from right to left: Unicode's default for these blocks.
-fn reads_right_to_left(character: char) -> bool {
-    matches!(character as u32,
-        0x0590..=0x08FF
-        | 0xFB1D..=0xFDFF
-        | 0xFE70..=0xFEFF
-        | 0x1_0800..=0x1_0FFF
-        | 0x1_E800..=0x1_EFFF)
-}
-
 /// Whether two boxes share at least half their height.
 pub(crate) fn on_one_line(a: TextRect, b: TextRect) -> bool {
     let shared = (a.y + a.height).min(b.y + b.height) - a.y.max(b.y);
     shared * 2.0 >= a.height.min(b.height)
 }
 
+pub(crate) fn union(a: TextRect, b: TextRect) -> TextRect {
+    let (x, y) = (a.x.min(b.x), a.y.min(b.y));
+    TextRect {
+        x,
+        y,
+        width: (a.x + a.width).max(b.x + b.width) - x,
+        height: (a.y + a.height).max(b.y + b.height) - y,
+    }
+}
+
 impl OwnedLayout {
     pub(crate) fn generation(&self) -> u64 {
         self.generation
+    }
+
+    pub(crate) fn text_plane(&self) -> TextPlane<'_> {
+        TextPlane {
+            styles: &self.styles,
+            fragments: &self.fragments,
+        }
     }
 
     /// Where `field` starts in the document, and the part of its content on screen relative to that.
@@ -163,14 +195,50 @@ impl OwnedLayout {
             [left, top, left + screen.2, top + screen.3],
         ))
     }
+}
+
+impl TextPlane<'_> {
+    /// The letters of several texts in the order of their bytes, without the line breaks. One pass
+    /// over the window's text finds them all.
+    pub fn letters(self, texts: &[&LaidText<'_>]) -> Vec<Vec<Letter>> {
+        let mut letters = vec![Vec::new(); texts.len()];
+        let mut owners = HashMap::new();
+        for (nth, text) in texts.iter().enumerate() {
+            for (node, start, part) in &text.parts {
+                owners.insert(*node, (nth, *start, *part));
+            }
+        }
+        if owners.is_empty() {
+            return letters;
+        }
+        let mut last = None;
+        for cluster in self.fragments.text_clusters() {
+            let owner = match last {
+                Some((node, owner)) if node == cluster.node => owner,
+                _ => owners.get(&cluster.node).copied(),
+            };
+            last = Some((cluster.node, owner));
+            let Some((nth, start, text)) = owner else {
+                continue;
+            };
+            if !text[cluster.range.clone()].starts_with(LINE_BREAKS) {
+                letters[nth].push(Letter {
+                    bytes: start + cluster.range.start..start + cluster.range.end,
+                    rect: cluster.rect,
+                    rtl: cluster.rtl,
+                });
+            }
+        }
+        for letters in &mut letters {
+            letters.sort_by_key(|letter| letter.bytes.start);
+        }
+        letters
+    }
 
     /// The boxes that paint `bytes`, in document coordinates, one for each stretch without a gap.
     /// None when the screen shows other text there, as after `text-transform` or collapsed space.
-    pub(crate) fn text_boxes(
-        &self,
-        text: &LaidText<'_>,
-        bytes: Range<usize>,
-    ) -> Option<Vec<TextRect>> {
+    #[cfg(test)]
+    pub fn text_boxes(self, text: &LaidText<'_>, bytes: Range<usize>) -> Option<Vec<TextRect>> {
         let mut boxes = Vec::new();
         for (node, start, part) in &text.parts {
             let from = bytes.start.max(*start) - start;
@@ -194,90 +262,127 @@ impl OwnedLayout {
         Some(boxes)
     }
 
-    /// Where a caret stands in document coordinates. Between two painted lines it belongs to the
-    /// second, unless `upstream` asks for the first.
-    pub(crate) fn caret_box(
-        &self,
+    /// The letters that meet at a byte, without line breaks. None for one that is not shown as it
+    /// is written.
+    fn letters_at(self, text: &LaidText<'_>, byte: usize) -> [Option<Letter>; 2] {
+        let holder = |at: Option<usize>, character: Option<char>| {
+            character.filter(|character| !breaks_line(*character))?;
+            let (node, start, part) = text.part(at?)?;
+            let shown = self.fragments.shown_text(node)?;
+            reads_the_same(shown, part).then_some((node, start))
+        };
+        let before = holder(byte.checked_sub(1), text.previous(byte));
+        let after = holder(Some(byte), text.next(byte));
+        let mut found = [None, None];
+        for cluster in self.fragments.text_clusters() {
+            let bytes = |start: usize| start + cluster.range.start..start + cluster.range.end;
+            let letter = |start| Letter {
+                bytes: bytes(start),
+                rect: cluster.rect,
+                rtl: cluster.rtl,
+            };
+            if let Some((_, start)) = before.filter(|(node, _)| *node == cluster.node)
+                && bytes(start).end == byte
+            {
+                found[0] = Some(letter(start));
+            }
+            if let Some((_, start)) = after.filter(|(node, _)| *node == cluster.node)
+                && bytes(start).start == byte
+            {
+                found[1] = Some(letter(start));
+            }
+            if found[0].is_some() == before.is_some() && found[1].is_some() == after.is_some() {
+                break;
+            }
+        }
+        found
+    }
+
+    /// Where a caret stands in document coordinates. Between two letters that stand apart it
+    /// belongs to the second, unless `upstream` asks for the first.
+    pub fn caret_box(
+        self,
         field: NodeId,
         text: &LaidText<'_>,
         byte: usize,
         upstream: bool,
     ) -> Option<TextRect> {
         let shown = |character: Option<char>| character.filter(|c| !breaks_line(*c));
-        let ending = || {
-            let (node, start, _) = text.part(byte.checked_sub(1)?)?;
-            self.fragments.caret_rect(node, byte - start)
-        };
-        let starting = || {
-            let (node, start, _) = text.part(byte)?;
-            self.fragments.caret_rect(node, byte - start)
-        };
-        match (shown(text.previous(byte)), shown(text.next(byte))) {
-            (None, None) => None,
-            (Some(_), None) => ending(),
-            (Some(_), Some(_)) if upstream => ending(),
-            // The engine may answer with the end of the letter before, on the line above.
-            (_, Some(next)) => starting().map(|here| {
-                match self
-                    .text_boxes(text, byte..byte + next.len_utf8())
-                    .and_then(|boxes| boxes.first().copied())
-                {
-                    Some(letter) if !on_one_line(here, letter) => TextRect {
-                        x: if reads_right_to_left(next)
-                            || (self.right_to_left(field) && !next.is_alphanumeric())
-                        {
-                            letter.x + letter.width - here.width
-                        } else {
-                            letter.x
-                        },
-                        width: here.width,
-                        ..letter
-                    },
-                    _ => here,
-                }
-            }),
-        }
-        .or_else(|| {
+        let (previous, next) = (shown(text.previous(byte)), shown(text.next(byte)));
+        if previous.is_none() && next.is_none() {
             let breaks = text.breaks_around(byte);
-            let letter = |bytes| self.text_boxes(text, bytes)?.first().copied();
-            let (start, end) = (breaks.start, breaks.end);
-            let above = text
-                .previous(start)
-                .and_then(|character| letter(start - character.len_utf8()..start));
-            let below = text
-                .next(end)
-                .and_then(|character| letter(end..end + character.len_utf8()));
-            Some(self.blank_lines(field, breaks, above, below)?.at(byte))
+            let [above, _] = self.letters_at(text, breaks.start);
+            let [_, below] = self.letters_at(text, breaks.end);
+            let rect = |letter: Letter| letter.rect;
+            let lines = self.blank_lines(field, breaks, above.map(rect), below.map(rect))?;
+            return Some(lines.at(byte));
+        }
+        let ending = previous.is_some() && (upstream || next.is_none());
+        let letter = {
+            let [before, after] = self.letters_at(text, byte);
+            if ending { before } else { after }
+        };
+        let Some(letter) = letter else {
+            let (node, start, _) = text.part(if ending { byte - 1 } else { byte })?;
+            return self.fragments.caret_rect(node, byte - start);
+        };
+        let (starts, ends) = letter.edges();
+        let mut x = if ending { ends } else { starts };
+        if letter.rtl && !ending {
+            x -= CARET;
+        }
+        if ending && previous.is_some_and(char::is_whitespace) && self.wraps(field) {
+            // White space at the end of a wrapped line hangs over the edge.
+            let (left, right) = self.content_sides(field)?;
+            x = x.min(right - CARET).max(left);
+        }
+        Some(TextRect {
+            x,
+            width: CARET,
+            ..letter.rect
         })
     }
 
-    fn right_to_left(&self, node: NodeId) -> bool {
+    fn wraps(self, field: NodeId) -> bool {
+        self.styles
+            .computed_style(field, "text-wrap-mode")
+            .is_none_or(|mode| mode != "nowrap")
+    }
+
+    fn content_sides(self, field: NodeId) -> Option<(f32, f32)> {
+        let fragment = self.fragments.get(field)?;
+        let px = |property| computed_px(self.styles, field, property);
+        let left = px("border-left-width") + px("padding-left");
+        let right = px("border-right-width") + px("padding-right");
+        Some((fragment.x + left, fragment.x + fragment.width - right))
+    }
+
+    pub fn right_to_left(self, node: NodeId) -> bool {
         self.styles
             .computed_style(node, "direction")
             .is_some_and(|direction| direction == "rtl")
     }
 
-    fn line_height(&self, node: NodeId) -> Option<f32> {
+    fn line_height(self, node: NodeId) -> Option<f32> {
         let value = self.styles.computed_style(node, "line-height")?;
         match value.strip_suffix("px") {
             Some(pixels) => pixels.trim().parse().ok(),
-            None => Some(value.parse::<f32>().ok()? * computed_px(&self.styles, node, "font-size")),
+            None => Some(value.parse::<f32>().ok()? * computed_px(self.styles, node, "font-size")),
         }
     }
 
     /// Empty lines paint nothing, so their places follow from the letters around a stretch of line
     /// breaks.
-    pub(crate) fn blank_lines(
-        &self,
+    pub fn blank_lines(
+        self,
         field: NodeId,
         breaks: Range<usize>,
         above: Option<TextRect>,
         below: Option<TextRect>,
     ) -> Option<BlankLines> {
         let fragment = self.fragments.get(field)?;
-        let px = |property| computed_px(&self.styles, field, property);
-        let left = fragment.x + px("border-left-width") + px("padding-left");
-        let right = fragment.x + fragment.width - px("border-right-width") - px("padding-right");
+        let (left, right) = self.content_sides(field)?;
+        let px = |property| computed_px(self.styles, field, property);
         let top = fragment.y + px("border-top-width") + px("padding-top");
 
         // The first break ends the line above, and the last starts the line below.
@@ -296,7 +401,7 @@ impl OwnedLayout {
         let x = match (align.as_deref(), rtl) {
             (Some("center"), _) => (left + right) / 2.0,
             (Some("right"), _) | (Some("end"), false) | (None | Some("start"), true) => {
-                (right - 1.0).max(left)
+                (right - CARET).max(left)
             },
             _ => left,
         };
@@ -305,7 +410,7 @@ impl OwnedLayout {
             first: TextRect {
                 x,
                 y,
-                width: 1.0,
+                width: CARET,
                 height,
             },
             rtl,

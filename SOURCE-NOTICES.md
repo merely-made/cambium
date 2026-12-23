@@ -13,15 +13,19 @@ SPDX-License-Identifier: MPL-2.0
 ```
 
 - `crates/cambium/backstep/tests/scene_trace_history.rs`
+- `crates/cambium/cambium-genet-web-host/examples/actions_page/fields.mjs`
 - `crates/cambium/cambium-genet-web-host/examples/actions_page/main.rs`
 - `crates/cambium/cambium-genet-web-host/examples/actions_page/page.rs`
 - `crates/cambium/cambium-genet-web-host/examples/actions_page/run.mjs`
 - `crates/cambium/cambium-genet-web-host/examples/presentation_page/main.rs`
 - `crates/cambium/cambium-genet-web-host/examples/table_page/main.rs`
 - `crates/cambium/cambium-genet-web-host/src/a11y.rs`
+- `crates/cambium/cambium-genet-web-host/src/a11y/fields.rs`
 - `crates/cambium/cambium-genet-web-host/src/a11y/labels.rs`
 - `crates/cambium/cambium-genet-web-host/src/capture.rs`
 - `crates/cambium/cambium-genet-web-host/src/events.rs`
+- `crates/cambium/cambium-genet-web-host/src/events/fields.rs`
+- `crates/cambium/cambium-genet-web-host/src/field_text.rs`
 - `crates/cambium/cambium-genet-web-host/src/files.rs`
 - `crates/cambium/cambium-genet-web-host/src/input.rs`
 - `crates/cambium/cambium-genet-web-host/src/lane.rs`
@@ -46,6 +50,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-genet-winit-host/examples/smoke.rs`
 - `crates/cambium/cambium-genet-winit-host/examples/t4_receipt.rs`
 - `crates/cambium/cambium-genet-winit-host/examples/table.rs`
+- `crates/cambium/cambium-genet-winit-host/src/clipboard.rs`
 - `crates/cambium/cambium-genet-winit-host/src/decorations.rs`
 - `crates/cambium/cambium-genet-winit-host/src/harness.rs`
 - `crates/cambium/cambium-genet-winit-host/src/harness/cover.rs`
@@ -58,6 +63,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-genet-winit-host/src/redraw_turn.rs`
 - `crates/cambium/cambium-genet-winit-host/src/redraw_turn/tests.rs`
 - `crates/cambium/cambium-genet-winit-host/src/scene_producer.rs`
+- `crates/cambium/cambium-genet-winit-host/src/text_input.rs`
 - `crates/cambium/cambium-genet-winit-host/src/windows.rs`
 - `crates/cambium/cambium-genet-winit-host/src/windows_snap.rs`
 - `crates/cambium/cambium-genet-winit-host/src/x11_frame.rs`
@@ -137,10 +143,15 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/host/zoom_tests.rs`
 - `crates/cambium/cambium-rootstock/src/hover_tests.rs`
 - `crates/cambium/cambium-rootstock/src/input.rs`
+- `crates/cambium/cambium-rootstock/src/input/cadence.rs`
+- `crates/cambium/cambium-rootstock/src/input/focused_text.rs`
+- `crates/cambium/cambium-rootstock/src/input/focused_text/tests.rs`
 - `crates/cambium/cambium-rootstock/src/input/key_layout_regression.rs`
 - `crates/cambium/cambium-rootstock/src/input/keyboard.rs`
 - `crates/cambium/cambium-rootstock/src/input/leaf.rs`
 - `crates/cambium/cambium-rootstock/src/input/leaf/tests.rs`
+- `crates/cambium/cambium-rootstock/src/input/platform_text.rs`
+- `crates/cambium/cambium-rootstock/src/input/platform_text/tests.rs`
 - `crates/cambium/cambium-rootstock/src/input/presented.rs`
 - `crates/cambium/cambium-rootstock/src/input/presented/tests.rs`
 - `crates/cambium/cambium-rootstock/src/input/trace.rs`
@@ -157,6 +168,8 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/native_receiving_control.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/a11y_journal.rs`
+- `crates/cambium/cambium-rootstock/src/owned_layout/caret_motion.rs`
+- `crates/cambium/cambium-rootstock/src/owned_layout/caret_motion_tests.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/construction.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/graph_label_tests.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/hidden_panel_tests.rs`

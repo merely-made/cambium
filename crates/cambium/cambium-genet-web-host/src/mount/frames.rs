@@ -2,6 +2,7 @@ use super::*;
 
 pub(super) fn schedule_frames<State, Logic, V>(
     host: &Rc<RefCell<Host<State, Logic, V>>>,
+    mirror: MirrorHandle,
     window: &WebWindow,
     bridge: Rc<WakeBridge>,
     lifetime: &MountLifetime,
@@ -72,6 +73,7 @@ where
             }
             if !host.s.hidden && poll_quality(&mut host) && window.take_pending_frame() {
                 draw_at(&mut host, timestamp_ms);
+                mirror.show(&host);
                 if window
                     .canvas()
                     .has_attribute("data-presentation-diagnostics")

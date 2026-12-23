@@ -1,6 +1,6 @@
 use super::{
-    HashMap, LayoutDom, LiveryLayout, NodeId, OwnedLayout, StylePlane, VisualAffinity, VisualCaret,
-    ancestor_scroll, custom_leaf_key, element_offset,
+    HashMap, LayoutDom, LiveryLayout, NodeId, OwnedLayout, PlacedText, StylePlane, TextPlane,
+    VisualAffinity, VisualCaret, ancestor_scroll, custom_leaf_key, element_offset,
 };
 use crate::{WindowDom, producer::ProducerRegistry};
 
@@ -126,16 +126,35 @@ impl PresentedInput {
         })
     }
 
-    pub(crate) fn caret_position(&self, node: NodeId, x: f32, y: f32) -> Option<VisualCaret> {
-        if !self.dom.is_live(node) || !x.is_finite() || !y.is_finite() {
+    pub(crate) fn placed_text<'a>(
+        &'a self,
+        field: NodeId,
+        value: &'a str,
+    ) -> Option<PlacedText<'a>> {
+        let plane = TextPlane {
+            styles: &self.styles,
+            fragments: &self.fragments,
+        };
+        self.dom.is_live(field).then_some(())?;
+        PlacedText::of(plane, &self.dom, field, value)
+    }
+
+    /// A point of the window as a point among the letters of a field.
+    pub(crate) fn text_point(&self, field: NodeId, x: f32, y: f32) -> Option<(f32, f32)> {
+        if !self.dom.is_live(field) || !x.is_finite() || !y.is_finite() {
             return None;
         }
-        let (nested_x, nested_y) = ancestor_scroll(&self.dom, node, &self.element_scroll);
-        let (own_x, own_y) = self.element_scroll.get(&node).copied().unwrap_or_default();
-        let (text_node, byte) = self.fragments.text_position_at_point(
+        let (nested_x, nested_y) = ancestor_scroll(&self.dom, field, &self.element_scroll);
+        let (own_x, own_y) = self.element_scroll.get(&field).copied().unwrap_or_default();
+        Some((
             x + self.viewport_scroll.0 + nested_x + own_x,
             y + self.viewport_scroll.1 + nested_y + own_y,
-        )?;
+        ))
+    }
+
+    pub(crate) fn caret_position(&self, node: NodeId, x: f32, y: f32) -> Option<VisualCaret> {
+        let (x, y) = self.text_point(node, x, y)?;
+        let (text_node, byte) = self.fragments.text_position_at_point(x, y)?;
         Some(VisualCaret {
             byte: element_offset(&self.dom, node, text_node, byte)?,
             affinity: VisualAffinity::Downstream,

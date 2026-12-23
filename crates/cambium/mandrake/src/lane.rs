@@ -327,7 +327,7 @@ impl<P: Product> Lane<P> {
             return;
         }
         if let Some(files) = &mut self.script_files {
-            files.install(ctx.files);
+            files.install(ctx.files, ctx.clipboard);
         }
         let presented = self.admit_frame(ctx.window.is_some(), ctx.presentation, now);
         let observation = self.product.cost_observation(ctx);
@@ -1004,7 +1004,7 @@ mod presentation_tests {
         fn scale_factor(&self) -> f64 {
             1.0
         }
-        fn set_ime_allowed(&self, _: bool) {}
+        fn set_text_input(&self, _: Option<cambium_rootstock::TextPurpose>) {}
         fn set_ime_cursor_area(&self, _: f64, _: f64, _: f64, _: f64) {}
     }
     fn frame(sequence: u64) -> PresentedFrame {

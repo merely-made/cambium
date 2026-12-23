@@ -38,6 +38,21 @@ impl Clipboard for NoClipboard {
     }
 }
 
+/// Text kept in memory: for tests and scripts, and for platforms that carry the text themselves.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MemoryClipboard(pub Option<String>);
+
+impl Clipboard for MemoryClipboard {
+    fn read_text(&mut self) -> Result<String, ClipboardError> {
+        self.0.clone().ok_or(ClipboardError::Empty)
+    }
+
+    fn write_text(&mut self, text: &str) -> Result<(), ClipboardError> {
+        self.0 = Some(text.to_owned());
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ClipboardRequest {
     Read,
@@ -100,17 +115,7 @@ mod tests {
 
     #[test]
     fn the_trait_is_object_safe() {
-        struct Memory(Option<String>);
-        impl Clipboard for Memory {
-            fn read_text(&mut self) -> Result<String, ClipboardError> {
-                self.0.clone().ok_or(ClipboardError::Empty)
-            }
-            fn write_text(&mut self, text: &str) -> Result<(), ClipboardError> {
-                self.0 = Some(text.to_owned());
-                Ok(())
-            }
-        }
-        let mut memory = Memory(None);
+        let mut memory = MemoryClipboard::default();
         let clipboard: &mut dyn Clipboard = &mut memory;
         assert_eq!(clipboard.read_text(), Err(ClipboardError::Empty));
         clipboard.write_text("copied").unwrap();
@@ -119,18 +124,7 @@ mod tests {
 
     #[test]
     fn a_call_shaped_clipboard_serves_the_pair() {
-        #[derive(Default)]
-        struct Memory(Option<String>);
-        impl Clipboard for Memory {
-            fn read_text(&mut self) -> Result<String, ClipboardError> {
-                self.0.clone().ok_or(ClipboardError::Empty)
-            }
-            fn write_text(&mut self, text: &str) -> Result<(), ClipboardError> {
-                self.0 = Some(text.to_owned());
-                Ok(())
-            }
-        }
-        let mut memory = Memory::default();
+        let mut memory = MemoryClipboard::default();
         assert_eq!(
             ClipboardRequest::Read.serve(&mut memory),
             ClipboardEvent::Read(Err(ClipboardError::Empty))

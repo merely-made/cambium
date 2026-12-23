@@ -1,3 +1,4 @@
+use cambium::{MemoryClipboard, SharedClipboard};
 use cambium_winit_a11y::{A11yAction, A11yRequest};
 use genet_scripted_dom::NodeId;
 use taproot::{ProbeSurface, Selector};
@@ -131,6 +132,8 @@ where
             genet_scripted_dom::ScriptedDom::new(),
         ));
         s.shared.sheet = sheet;
+        // Tests share the machine with a person, whose clipboard this isn't.
+        s.shared.clipboard = Some(SharedClipboard::new(MemoryClipboard::default()));
         s.set_resources(fonts, images);
         s.runner = Some(Runner::new(dom, logic, state));
         let wake = HostWake::new(s.wake_pending.clone(), std::sync::Arc::new(|| {}));
@@ -206,6 +209,10 @@ where
     pub fn click_at_window(&mut self, x: f64, y: f64) {
         let (x, y) = self.host.layout_point(x, y);
         self.click_at(x, y);
+    }
+
+    pub fn clipboard(&self) -> Option<SharedClipboard> {
+        self.host.s.shared.clipboard.clone()
     }
 
     pub fn state(&self) -> &State {
@@ -337,9 +344,18 @@ where
         self.host.pointer_moved(x, y);
     }
 
+    /// However soon a press follows another, text takes it as the first.
     pub fn press_at(&mut self, x: f32, y: f32) {
         self.host.s.cursor = (x, y);
+        self.host.presses = Default::default();
         self.host.press_left();
+        self.host.run_window_commands();
+    }
+
+    /// The last of `count` presses in one place: the second takes a word, the third a paragraph.
+    pub fn press_again_at(&mut self, x: f32, y: f32, count: u8) {
+        self.host.s.cursor = (x, y);
+        self.host.click_again(count);
         self.host.run_window_commands();
     }
 

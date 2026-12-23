@@ -221,20 +221,6 @@ fn an_unidentified_key_with_no_text_is_dropped() {
 }
 
 #[test]
-fn word_granularity_follows_the_caller() {
-    let left = KeyPress::named(NamedKey::ArrowLeft);
-    assert_eq!(
-        left.caret_movement(false),
-        Some(VisualMovement::PreviousCluster)
-    );
-    assert_eq!(
-        left.caret_movement(true),
-        Some(VisualMovement::PreviousWord)
-    );
-    assert_eq!(KeyPress::character("h").caret_movement(false), None);
-}
-
-#[test]
 fn arrows_resolve_to_directions() {
     assert_eq!(
         KeyPress::named(NamedKey::ArrowLeft).direction(),

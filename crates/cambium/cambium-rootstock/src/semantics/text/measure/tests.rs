@@ -153,7 +153,11 @@ impl Page {
                 let shape = shape.expect("every character is in a shape");
                 let at = nth - shape.chars.start;
                 let (position, width) = (shape.positions[at], shape.widths[at]);
-                let boxes = self.layout.text_boxes(&text, bytes.clone()).unwrap();
+                let boxes = self
+                    .layout
+                    .text_plane()
+                    .text_boxes(&text, bytes.clone())
+                    .unwrap();
                 let Some(expected) = boxes.into_iter().reduce(union) else {
                     assert_eq!(width, 0.0, "{bytes:?}");
                     continue;
@@ -261,7 +265,11 @@ fn a_blank_line_stands_where_a_caret_does() {
                 if value[start..].starts_with(|c: char| c.is_alphabetic()) {
                     continue;
                 }
-                let caret = page.layout.caret_box(node, &text, start, false).unwrap();
+                let caret = page
+                    .layout
+                    .text_plane()
+                    .caret_box(node, &text, start, false)
+                    .unwrap();
                 let caret = seen.local(caret);
                 let [Shape { rect, rtl, .. }] = shapes[..] else {
                     panic!("one shape for {start} in {value:?}");

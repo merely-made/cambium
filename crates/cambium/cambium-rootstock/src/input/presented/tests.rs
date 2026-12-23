@@ -92,6 +92,11 @@ fn node(host: &TestHost, id: &str) -> NodeId {
     found
 }
 
+fn caret_under(host: &TestHost, field: NodeId) -> Option<VisualCaret> {
+    let text = &host.s.runner.as_ref()?.state().text;
+    Some(host.text_at_cursor(field, text, PressUnit::Place)?.focus)
+}
+
 fn publish(host: &mut TestHost) {
     host.s.displayed_input = Some(host.prepare_input_snapshot().0);
 }
@@ -228,8 +233,8 @@ fn native_caret_and_drag_refuse_offsets_after_pending_text_mutation() {
     host.s.runner.as_mut().unwrap().set_focus(Some(field));
     publish(&mut host);
     host.s.cursor = (65.0, 90.0);
-    let expected = host.input_caret(field).expect("retained text frame");
-    host.place_caret_at_cursor();
+    let expected = caret_under(&host, field).expect("retained text frame");
+    host.place_caret_at_cursor(PressUnit::Place, None);
     assert_eq!(
         host.s
             .runner
@@ -249,7 +254,7 @@ fn native_caret_and_drag_refuse_offsets_after_pending_text_mutation() {
         }));
     });
     host.relayout(300.0, 200.0);
-    assert!(host.input_caret(field).is_none());
+    assert!(caret_under(&host, field).is_none());
     let before = host
         .s
         .runner
@@ -258,9 +263,9 @@ fn native_caret_and_drag_refuse_offsets_after_pending_text_mutation() {
         .state()
         .text
         .caret_selection();
-    host.s.text_drag = Some(field);
+    assert!(host.s.text_drag.is_some());
     host.drag_text_selection();
-    host.place_caret_at_cursor();
+    host.place_caret_at_cursor(PressUnit::Place, None);
     assert_eq!(
         host.s
             .runner
@@ -272,8 +277,8 @@ fn native_caret_and_drag_refuse_offsets_after_pending_text_mutation() {
         before
     );
     publish(&mut host);
-    let expected = host.input_caret(field).expect("newly accepted text frame");
-    host.place_caret_at_cursor();
+    let expected = caret_under(&host, field).expect("newly accepted text frame");
+    host.place_caret_at_cursor(PressUnit::Place, None);
     assert_eq!(
         host.s
             .runner

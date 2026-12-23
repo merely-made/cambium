@@ -4,8 +4,6 @@ pub use genet_scripted_dom::{NodeId, ScriptedDom};
 pub use sceno::SourceRef;
 pub use sprigging::LeafRegistry;
 
-use genet_render::VisualMovement;
-
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod native_receiving_control;
 #[cfg(test)]
@@ -73,7 +71,9 @@ pub trait HostWindow {
 
     fn scale_factor(&self) -> f64;
 
-    fn set_ime_allowed(&self, allowed: bool);
+    /// Readies the platform's text input for the focused field, or rests it. It rests between
+    /// two fields, and whatever was being composed is given up then.
+    fn set_text_input(&self, purpose: Option<TextPurpose>);
 
     fn set_ime_cursor_area(&self, x: f64, y: f64, width: f64, height: f64);
 
@@ -393,6 +393,7 @@ pub use window_verbs::{AppRegion, WindowCommand, WindowCommands, WindowGeometry}
 #[path = "input_types.rs"]
 mod input_types;
 
+pub use input::{FocusedField, PressCadence, TextPurpose};
 pub use input_types::{Box2, Direction, Key, KeyPress, Modifiers, NamedKey};
 
 #[path = "a11y_request.rs"]

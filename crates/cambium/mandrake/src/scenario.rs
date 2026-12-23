@@ -1,4 +1,4 @@
-use cambium::{FileEvent, FileRequest, OpenedFile};
+use cambium::{FileEvent, FileRequest, MemoryClipboard, OpenedFile, SharedClipboard};
 use cambium_rootstock::{FileAnswer, FileChooser};
 use std::{
     cell::RefCell,
@@ -69,9 +69,15 @@ impl ScriptFiles {
             installed: false,
         }
     }
-    pub fn install(&mut self, files: &mut Option<Box<dyn FileChooser>>) {
+    /// A script answers for the system: its own files, and a clipboard that isn't the person's.
+    pub fn install(
+        &mut self,
+        files: &mut Option<Box<dyn FileChooser>>,
+        clipboard: &mut Option<SharedClipboard>,
+    ) {
         if !self.installed {
             *files = Some(Box::new(ParkedFiles(self.parked.clone())));
+            *clipboard = Some(SharedClipboard::new(MemoryClipboard::default()));
             self.installed = true;
         }
     }

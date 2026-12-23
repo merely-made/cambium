@@ -6,7 +6,7 @@ use layout_dom_api::{LayoutDomMut, QualName};
 
 const FIELD: &str = "font:20px/20px Ahem;white-space:pre-wrap;";
 
-enum Piece<'a> {
+pub(super) enum Piece<'a> {
     Text(&'a str),
     Span(&'a str),
     Transient(&'a str),
@@ -16,7 +16,7 @@ fn name(name: &str) -> QualName {
     QualName::new(None, Namespace::from(""), LocalName::from(name))
 }
 
-fn field(pieces: &[Piece<'_>], style: &str) -> (ScriptedDom, OwnedLayout, NodeId) {
+pub(super) fn field(pieces: &[Piece<'_>], style: &str) -> (ScriptedDom, OwnedLayout, NodeId) {
     let mut dom = ScriptedDom::new();
     let node = dom.create_element(name("div"));
     dom.append_child(dom.document(), node);
@@ -125,7 +125,11 @@ fn a_caret_between_wrapped_lines_stands_before_the_next_character() {
         (rect.x, rect.y)
     };
     assert_eq!(at(VisualAffinity::Downstream), (0.0, 20.0));
-    assert_eq!(at(VisualAffinity::Upstream), (120.0, 0.0));
+    assert_eq!(
+        at(VisualAffinity::Upstream),
+        (99.0, 0.0),
+        "the space that ends the line reaches past the field, its caret doesn't"
+    );
     let clicked = |x, y| layout.caret_position_at_point(&dom, node, x, y).unwrap();
     assert_eq!(clicked(119.0, 10.0), caret(6, VisualAffinity::Upstream));
     assert_eq!(clicked(1.0, 30.0), caret(6, VisualAffinity::Downstream));
@@ -140,7 +144,7 @@ fn a_line_that_starts_in_hebrew_has_its_caret_on_the_right() {
         "width:100px;line-height:20px",
     );
     let text = LaidText::of(&dom, node);
-    let letter = layout.text_boxes(&text, 3..5).unwrap()[0];
+    let letter = layout.text_plane().text_boxes(&text, 3..5).unwrap()[0];
     let stands = layout
         .caret_rect_at(&dom, node, caret(3, VisualAffinity::Downstream))
         .unwrap();
@@ -155,6 +159,7 @@ fn text_that_is_not_part_of_the_value_is_left_out() {
         let text = LaidText::committed(&dom, node, value)?;
         let characters = value.char_indices().map(|(byte, character)| {
             let boxes = layout
+                .text_plane()
                 .text_boxes(&text, byte..byte + character.len_utf8())
                 .unwrap();
             boxes.first().map(|rect| rect.x)
@@ -182,7 +187,10 @@ fn text_the_screen_shows_differently_has_no_boxes() {
         let (dom, layout, node) = field(&[Piece::Text(text)], style);
         let text = LaidText::committed(&dom, node, text).unwrap();
         let len = text.part(0).unwrap().2.len();
-        layout.text_boxes(&text, 0..len).map(|boxes| boxes.len())
+        layout
+            .text_plane()
+            .text_boxes(&text, 0..len)
+            .map(|boxes| boxes.len())
     };
     assert_eq!(shown("ab cd", "width:300px;text-transform:uppercase"), None);
     assert_eq!(shown("ab   cd", "width:300px;white-space:normal"), None);

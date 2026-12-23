@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { mkdtempSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
+import { checkFields } from "./fields.mjs";
 
 const [dir, browser, out, ...extra] = process.argv.slice(2);
 if (!dir || !browser || !out) {
@@ -116,10 +117,14 @@ try {
     await mouse("mousePressed", place, button, buttons);
     await mouse("mouseReleased", place, button, 0);
   };
-  const key = async (name, code, modifiers = 0, windowsVirtualKeyCode = 0) => {
+  const key = async (name, code, modifiers = 0, windowsVirtualKeyCode = 0, commands) => {
     const event = { key: name, code, modifiers, windowsVirtualKeyCode };
-    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...event });
+    await send("Input.dispatchKeyEvent", { type: "rawKeyDown", commands, ...event });
     await send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
+  };
+  const picture = async (name) => {
+    const { data } = await send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(out, `${name}.png`), Buffer.from(data, "base64"));
   };
   const last = (text) => text.split("; ").at(-1);
   const menu = "new MouseEvent('contextmenu', { bubbles: true, cancelable: true })";
@@ -168,16 +173,9 @@ try {
   await key("F10", "F10", 8, 121);
   check("Shift+F10 opens one on the focused element", "menu at 100,12", last(await heard()));
 
-  const field = await evaluate("where('textbox', 'Name')");
-  await click(field);
-  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "h", code: "KeyH", text: "h" });
-  await send("Input.dispatchKeyEvent", { type: "keyDown", key: "i", code: "KeyI", text: "i" });
-  await settle();
-  check("typing shows in the mirror", "hi", await evaluate("at('textbox', 'Name').textContent"));
-  const notes = await evaluate("at('textbox', 'Notes').textContent");
+  const notes = await evaluate("at('textbox', 'Notes').value");
   check("a field of several lines is mirrored whole", [true, true], [notes.startsWith("Cafe\u0301"), notes.endsWith("\n\nThe end")]);
-  check("a read-only field says so", "true", await evaluate("at('textbox', 'Code').getAttribute('aria-readonly')"));
-  check("a password shows masks", "\u2022".repeat(13), await evaluate("at('textbox', 'Password').textContent"));
+  await checkFields({ check, click, evaluate, key, picture, send, settle });
 
   const { nodes } = await send("Accessibility.getFullAXTree");
   const tree = nodes
@@ -191,10 +189,11 @@ try {
   const spoken = (role, name) => tree.find((node) => node.role === role && node.name === name);
   check("the browser computes the slider", true, !!spoken("slider", "Gain"));
   check("the browser computes the spin button", 1, Number(spoken("spinbutton", "Copies")?.value));
-  const page = await evaluate("document.documentElement.outerHTML");
+  check("the browser computes a read-only field", true, spoken("textbox", "Code")?.readonly);
+  const page = await evaluate(`document.documentElement.outerHTML
+    + [...document.querySelectorAll('input, textarea')].map((field) => field.value)`);
   check("the password itself is nowhere on the page", false, /correct|horse/.test(page + JSON.stringify(nodes)));
-  const { data } = await send("Page.captureScreenshot", { format: "png" });
-  writeFileSync(join(out, "actions-page.png"), Buffer.from(data, "base64"));
+  await picture("actions-page");
   writeFileSync(join(out, "actions-page.json"), JSON.stringify({ browser, results, tree }, null, 2));
 } catch (error) {
   failed += 1;

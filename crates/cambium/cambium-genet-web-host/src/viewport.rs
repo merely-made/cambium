@@ -1,3 +1,4 @@
+use crate::a11y::MirrorHandle;
 use crate::events::{InputTarget, install_listeners};
 use crate::mount::{draw, resize};
 use crate::presentation::boot::{self, WebGpuFactory};
@@ -22,6 +23,7 @@ where
     host: Owner<State, Logic, V>,
     projection: RefCell<Option<RunnerProjection<State, Logic, V>>>,
     window: WebWindow,
+    mirror: MirrorHandle,
     size: Cell<(u32, u32)>,
     lifetime: MountLifetime,
 }
@@ -178,6 +180,7 @@ where
             projection: RefCell::new(Some(projection)),
             size: Cell::new(window.physical_size()),
             window,
+            mirror: mirror.clone(),
             lifetime: lifetime.clone(),
         });
         let weak = Rc::downgrade(&view);
@@ -238,6 +241,7 @@ where
                 .ok_or("Viewport unavailable")?
                 .update(|_| {});
             draw(host);
+            view.mirror.show(host);
             if let Some(error) = &host.s.last_presentation_failure {
                 return Err(error.to_string());
             }

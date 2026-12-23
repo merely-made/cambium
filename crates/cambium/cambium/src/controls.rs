@@ -14,7 +14,7 @@ pub use form_field::{FieldSpec, form_field, text_field_with};
 pub(crate) use text_input::TextSnapshot;
 pub use text_input::{
     CaretAffinity, CaretMove, CaretPosition, CaretSelection, ClipboardCommand, Composition, MASK,
-    TextCommand, TextFieldMode, TextInput, clipboard_command_from_key, text_command_from_key,
-    word_ranges,
+    SharedClipboard, TextCommand, TextFieldMode, TextInput, clipboard_command_from_key,
+    text_command_from_key, word_ranges,
 };
 pub use toggle::{CheckElement, Checkbox, checkbox, checkbox_disabled, checkbox_typed, toggle};

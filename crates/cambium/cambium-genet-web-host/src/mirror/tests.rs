@@ -210,6 +210,7 @@ fn app_textbox_marker_runs_through_the_browser_mirror_as_a_leaf() {
     assert_eq!(attr(app, "role"), Some("textbox"));
     assert_eq!(attr(app, "aria-label"), Some("Draft"));
     assert_eq!(app.text.as_deref(), Some("Café 👩🏽‍🚀\nSecond line"));
+    assert_eq!(app.field, Some(FieldKind::Lines));
     assert!(app.children.is_empty(), "the app textbox is a mirror leaf");
     assert!(app.focusable, "the app textbox keeps its focus action");
     assert!(app.rect.is_some(), "the textbox keeps its painted bounds");
@@ -230,10 +231,14 @@ fn app_textbox_marker_runs_through_the_browser_mirror_as_a_leaf() {
         !ordinary.children.is_empty(),
         "unmarked textboxes keep their generic descendants"
     );
+    assert_eq!(
+        ordinary.field, None,
+        "and the browser has no field for them"
+    );
 }
 
 #[test]
-fn a_password_is_a_named_text_box_of_masked_letters() {
+fn a_password_is_a_named_field_of_masked_letters() {
     let mut dom = ScriptedDom::new();
     let root = dom.document();
     dom.set_inner_html(
@@ -250,8 +255,13 @@ fn a_password_is_a_named_text_box_of_masked_letters() {
         None,
     );
     let mirror = plan(&projection, 1.0);
-    let field = with_role(&mirror, "textbox")[0];
+    let flat = flat(&mirror);
+    let field = flat
+        .iter()
+        .find(|node| node.field == Some(FieldKind::Password))
+        .expect("the browser has a password field for it");
     assert_eq!(attr(field, "aria-label"), Some("Password"));
+    assert_eq!(attr(field, "role"), None, "HTML allows none on a password");
     assert_eq!(field.text.as_deref(), Some("•••"));
 }
 
@@ -441,11 +451,7 @@ fn states_lower_to_their_aria_attributes() {
             vec![("aria-disabled", "true"), ("aria-pressed", "true")],
             vec![("aria-selected", "true")],
             vec![("aria-level", "2")],
-            vec![
-                ("aria-multiline", "true"),
-                ("aria-readonly", "true"),
-                ("aria-required", "true"),
-            ],
+            vec![("aria-required", "true"), ("readonly", "")],
             vec![
                 ("aria-valuenow", "3"),
                 ("aria-valuemin", "0"),

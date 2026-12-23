@@ -61,14 +61,19 @@ fn key_of(key: &cambium::Key) -> Option<LeafKey> {
             Named::Escape => LeafKey::Escape,
             Named::Delete => LeafKey::Delete,
             Named::Backspace => LeafKey::Backspace,
-            Named::Tab | Named::F10 | Named::ContextMenu | Named::Alt | Named::Other => {
+            Named::Tab
+            | Named::F10
+            | Named::Insert
+            | Named::ContextMenu
+            | Named::Alt
+            | Named::Other => {
                 return None;
             },
         },
     })
 }
 
-fn disabled<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId) -> bool {
+pub(super) fn disabled<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId) -> bool {
     let says = |node, name: &str| dom.attribute(node, &Default::default(), &name.into());
     let mut at = Some(node);
     while let Some(node) = at {

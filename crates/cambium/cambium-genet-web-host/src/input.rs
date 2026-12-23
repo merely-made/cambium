@@ -18,6 +18,7 @@ fn named_from_dom(key: &str) -> Option<NamedKey> {
         "End" => NamedKey::End,
         "PageUp" => NamedKey::PageUp,
         "PageDown" => NamedKey::PageDown,
+        "Insert" => NamedKey::Insert,
         "F10" => NamedKey::F10,
         "ContextMenu" => NamedKey::ContextMenu,
         _ => return None,
@@ -55,6 +56,12 @@ pub fn key_press_from_dom(event: &KeyboardEvent) -> KeyPress {
         modifiers: modifiers_from_dom(event),
         repeat: event.repeat(),
     }
+    .with_letter_at(letter_at(&event.code()))
+}
+
+fn letter_at(place: &str) -> Option<char> {
+    let letter = place.strip_prefix("Key")?.chars().next()?;
+    Some(letter.to_ascii_lowercase())
 }
 
 pub fn wheel_delta_from_dom(event: &WheelEvent, line_px: f32, page_px: f32) -> (f32, f32) {

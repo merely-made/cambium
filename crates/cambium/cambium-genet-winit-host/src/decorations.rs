@@ -1,4 +1,4 @@
-use cambium_rootstock::TitlebarInsets;
+use cambium_rootstock::{PressCadence, TitlebarInsets};
 use genet_scripted_dom::NodeId;
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
 
@@ -36,26 +36,16 @@ fn remember_geometry(previous: Option<WindowGeometry>, current: WindowGeometry) 
 #[cfg(test)]
 use crate::WindowCommands;
 
-pub struct ClickCadence {
-    last: Option<(cambium_rootstock::Instant, (f32, f32))>,
-}
+/// Tells a double press on a title bar.
+pub struct ClickCadence(PressCadence);
 
 impl ClickCadence {
-    const INTERVAL: std::time::Duration = std::time::Duration::from_millis(500);
-    const SLOP: f32 = 4.0;
-
     pub fn new() -> Self {
-        Self { last: None }
+        Self(PressCadence::up_to(2))
     }
 
     pub fn press(&mut self, at: (f32, f32), now: cambium_rootstock::Instant) -> bool {
-        let doubled = self.last.is_some_and(|(t, p)| {
-            now.duration_since(t) <= Self::INTERVAL
-                && (p.0 - at.0).abs() <= Self::SLOP
-                && (p.1 - at.1).abs() <= Self::SLOP
-        });
-        self.last = if doubled { None } else { Some((now, at)) };
-        doubled
+        self.0.press(at, now) == 2
     }
 }
 
@@ -122,11 +112,11 @@ where
     pub(crate) fn press_left(&mut self) {
         let (x, y) = self.cursor();
         let region = self.app_region_at(x, y);
-        let doubled = self
-            .cadence
-            .press((x, y), cambium_rootstock::Instant::now());
+        let now = cambium_rootstock::Instant::now();
+        let doubled = self.cadence.press((x, y), now);
+        let presses = self.presses.press((x, y), now);
 
-        self.click();
+        self.click_again(presses);
 
         if !region.is_drag() {
             return;

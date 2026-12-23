@@ -1,5 +1,3 @@
-use super::*;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Key {
     Character(String),
@@ -27,6 +25,7 @@ pub enum NamedKey {
     Alt,
     PageUp,
     PageDown,
+    Insert,
     Other,
 }
 
@@ -109,6 +108,26 @@ impl KeyPress {
         self
     }
 
+    /// On a layout without Latin letters, a shortcut goes by the letter that a Latin keyboard
+    /// has in the same place.
+    #[must_use]
+    pub fn with_letter_at(mut self, letter: Option<char>) -> Self {
+        let Modifiers { shift, alt, .. } = self.modifiers;
+        if let (Key::Character(typed), Some(letter)) = (&self.key, letter)
+            && !typed.is_ascii()
+            && !alt
+            && self.modifiers.is_command_chord()
+        {
+            let letter = if shift {
+                letter.to_ascii_uppercase()
+            } else {
+                letter
+            };
+            self.key = Key::Character(letter.into());
+        }
+        self
+    }
+
     pub fn opens_context_menu(&self) -> bool {
         match self.key {
             Key::Named(NamedKey::ContextMenu) => true,
@@ -142,23 +161,6 @@ impl KeyPress {
             Key::Dead => return None,
         };
         Some(cambium::KeyEvent::with_mods(mapped, mods))
-    }
-
-    pub fn caret_movement(&self, word: bool) -> Option<VisualMovement> {
-        let Key::Named(named) = &self.key else {
-            return None;
-        };
-        Some(match named {
-            NamedKey::ArrowLeft if word => VisualMovement::PreviousWord,
-            NamedKey::ArrowLeft => VisualMovement::PreviousCluster,
-            NamedKey::ArrowRight if word => VisualMovement::NextWord,
-            NamedKey::ArrowRight => VisualMovement::NextCluster,
-            NamedKey::ArrowUp => VisualMovement::PreviousLine,
-            NamedKey::ArrowDown => VisualMovement::NextLine,
-            NamedKey::Home => VisualMovement::LineStart,
-            NamedKey::End => VisualMovement::LineEnd,
-            _ => return None,
-        })
     }
 
     pub fn direction(&self) -> Option<Direction> {
@@ -207,6 +209,7 @@ impl From<NamedKey> for cambium::NamedKey {
             NamedKey::Alt => Self::Alt,
             NamedKey::PageUp => Self::PageUp,
             NamedKey::PageDown => Self::PageDown,
+            NamedKey::Insert => Self::Insert,
             NamedKey::Other => Self::Other,
         }
     }

@@ -213,7 +213,7 @@ fn host_preserves_custom_driver_policy_even_with_a_shared_native_surface() {
         fn scale_factor(&self) -> f64 {
             1.
         }
-        fn set_ime_allowed(&self, _: bool) {}
+        fn set_text_input(&self, _: Option<crate::TextPurpose>) {}
         fn set_ime_cursor_area(&self, _: f64, _: f64, _: f64, _: f64) {}
     }
     let core = core();

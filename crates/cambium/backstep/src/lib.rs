@@ -1,7 +1,9 @@
 pub mod clipboard;
 pub mod nav;
 
-pub use clipboard::{Clipboard, ClipboardError, ClipboardEvent, ClipboardRequest, NoClipboard};
+pub use clipboard::{
+    Clipboard, ClipboardError, ClipboardEvent, ClipboardRequest, MemoryClipboard, NoClipboard,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct History<S, K = ()> {

@@ -20,6 +20,7 @@ pub fn key_event_from_winit(key: &WinitKey, mods: Modifiers) -> Option<KeyEvent>
             WinitNamedKey::ArrowUp => NamedKey::ArrowUp,
             WinitNamedKey::ArrowDown => NamedKey::ArrowDown,
             WinitNamedKey::Delete => NamedKey::Delete,
+            WinitNamedKey::Insert => NamedKey::Insert,
             WinitNamedKey::Home => NamedKey::Home,
             WinitNamedKey::End => NamedKey::End,
             WinitNamedKey::F10 => NamedKey::F10,

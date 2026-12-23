@@ -37,6 +37,7 @@ where
             zoom_changed: false,
             leaves: &mut self.s.shared.leaves,
             files: &mut self.s.files,
+            clipboard: &mut self.s.shared.clipboard,
             producers: &mut self.s.shared.producers,
             set_sheet: &mut self.s.pending_sheet,
             set_ui_zoom: &mut self.s.pending_ui_zoom,
