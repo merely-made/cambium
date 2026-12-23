@@ -360,6 +360,24 @@ placed outside them are laid out again rather than reused.
 one text change, inside the proposed 50 ms. The other proposed condition, under twice the 1,000-row
 time, is missed: 2.5 and 5.2 times in two runs. The bar is still the owner's to set.
 
+### An app that lays out its own panes, 2026-12-23
+
+Turnstone's panes share one document and are laid out and painted by Turnstone itself, so none of
+the above reached them. `owned_layout/embedding.rs` lets such an app drive an `OwnedLayout`:
+
+- `update(dom, size, mutations)` takes the changes since the last call, or `None` when the app does
+  not know them all, which starts over. The `LayoutUpdate` it returns says whether the layout was
+  kept, how many elements were restyled and boxes laid out, and the time each took.
+- `replace_sheets(sheets)` changes the stylesheet for the next `update`.
+- `interact(dom, hovered, focused)` returns whether there is something to repaint.
+- `styles()` and `paint_planes()` lend what painting needs. An app that paints with them should not
+  also call `emit_paint_list_with_leaves`, whose cache takes the text slots out of the layout.
+
+`WindowDom::concerns(mutation)` says whether a change touches a window. A change at a node that is
+in no window concerns every window. `MutationRouter` reads the same list of changed places.
+
+`incremental_tests/embedding.rs` compares each kept layout with a fresh one.
+
 ## Decisions for the owner
 
 1. Approve the Genet extraction (P2) as the route, versus owning a Rootstock-side copy of the

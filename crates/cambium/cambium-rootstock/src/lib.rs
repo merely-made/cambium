@@ -45,7 +45,9 @@ mod owned_layout;
 /// How [`A11yAction::SetTextSelection`] says what to select.
 pub use cambium::{CaretAffinity, CaretPosition, CaretSelection};
 pub use genet_livery::VectorImage;
-pub use owned_layout::{HostVectors, OwnedLayout, ScrollAlign, ScrollTarget, SemanticStamp};
+pub use owned_layout::{
+    HostVectors, LayoutUpdate, OwnedLayout, PaintPlanes, ScrollAlign, ScrollTarget, SemanticStamp,
+};
 pub mod producer;
 mod scene_producer;
 pub use producer::{

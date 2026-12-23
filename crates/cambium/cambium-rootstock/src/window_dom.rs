@@ -1,7 +1,7 @@
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{
-    AttributeView, DoctypeView, FormControlState, LayoutDom, LocalName, Namespace, NodeKind,
-    QualName, QuirksMode, ShadowRootInit,
+    AttributeView, DoctypeView, DomMutation, FormControlState, LayoutDom, LocalName, Namespace,
+    NodeKind, QualName, QuirksMode, ShadowRootInit,
 };
 
 #[cfg(test)]
@@ -66,9 +66,33 @@ impl<'a> WindowDom<'a> {
             && ancestor_or_self(self.dom, node, self.dom.document())
     }
 
+    pub fn concerns(&self, mutation: &DomMutation<NodeId>) -> bool {
+        changed_places(mutation).any(|node| !self.elsewhere(node))
+    }
+
     fn is_root(&self, id: NodeId) -> bool {
         id == self.root
     }
+}
+
+pub(crate) fn changed_places(mutation: &DomMutation<NodeId>) -> impl Iterator<Item = NodeId> {
+    let (place, other) = match mutation {
+        DomMutation::Inserted { parent, .. } => (*parent, None),
+        DomMutation::Removed { former_parent, .. } => (*former_parent, None),
+        DomMutation::Moved {
+            from_parent,
+            to_parent,
+            ..
+        } => (*from_parent, Some(*to_parent)),
+        DomMutation::AttributeChanged { node, .. }
+        | DomMutation::CharacterDataChanged { node }
+        | DomMutation::FormControlStateChanged { node }
+        | DomMutation::FormControlInteractionStateChanged { node }
+        | DomMutation::OptionStateChanged { node }
+        | DomMutation::FormControlCustomValidityChanged { node }
+        | DomMutation::SubtreeReplaced { node } => (*node, None),
+    };
+    std::iter::once(place).chain(other)
 }
 
 impl LayoutDom for WindowDom<'_> {
