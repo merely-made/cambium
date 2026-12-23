@@ -74,21 +74,17 @@ fn cards_title_edits_use_retained_layout_and_match_fresh_paint() {
     };
     let mut layout = cards.session();
     let Row { node, label } = cards.rows[5];
-    for (text, expected_retained) in [
-        ("Card 00005 B", true),
-        (
-            "A long card title that overflows its row and is painted with an ellipsis",
-            true,
-        ),
-        ("changes style", false),
+    for text in [
+        "Card 00005 B",
+        "A long card title that overflows its row and is painted with an ellipsis",
+        "changes style",
     ] {
         cards.dom.set_text(label, text);
         cards.dom.set_attribute(node, name("title"), text);
         let mut mutations = Vec::new();
         cards.dom.drain_mutations(&mut mutations);
-        assert_eq!(
+        assert!(
             layout.rebuild(&cards.dom, VIEWPORT.0, VIEWPORT.1, &mutations, true),
-            expected_retained,
             "{text}"
         );
         cards.assert_equivalent(&mut layout, true, text);
@@ -116,19 +112,18 @@ fn typing_in_a_field_uses_retained_layout_and_matches_fresh_paint() {
     fields.dom.drain_mutations(&mut Vec::new());
     let mut layout = fields.session();
     let Row { node, label } = fields.rows[5];
-    for (text, expected_retained) in [
-        ("Field 5a", true),
-        ("Field 5a\nwith a second line, so it grows", false),
-        ("Field 5a\nwith a second line, so it grew", true),
-        ("", false),
+    for text in [
+        "Field 5a",
+        "Field 5a\nwith a second line, so it grows",
+        "Field 5a\nwith a second line, so it grew",
+        "",
     ] {
         fields.dom.set_attribute(node, name(VALUE), text);
         fields.dom.set_text(label, text);
         let mut mutations = Vec::new();
         fields.dom.drain_mutations(&mut mutations);
-        assert_eq!(
+        assert!(
             layout.rebuild(&fields.dom, VIEWPORT.0, VIEWPORT.1, &mutations, true),
-            expected_retained,
             "{text}"
         );
         fields.assert_equivalent(&mut layout, true, text);

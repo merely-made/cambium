@@ -73,6 +73,7 @@ impl OwnedLayout {
             layout_with_text_us,
             content_extent_us,
             borrowed_work: Default::default(),
+            last_layout_retained: false,
             paint_cache: Default::default(),
             pending_paint_text: None,
             generation: 1,
@@ -93,36 +94,50 @@ impl OwnedLayout {
         self.viewport = (width, height);
         self.device.set_viewport_size(width, height);
         self.update_style(dom, mutations);
-        let phase = crate::Instant::now();
         self.borrowed_work = Default::default();
-        if retain && stable_viewport {
-            self.prepare_writable_planes();
+        let phase = crate::Instant::now();
+        let retained = retain && stable_viewport && self.retain_layout(dom, mutations);
+        if !retained {
+            let attempted_us = elapsed_us(phase.elapsed());
+            self.layout_resolved(dom);
+            self.layout_with_text_us = self.layout_with_text_us.saturating_add(attempted_us);
         }
+        retained
+    }
+
+    /// Lays out what the restyled elements and mutations change. `false` leaves the last layout.
+    pub(super) fn retain_layout<D: LayoutDom<NodeId = NodeId>>(
+        &mut self,
+        dom: &D,
+        mutations: &[DomMutation<NodeId>],
+    ) -> bool {
+        let phase = crate::Instant::now();
+        self.prepare_writable_planes();
         let mut delta = None;
         let capture_delta =
             (self.captures_input_planes() && !dom.has_shadow_trees()).then_some(&mut delta);
-        let retained = retain
-            && stable_viewport
-            && Rc::get_mut(&mut self.fragments)
-                .expect("writable retained fragments")
-                .relayout_borrowed_dom_profiled_with_delta(
-                    dom,
-                    &self.style_set,
-                    self.style.styles(),
-                    Rc::get_mut(&mut self.styles).expect("writable retained styles"),
-                    self.style.restyled_elements(),
-                    self.device.viewport_sizes,
-                    &without_field_values(mutations),
-                    &mut self.text,
-                    &HostImageLookup {
-                        bytes: &self.images,
-                        vectors: self.vectors.as_ref(),
-                    },
-                    &mut self.borrowed_work,
-                    capture_delta,
-                )
-                .unwrap_or(false);
-        if retained {
+        let retained = Rc::get_mut(&mut self.fragments)
+            .expect("writable retained fragments")
+            .relayout_borrowed_dom_profiled_with_delta(
+                dom,
+                &self.style_set,
+                self.style.styles(),
+                Rc::get_mut(&mut self.styles).expect("writable retained styles"),
+                self.style.restyled_elements(),
+                self.device.viewport_sizes,
+                &without_field_values(mutations),
+                &mut self.text,
+                &HostImageLookup {
+                    bytes: &self.images,
+                    vectors: self.vectors.as_ref(),
+                },
+                &mut self.borrowed_work,
+                capture_delta,
+            )
+            .unwrap_or(false);
+        let unchanged = mutations.is_empty() && self.borrowed_work.restyled_nodes == 0;
+        if retained && !unchanged {
+            self.last_layout_retained = true;
             self.pending_paint_text = self.borrowed_work.text_paint_edit.and_then(|_| {
                 mutations.iter().find_map(|mutation| match mutation {
                     DomMutation::CharacterDataChanged { node } => Some(*node),
@@ -131,12 +146,12 @@ impl OwnedLayout {
             });
             self.record_input_plane_batch(delta);
             self.layout_with_text_us = elapsed_us(phase.elapsed());
-            self.journal_batch(mutations);
+            if self.borrowed_work.route == genet_livery::BorrowedLayoutRoute::Changed {
+                self.journal_full_layout();
+            } else {
+                self.journal_batch(mutations);
+            }
             self.publish_geometry(dom, !self.borrowed_work.document_scroll_extent_unchanged);
-        } else {
-            let attempted_us = elapsed_us(phase.elapsed());
-            self.layout_resolved(dom);
-            self.layout_with_text_us = self.layout_with_text_us.saturating_add(attempted_us);
         }
         retained
     }
@@ -175,6 +190,7 @@ impl OwnedLayout {
         )
         .expect("Cambium's authored Livery layout must resolve");
         self.layout_with_text_us = elapsed_us(phase.elapsed());
+        self.last_layout_retained = false;
         self.styles = Rc::new(styles);
         self.fragments = Rc::new(fragments);
         self.input_planes.reset();
@@ -205,6 +221,15 @@ impl OwnedLayout {
 
     pub(crate) fn restyled_elements(&self) -> usize {
         self.style.last_stats().restyled_elements
+    }
+
+    /// How many fragments the last layout laid out: all of them, unless it was retained.
+    pub(crate) fn laid_out_fragments(&self) -> usize {
+        if self.last_layout_retained {
+            self.borrowed_work.formatted_fragments
+        } else {
+            self.fragments.fragments().len()
+        }
     }
 
     pub fn fragments(&self) -> &LiveryLayout<NodeId> {

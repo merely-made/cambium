@@ -94,6 +94,7 @@ pub struct OwnedLayout {
     layout_with_text_us: u64,
     content_extent_us: u64,
     pub(crate) borrowed_work: genet_livery::BorrowedLayoutWork,
+    last_layout_retained: bool,
     paint_cache: genet_livery::RetainedTextPaint,
     pending_paint_text: Option<NodeId>,
     generation: u64,

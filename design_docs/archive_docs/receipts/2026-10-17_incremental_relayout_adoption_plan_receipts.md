@@ -72,3 +72,20 @@ taken on all 142 frames.
 | paint list | 4.8 | 4.9 |
 | style | 1.8 | 1.9 |
 | scroll frame, 95th percentile | 58.7 | 36.5 |
+
+## 2026-12-23: the general route
+
+Genet's `replay_timing` (release, O-PC, other builds running), median of three, restyle and layout
+together. Two runs: `Code/testing/cambium/incremental-layout-2026-12-23/`. "Before" is the first
+version of the route the same day, without the one-box path, the sibling index or the cheaper id
+hashing. The full layout leaves restyling out.
+
+| ms | 1,000 rows | 5,000 rows | 5,000 rows, before |
+|---|---|---|---|
+| full layout | 369, 386 | 5,032, 5,226 | 9,380 |
+| text, same height | 4.2, 8.1 | 21.8, 19.8 | 336 |
+| text that adds a line | 34, 27 | 133, 147 | 339 |
+| class that changes height | 49, 57 | 237, 238 | 516 |
+| row insert, sheet with `:nth-child` | 263, 329 | 1,194, 1,766 | 35,695 |
+
+The "before" run was on a busier machine: its full layout took nearly twice as long.
