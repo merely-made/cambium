@@ -53,13 +53,13 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         self
     }
 
-    pub(super) fn node_index(&self, id: Option<&Id>) -> Option<u16> {
+    pub(super) fn node_index(&self, id: Option<&Id>) -> Option<u32> {
         let id = id?;
         self.graph
             .nodes
             .iter()
             .position(|node| &node.id == id)
-            .and_then(|index| u16::try_from(index).ok())
+            .and_then(|index| u32::try_from(index).ok())
     }
 
     pub fn projected_positions(&self) -> Vec<(&Id, (f32, f32))> {

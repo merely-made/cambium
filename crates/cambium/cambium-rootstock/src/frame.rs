@@ -469,7 +469,7 @@ where
         if restyled {
             if settled {
                 self.s.interaction_layouts += 1;
-                self.s.interaction_fragments += layout.fragments().fragments().len();
+                self.s.interaction_fragments += layout.laid_out_fragments();
             }
             drop(dom_ref);
             if let Some(window) = self.s.window.as_ref() {

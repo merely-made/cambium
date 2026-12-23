@@ -37,10 +37,12 @@ impl OwnedLayout {
             return false;
         }
 
-        let before = self.style.styles().clone();
         self.update_style(dom, &[]);
-        if *self.style.styles() == before {
+        if self.style.restyled_elements().is_some_and(std::collections::HashSet::is_empty) {
             return false;
+        }
+        if self.retain_layout(dom, &[]) {
+            return self.borrowed_work.restyled_nodes > 0;
         }
         self.layout_resolved(dom);
         true

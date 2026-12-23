@@ -1,11 +1,11 @@
 # Cambium native hosts: incremental relayout adoption plan
 
-**Date:** 2026-10-17. **Status:** 2026-12-08: in progress. P0 and P1 landed. P2 and P3 exist as two
-routes rather than the general session: a batch of text edits, and the table's scroll batch, both
-at an unchanged viewport. P4 is open here. Work after 2026-11-20 is carried and recorded by the
-table projection plan (`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-11-14_table_projection_plan.md`)
-(its D59 to D85); see "State on 2026-12-08". Approved by the owner 2026-10-17 as proposed; P1 landed
-be7906481.
+**Date:** 2026-10-17. **Status:** 2026-12-23: in progress. P0, P1 and P3 landed. P3 landed as a
+general route inside `OwnedLayout`'s existing Genet call, so P2's extraction was not needed for it.
+Any change at an unchanged viewport now lays out only the boxes it reaches. P4 is partly open; see
+"State on 2026-12-23". Other work after 2026-11-20 is recorded by the table projection plan
+(`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-11-14_table_projection_plan.md`)
+(its D59 to D85). Approved by the owner 2026-10-17 as proposed; P1 landed be7906481.
 
 Revised 2026-12-08 against graphshell host code: status brought up to date; the measurement tables
 moved to the receipt file with one summary line left for each; `testing/graphshell/frame-cost/` is
@@ -322,6 +322,43 @@ Read from source and from the table projection plan; nothing was built or run.
   rows under 50 ms, sublinear) has no recorded run. P4's multi-root local formatter, the
   hover and focus route and paint-list reuse were not checked against Genet (unverified
   2026-12-08). The render worker's 40 ms a changed frame is not diagnosed in this plan.
+
+### State on 2026-12-23
+
+**The route (Genet a24a99b1, `BorrowedLayoutRoute::Changed`).** Each box records the questions its last layout
+asked it and what it answered. An unchanged box then stands in for its whole subtree, whose
+fragments and text are copied into the new layout and moved into place.
+
+- A change of text is first laid out in the smallest box around it. If that box gives its
+  parent the same answers as before, nothing outside it is touched.
+- Otherwise the changed boxes and their ancestors are laid out and every other box stands in. A
+  question a stand-in never answered makes that box be laid out too, for up to four passes; after
+  that the full layout runs.
+- A change of background colour alone lays out nothing.
+
+**Relation to the table plan's D51.** D51 said that anything but a scroll batch or one text root
+"falls back to the full layout". That now falls to this route first. The two narrow routes still
+run before it.
+
+**Rootstock.** `rebuild` and `set_interaction` share `retain_layout`, so hover and focus take the
+same route. A change of style that resolves to the same values keeps the layout.
+
+**Still a full layout:** a changed viewport or stylesheet, container queries, and changes whose
+rebuilt boxes include a table. Floats, columns, vertical text and boxes with positioned descendants
+placed outside them are laid out again rather than reused.
+
+**Still proportional to the page:**
+
+- A change of style or structure rebuilds the box tree, and copies reused fragments.
+- An insert also restyles its later siblings when the sheet has sibling rules; this is the largest
+  cost of an insert.
+- Accessibility and the paint list are made whole after this route.
+- A second copy of the page for input is copied whole, except after a change laid out in one box.
+
+**Gates.** E holds in Genet's `layout/replay_tests.rs` (with text-find rectangles) and Rootstock's
+`incremental_tests.rs` (100 and 1,000 rows, scrolled and not). T: 5,000 rows take 20 to 22 ms for
+one text change, inside the proposed 50 ms. The other proposed condition, under twice the 1,000-row
+time, is missed: 2.5 and 5.2 times in two runs. The bar is still the owner's to set.
 
 ## Decisions for the owner
 

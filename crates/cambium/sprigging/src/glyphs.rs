@@ -142,25 +142,27 @@ impl GraphViewport {
 
 pub struct GraphCanvas {
     nodes: Vec<GraphGlyphNode>,
-    edges: Vec<(u16, u16)>,
+    edges: Vec<(u32, u32)>,
     relations: Vec<GraphGlyphRelation>,
     atlas_polygons: Vec<GraphAtlasPolygon>,
     atlas_paths: Vec<GraphAtlasCompoundPath>,
     pub node_radius: f32,
+    pub node_spacing: f32,
     pub edge_width: f32,
+    pub most_edges: usize,
     pub edge_color: ColorF,
     pub selection_color: ColorF,
     pub focus_color: ColorF,
     viewport: GraphViewport,
-    selected: Option<u16>,
-    focus: Option<u16>,
-    hovered: Option<u16>,
+    selected: Option<u32>,
+    focus: Option<u32>,
+    hovered: Option<u32>,
     intrinsic: Size,
     dirty: bool,
 }
 
 impl GraphCanvas {
-    pub fn new(nodes: Vec<GraphGlyphNode>, edges: Vec<(u16, u16)>, intrinsic: Size) -> Self {
+    pub fn new(nodes: Vec<GraphGlyphNode>, edges: Vec<(u32, u32)>, intrinsic: Size) -> Self {
         Self {
             nodes,
             edges,
@@ -168,7 +170,9 @@ impl GraphCanvas {
             atlas_polygons: Vec::new(),
             atlas_paths: Vec::new(),
             node_radius: 2.5,
+            node_spacing: 0.5,
             edge_width: 1.0,
+            most_edges: usize::MAX,
             edge_color: ColorF {
                 r: 0.5,
                 g: 0.5,
@@ -196,9 +200,15 @@ impl GraphCanvas {
         }
     }
 
-    pub fn set_graph(&mut self, nodes: Vec<GraphGlyphNode>, edges: Vec<(u16, u16)>) {
+    pub fn set_graph(&mut self, nodes: Vec<GraphGlyphNode>, edges: Vec<(u32, u32)>) {
         self.nodes = nodes;
         self.edges = edges;
+        self.dirty = true;
+    }
+
+    pub fn set_nodes(&mut self, nodes: impl IntoIterator<Item = GraphGlyphNode>) {
+        self.nodes.clear();
+        self.nodes.extend(nodes);
         self.dirty = true;
     }
 
@@ -236,9 +246,9 @@ impl GraphCanvas {
 
     pub fn set_emphasis(
         &mut self,
-        selected: Option<u16>,
-        focus: Option<u16>,
-        hovered: Option<u16>,
+        selected: Option<u32>,
+        focus: Option<u32>,
+        hovered: Option<u32>,
     ) {
         if (self.selected, self.focus, self.hovered) != (selected, focus, hovered) {
             self.selected = selected;
@@ -249,11 +259,26 @@ impl GraphCanvas {
     }
 
     pub fn node_local_position(&self, index: usize, size: Size) -> Option<(f32, f32)> {
-        let node = self.nodes.get(index)?;
-        Some(
-            self.viewport
-                .project((node.x, node.y), size, self.node_radius + self.edge_width),
-        )
+        self.place(self.nodes.get(index)?, size)
+    }
+
+    pub fn nearest_node(&self, point: (f32, f32), size: Size, within: f32) -> Option<usize> {
+        self.nodes
+            .iter()
+            .enumerate()
+            .filter_map(|(index, node)| {
+                let (x, y) = self.place(node, size)?;
+                let away = (x - point.0).hypot(y - point.1);
+                (away <= within).then_some((away, index))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, index)| index)
+    }
+
+    fn place(&self, node: &GraphGlyphNode, size: Size) -> Option<(f32, f32)> {
+        let inset = self.node_radius + self.edge_width;
+        let somewhere = node.x.is_finite() && node.y.is_finite();
+        somewhere.then(|| self.viewport.project((node.x, node.y), size, inset))
     }
 }
 
