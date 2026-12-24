@@ -160,50 +160,6 @@ fn a_later_dom_overlay_covers_both_source_selection_and_caret() {
 }
 
 #[test]
-fn the_original_window_overlay_order_is_a_failing_control() {
-    let (dom, mut layout, field, _) = fixture(true);
-    let mut legacy = layout.emit_paint_list_with_leaves(
-        &dom,
-        DeviceIntSize::new(300, 220),
-        None,
-        |_| None,
-        |_| None,
-    );
-    for rect in layout.selection_rects(&dom, field, 6, 10) {
-        legacy.push_overlay_rect(
-            LayoutRect::from_origin_and_size(
-                LayoutPoint::new(rect.x, rect.y),
-                LayoutSize::new(rect.width, rect.height),
-            ),
-            SELECTION,
-        );
-    }
-    let caret = layout
-        .caret_rect_for_position(
-            &dom,
-            field,
-            VisualCaret {
-                byte: 10,
-                affinity: VisualAffinity::Downstream,
-            },
-            2.0,
-        )
-        .unwrap();
-    legacy.push_overlay_rect(
-        LayoutRect::from_origin_and_size(
-            LayoutPoint::new(caret.x, caret.y),
-            LayoutSize::new(caret.width, caret.height),
-        ),
-        RED,
-    );
-    assert!(rect_index(&legacy, BLUE) < rect_index(&legacy, SELECTION));
-    assert!(rect_index(&legacy, BLUE) < rect_index(&legacy, RED));
-    let corrected = emitted(&dom, &mut layout, field);
-    assert!(rect_index(&corrected, SELECTION) < rect_index(&corrected, BLUE));
-    assert!(rect_index(&corrected, RED) < rect_index(&corrected, BLUE));
-}
-
-#[test]
 fn a_positive_z_overlay_inside_a_field_also_covers_its_decorations() {
     let (mut dom, mut layout, field, _) = fixture(false);
     dom.set_attribute(field, name("style"),

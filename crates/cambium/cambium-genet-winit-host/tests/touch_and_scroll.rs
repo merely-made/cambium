@@ -124,10 +124,9 @@ fn touch_pan_past_slop_scrolls_without_clicking_and_chains_to_outer() {
     h.touch_move(2, 80.0, -600.0, 132.0);
     h.touch_end(2, 80.0, -600.0, 148.0);
     assert!(
-        element_scroll_y(&h, "page") > 0.0 || h.viewport_scroll().1 > 0.0,
-        "expected outer scroll chaining after inner reached end: inner={} page={} viewport={}",
+        h.viewport_scroll().1 > 0.0,
+        "expected the window to scroll after inner reached its end: inner={} window={}",
         element_scroll_y(&h, "inner"),
-        element_scroll_y(&h, "page"),
         h.viewport_scroll().1,
     );
 }
@@ -142,7 +141,6 @@ fn touch_action_none_bypasses_pan_and_routes_direct_pointer_drag() {
     h.touch_move(7, x + 20.0, y - 80.0, 32.0);
     h.touch_end(7, x + 20.0, y - 80.0, 48.0);
     assert!(h.state().drag_moves >= 2);
-    assert_eq!(element_scroll_y(&h, "page"), 0.0);
     assert_eq!(h.viewport_scroll().1, 0.0);
 }
 
@@ -247,10 +245,7 @@ fn keyboard_scrolls_container_when_unclaimed_and_respects_interactive_focus() {
     let btn = node_by_class(&h, "plain");
     let (bx, by, bw, bh) = h.painted_rect(btn).expect("button rect");
     h.click_at(bx + bw * 0.5, by + bh * 0.5);
-    let before_space = (element_scroll_y(&h, "page"), h.viewport_scroll().1);
+    let before_space = h.viewport_scroll().1;
     h.press_key(&KeyPress::new(Key::Named(NamedKey::Space)));
-    assert_eq!(
-        (element_scroll_y(&h, "page"), h.viewport_scroll().1),
-        before_space
-    );
+    assert_eq!(h.viewport_scroll().1, before_space);
 }

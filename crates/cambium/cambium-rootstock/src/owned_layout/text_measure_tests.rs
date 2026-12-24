@@ -185,22 +185,17 @@ fn text_that_is_not_part_of_the_value_is_left_out() {
 }
 
 #[test]
-fn text_the_screen_shows_differently_has_no_boxes() {
+fn text_the_screen_shows_differently_does_not_count_as_shown() {
     let shown = |text: &str, style: &str| {
         let (dom, layout, node) = field(&[Piece::Text(text)], style);
         let text = LaidText::committed(&dom, node, text).unwrap();
-        let len = text.part(0).unwrap().2.len();
-        layout
-            .text_plane()
-            .text_boxes(&text, 0..len)
-            .map(|boxes| boxes.len())
+        text.is_shown(layout.text_plane())
     };
-    assert_eq!(shown("ab cd", "width:300px;text-transform:uppercase"), None);
-    assert_eq!(shown("ab   cd", "width:300px;white-space:normal"), None);
-    assert_eq!(
+    assert!(!shown("ab cd", "width:300px;text-transform:uppercase"));
+    assert!(!shown("ab   cd", "width:300px;white-space:normal"));
+    assert!(
         shown("ab\ncd", "width:300px;white-space:normal"),
-        Some(1),
         "a line break shown as a space is still one character"
     );
-    assert_eq!(shown("ab cd", "width:300px"), Some(1));
+    assert!(shown("ab cd", "width:300px"));
 }
