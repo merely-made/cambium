@@ -35,7 +35,10 @@ fn compounds(selector: &str) -> Vec<Compound> {
             ']' => brackets = brackets.saturating_sub(1),
             _ if brackets > 0 => {},
             '(' => parentheses += 1,
-            ')' => parentheses = parentheses.saturating_sub(1),
+            ')' => {
+                parentheses = parentheses.saturating_sub(1);
+                last.nested.push(' ');
+            },
             _ if parentheses > 0 => last.nested.push(letter),
             ',' | '>' | '+' | '~' => found.push(Compound::default()),
             _ if letter.is_whitespace() => found.push(Compound::default()),
@@ -45,9 +48,18 @@ fn compounds(selector: &str) -> Vec<Compound> {
     found
 }
 
+/// Whether the text has this pseudo-class, and not only a longer one like `:focus-visible`.
+fn has_pseudo(text: &str, pseudo: &str) -> bool {
+    let text = text.to_ascii_lowercase();
+    let mut found = text.match_indices(pseudo);
+    found.any(|(at, _)| {
+        !text[at + pseudo.len()..].starts_with(|next: char| next.is_alphanumeric() || next == '-')
+    })
+}
+
 impl Reach {
     fn note(&mut self, compound: &Compound, pseudo: &str) {
-        let has = |text: &str| text.to_ascii_lowercase().contains(pseudo);
+        let has = |text: &str| has_pseudo(text, pseudo);
         self.every |= has(&compound.nested);
         if !has(&compound.own) {
             return;
