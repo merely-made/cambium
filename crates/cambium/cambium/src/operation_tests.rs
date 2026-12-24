@@ -114,7 +114,7 @@ fn hidden_and_inert_nodes_take_no_operation() {
         let node = child(&app.dom(), app.root(), 0);
         app.update(|state| state.hidden = Some(name));
         app.dispatch_operation(node, StepEvent::Increment);
-        assert_eq!(app.outcome(), DispatchOutcome::Unhandled, "{name}");
+        assert_eq!(app.outcome(), DispatchOutcome::Refused, "{name}");
         assert!(app.state().seen.is_empty(), "{name}");
     }
 }

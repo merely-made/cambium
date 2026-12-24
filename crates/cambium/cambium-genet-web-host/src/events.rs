@@ -57,19 +57,31 @@ where
     move |e: web_sys::KeyboardEvent| {
         let press = key_press_from_dom(&e);
         let field = m.field_of(e.target()).map(|(_, field)| field);
-        match fields::key_goes(&e, &press, field.as_ref()) {
-            KeyGoes::ToBrowser => return,
-            KeyGoes::ToApp => e.prevent_default(),
-            KeyGoes::ToBoth => {},
+        let goes = fields::key_goes(&e, &press, field.as_ref());
+        if goes == KeyGoes::ToBrowser {
+            return;
         }
         gate.reset();
+        let mut leaves = None;
         h(&mut |host| {
+            if let Some(runner) = &mut host.s.runner {
+                runner.set_focus_exits(true);
+            }
             host.key(&press);
+            if let Some(runner) = &mut host.s.runner {
+                leaves = runner.take_focus_exit();
+            }
             m.show(host);
             if press.opens_context_menu() {
                 gate.opened(host.took_context_menu(), e.time_stamp());
             }
         });
+        // Past the last control, or back before the first, Tab goes on in the page.
+        match leaves {
+            Some(exit) => m.leave(exit),
+            None if goes == KeyGoes::ToApp => e.prevent_default(),
+            None => {},
+        }
         w.request_redraw();
     }
 }
@@ -204,6 +216,18 @@ where
             if touch {
                 m.call_keyboard();
             }
+        }
+    );
+
+    let h = host.clone();
+    let w = window.clone();
+    listen!(
+        canvas,
+        "pointerleave",
+        web_sys::PointerEvent,
+        move |_: web_sys::PointerEvent| {
+            h(&mut |host| host.pointer_left());
+            w.request_redraw();
         }
     );
 
@@ -390,6 +414,7 @@ where
 
     fields::listen(mirror, host, window, lifetime)?;
 
-    let _ = canvas.set_attribute("tabindex", "0");
+    // The mirror beside it is where Tab stops. A press still has to give it the focus.
+    let _ = canvas.set_attribute("tabindex", "-1");
     Ok(())
 }

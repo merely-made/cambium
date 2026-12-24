@@ -344,9 +344,13 @@ where
         self.host.pointer_moved(x, y);
     }
 
+    pub fn pointer_left(&mut self) {
+        self.host.pointer_left();
+    }
+
     /// However soon a press follows another, text takes it as the first.
     pub fn press_at(&mut self, x: f32, y: f32) {
-        self.host.s.cursor = (x, y);
+        self.host.place_pointer(x, y);
         self.host.presses = Default::default();
         self.host.press_left();
         self.host.run_window_commands();
@@ -354,13 +358,13 @@ where
 
     /// The last of `count` presses in one place: the second takes a word, the third a paragraph.
     pub fn press_again_at(&mut self, x: f32, y: f32, count: u8) {
-        self.host.s.cursor = (x, y);
+        self.host.place_pointer(x, y);
         self.host.click_again(count);
         self.host.run_window_commands();
     }
 
     pub fn right_press_at(&mut self, x: f32, y: f32) {
-        self.host.s.cursor = (x, y);
+        self.host.place_pointer(x, y);
         self.host.press_right();
         self.host.run_window_commands();
     }
@@ -392,7 +396,7 @@ where
     }
 
     pub fn release_at(&mut self, x: f32, y: f32) {
-        self.host.s.cursor = (x, y);
+        self.host.place_pointer(x, y);
         self.host.release();
         self.host.run_window_commands();
     }
@@ -443,9 +447,15 @@ where
 
     fn assert_uncovered(&self, verb: &str, selector: &Selector, target: NodeId, x: f32, y: f32) {
         let hit = self.host.hit_at(x, y);
+        let behind = self.runner().unavailable(target) == Some(cambium::Unavailable::Behind);
+        let dialog = self.runner().modal_scope().filter(|_| behind);
         let dom = self.runner().dom();
         let dom = dom.borrow();
-        if let Some(message) = cover::covered(&*dom, target, hit) {
+        let message = match dialog {
+            Some(dialog) => Some(cover::behind(&*dom, target, dialog)),
+            None => cover::covered(&*dom, target, hit),
+        };
+        if let Some(message) = message {
             panic!("{verb}({selector:?}) at ({x:.1}, {y:.1}): {message}");
         }
     }

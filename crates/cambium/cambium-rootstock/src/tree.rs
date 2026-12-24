@@ -1,6 +1,7 @@
 use cambium::{
-    DispatchOutcome, DomHandle, FileEvent, FileRequest, GenetAppRunner, HoverEvent, KeyEvent,
-    Operation, OperationKind, PointerClick, PointerEvent, TextCommand, ValueEvent, WheelEvent,
+    DispatchOutcome, DomHandle, FileEvent, FileRequest, GenetAppRunner, HoverDelays, HoverEvent,
+    KeyEvent, Operation, OperationKind, PointerClick, PointerEvent, TextCommand, Unavailable,
+    ValueEvent, Wake, WheelEvent,
 };
 use genet_scripted_dom::NodeId;
 use layout_dom_api::{DomMutation, LayoutDom as _, LayoutDomMut as _};
@@ -20,6 +21,8 @@ pub trait HostTree<State>: sealed::Sealed {
     fn update(&mut self, f: impl FnOnce(&mut State));
     fn focus(&self) -> Option<NodeId>;
     fn set_focus(&mut self, node: Option<NodeId>);
+    /// What has the focus, if it should now be scrolled into view.
+    fn take_focus_to_show(&mut self) -> Option<NodeId>;
     fn focusables(&self) -> Vec<NodeId>;
     fn default_prevented(&self) -> bool;
     fn outcome(&self) -> DispatchOutcome;
@@ -27,6 +30,10 @@ pub trait HostTree<State>: sealed::Sealed {
     fn takes_operation(&self, node: NodeId, kind: OperationKind) -> bool;
     fn operation_target(&self, hit: NodeId, kind: OperationKind) -> Option<NodeId>;
     fn focus_target(&self, hit: NodeId) -> Option<NodeId>;
+    /// Why an element cannot be used now, if it cannot.
+    fn unavailable(&self, node: NodeId) -> Option<Unavailable>;
+    /// The open dialog that everything around it has to wait for.
+    fn modal_scope(&self) -> Option<NodeId>;
     fn pointer_capture(&self) -> Option<NodeId>;
     fn pointer_capture_owner(&self) -> Option<(i32, cambium::PointerButton)>;
     fn pointer_target(&self, hit: NodeId) -> Option<NodeId>;
@@ -49,6 +56,14 @@ pub trait HostTree<State>: sealed::Sealed {
     }
     fn dispatch_hover(&mut self, target: NodeId, event: HoverEvent);
     fn dispatch_wheel(&mut self, target: NodeId, event: WheelEvent);
+    /// A press that the host answers itself. It moves the focus as a click does.
+    fn note_press(&mut self, target: NodeId);
+    /// What the pointer is over now.
+    fn pointer_over(&mut self, hit: Option<NodeId>);
+    fn set_hover_delays(&mut self, delays: HoverDelays);
+    /// What the host has to come back for.
+    fn take_wakes(&mut self) -> Vec<Wake>;
+    fn dispatch_wake(&mut self, id: u64);
 }
 
 impl<State, Logic, V> sealed::Sealed for GenetAppRunner<State, Logic, V, ()>
@@ -125,6 +140,14 @@ where
         GenetAppRunner::focus_target(self, hit)
     }
 
+    fn unavailable(&self, node: NodeId) -> Option<Unavailable> {
+        GenetAppRunner::unavailable(self, node)
+    }
+
+    fn modal_scope(&self) -> Option<NodeId> {
+        GenetAppRunner::modal_scope(self)
+    }
+
     fn dispatch_activation(&mut self, target: NodeId, event: PointerClick) {
         GenetAppRunner::dispatch_activation(self, target, event);
     }
@@ -195,5 +218,29 @@ where
 
     fn dispatch_wheel(&mut self, target: NodeId, event: WheelEvent) {
         GenetAppRunner::dispatch_wheel(self, target, event);
+    }
+
+    fn note_press(&mut self, target: NodeId) {
+        GenetAppRunner::note_press(self, target);
+    }
+
+    fn pointer_over(&mut self, hit: Option<NodeId>) {
+        GenetAppRunner::pointer_over(self, hit);
+    }
+
+    fn set_hover_delays(&mut self, delays: HoverDelays) {
+        GenetAppRunner::set_hover_delays(self, delays);
+    }
+
+    fn take_focus_to_show(&mut self) -> Option<NodeId> {
+        GenetAppRunner::take_focus_to_show(self)
+    }
+
+    fn take_wakes(&mut self) -> Vec<Wake> {
+        GenetAppRunner::take_wakes(self)
+    }
+
+    fn dispatch_wake(&mut self, id: u64) {
+        GenetAppRunner::dispatch_wake(self, id);
     }
 }

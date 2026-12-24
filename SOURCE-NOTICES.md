@@ -13,7 +13,9 @@ SPDX-License-Identifier: MPL-2.0
 ```
 
 - `crates/cambium/backstep/tests/scene_trace_history.rs`
+- `crates/cambium/cambium-genet-web-host/examples/actions_page/dialogs.mjs`
 - `crates/cambium/cambium-genet-web-host/examples/actions_page/fields.mjs`
+- `crates/cambium/cambium-genet-web-host/examples/actions_page/leaving.mjs`
 - `crates/cambium/cambium-genet-web-host/examples/actions_page/looks.mjs`
 - `crates/cambium/cambium-genet-web-host/examples/actions_page/main.rs`
 - `crates/cambium/cambium-genet-web-host/examples/actions_page/page.rs`
@@ -23,6 +25,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-genet-web-host/src/a11y.rs`
 - `crates/cambium/cambium-genet-web-host/src/a11y/fields.rs`
 - `crates/cambium/cambium-genet-web-host/src/a11y/labels.rs`
+- `crates/cambium/cambium-genet-web-host/src/a11y/stops.rs`
 - `crates/cambium/cambium-genet-web-host/src/capture.rs`
 - `crates/cambium/cambium-genet-web-host/src/events.rs`
 - `crates/cambium/cambium-genet-web-host/src/events/fields.rs`
@@ -131,6 +134,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/frame/accessibility/route.rs`
 - `crates/cambium/cambium-rootstock/src/frame/gpu_binding_controls.rs`
 - `crates/cambium/cambium-rootstock/src/frame/layout.rs`
+- `crates/cambium/cambium-rootstock/src/frame/layout/tests.rs`
 - `crates/cambium/cambium-rootstock/src/frame/shadows.rs`
 - `crates/cambium/cambium-rootstock/src/frame/shadows/tests.rs`
 - `crates/cambium/cambium-rootstock/src/host.rs`
@@ -159,6 +163,8 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/input/platform_text/tests.rs`
 - `crates/cambium/cambium-rootstock/src/input/presented.rs`
 - `crates/cambium/cambium-rootstock/src/input/presented/tests.rs`
+- `crates/cambium/cambium-rootstock/src/input/resting.rs`
+- `crates/cambium/cambium-rootstock/src/input/resting/tests.rs`
 - `crates/cambium/cambium-rootstock/src/input/trace.rs`
 - `crates/cambium/cambium-rootstock/src/input_types.rs`
 - `crates/cambium/cambium-rootstock/src/leaf_presence.rs`
@@ -168,6 +174,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/mount_probe_tests.rs`
 - `crates/cambium/cambium-rootstock/src/multi_host.rs`
 - `crates/cambium/cambium-rootstock/src/multi_host_tests.rs`
+- `crates/cambium/cambium-rootstock/src/multi_host_tests/dialogs.rs`
 - `crates/cambium/cambium-rootstock/src/multi_host_tests/native_input.rs`
 - `crates/cambium/cambium-rootstock/src/native_a11y_tail_control.rs`
 - `crates/cambium/cambium-rootstock/src/native_receiving_control.rs`
@@ -303,9 +310,11 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium/src/controls/text_input/access_tests.rs`
 - `crates/cambium/cambium/src/face.rs`
 - `crates/cambium/cambium/src/focus_card.rs`
+- `crates/cambium/cambium/src/focus_scope.rs`
 - `crates/cambium/cambium/src/forme_swatch.rs`
 - `crates/cambium/cambium/src/grid/heading.rs`
 - `crates/cambium/cambium/src/grid/tests.rs`
+- `crates/cambium/cambium/src/hover_content.rs`
 - `crates/cambium/cambium/src/ids.rs`
 - `crates/cambium/cambium/src/instrument.css`
 - `crates/cambium/cambium/src/opened_link.rs`
@@ -338,6 +347,10 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium/src/retained_mount/tests.rs`
 - `crates/cambium/cambium/src/runner/disabled.rs`
 - `crates/cambium/cambium/src/runner/disabled_tests.rs`
+- `crates/cambium/cambium/src/runner/hover_contents.rs`
+- `crates/cambium/cambium/src/runner/hover_contents_tests.rs`
+- `crates/cambium/cambium/src/runner/layers.rs`
+- `crates/cambium/cambium/src/runner/layers_tests.rs`
 - `crates/cambium/cambium/src/runner/operation.rs`
 - `crates/cambium/cambium/src/scope_field.rs`
 - `crates/cambium/cambium/src/scope_navigation.rs`
@@ -360,6 +373,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/mandrake/src/cost/tests.rs`
 - `crates/cambium/mandrake/src/cost/timing_tests.rs`
 - `crates/cambium/mandrake/src/cost/work_tests.rs`
+- `crates/cambium/mandrake/src/dialog_tests.rs`
 - `crates/cambium/mandrake/src/lane.rs`
 - `crates/cambium/mandrake/src/lib.rs`
 - `crates/cambium/mandrake/src/pairing.rs`
@@ -632,6 +646,7 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.
 - `crates/cambium/cambium/src/lib.rs`
 - `crates/cambium/cambium/src/menu.rs`
 - `crates/cambium/cambium/src/multi.rs`
+- `crates/cambium/cambium/src/multi_tests.rs`
 - `crates/cambium/cambium/src/overlay.rs`
 - `crates/cambium/cambium/src/overlay_surface.rs`
 - `crates/cambium/cambium/src/pointer.rs`

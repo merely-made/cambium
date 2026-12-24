@@ -33,13 +33,40 @@ where
         true
     }
 
-    /// What a press focuses. One on a disabled control leaves the focus where it is.
+    /// What a press focuses. One on a disabled control, or on something beside an open dialog,
+    /// leaves the focus where it is.
     pub(crate) fn focus_target(&self, hit: NodeId) -> Option<NodeId> {
-        let dom = self.dom.borrow();
-        if disabled::disabled_at(&dom, hit).is_some() {
+        let stays = match self.reach(hit) {
+            Reach::Everywhere => false,
+            Reach::Within(node) => self.modal_scope() != Some(node),
+            Reach::Nowhere => true,
+        };
+        if stays || self.is_disabled(hit) {
             return self.focus;
         }
-        disabled::climb(&dom, Some(hit), |node| self.ctx.is_focusable(node))
+        let mut heard = self.heard_from(hit).into_iter();
+        heard.find(|node| self.ctx.is_focusable(*node))
+    }
+
+    /// A press that the host answers itself, as one on a control that paints itself. Moves the
+    /// focus there if it can go there, and says whether anything heard of it.
+    pub(crate) fn note_press(
+        &mut self,
+        logic: &mut impl FnMut(&State) -> V,
+        state: &mut State,
+        target: NodeId,
+    ) -> (Vec<Action>, bool) {
+        self.scrub_dead_interaction_handles();
+        let focus = self.focus_target(target).or(self.focus);
+        let moved = focus != self.focus;
+        let (mut actions, mut heard) = self.move_focus(state, focus, false);
+        let (more, put_away) = self.pressed(state, target);
+        actions.extend(more);
+        heard |= put_away;
+        if moved || heard {
+            self.rebuild(logic, state);
+        }
+        (actions, heard)
     }
 
     pub(crate) fn dispatch_click(
@@ -63,31 +90,38 @@ where
         self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if !self.node_is_admitted(target) {
+            self.last_outcome = DispatchOutcome::Refused;
             self.last_default_prevented = false;
             return Vec::new();
         }
 
-        let old_focus = self.focus;
-        let new_focus = self
-            .focus_target(target)
-            .or(old_focus.filter(|_| keep_focus));
-        self.focus = new_focus;
-        if old_focus != new_focus {
-            self.prepared_ime_commit = None;
-            self.ime_preedit = None;
+        let focus = match self.focus_target(target) {
+            None if keep_focus => self.focus,
+            // The focus does not leave an open dialog.
+            None => self.modal_scope(),
+            found => found,
+        };
+        let (mut actions, mut routed) = self.move_focus(state, focus, keep_focus);
+        if !keep_focus {
+            let (more, heard) = self.pressed(state, target);
+            actions.extend(more);
+            routed |= heard;
         }
-        let (mut actions, focus_routed) = self.route_focus_transition(state, old_focus, new_focus);
 
         let walk = self.walk(state, target, "click", true, Some(&event.prop), &|| {
             DynMessage::new(event.clone())
         });
         actions.extend(walk.actions);
 
-        self.last_outcome = DispatchOutcome::of(walk.handled > 0);
+        self.last_outcome = if walk.handled > 0 {
+            DispatchOutcome::Handled
+        } else {
+            self.unheard(target)
+        };
         self.last_default_prevented = event.prop.default_prevented();
 
         if walk.invoked == 0 {
-            if focus_routed {
+            if routed {
                 self.rebuild(logic, state);
             }
             return actions;
@@ -109,7 +143,12 @@ where
         self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if !self.node_is_admitted(target) {
+            self.last_outcome = DispatchOutcome::Refused;
             return Vec::new();
+        }
+        let (mut actions, heard) = self.pressed(state, target);
+        if heard {
+            self.rebuild(logic, state);
         }
         let captured = self.pointer_target(target);
         if matches!(
@@ -120,7 +159,7 @@ where
                 .pointer_owner
                 .is_some_and(|owner| owner != (event.pointer_id, event.button))
             {
-                return Vec::new();
+                return actions;
             }
             self.pointer_capture = captured;
             self.pointer_owner = captured.map(|_| (event.pointer_id, event.button));
@@ -128,7 +167,7 @@ where
         match captured {
             Some(node) => {
                 let request = event.clone();
-                let actions = self.route_pointer(logic, state, node, event);
+                actions.extend(self.route_pointer(logic, state, node, event));
                 if request.button == PointerButton::Secondary
                     && request.capture_requested()
                     && self.pointer_capture.is_none()
@@ -138,10 +177,10 @@ where
                     self.pointer_capture = Some(node);
                     self.pointer_owner = Some((request.pointer_id, request.button));
                 }
-                actions
             },
-            None => Vec::new(),
+            None => self.last_outcome = self.unheard(target),
         }
+        actions
     }
 
     pub(crate) fn dispatch_pointer_move(
@@ -209,12 +248,21 @@ where
         self.last_default_prevented = false;
         self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
-        if !self.node_is_admitted(target) {
-            return Vec::new();
-        }
-        match self.hover_target(target) {
+        // What the pointer was on when it went out of use still hears that the pointer has left.
+        let left = event.phase == crate::HoverPhase::Leave
+            && self.node_is_live(target)
+            && self.ctx.hover_handler(target).is_some();
+        let hovered = if left {
+            Some(target)
+        } else {
+            self.hover_target(target)
+        };
+        match hovered {
             Some(node) => self.route_hover(logic, state, node, event),
-            None => Vec::new(),
+            None => {
+                self.last_outcome = self.unheard(target);
+                Vec::new()
+            },
         }
     }
 
@@ -222,8 +270,8 @@ where
         if !self.node_is_admitted(hit) {
             return None;
         }
-        let hovers = |node| self.ctx.hover_handler(node).is_some();
-        disabled::climb(&self.dom.borrow(), Some(hit), hovers)
+        let mut heard = self.heard_from(hit).into_iter();
+        heard.find(|node| self.ctx.hover_handler(*node).is_some())
     }
 
     pub(super) fn route_hover(

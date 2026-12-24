@@ -1,8 +1,9 @@
 use cambium::{
-    AnyView, ContextMenuEvent, ExpandEvent, GenetCtx, GenetElement, Key, KeyEvent, LeafSignal,
-    NamedKey, PointerClick, RadioGroup, SHELL_CSS, Slider, StepEvent, TextInput, button,
-    custom_leaf, el, focusable, lens, on_click, on_context_menu, on_expand, on_key, on_leaf,
-    on_step, radio_group, slider, text_field_typed, textarea_typed,
+    AnyView, ContextMenuEvent, ExpandEvent, FocusScope, GenetCtx, GenetElement, HoverContent, Key,
+    KeyEvent, LeafSignal, NamedKey, PointerClick, RadioGroup, SHELL_CSS, Slider, StepEvent,
+    TextInput, button, custom_leaf, el, focus_scope, focusable, lens, on_click, on_context_menu,
+    on_dismiss, on_expand, on_hover_content, on_key, on_leaf, on_step, part, radio_group, slider,
+    text_field_typed, textarea_typed, with_ids,
 };
 use cambium_rootstock::{FocusedTextSlot, Runner};
 use layout_dom_api::LayoutDom as _;
@@ -26,6 +27,9 @@ pub struct Board {
     pub code: TextInput,
     pub password: TextInput,
     pub gain: f32,
+    pub tip: bool,
+    /// How many dialogs are open.
+    pub asks: usize,
     pub view: RadioGroup,
 }
 
@@ -46,6 +50,8 @@ impl Default for Board {
             code,
             password,
             gain: 0.0,
+            tip: false,
+            asks: 0,
             view: RadioGroup::new(0),
         }
     }
@@ -91,6 +97,10 @@ const SHEET: &str = "\
     .item { width: 200px; height: 24px; background: #e8e4d8; } \
     .list { width: 200px; height: 72px; overflow-y: auto; } \
     .texts { position: absolute; left: 260px; top: 16px; } \
+    .remove { position: absolute; left: 260px; top: 240px; } \
+    .remove button { width: 80px; height: 24px; background: #e8e4d8; } \
+    [role=\"tooltip\"] { width: 180px; height: 24px; background: #fff3c4; } \
+    [role=\"dialog\"] { position: absolute; left: 500px; width: 200px; background: #dfe8f4; } \
     .looks { position: absolute; left: 500px; top: 16px; } \
     .card { width: 120px; height: 20px; margin-top: 8px; border-radius: 8px; \
         background: #fff; box-shadow: 0 4px 12px #0008; } \
@@ -236,6 +246,49 @@ fn texts() -> Child {
     Box::new(el("div", fields).attr("class", "texts"))
 }
 
+/// A button that says more about itself while the pointer rests on it, and then asks.
+fn remove(tip: bool) -> Child {
+    let about = el("div", "Nothing brings it back")
+        .attr("id", part("about"))
+        .attr("role", "tooltip");
+    let about = if tip { about } else { about.attr("hidden", "") };
+    let remove = button("Delete", |board: &mut Board, _: PointerClick| {
+        board.asks = 1;
+        board.say("delete clicked");
+    })
+    .attr("aria-describedby", part("about"));
+    Box::new(with_ids(on_hover_content(
+        el("div", (remove, about)).attr("class", "remove"),
+        |board: &mut Board, content: HoverContent| board.tip = content.shown,
+    )))
+}
+
+/// Closes with Escape, to the one below it.
+fn dialog(depth: usize, label: &'static str, content: Child) -> Child {
+    let panel = el("div", content)
+        .attr("role", "dialog")
+        .attr("aria-label", label)
+        .attr("style", format!("top:{}px", 100 * depth));
+    Box::new(on_dismiss(
+        focus_scope(panel, FocusScope::modal()),
+        move |board: &mut Board, _| board.asks = depth - 1,
+    ))
+}
+
+fn dialogs(open: usize) -> Vec<Child> {
+    let mut dialogs = Vec::new();
+    if open > 0 {
+        let keep = button("Keep", |board: &mut Board, _: PointerClick| board.asks = 0);
+        let why = button("Why", |board: &mut Board, _: PointerClick| board.asks = 2);
+        let answers = Box::new(el("div", (keep, why)));
+        dialogs.push(dialog(1, "Delete the board?", answers));
+    }
+    if open > 1 {
+        dialogs.push(dialog(2, "Reasons", Box::new(el("p", "It is old."))));
+    }
+    dialogs
+}
+
 fn looks() -> Child {
     let card = el("div", ())
         .attr("class", "card")
@@ -290,7 +343,7 @@ pub fn page(board: &Board) -> Child {
                 },
                 |board: &mut Board| &mut board.name,
             ),
-            (texts(), looks()),
+            (texts(), remove(board.tip), looks(), dialogs(board.asks)),
             on_context_menu(
                 focusable(file),
                 |board: &mut Board, event: ContextMenuEvent| {

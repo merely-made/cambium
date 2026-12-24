@@ -128,7 +128,7 @@
 .scope-forward .scope-arrow { transform:rotate(45deg); }
 .scope-up .scope-arrow { transform:rotate(-45deg); }
 .scope-down .scope-arrow { transform:rotate(135deg); }
-.scope-tooltip { position:absolute; top:100%; left:0; z-index:90; padding:var(--cambium-scope-tooltip-padding); width:210px; font-size:var(--cambium-scope-tooltip-font-size); white-space:normal; overflow-wrap:anywhere; background-color:var(--cambium-scope-tooltip-background); color:var(--cambium-scope-tooltip-text); border:1px solid var(--cambium-scope-tooltip-border); border-radius:var(--cambium-scope-tooltip-radius); pointer-events:none; }
+.scope-tooltip { position:absolute; top:100%; left:0; z-index:90; padding:var(--cambium-scope-tooltip-padding); width:210px; font-size:var(--cambium-scope-tooltip-font-size); white-space:normal; overflow-wrap:anywhere; background-color:var(--cambium-scope-tooltip-background); color:var(--cambium-scope-tooltip-text); border:1px solid var(--cambium-scope-tooltip-border); border-radius:var(--cambium-scope-tooltip-radius); }
 .cambium-scope-trail { display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; gap:var(--cambium-scope-trail-gap); min-width:0; color:var(--cambium-scope-trail-text); font-size:var(--cambium-scope-trail-font-size); white-space:nowrap; }
 .cambium-scope-trail button.shell-control { font-size:var(--cambium-scope-trail-button-font-size); min-height:var(--cambium-scope-trail-button-min-height); height:20px; padding:var(--cambium-scope-trail-button-padding); border-width:0px; background-color:transparent; opacity:.72; }
 .cambium-scope-trail > .shell-control { flex-shrink:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }

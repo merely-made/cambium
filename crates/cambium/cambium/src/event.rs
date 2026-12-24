@@ -57,7 +57,7 @@ impl<V, State, Action, F> OnClick<V, State, Action, F> {
 }
 
 impl<Seq, State, Action, F> OnClick<El<Seq, State, Action>, State, Action, F> {
-    pub fn attr(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+    pub fn attr(mut self, name: impl Into<String>, value: impl Into<crate::AttrValue>) -> Self {
         self.child = self.child.attr(name, value);
         self
     }

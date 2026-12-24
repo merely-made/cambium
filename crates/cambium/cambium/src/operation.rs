@@ -13,6 +13,8 @@ pub enum OperationKind {
     Expand,
     ContextMenu,
     Leaf,
+    Dismiss,
+    HoverContent,
 }
 
 impl OperationKind {
@@ -22,6 +24,8 @@ impl OperationKind {
             Self::Expand => "data-cambium-on-expand",
             Self::ContextMenu => "data-cambium-on-context-menu",
             Self::Leaf => "data-cambium-on-leaf",
+            Self::Dismiss => "data-cambium-on-dismiss",
+            Self::HoverContent => "data-cambium-on-hover-content",
         }
     }
 
@@ -31,6 +35,8 @@ impl OperationKind {
             Self::Expand => 0x4558_504E,
             Self::ContextMenu => 0x4D45_4E55,
             Self::Leaf => 0x4C45_4146,
+            Self::Dismiss => 0x4449_534D,
+            Self::HoverContent => 0x484F_5643,
         })
     }
 }
@@ -98,10 +104,20 @@ impl Operation for LeafSignal {
 pub struct OnOperation<V, State, Action, E, F> {
     child: V,
     handler: F,
+    enabled: bool,
     phantom: PhantomData<fn(E) -> (State, Action)>,
 }
 
-fn on_operation<V, State, Action, E, OA, F>(
+impl<V, State, Action, E, F> OnOperation<V, State, Action, E, F> {
+    /// While this is off the element hears of nothing, as if the handler were not there.
+    #[must_use]
+    pub fn enabled(mut self, on: bool) -> Self {
+        self.enabled = on;
+        self
+    }
+}
+
+pub(crate) fn on_operation<V, State, Action, E, OA, F>(
     child: V,
     handler: F,
 ) -> OnOperation<V, State, Action, E, F>
@@ -116,6 +132,7 @@ where
     OnOperation {
         child,
         handler,
+        enabled: true,
         phantom: PhantomData,
     }
 }
@@ -180,14 +197,16 @@ pub struct OnOperationState<S> {
     child_state: S,
     node: NodeId,
     path: Vec<ViewId>,
+    enabled: bool,
 }
 
-fn attach(ctx: &mut GenetCtx, node: NodeId, kind: OperationKind) -> Vec<ViewId> {
+fn attach(ctx: &mut GenetCtx, node: NodeId, kind: OperationKind, enabled: bool) -> Vec<ViewId> {
     let path = ctx.view_path().to_vec();
-    ctx.register_operation(node, kind, path.clone());
-    ctx.dom()
-        .borrow_mut()
-        .set_attribute(node, attr_qual(kind.attribute()), "true");
+    if enabled {
+        ctx.register_operation(node, kind, path.clone());
+        let marker = attr_qual(kind.attribute());
+        ctx.dom().borrow_mut().set_attribute(node, marker, "true");
+    }
     path
 }
 
@@ -210,13 +229,14 @@ where
         ctx.with_id(E::KIND.view_id(), |ctx| {
             let (element, child_state) = self.child.build(ctx, app_state);
             let node = element.node;
-            let path = attach(ctx, node, E::KIND);
+            let path = attach(ctx, node, E::KIND, self.enabled);
             (
                 element,
                 OnOperationState {
                     child_state,
                     node,
                     path,
+                    enabled: self.enabled,
                 },
             )
         })
@@ -240,10 +260,16 @@ where
                 app_state,
             );
             let node = *element.node;
-            if node != prev_node || ctx.view_path() != view_state.path.as_slice() {
+            let same = node == prev_node && self.enabled == view_state.enabled;
+            if !same || ctx.view_path() != view_state.path.as_slice() {
                 ctx.unregister_operation(prev_node, E::KIND);
-                view_state.path = attach(ctx, node, E::KIND);
+                if view_state.enabled && !self.enabled && node == prev_node {
+                    let marker = attr_qual(E::KIND.attribute());
+                    ctx.dom().borrow_mut().remove_attribute(node, marker);
+                }
+                view_state.path = attach(ctx, node, E::KIND, self.enabled);
                 view_state.node = node;
+                view_state.enabled = self.enabled;
             }
         });
     }

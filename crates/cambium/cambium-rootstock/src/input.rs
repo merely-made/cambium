@@ -15,6 +15,7 @@ mod focused_text;
 mod leaf;
 mod platform_text;
 mod presented;
+mod resting;
 mod trace;
 
 pub use cadence::PressCadence;
@@ -22,6 +23,7 @@ pub(crate) use focused_text::{TextDrag, TextGoal, with_clipboard};
 pub(crate) use leaf::LeafGesture;
 pub(crate) use platform_text::Composing;
 pub use platform_text::{FocusedField, TextPurpose};
+pub(crate) use resting::PointerPlace;
 
 pub(crate) fn to_visual_caret(caret: CaretPosition) -> VisualCaret {
     VisualCaret {
@@ -72,26 +74,21 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
+    /// What the pointer is on. One that has left the window is on nothing.
     pub fn hit_at_cursor(&self) -> Option<NodeId> {
         let (x, y) = self.s.cursor;
         self.hit_at(x, y)
+            .filter(|_| self.s.pointer != PointerPlace::Outside)
     }
 
     pub fn pointer_moved(&mut self, x: f32, y: f32) {
         let _trace = trace::InputSpan::start("pointer-move");
         self.s.cursor = (x, y);
+        self.s.pointer = PointerPlace::Inside;
         if self.leaf_moved() {
             return;
         }
-        let captured = self
-            .s
-            .runner
-            .as_ref()
-            .is_some_and(|runner| runner.pointer_capture().is_some());
-        if !captured {
-            self.hover();
-            self.hover_dispatch();
-        }
+        self.follow_pointer();
         self.pointer_move();
         self.drag_text_selection();
     }
@@ -200,8 +197,7 @@ where
             self.s.menu_taken = runner.default_prevented();
         }
         if button == PointerButton::Secondary && !self.s.menu_taken {
-            self.s.menu_taken =
-                self.context_menu(node, true) != cambium::DispatchOutcome::Unhandled;
+            self.s.menu_taken = self.context_menu(node, true).was_taken();
         }
         self.after_dispatch();
     }
@@ -237,6 +233,13 @@ where
     }
 
     pub fn release_button(&mut self, button: PointerButton) {
+        self.let_go(button);
+        if self.s.pointer == PointerPlace::Outside {
+            self.follow_pointer();
+        }
+    }
+
+    fn let_go(&mut self, button: PointerButton) {
         if self.leaf_released(button) {
             return;
         }

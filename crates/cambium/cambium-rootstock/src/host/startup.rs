@@ -349,19 +349,19 @@ where
                     self.pointer_moved(x, y);
                 },
                 HostPointer::Press(x, y) => {
-                    self.s.cursor = (x, y);
+                    self.place_pointer(x, y);
                     self.click();
                 },
                 HostPointer::Release(x, y) => {
-                    self.s.cursor = (x, y);
+                    self.place_pointer(x, y);
                     self.release();
                 },
                 HostPointer::SecondaryPress(x, y) => {
-                    self.s.cursor = (x, y);
+                    self.place_pointer(x, y);
                     self.secondary_press();
                 },
                 HostPointer::SecondaryRelease(x, y) => {
-                    self.s.cursor = (x, y);
+                    self.place_pointer(x, y);
                     self.release_button(cambium::PointerButton::Secondary);
                 },
                 HostPointer::Cancel => self.cancel_pointer(),
@@ -373,7 +373,7 @@ where
                     unit,
                     modifiers,
                 } => {
-                    self.s.cursor = (x, y);
+                    self.place_pointer(x, y);
                     let scale = match unit {
                         WheelUnit::Pixels => 1.0,
                         WheelUnit::Lines => HOST_WHEEL_LINE_PX,

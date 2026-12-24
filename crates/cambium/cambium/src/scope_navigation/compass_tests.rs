@@ -66,3 +66,52 @@ fn compass_follows_the_target_not_its_title_and_keeps_focus() {
             .is_empty()
     );
 }
+
+#[test]
+fn a_hint_waits_for_the_pointer_and_moves_on_with_it() {
+    type Hint = Option<ScopeDirection>;
+    let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
+    let mut runner = GenetAppRunner::<_, _, _, ()>::new(
+        dom.clone(),
+        |hint: &Hint| {
+            let controls = ScopeControls::<String> {
+                back: Some("First".into()),
+                up: Some("Set".into()),
+                hint: *hint,
+                ..Default::default()
+            };
+            scope_controls(controls, |hint: &mut Hint, command: ScopeCommand<()>| {
+                if let ScopeCommand::Hint(now) = command {
+                    *hint = now;
+                }
+            })
+        },
+        None,
+    );
+    let root = runner.root();
+    let class = |class| dom.borrow().all_with_class(root, class);
+    let place = |name| Some(class(name)[0]);
+    let (back, up, down) = (place("scope-back"), place("scope-up"), place("scope-down"));
+
+    runner.pointer_over(back);
+    assert_eq!(*runner.state(), None, "it waits for the pointer to rest");
+    let wake = runner.take_wakes()[0];
+    runner.dispatch_wake(wake.id);
+    assert_eq!(*runner.state(), Some(ScopeDirection::Back));
+    runner.pointer_over(place("scope-tooltip"));
+    assert_eq!(
+        *runner.state(),
+        Some(ScopeDirection::Back),
+        "the hint itself can be read"
+    );
+    runner.pointer_over(up);
+    assert_eq!(*runner.state(), Some(ScopeDirection::Up));
+    assert_eq!(class("scope-tooltip").len(), 1);
+    runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Escape)));
+    assert_eq!(*runner.state(), None);
+    runner.pointer_over(down);
+    assert!(
+        runner.take_wakes().is_empty(),
+        "one that leads nowhere has none"
+    );
+}

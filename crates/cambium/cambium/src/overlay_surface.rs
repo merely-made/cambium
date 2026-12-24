@@ -1,8 +1,8 @@
 use meristem::ViewSequence;
 
 use crate::{
-    GenetCtx, GenetElement, Key, NamedKey, Placement, PointerClick, View, anchor_point_clamped, el,
-    on_click, on_key, overlay_rect,
+    AttrValue, BESIDE_MODAL_ATTRIBUTE, FocusScope, GenetCtx, GenetElement, Placement, PointerClick,
+    View, anchor_point_clamped, el, focus_scope, on_click, overlay_rect,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,6 +37,9 @@ pub struct OverlaySurface {
     pub placement: Placement,
     pub role: OverlayRole,
     pub label: String,
+    /// The panel's `id`, for what opened it to refer to.
+    pub id: Option<AttrValue>,
+    /// Nothing outside the panel can be used while it is there.
     pub modal: bool,
     pub dismiss_on_outside_click: bool,
     pub dismiss_on_escape: bool,
@@ -55,6 +58,7 @@ impl OverlaySurface {
             placement: Placement::Below,
             role: OverlayRole::Region,
             label: "Overlay".into(),
+            id: None,
             modal: false,
             dismiss_on_outside_click: true,
             dismiss_on_escape: true,
@@ -80,6 +84,12 @@ impl OverlaySurface {
     }
 
     #[must_use]
+    pub fn with_id(mut self, id: impl Into<AttrValue>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    #[must_use]
     pub fn modal(mut self, modal: bool) -> Self {
         self.modal = modal;
         self
@@ -99,6 +109,18 @@ impl OverlaySurface {
 
     pub fn panel_point(&self) -> (f32, f32) {
         anchor_point_clamped(self.trigger, self.panel_size, self.placement, self.bounds)
+    }
+
+    fn scope(&self) -> Option<FocusScope> {
+        match self.role {
+            _ if self.modal => Some(FocusScope::modal()),
+            OverlayRole::Dialog => Some(FocusScope {
+                contain: false,
+                ..FocusScope::modal()
+            }),
+            OverlayRole::Region => Some(FocusScope::returning()),
+            OverlayRole::Tooltip => None,
+        }
     }
 }
 
@@ -141,31 +163,30 @@ where
         .attr("class", "overlay-surface-panel")
         .attr("role", surface.role.as_str())
         .attr("aria-label", surface.label.clone());
+    if let Some(id) = &surface.id {
+        panel = panel.attr("id", id.clone());
+    }
     if surface.modal && surface.role == OverlayRole::Dialog {
         panel = panel.attr("aria-modal", "true");
     }
+    let panel = crate::on_dismiss(focus_scope(panel, surface.scope()), on_dismiss)
+        .enabled(surface.dismiss_on_escape);
 
-    let dismiss_on_escape = surface.dismiss_on_escape;
-    let dismiss = on_dismiss.clone();
-    on_key(
-        el::<_, State, Action>("div", (outside, panel))
-            .attr(
-                "class",
-                if surface.modal {
-                    "overlay-surface-root modal"
-                } else {
-                    "overlay-surface-root"
-                },
-            )
-            .attr("style", "position:absolute;left:0;top:0;width:0;height:0;"),
-        move |state: &mut State, event| {
-            if dismiss_on_escape && matches!(event.key, Key::Named(NamedKey::Escape)) {
-                event.prevent_default();
-                dismiss(state, OverlayDismiss::Escape);
-            }
-        },
-    )
-    .focusable(false)
+    let root = el::<_, State, Action>("div", (outside, panel))
+        .attr(
+            "class",
+            if surface.modal {
+                "overlay-surface-root modal"
+            } else {
+                "overlay-surface-root"
+            },
+        )
+        .attr("style", "position:absolute;left:0;top:0;width:0;height:0;");
+    if surface.modal {
+        root.attr(BESIDE_MODAL_ATTRIBUTE, "group")
+    } else {
+        root
+    }
 }
 
 #[cfg(test)]
@@ -177,7 +198,7 @@ mod tests {
     use layout_dom_api::{LayoutDom, LocalName, Namespace};
 
     use super::*;
-    use crate::{DomHandle, GenetAppRunner, KeyEvent, button};
+    use crate::{DomHandle, GenetAppRunner, Key, KeyEvent, NamedKey, button};
 
     #[derive(Default)]
     struct State {
@@ -261,5 +282,55 @@ mod tests {
             runner.state().dismissed,
             [OverlayDismiss::OutsideClick, OverlayDismiss::Escape]
         );
+    }
+
+    #[test]
+    fn a_modal_surface_holds_the_focus_until_it_closes() {
+        #[derive(Default)]
+        struct Page {
+            open: bool,
+            outside: usize,
+        }
+        let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
+        let mut runner = GenetAppRunner::<_, _, _, ()>::new(
+            dom.clone(),
+            |page: &Page| {
+                let surface = page.open.then(|| {
+                    overlay_surface(
+                        &model().modal(true),
+                        (
+                            button("Keep", |_: &mut Page, _| {}).attr("id", "keep"),
+                            button("Drop", |_: &mut Page, _| {}).attr("id", "drop"),
+                        ),
+                        |page: &mut Page, _| page.open = false,
+                    )
+                });
+                let open = button("Open", |page: &mut Page, _| page.open = true);
+                let other = button("Other", |page: &mut Page, _| page.outside += 1);
+                let page = (open.attr("id", "open"), other.attr("id", "other"), surface);
+                el::<_, Page, ()>("div", page)
+            },
+            Page::default(),
+        );
+        let root = runner.root();
+        let at = |id| find_attr(&dom.borrow(), root, "id", id);
+        let tab = || KeyEvent::new(Key::Named(NamedKey::Tab));
+
+        runner.set_focus(at("open"));
+        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Enter)));
+        let panel = find_attr(&dom.borrow(), root, "role", "dialog").expect("panel");
+        assert_eq!(attr(&dom.borrow(), panel, "aria-modal"), Some("true"));
+        assert_eq!(runner.modal_scope(), Some(panel));
+        for stop in ["keep", "drop", "keep"] {
+            assert_eq!(runner.focus(), at(stop));
+            runner.dispatch_key(tab());
+        }
+        runner.dispatch_click(at("other").unwrap(), PointerClick::at((1.0, 1.0)));
+        assert_eq!(runner.outcome(), crate::DispatchOutcome::Refused);
+        assert_eq!(runner.state().outside, 0);
+
+        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Escape)));
+        assert!(!runner.state().open);
+        assert_eq!(runner.focus(), at("open"));
     }
 }

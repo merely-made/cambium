@@ -193,11 +193,8 @@ where
             return false;
         }
         self.s.text_drag = None;
-        if let Some(runner) = self.s.runner.as_mut()
-            && let Some(focus) = runner.focus_target(node)
-            && runner.focus() != Some(focus)
-        {
-            runner.set_focus(Some(focus));
+        if let Some(runner) = self.s.runner.as_mut() {
+            runner.note_press(node);
             self.after_dispatch();
         }
         if event.capture_requested() {

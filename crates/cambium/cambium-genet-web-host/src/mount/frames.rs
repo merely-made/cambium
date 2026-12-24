@@ -80,6 +80,7 @@ where
                 resize(&mut host, &window, size);
                 window.request_redraw();
             }
+            host.run_wakes(cambium_rootstock::Instant::now());
             if !host.s.hidden && poll_quality(&mut host) && window.take_pending_frame() {
                 draw_at(&mut host, timestamp_ms);
                 let refused = host.s.last_presentation_failure.as_ref();

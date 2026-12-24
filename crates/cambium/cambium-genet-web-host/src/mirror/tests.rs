@@ -520,6 +520,57 @@ fn boxes_are_relative_to_their_parent_and_hidden_nodes_are_left_out() {
 }
 
 #[test]
+fn tab_comes_in_at_the_first_or_the_last_control() {
+    let node = |id, focusable, children| MirrorNode {
+        id,
+        focusable,
+        children,
+        ..MirrorNode::default()
+    };
+    let group = |id, children| node(id, false, children);
+    let nodes = [
+        group(1, vec![]),
+        group(2, vec![node(3, true, vec![node(4, true, vec![])])]),
+        node(5, true, vec![group(6, vec![node(7, true, vec![])])]),
+        group(8, vec![]),
+    ];
+    assert_eq!(ends(&nodes), Some([3, 7]));
+    assert_eq!(ends(&nodes[1..2]), Some([3, 4]));
+    assert_eq!(ends(&nodes[3..]), None);
+}
+
+#[test]
+fn an_open_dialog_is_modal_and_can_hold_the_focus_itself() {
+    let mut dom = ScriptedDom::new();
+    let root = dom.document();
+    dom.set_inner_html(
+        root,
+        r#"<button>Behind</button><div id="asks" role="dialog" aria-label="Delete it?" data-cambium-modal="true">It cannot be undone.</div>"#,
+    );
+    let dialog = element_with_id(&dom, root, "asks").unwrap();
+    let layout =
+        cambium_rootstock::OwnedLayout::new(&dom, &[""], 360.0, 180.0, &[], &Default::default());
+    let planned = |focus| {
+        let projection = cambium_rootstock::project_semantics(
+            &dom,
+            &layout,
+            &mut cambium_rootstock::LeafRegistry::new(),
+            &mut cambium_rootstock::ProducerRegistry::new(),
+            focus,
+        );
+        plan(&projection, 1.0)
+    };
+    let mirror = planned(None);
+    assert_eq!(ends(&mirror), None, "Tab finds nothing to stop at");
+    assert_eq!(flat(&mirror).len(), 1, "what it covers is not there");
+    assert_eq!(attr(&mirror[0], "role"), Some("dialog"));
+    assert_eq!(attr(&mirror[0], "aria-label"), Some("Delete it?"));
+    assert_eq!(attr(&mirror[0], "aria-modal"), Some("true"));
+    assert!(!mirror[0].focusable);
+    assert!(planned(Some(dom.opaque_id(dialog)))[0].focusable);
+}
+
+#[test]
 fn a_control_says_its_name_once() {
     let mut dom = ScriptedDom::new();
     let root = dom.document();

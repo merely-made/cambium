@@ -1,6 +1,6 @@
 # Standards conformance: controls, assistive technology, automation and diagnostics
 
-**Status:** 2026-12-23: CF2, CF3, CF11 and CF12 are on main, and pass in Chromium and through Windows UI Automation. CF4 is being built. The other phases are not built. Mark answered the first three questions on 2026-12-23 (Decisions). The open questions below are his too, and hold nothing up.
+**Status:** 2026-12-23: CF2, CF3, CF4, CF11 and CF12 are on main, and pass in Chromium and through Windows UI Automation. The other phases are not built. Mark answered the first three questions on 2026-12-23 (Decisions). The open question below is his too, and holds up nothing but itself.
 
 **For:** everything in Cambium that a published accessibility or automation standard speaks to: what a control says and does, what assistive technology can do to it, how a script finds and operates it, and how the result is checked. Mark, 2026-12-22: "i authorize a max, ultra opus 5.6 thread to work on standards conformance. implementing ui staples, performance, really anything's good automation, diagnostics, accessibility, all sound reasonable to me. plans on hand?"
 
@@ -216,7 +216,7 @@ pub fn form_field(input: &TextInput, spec: &FieldSpec) -> impl View;         // 
 
 - Read-only and secret belong to the input (`set_read_only`, `set_secret`), because every way into the text passes through it.
 - The error is linked with `aria-describedby`, after the hint, and only while the field is invalid. It is not also named by `aria-errormessage`: no native adapter of AccessKit passes that on, and a browser's screen reader would read it twice.
-- `with_ids(|ids| view)` gives a view's parts ids of its own, kept while the view lives. Two copies on a page never share one.
+- Inside `with_ids(child)`, `part("name")` and `parts([..])` stand for ids of that copy's own, kept while it lives. Two copies on a page never share one.
 - A password field shows and publishes one U+2022 per grapheme. `shown_text()` is what may leave the input. `text()` alone gives the secret away, so nothing but the app calls it. Copy and cut do nothing, `Debug` leaves it out, and styles are ignored.
 - A field's text stays in one piece in the DOM unless a drawn caret, a composition or a replaced selection stands in it. It used to be cut in two at the caret, which made every caret move an edit.
 
@@ -277,7 +277,7 @@ The app's field then says what both show, so a change that it refuses is gone fr
 
 ### CF4. Focus scopes, modality and hover content
 
-**Where:** `cambium/src/runner/`, `overlay_surface.rs`, `popover.rs`, `detail_popover.rs`, `scope_navigation.rs`; Rootstock hit testing and semantics.
+**Where:** `cambium/src/{focus_scope,hover_content}.rs` and `runner/{layers,hover_contents,keyboard}.rs`; `overlay_surface.rs`, `popover.rs`, `detail_popover.rs`, `status_bar.rs`, `title_bar.rs`, `command_surface.rs` and `scope_navigation.rs`; Rootstock `input/resting.rs`, `owned_layout/scrolling.rs`, `frame/layout.rs` and `document_projection.rs`; the web host's `a11y/stops.rs`; Mandrake's `clicks.rs`.
 
 ```rust
 pub struct FocusScope {
@@ -285,13 +285,33 @@ pub struct FocusScope {
     pub restore: bool,
     pub initial: InitialFocus,   // First, Requested, Container
 }
+pub fn focus_scope(child, scope: impl Into<Option<FocusScope>>) -> FocusScoped;
+pub fn on_dismiss(child, |state, OverlayDismiss| ..);
+pub fn on_hover_content(child, |state, HoverContent { shown }| ..);
 ```
 
-- The runner holds a stack of containing scopes. The top one bounds Tab, spatial navigation and programmatic focus. Everything outside it is inert to pointer, keyboard, assistive technology and scripts, and leaves the accessibility tree.
-- Opening records what had focus. Closing returns there, or to the opener's nearest surviving focusable ancestor.
-- Escape closes the topmost thing only.
-- Dialogs, popovers and command surfaces use this one mechanism. A `select` list does not contain focus.
-- Hover content has one contract: it shows on focus or after a hover delay, stays while the pointer is over the trigger or the content, hides on Escape without moving focus, and is linked by `aria-describedby`. The delays are settings.
+**What is open.** A scope is open for as long as its element is there and can be seen. The runner keeps the open ones in the order they opened.
+
+- The last one that contains bounds Tab, spatial navigation and programmatic focus. Everything outside it is out of use: clicks, pointer and wheel, hover styles, keys, assistive requests and scripts are refused, and it leaves the accessibility tree. A refusal says why (`Unavailable::{Gone, Hidden, Behind, Disabled}`).
+- An element marked `data-cambium-beside-modal` stays in use: `any`, as the window's own buttons, or `group`, as a row of buttons that each open a popover, for a scope that opened inside it.
+- Opening remembers what had the focus. Closing gives it back there, or to the nearest thing around it that can still take it, one scope at a time. A menu item that opens a dialog and closes its menu hands on the menu's opener.
+- The focus goes to the first control, unless something in the scope asks for it.
+- Escape closes the topmost thing that listens, wherever the focus is, and nothing below it.
+- `overlay_surface`, popovers and command surfaces use this. A `select` list does not contain the focus.
+
+**What a key or a request gives the focus to is scrolled into view**, by the least that shows it, as browsers do (CSSOM View, "nearest"). Something taller than its area stays where it is if any of it shows. A press scrolls nothing.
+
+**Tab leaves the page's canvas on the web.** Past the last control the browser's own Tab goes on, and coming back in from either side lands on the first or the last control. Before, the canvas held on to every Tab, which WCAG 2.1.2 forbids.
+
+**Hover content** has one contract, for every part of 1.4.13:
+
+- It shows once the pointer has rested on its element, at once beside another that shows, and at once when a key brings the focus there.
+- It stays while the pointer is over the element or the content, or the focus is there.
+- Escape puts it away, moves no focus and closes nothing else. A press puts it away too, except on the content itself.
+- It hides while something holds the pointer, and when its element goes, is hidden or falls behind a dialog.
+- `HoverDelays { show, hide }` are settings, 500 and 300 ms.
+
+A host asks `run_wakes` when it has to come back, and `IdlePolicy::WakeAfter` carries that. Parts of a control name each other with `part("name")` inside `with_ids(child)`.
 
 **Done when:** Tab and Shift+Tab wrap inside a modal dialog; a click, key, assistive request and script step aimed behind it are each refused and reported; closing nested dialogs returns focus step by step, also when the opener has gone; and hover content passes each clause of 1.4.13 from the pointer and the keyboard.
 
@@ -301,7 +321,7 @@ Three shared pieces, so each rule is written and tested once:
 
 - `ListNavigation { len, page, wrap, axis, reversed }` turns a key into the next index and skips disabled items. `select`, lists, menus, tabs, toolbars, trees and grids use it.
 - `TypeAhead { buffer, last, reset_after }` finds the next item starting with the typed characters. Repeating one character cycles.
-- `IdScope` gives a control's parts ids that are unique per instance and held in view state, so two copies on a page never share an `aria-controls` target.
+- `with_ids` (CF3) gives a control's parts ids of its own, so two copies on a page never share an `aria-controls` target.
 
 | Control | What changes |
 | --- | --- |
@@ -319,7 +339,7 @@ Three shared pieces, so each rule is written and tested once:
 | Links | Enter only; an element without a role stops taking Space |
 | Radio group, scope trail, selection bar, paged and sectioned lists, reading toolbar | Not yet compared with their patterns, which is the first thing this phase does |
 
-**When a click happens** (open question 2). A press does at once what has to follow the pointer: it moves the focus and the caret, and reaches pointer handlers and leaves. The click comes with the release, to the nearest element that holds both what was pressed and what is under the pointer then. Letting go elsewhere, a cancel, or a drag that a handler has taken calls it off. Scripts and assistive requests click in one step as before.
+**When a click happens** (the coordinator's call, below). A press does at once what has to follow the pointer: it moves the focus and the caret, and reaches pointer handlers and leaves. The click comes with the release, to the nearest element that holds both what was pressed and what is under the pointer then. Letting go elsewhere, a cancel, or a drag that a handler has taken calls it off. Scripts and assistive requests click in one step as before.
 
 Callers that build a struct literal or depend on `select` committing per arrow key need a change. Users of `select` outside this repository: Turnstone (`ports/graphshell/src/web_tree/`), Cleromancy (`src/ui/view/`), Woodshed (`woodshed-views`, `ringdown-views`, `hocket-genet`) and Knot (`apps/desktop/src/composition/recipe/`).
 
@@ -503,11 +523,16 @@ Asked 2026-12-22 and answered together on 2026-12-23. The project coordinator pu
   opting in, he accepted "yes, with each app able to override".
   Links: area accessibility · summary Cambium apps follow the system's contrast, text size and reduced motion by default, and an app can override each
 
+## Calls Mark has not made
+
+The project's coordinator, another Claude, settled these two on 2026-12-23. Neither is Mark's approval, and both are easy to change back.
+
+- **A click happens when the button is let go.** CF5 describes it. It goes in as one commit in Cambium that can be reverted alone. What runs on Cambium's own hosts will feel slightly different: Turnstone's Companion and its smaller hosts, Graphshell's panels, Isocosm with Mesocosm and Eponym, Cleromancy, Woodshed with Hocket, Redshank and Ringdown, and Knot. A control acts when the button comes up, and letting go elsewhere calls it off. Handlers run in another order: pointer down, pointer up, then click. Turnstone's desktop window handles the pointer itself and sends its clicks on the press, so it stays as it is until it is changed there.
+- **No colour picker for now.** It stays an open option for CF6. No published pattern covers one, and settings rows edit colour as text today (`control-tokens.md`, "Setting kinds for tokens").
+
 ## Open questions
 
-1. **Does a colour picker belong in CF6?** Not asked yet. No published pattern covers it, and settings rows edit colour as text today (`control-tokens.md`, "Setting kinds for tokens").
-2. **Does a click happen when the pointer is released?** Not asked yet. Today it happens on the press. WCAG 2.5.2 asks for a way to call a press off, and every platform does it by letting go elsewhere. It changes the feel of every app, Graphshell and Isocosm among them, and the order in which handlers run: pointer down, pointer up, then click. Recommended: yes, as CF5 describes.
-3. **May this plan change Netrender?** Not asked yet. Its portable renderer refuses rounded and blurred shadows, and Rootstock now draws those as shapes for everything Cambium paints. Drawn in Netrender itself, a producer's own blurred shadow would work too, and an app that draws without Rootstock. Recommended: yes, for shadows.
+1. **May this plan change Netrender?** Asked 2026-12-23, and it waits for Mark: D1 does not name that repository. Its portable renderer refuses rounded and blurred shadows, and Rootstock now draws those as shapes for everything Cambium paints. Drawn in Netrender itself, a producer's own blurred shadow would work too, and an app that draws without Rootstock. Recommended: yes, for shadows.
 
 ## Findings
 
@@ -549,6 +574,13 @@ Found by going through WCAG 2.2, 2026-12-23:
 - `Host::click_again` runs the click handler and then the pointer handler, both on the press.
 - Not named in this plan because they are met or are the app's to meet: 1.4.4, 2.1.1, 2.2.2, 3.2.2, 3.3.1, 3.3.2 and 3.3.8. Cambium's caret does not blink, and a password field takes a paste.
 
+Found by building CF4, 2026-12-23:
+
+- The web page's canvas took every Tab and gave none back, so a person on the keyboard could not leave it. WCAG 2.1.2 is level A.
+- Scripts press where they say, but what is under the pointer is taken from the person's own. Once that one had left the window, a scripted press would have landed on nothing. A script's place now counts for its press alone.
+- An app that matches on `IdlePolicy` has one more case to answer, `WakeAfter`. Turnstone's appearance editor and Pelt's workspace viewer were the only two.
+- The first element of a window gets hover styles before the pointer has ever been over it, because its place starts at the corner. So it was before CF4 too.
+
 Found by following a frozen page, 2026-12-23:
 
 - Netrender's portable renderer refuses a whole frame over one shadow with rounded corners or a blur. The page then keeps its last picture, or none, while everything else on it goes on working. A web host uses that renderer when `wgpu_portable_scene` is set, and always on WebGL2. Turnstone's Companion is the one app that does.
@@ -580,6 +612,7 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-23: CF4 landed on main: dialogs that keep the focus and everything else inside, content that shows on hover with all of WCAG 1.4.13, scrolling to what gets the focus, and a page's canvas that Tab can leave. Every check passes in Chromium with each of the three renderers and through Windows UI Automation. Turnstone follows with one line for `IdlePolicy::WakeAfter`.
 - 2026-12-23: a page with a selected radio button, an open menu or an overlay panel no longer stands still on the portable renderer. Found by Turnstone's Companion. Rootstock draws shadows as shapes for it, and the browser's console names what it refuses.
 - 2026-12-23: the rest of CF3 landed on main: copy, cut and paste, the caret by painted line, double and triple presses, input methods on the desktop, and real text fields in the web page. Every check passes in Chromium and through Windows UI Automation, and text goes to Windows' own clipboard and back.
 - 2026-12-23: CF11 and the first three parts of CF3 landed on main: reading, what a field is, and disabled. Every check passes in Chromium and through Windows UI Automation. Genet places letters past 64 KiB of text and lists where each is painted, on its own main.

@@ -526,5 +526,7 @@ fn accessibility_action_admission_refuses_a_sibling_windows_live_node() {
     assert_eq!(multi.state().clicks, 1);
 }
 
+#[path = "multi_host_tests/dialogs.rs"]
+mod dialogs;
 #[path = "multi_host_tests/native_input.rs"]
 mod native_input;

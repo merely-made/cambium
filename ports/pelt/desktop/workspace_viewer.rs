@@ -5038,7 +5038,7 @@ fn workspace_idle_flow(
         return ControlFlow::Poll;
     }
     let mut delay = match editor {
-        IdlePolicy::Animate(delay) => Some(delay),
+        IdlePolicy::Animate(delay) | IdlePolicy::WakeAfter(delay) => Some(delay),
         IdlePolicy::Wait | IdlePolicy::A11yWake => None,
     };
     if awaiting_focus {

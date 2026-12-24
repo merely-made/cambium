@@ -10,6 +10,8 @@ use cambium_rootstock::{
 };
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
+use wasm_bindgen::JsCast;
+use wasm_bindgen::prelude::Closure;
 use web_sys::HtmlCanvasElement;
 
 type Owner<State, Logic, V> = RefCell<Host<State, Logic, V>>;
@@ -25,6 +27,7 @@ where
     window: WebWindow,
     mirror: MirrorHandle,
     size: Cell<(u32, u32)>,
+    timer: Cell<Option<i32>>,
     lifetime: MountLifetime,
 }
 
@@ -179,6 +182,7 @@ where
             host: RefCell::new(Host::new(options, None, hooks, state, wake)),
             projection: RefCell::new(Some(projection)),
             size: Cell::new(window.physical_size()),
+            timer: Cell::new(None),
             window,
             mirror: mirror.clone(),
             lifetime: lifetime.clone(),
@@ -187,11 +191,42 @@ where
         let target: InputTarget<State, Logic, V> = Rc::new(move |handle| {
             if let Some(view) = weak.upgrade() {
                 view.turn(true, |host| handle(host));
+                view.come_back();
             }
         });
         install_listeners(&canvas, &mirror, &target, &view.window, &lifetime)?;
         lifetime.activate()?;
         Ok(view)
+    }
+
+    /// The page draws this view only when asked. What waits in it needs a timer of its own.
+    fn come_back(self: &Rc<Self>) {
+        let now = cambium_rootstock::Instant::now();
+        let wait = self.turn(false, |host| host.run_wakes(now)).flatten();
+        let Some(browser) = web_sys::window() else {
+            return;
+        };
+        if let Some(timer) = self.timer.take() {
+            browser.clear_timeout_with_handle(timer);
+        }
+        let Some(wait) = wait else {
+            return;
+        };
+        let weak = Rc::downgrade(self);
+        let due = Closure::once_into_js(move || {
+            if let Some(view) = weak.upgrade() {
+                view.turn(true, |host| {
+                    host.run_wakes(cambium_rootstock::Instant::now())
+                });
+                view.come_back();
+            }
+        });
+        let wait = wait.as_secs_f64() * 1000.0;
+        let timer = browser.set_timeout_with_callback_and_timeout_and_arguments_0(
+            due.unchecked_ref(),
+            wait.ceil() as i32,
+        );
+        self.timer.set(timer.ok());
     }
 
     fn turn<R>(

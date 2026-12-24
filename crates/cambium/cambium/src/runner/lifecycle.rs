@@ -1,5 +1,8 @@
 use super::*;
 
+/// How often handlers may answer a change of the focus with another one before it is left at that.
+const MOST_ANSWERS: usize = 16;
+
 impl<State, V, Action> RunnerTree<State, V, Action>
 where
     State: 'static,
@@ -36,25 +39,15 @@ where
         let (root, view_state) = view.build(&mut ctx, state);
 
         dom.borrow_mut().insert_before(mount, root.node, None);
-        let focus = match ctx.take_focus_request() {
-            Some(FocusRequest::Focus(node)) if node_is_admitted_in_dom(&dom.borrow(), node) => {
-                Some(node)
-            },
-            _ => None,
-        };
-        let file_request = ctx
-            .take_file_request()
-            .filter(|request| dom.borrow().is_live(request.node));
-        ctx.set_interaction_snapshot(focus, None, None);
 
-        Self {
+        let mut tree = Self {
             dom,
             ctx,
             view,
             view_state,
             root,
             mount,
-            focus,
+            focus: None,
             focus_request_serial: 0,
             pointer_capture: None,
             pointer_owner: None,
@@ -65,10 +58,21 @@ where
             last_outcome: DispatchOutcome::Unhandled,
             focus_exits: false,
             focus_exit: None,
-            file_request,
+            focus_to_show: None,
+            file_request: None,
+            layers: Vec::new(),
+            marked_modal: Vec::new(),
+            hover_contents: Default::default(),
+            at_keys: false,
             foreign: None,
             phantom: PhantomData,
+        };
+        if tree.settle(state, &[]) {
+            tree.rebuild(logic, state);
+        } else {
+            tree.finish_rebuild();
         }
+        tree
     }
 
     pub(crate) fn mount(&self) -> NodeId {
@@ -76,6 +80,20 @@ where
     }
 
     pub(crate) fn rebuild(&mut self, logic: &mut impl FnMut(&State) -> V, state: &mut State) {
+        for _ in 0..MOST_ANSWERS {
+            let around: Vec<NodeId> = match self.focus {
+                Some(node) => layers::chain(&self.dom.borrow(), node).collect(),
+                None => Vec::new(),
+            };
+            self.rebuild_view(logic, state);
+            if !self.settle(state, &around) {
+                break;
+            }
+        }
+        self.finish_rebuild();
+    }
+
+    fn rebuild_view(&mut self, logic: &mut impl FnMut(&State) -> V, state: &mut State) {
         self.sync_interaction_snapshot();
         let next = logic(state);
 
@@ -99,31 +117,42 @@ where
         *view = next;
 
         self.ctx.drain_nursery();
+    }
 
-        if self.cleanup_inadmitted_interactions(state) {
-            self.rebuild(logic, state);
-            return;
-        }
-
-        self.scrub_dead_interaction_handles();
-        if let Some(request) = self.ctx.take_focus_request() {
+    /// Moves the focus to where it belongs after a rebuild. Answers whether anything heard of it,
+    /// which can call for another one.
+    fn settle(&mut self, state: &mut State, around: &[NodeId]) -> bool {
+        let old = self.focus;
+        let layers = self.settle_layers(around);
+        let (mut focus, mut show) = (layers.focus, layers.entered);
+        let request = self.ctx.take_focus_request();
+        let brought = self.at_keys && request.is_some() && !layers.changed;
+        if let Some(request) = request {
             self.focus_request_serial = self.focus_request_serial.wrapping_add(1);
-            match request {
+            focus = match request {
                 FocusRequest::Focus(node) if self.node_is_admitted(node) => {
-                    if self.focus != Some(node) {
-                        self.prepared_ime_commit = None;
-                        self.ime_preedit = None;
-                    }
-                    self.focus = Some(node);
+                    show = true;
+                    Some(node)
                 },
-                FocusRequest::Blur(node) if self.focus == Some(node) => {
-                    self.focus = None;
-                    self.prepared_ime_commit = None;
-                    self.ime_preedit = None;
-                },
-                _ => {},
-            }
+                FocusRequest::Blur(node) if focus == Some(node) => self.modal_scope(),
+                _ => focus,
+            };
         }
+        let heard = self.cancel_lost_capture(state) | self.settle_hover_contents(state);
+        if old == focus {
+            return heard;
+        }
+        self.focus = focus;
+        if show {
+            self.focus_to_show = focus;
+        }
+        self.prepared_ime_commit = None;
+        self.ime_preedit = None;
+        let old = old.filter(|node| self.node_is_live(*node));
+        self.route_focus_transition(state, old, focus, brought).1 || heard
+    }
+
+    fn finish_rebuild(&mut self) {
         if let Some(request) = self.ctx.take_file_request()
             && self.node_is_live(request.node)
         {
@@ -232,54 +261,40 @@ where
         self.dom.borrow().is_live(node)
     }
 
+    /// Whether anything at all can reach a node now.
     pub(super) fn node_is_admitted(&self, node: NodeId) -> bool {
-        node_is_admitted_in_dom(&self.dom.borrow(), node)
+        node_is_admitted_in_dom(&self.dom.borrow(), node) && self.reach(node) != Reach::Nowhere
     }
 
-    pub(super) fn cleanup_inadmitted_interactions(&mut self, state: &mut State) -> bool {
-        let mut routed = false;
-        if let Some(node) = self.focus
-            && self.node_is_live(node)
-            && !self.node_is_admitted(node)
-        {
-            self.focus = None;
-            self.prepared_ime_commit = None;
-            self.ime_preedit = None;
-            let (_, focus_routed) = self.route_focus_transition(state, Some(node), None);
-            routed |= focus_routed;
-        }
-        if let Some(node) = self.pointer_capture
-            && self.node_is_live(node)
-            && !self.node_is_admitted(node)
-        {
-            let (pointer_id, button) = self.pointer_owner.unwrap_or((0, PointerButton::Primary));
-            self.pointer_capture = None;
-            self.pointer_owner = None;
-            routed |= self.route_pointer_without_rebuild(
+    fn cancel_lost_capture(&mut self, state: &mut State) -> bool {
+        let Some(node) = self
+            .pointer_capture
+            .filter(|node| !self.node_is_admitted(*node))
+        else {
+            return false;
+        };
+        let (pointer_id, button) = self.pointer_owner.unwrap_or((0, PointerButton::Primary));
+        self.pointer_capture = None;
+        self.pointer_owner = None;
+        self.node_is_live(node)
+            && self.route_pointer_without_rebuild(
                 state,
                 node,
                 PointerEvent::new(crate::PointerPhase::Cancel, (0.0, 0.0), (0.0, 0.0))
                     .with_button(button)
                     .with_pointer_id(pointer_id),
-            );
-        }
-        self.sync_interaction_snapshot();
-        routed
+            )
     }
 
     pub(super) fn scrub_dead_interaction_handles(&mut self) {
-        let dom = self.dom.borrow();
-        if self
-            .focus
-            .is_some_and(|node| !dom.is_live(node) || !node_is_admitted_in_dom(&dom, node))
-        {
+        if self.focus.is_some_and(|node| !self.node_is_admitted(node)) {
             self.focus = None;
             self.prepared_ime_commit = None;
             self.ime_preedit = None;
         }
         if self
             .pointer_capture
-            .is_some_and(|node| !dom.is_live(node) || !node_is_admitted_in_dom(&dom, node))
+            .is_some_and(|node| !self.node_is_admitted(node))
         {
             self.pointer_capture = None;
             self.pointer_owner = None;

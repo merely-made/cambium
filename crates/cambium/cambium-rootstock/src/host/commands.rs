@@ -59,13 +59,15 @@ where
     }
 
     pub fn idle_policy(&mut self, now: crate::Instant) -> IdlePolicy {
+        let next_wake = self.run_wakes(now);
         if self.take_a11y_wake() {
             return IdlePolicy::A11yWake;
         }
+        let policy = next_wake.map_or(IdlePolicy::Wait, IdlePolicy::WakeAfter);
         if self.s.scrollbar_fade.any_visible(now) {
-            return IdlePolicy::Animate(std::time::Duration::from_millis(33));
+            return policy.sooner(IdlePolicy::Animate(std::time::Duration::from_millis(33)));
         }
-        IdlePolicy::Wait
+        policy
     }
 }
 
@@ -87,8 +89,13 @@ where
         let mut close = self.close_request;
         self.close_request = Box::new(move |ctx, request| {
             let disposition = close(ctx, request);
-            if disposition == CloseDisposition::Exit && let Some(geometry) = ctx.geometry {
-                save(ctx.window.map_or(geometry, |w| w.placement_on_exit(geometry)));
+            if disposition == CloseDisposition::Exit
+                && let Some(geometry) = ctx.geometry
+            {
+                save(
+                    ctx.window
+                        .map_or(geometry, |w| w.placement_on_exit(geometry)),
+                );
             }
             disposition
         });

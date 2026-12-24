@@ -3573,6 +3573,11 @@ fn parent_wait_preserves_editor_animation_and_accessibility_wakes_and_existing_f
         ),
         ControlFlow::WaitUntil(now + Duration::from_millis(16))
     );
+    let tip = IdlePolicy::WakeAfter(Duration::from_millis(500));
+    assert_eq!(
+        workspace_idle_flow(tip, false, false, now),
+        ControlFlow::WaitUntil(now + Duration::from_millis(500))
+    );
     assert_eq!(
         workspace_idle_flow(IdlePolicy::A11yWake, false, false, now),
         ControlFlow::Poll

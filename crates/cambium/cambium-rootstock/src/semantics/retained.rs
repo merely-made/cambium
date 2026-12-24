@@ -42,6 +42,7 @@ pub(crate) struct RetainedSemantics {
     absolute: HashMap<A11yNodeId, Option<Rect>>,
     fields: HashSet<u64>,
     focus_in_field: bool,
+    modal: Option<(NodeId, u64)>,
     text: TextRuns,
     changes: Option<SemanticChanges>,
     sequence: u64,
@@ -94,6 +95,7 @@ impl RetainedSemantics {
             absolute: HashMap::new(),
             fields: HashSet::new(),
             focus_in_field: false,
+            modal: None,
             text: TextRuns::default(),
             changes: None,
             sequence: 0,
@@ -134,8 +136,11 @@ impl RetainedSemantics {
             source,
             facts: &facts,
         };
-        let batch = journal
-            .filter(|journal| !journal.full && !journal.mutations.iter().any(blocks_a_subtree));
+        let batch = journal.filter(|journal| {
+            !journal.full
+                && facts.modal == self.modal
+                && !journal.mutations.iter().any(blocks_a_subtree)
+        });
         let mutations = batch
             .as_ref()
             .map_or_else(Vec::new, |journal| on_elements(dom, &journal.mutations));
@@ -187,6 +192,7 @@ impl RetainedSemantics {
         let Source { dom, layout, .. } = *inputs.source;
         self.fields = inputs.facts.markers.keys().copied().collect();
         self.focus_in_field = inputs.focus_in_field();
+        self.modal = inputs.facts.modal;
         self.text.sync(
             &Page {
                 dom,
@@ -477,7 +483,8 @@ fn on_elements<D: LayoutDom<NodeId = NodeId>>(
 
 fn blocks_a_subtree(mutation: &DomMutation<NodeId>) -> bool {
     matches!(mutation, DomMutation::AttributeChanged { name, .. }
-        if cambium::BLOCKING_ATTRIBUTES.contains(&&*name.local))
+        if cambium::BLOCKING_ATTRIBUTES.contains(&&*name.local)
+            || [cambium::BESIDE_MODAL_ATTRIBUTE, cambium::MODAL_ATTRIBUTE].contains(&&*name.local))
 }
 
 fn compose<D: LayoutDom<NodeId = NodeId>>(

@@ -150,7 +150,7 @@ impl<V, State, Action, F> OnKey<V, State, Action, F> {
 }
 
 impl<Seq, State, Action, F> OnKey<crate::El<Seq, State, Action>, State, Action, F> {
-    pub fn attr(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+    pub fn attr(mut self, name: impl Into<String>, value: impl Into<crate::AttrValue>) -> Self {
         self.child = self.child.attr(name, value);
         self
     }

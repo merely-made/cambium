@@ -119,6 +119,14 @@ where
         if let Some(layout) = self.s.layout.as_mut() {
             layout.set_vector_scale(scale);
         }
+        let runner = self.s.runner.as_mut();
+        let focused = runner.and_then(|runner| runner.take_focus_to_show());
+        if let (Some(node), Some(layout)) = (focused, self.s.layout.as_mut()) {
+            let now = crate::Instant::now();
+            for target in layout.focus_into_view(&view, node) {
+                self.s.scrollbar_fade.note(target, now);
+            }
+        }
         let caret = self.focused_overlay().map(|(node, caret, _)| (node, caret));
         match caret {
             Some((node, caret)) if self.s.caret_followed != Some((node, caret.byte)) => {
@@ -370,3 +378,7 @@ where
         );
     }
 }
+
+#[cfg(test)]
+#[path = "layout/tests.rs"]
+mod tests;

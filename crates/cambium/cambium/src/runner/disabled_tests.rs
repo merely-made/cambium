@@ -215,6 +215,6 @@ fn a_disabled_field_takes_no_letters_or_edits() {
     runner.update(|form| form.1 = true);
     runner.dispatch_key(letter());
     runner.dispatch_edit(field, TextCommand::ReplaceAll("b".into()));
-    assert_eq!(runner.outcome(), DispatchOutcome::Unhandled);
+    assert_eq!(runner.outcome(), DispatchOutcome::Refused);
     assert_eq!(runner.state().0.text(), "a");
 }

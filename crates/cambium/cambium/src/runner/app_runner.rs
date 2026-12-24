@@ -164,6 +164,14 @@ where
         self.tree.focus_target(hit)
     }
 
+    pub fn unavailable(&self, node: NodeId) -> Option<Unavailable> {
+        self.tree.unavailable(node)
+    }
+
+    pub fn modal_scope(&self) -> Option<NodeId> {
+        self.tree.modal_scope()
+    }
+
     pub fn take_file_request(&mut self) -> Option<crate::FileRequest> {
         self.tree.take_file_request()
     }
@@ -196,6 +204,12 @@ where
 
     pub fn take_focus_exit(&mut self) -> Option<FocusExit> {
         self.tree.take_focus_exit()
+    }
+
+    /// What has the focus, if a host should scroll it into view: after a key, a request or an
+    /// opening moved it there, and not after a press or a closing did.
+    pub fn take_focus_to_show(&mut self) -> Option<NodeId> {
+        self.tree.take_focus_to_show()
     }
 
     pub fn focusables(&self) -> Vec<NodeId> {
@@ -246,6 +260,36 @@ where
 
     pub fn hover_target(&self, hit: NodeId) -> Option<NodeId> {
         self.tree.hover_target(hit)
+    }
+
+    /// A press on this element that the host answers itself. It moves the focus as a click does.
+    pub fn note_press(&mut self, target: NodeId) -> Vec<Action> {
+        self.tree
+            .note_press(&mut self.logic, &mut self.state, target)
+            .0
+    }
+
+    /// The pointer is over this element now, or over nothing. A host says so on every move, and
+    /// again when what lies under the pointer may have changed.
+    pub fn pointer_over(&mut self, hit: Option<NodeId>) -> Vec<Action> {
+        self.tree
+            .pointer_over(&mut self.logic, &mut self.state, hit)
+            .0
+    }
+
+    pub fn set_hover_delays(&mut self, delays: crate::HoverDelays) {
+        self.tree.set_hover_delays(delays);
+    }
+
+    /// What the host has to come back for with [`Self::dispatch_wake`].
+    pub fn take_wakes(&mut self) -> Vec<crate::Wake> {
+        self.tree.take_wakes()
+    }
+
+    pub fn dispatch_wake(&mut self, id: u64) -> Vec<Action> {
+        self.tree
+            .dispatch_wake(&mut self.logic, &mut self.state, id)
+            .0
     }
 
     pub fn dispatch_wheel(&mut self, target: NodeId, event: WheelEvent) -> Vec<Action> {

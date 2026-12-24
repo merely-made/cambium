@@ -964,6 +964,19 @@ where
                 self.pointer_moved(x, y);
                 self.update_resize_cursor();
             },
+            // It can come in without moving, when what lay over the window goes away.
+            WindowEvent::PointerEntered {
+                kind: winit::event::PointerKind::Mouse,
+                position,
+                ..
+            } => {
+                let (x, y) = self.layout_point(position.x, position.y);
+                self.pointer_moved(x, y);
+            },
+            WindowEvent::PointerLeft {
+                kind: winit::event::PointerKind::Mouse,
+                ..
+            } => self.pointer_left(),
             WindowEvent::PointerButton {
                 state: ElementState::Pressed,
                 button: winit::event::ButtonSource::Mouse(MouseButton::Left),
@@ -1048,7 +1061,9 @@ where
 pub(crate) fn control_flow(policy: IdlePolicy) -> ControlFlow {
     match policy {
         IdlePolicy::A11yWake => ControlFlow::Poll,
-        IdlePolicy::Animate(after) => ControlFlow::wait_duration(after),
+        IdlePolicy::Animate(after) | IdlePolicy::WakeAfter(after) => {
+            ControlFlow::wait_duration(after)
+        },
         IdlePolicy::Wait => ControlFlow::Wait,
     }
 }

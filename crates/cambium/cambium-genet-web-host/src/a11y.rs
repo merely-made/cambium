@@ -16,8 +16,10 @@ use cambium_rootstock::{
 
 mod fields;
 mod labels;
+mod stops;
 pub(crate) use fields::{Field, Held};
 use labels::{LabelPublication, SyncInputs};
+use stops::Stops;
 
 pub(crate) const NODE_ATTR: &str = "data-node";
 const MIRRORED_STYLE: &str = "position:absolute;margin:0;padding:0;";
@@ -36,6 +38,7 @@ struct Shared {
     elements: HashMap<u64, HtmlElement>,
     fields: HashMap<u64, Field>,
     focused: Option<HtmlElement>,
+    stops: Stops,
 }
 
 impl Shared {
@@ -52,8 +55,13 @@ impl Shared {
         focused.is_some_and(|focused| element.contains(Some(focused.as_ref())))
     }
 
-    fn clear(&mut self) {
-        *self = Self::default();
+    fn clear(&mut self, root: &HtmlElement) {
+        let mut stops = std::mem::take(&mut self.stops);
+        stops.set(vec![root.clone()]);
+        *self = Self {
+            stops,
+            ..Self::default()
+        };
     }
 }
 
@@ -108,6 +116,10 @@ impl MirrorHandle {
         let _ = element.focus_with_options(&options);
         self.moving.set(false);
     }
+
+    pub fn leave(&self, exit: cambium::FocusExit) {
+        self.shared.borrow_mut().stops.leave(exit);
+    }
 }
 
 #[derive(Clone, Default, PartialEq)]
@@ -139,7 +151,7 @@ pub struct DomAccessibility {
 impl Drop for DomAccessibility {
     fn drop(&mut self) {
         self.handle.root.remove();
-        self.handle.shared.borrow_mut().clear();
+        self.handle.shared.borrow_mut().clear(&self.handle.root);
     }
 }
 
@@ -155,8 +167,6 @@ impl DomAccessibility {
         root.set_attribute("role", "region")
             .map_err(|_| "could not configure the mirror")?;
         root.set_attribute("aria-label", &label.into())
-            .map_err(|_| "could not configure the mirror")?;
-        root.set_attribute("tabindex", "-1")
             .map_err(|_| "could not configure the mirror")?;
         root.set_attribute("data-cambium-mirror", "")
             .map_err(|_| "could not configure the mirror")?;
@@ -174,13 +184,15 @@ impl DomAccessibility {
             root.remove();
             return Err("could not configure the canvas accessibility".into());
         }
+        let mut shared = Shared::default();
+        shared.clear(&root);
         Ok(Self {
             canvas,
             document,
             handle: MirrorHandle {
                 root,
                 moving: Rc::new(Cell::new(false)),
-                shared: Rc::default(),
+                shared: Rc::new(RefCell::new(shared)),
             },
             elements: HashMap::new(),
             focus: None,
@@ -198,7 +210,7 @@ impl DomAccessibility {
         for (_, old) in self.elements.drain() {
             old.element.remove();
         }
-        self.handle.shared.borrow_mut().clear();
+        self.handle.shared.borrow_mut().clear(&self.handle.root);
         self.focus = None;
     }
 
@@ -293,7 +305,12 @@ fn mirrored<'a>(
             .map(|kind| Field::new(document, kind))
             .transpose()?;
         let element: HtmlElement = match &field {
-            Some(field) => field.element().clone(),
+            Some(field) => {
+                let element = field.element().clone();
+                // Without this the browser would stop at every field.
+                element.set_attribute("tabindex", "-1")?;
+                element
+            },
             None => document.create_element("div")?.unchecked_into(),
         };
         element.set_attribute(NODE_ATTR, &id.to_string())?;
@@ -360,7 +377,7 @@ fn update(
             "{MIRRORED_STYLE}left:{x}px;top:{y}px;width:{width}px;height:{height}px;"
         ));
     }
-    if old.focusable != wanted.focusable {
+    if old.focusable != wanted.focusable && mirrored.field.is_none() {
         if wanted.focusable {
             element.set_attribute("tabindex", "-1")?;
         } else {
@@ -530,7 +547,12 @@ impl Accessibility for DomAccessibility {
             };
         }
         let focus = focus.map(|_| projection.tree.focus.0);
-        let focused = focus.and_then(|id| self.elements.get(&id).map(|m| m.element.clone()));
+        let element = |id: u64| self.elements.get(&id).map(|m| m.element.clone());
+        let focused = focus.and_then(element);
+        let ends = match mirror::ends(plan) {
+            Some(ends) => ends.into_iter().filter_map(element).collect(),
+            None => vec![root],
+        };
         {
             let mut shared = self.handle.shared.borrow_mut();
             shared.elements = requests
@@ -547,6 +569,7 @@ impl Accessibility for DomAccessibility {
                 .collect();
             shared.requests = requests;
             shared.presses = mirror::presses(plan);
+            shared.stops.set(ends);
             shared.focused = focused;
         }
         if focus != self.focus || self.focus_lost {

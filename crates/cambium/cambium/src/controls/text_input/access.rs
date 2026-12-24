@@ -38,22 +38,6 @@ impl TextInput {
         self.read_only
     }
 
-    /// A copy for a view to draw from, without the history.
-    pub(crate) fn picture(&self) -> Self {
-        Self {
-            text: self.text.clone(),
-            caret: self.caret,
-            caret_affinity: self.caret_affinity,
-            anchor: self.anchor,
-            anchor_affinity: self.anchor_affinity,
-            composition: self.composition.clone(),
-            ghost: self.ghost.clone(),
-            secret: self.secret,
-            read_only: self.read_only,
-            ..Self::default()
-        }
-    }
-
     /// The committed text as the field shows it. Every position in bytes counts in this text.
     pub fn shown_text(&self) -> Cow<'_, str> {
         self.shown(&self.text)

@@ -158,3 +158,40 @@ The rest of CF3, and shadows as shapes, on 6d537d4d with Genet a24a99b, Windows,
   `shared/isometer`. All 16 compile. Each kept the lockfile recorded for its commit, with Genet and
   Netrender moved to the revisions Cambium was tested with.
 - Not run: an input method in a window, which takes a person typing; the web fields on a phone.
+
+2eab57ce, the rest of CF3 merged with ab902773, 7e1e7f67 and ef962e15:
+
+- `cargo test --workspace` on Windows: 1,974 passed, 3 failed, 32 ignored. One run of
+  Rootstock's tests ended in NVIDIA's driver (`nvoglv64.dll`), one was stopped after 280 s, and
+  the third passed.
+- The same on Linux (Fedora 45, x86_64, without a display): 1,972 passed, 3 failed, 32 ignored,
+  in 134 programs. The three are the ones that fail on Windows.
+- Not run again after the merge: the apps, Chromium and Windows UI Automation.
+
+CF4 on 2eab57ce with Genet a24a99b, Windows, debug build:
+
+- `cargo test --workspace`: 2,025 passed, 3 failed, 32 ignored, in 113 programs. The three are the
+  ones named above. One of the 2,025 failed in the full run through a mistake in the test, and
+  passed once that was corrected.
+- That test is the one for resting the pointer on a hint. With `pointer-events: none` back on the
+  hint it fails.
+- The component catalog, `--example component_catalog --all-features`: 2 passed. Its pages are
+  written again, one line in each.
+- Chromium 151 headless, `examples/actions_page` through `run.mjs`: 99 of 99 checks with WebGPU,
+  with the portable renderer and with WebGL2. On WebGL2 one check first read the page later than
+  a hint stays. It now goes by the page's own clock.
+- Windows UI Automation from a separate process: 32 of 32.
+- `cargo check --all-targets` of `cambium`, `cambium-rootstock`, `mandrake`, `cambium-a11y` and
+  `cambium-desktop` from Windows for `x86_64-unknown-linux-gnu` and `aarch64-apple-darwin`: no
+  errors, with the stand-in for the C compiler.
+- The repositories that use Cambium, each at its main of the day with `cargo check --all-targets`:
+  Turnstone 9c3d559c with its web workspace; Knot bb11690f with `knot-document`; Woodshed c5b302ce
+  with Hocket, Redshank and Ringdown; Cleromancy 0c577dbc; Graphshell 141080ad; Isocosm 3b86a21e
+  with `cosmograph-host`, `eponym`, `mesocosm`, `shared/isomere` and `shared/isometer`. All 16
+  compile but for Turnstone's own unit tests, which read `PackRow::paused` and so need a newer
+  Graphshell than the one its lockfile records. Turnstone has one line of its own for
+  `IdlePolicy::WakeAfter`.
+- Turnstone's web workspace compiles once its Dramatis, Eidetic, Graphshell and Mere are the ones
+  that Turnstone itself records, with the `rust-ipns` patch Turnstone has too. As recorded it
+  stops in `command_packs` and `mere-ipfs-reader`, neither of which is Cambium's.
+- Not run: a dialog or a hint with a screen reader, which takes a person; touch.

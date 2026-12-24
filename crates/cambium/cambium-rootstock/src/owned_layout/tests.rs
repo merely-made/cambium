@@ -106,7 +106,7 @@ fn element_reveal_notifies_each_two_axis_plane_once_and_keeps_start_vertical() {
 }
 
 fn scroll_to_end(dom: &ScriptedDom, layout: &mut OwnedLayout, x: f32, y: f32) {
-    layout.scroll_at_target(dom, x, y, 0.0, 10_000.0);
+    layout.scroll_at_target(dom, (x, y), (0.0, 10_000.0), |_| true);
 }
 
 #[test]
@@ -198,7 +198,7 @@ fn document_extent_nested_recorder_repeated_wheel_stays_in_child() {
         &Default::default(),
     );
     assert_eq!(
-        layout.scroll_at_target(&dom, 20.0, 20.0, 10_000.0, 10_000.0),
+        layout.scroll_at_target(&dom, (20.0, 20.0), (10_000.0, 10_000.0), |_| true),
         Some(ScrollTarget::Element(recorder)),
     );
     assert_eq!(layout.element_scroll()[&recorder], (640.0, 200.0));
@@ -207,7 +207,7 @@ fn document_extent_nested_recorder_repeated_wheel_stays_in_child() {
     assert!(layout.visible_rect(&dom, transport).is_some());
     for _ in 0..3 {
         assert_eq!(
-            layout.scroll_at_target(&dom, 20.0, 180.0, 10_000.0, 10_000.0),
+            layout.scroll_at_target(&dom, (20.0, 180.0), (10_000.0, 10_000.0), |_| true),
             None,
         );
         assert_eq!(layout.viewport_scroll(), (0.0, 0.0));
@@ -215,7 +215,7 @@ fn document_extent_nested_recorder_repeated_wheel_stays_in_child() {
         assert!(!layout.element_scroll().contains_key(&workspace));
     }
     assert_eq!(
-        layout.scroll_at_target(&dom, 20.0, 180.0, -10_000.0, -10_000.0),
+        layout.scroll_at_target(&dom, (20.0, 180.0), (-10_000.0, -10_000.0), |_| true),
         Some(ScrollTarget::Element(recorder)),
     );
     assert_eq!(layout.element_scroll()[&recorder], (0.0, 0.0));
@@ -269,7 +269,7 @@ fn document_extent_clips_only_the_bounded_axis() {
             &Default::default(),
         );
         assert_eq!(
-            layout.scroll_at_target(&dom, 200.0, 200.0, 10_000.0, 10_000.0),
+            layout.scroll_at_target(&dom, (200.0, 200.0), (10_000.0, 10_000.0), |_| true),
             Some(ScrollTarget::Document),
         );
         assert_eq!(layout.viewport_scroll(), expected, "{overflow}");
@@ -302,7 +302,7 @@ fn document_extent_preserves_visible_outer_overflow_and_boundary_border_box() {
             &Default::default(),
         );
         assert_eq!(
-            layout.scroll_at_target(&dom, 20.0, 20.0, 10_000.0, 10_000.0),
+            layout.scroll_at_target(&dom, (20.0, 20.0), (10_000.0, 10_000.0), |_| true),
             Some(ScrollTarget::Document),
         );
         assert_eq!(
@@ -311,7 +311,7 @@ fn document_extent_preserves_visible_outer_overflow_and_boundary_border_box() {
             "bounded:{bounded}"
         );
         assert_eq!(
-            layout.scroll_at_target(&dom, 20.0, 20.0, -10_000.0, -10_000.0),
+            layout.scroll_at_target(&dom, (20.0, 20.0), (-10_000.0, -10_000.0), |_| true),
             Some(ScrollTarget::Document),
         );
         assert_eq!(layout.viewport_scroll(), (0.0, 0.0));
@@ -484,8 +484,7 @@ fn later_text_fragments_contribute_beyond_short_formatting_lines() {
 #[test]
 fn host_generic_faces_reach_actual_paint_and_refuse_invalid_font_bytes() {
     use paint_list_api::PaintList;
-    let bytes =
-        include_bytes!("../../../../../testing/assets/fonts/Roboto-Regular.ttf").to_vec();
+    let bytes = include_bytes!("../../../../../testing/assets/fonts/Roboto-Regular.ttf").to_vec();
     let mut dom = ScriptedDom::from_serialized_document(
         "<html><body><p style='font-family:sans-serif'>Sans</p><p style='font-family:serif'>Serif</p><p style='font-family:monospace'>Mono</p><p style='font-family:system-ui'>System</p><p style=\"font-family:'sans-serif'\">Quoted alias</p></body></html>",
     );

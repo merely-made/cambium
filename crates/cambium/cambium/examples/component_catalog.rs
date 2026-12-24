@@ -2432,10 +2432,10 @@ fn run_interactions(runner: &mut CatalogRunner) {
     );
 
     let detail_trigger = find_class(&runner.dom().borrow(), root, "detail-popover-trigger");
-    runner.dispatch_hover(
-        detail_trigger,
-        HoverEvent::new(HoverPhase::Enter, (4.0, 4.0), (128.0, 32.0)),
-    );
+    runner.pointer_over(Some(detail_trigger));
+    for wake in runner.take_wakes() {
+        runner.dispatch_wake(wake.id);
+    }
     assert_eq!(runner.state().detail_popover.mode, DetailPopoverMode::Peek);
     let tooltip = find_where(&runner.dom().borrow(), root, &|dom, node| {
         attr(dom, node, "role") == Some("tooltip")

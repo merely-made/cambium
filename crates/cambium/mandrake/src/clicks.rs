@@ -1,3 +1,4 @@
+use cambium::Unavailable;
 use cambium_rootstock::{AppCtx, HostPointer, NodeId, ScrollAlign, meristem_bounds::RootView};
 use taproot::{Selector, SemanticTarget};
 
@@ -85,6 +86,7 @@ impl Clicks {
                 return None;
             };
             ctx.painted_rect(node)
+                .filter(|_| ctx.runner.unavailable(node) != Some(Unavailable::Behind))
                 .filter(|r| r.2 > 0.0 && r.3 > 0.0)
                 .map(|rect| (node, rect))
         }) else {
@@ -129,11 +131,9 @@ impl Clicks {
             return match receipt.result() {
                 Some(cambium_rootstock::A11yDispatch::Handled) => Ok(true),
                 Some(result) => Err(format!("{command}: semantic routing {result:?}")),
-                None => {
-                    Err(format!(
-                        "{command}: host did not acknowledge semantic routing"
-                    ))
-                },
+                None => Err(format!(
+                    "{command}: host did not acknowledge semantic routing"
+                )),
             };
         }
         let Some((node, selector)) = self.pending.take() else {
@@ -165,6 +165,9 @@ impl Clicks {
                     "click {selector:?}: held target no longer matches the semantic projection"
                 ));
             }
+        }
+        if ctx.runner.unavailable(node) == Some(Unavailable::Behind) {
+            return Err(format!("click {selector:?}: a dialog opened over it"));
         }
         let rect = ctx.visible_rect(node).ok_or_else(|| {
             format!("click {selector:?}: target never came into view after scrolling")

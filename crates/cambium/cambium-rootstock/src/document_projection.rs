@@ -1,7 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
 use accesskit::{Action, Role};
-use cambium::{DISABLED_ATTRIBUTE, FOCUSABLE_ATTRIBUTE, OperationKind, SECRET_ATTRIBUTE};
+use cambium::{
+    DISABLED_ATTRIBUTE, FOCUSABLE_ATTRIBUTE, MODAL_ATTRIBUTE, OperationKind, SECRET_ATTRIBUTE,
+};
 use document_session_api::{
     DocumentA11yAction, DocumentA11yBounds, DocumentA11yNode, DocumentA11yProjection,
 };
@@ -54,6 +56,8 @@ pub(crate) struct FieldMarker {
 pub(crate) struct PaintedFacts<'a> {
     pub order: Vec<WalkedNode>,
     pub focused: Option<NodeId>,
+    /// The open dialog that everything around it has to wait for, and its id.
+    pub modal: Option<(NodeId, u64)>,
     styled: HashMap<NodeId, (bool, (&'a str, &'a str))>,
     pub painted: HashMap<u64, DocumentA11yBounds>,
     pub markers: HashMap<u64, FieldMarker>,
@@ -91,6 +95,7 @@ impl<'a> PaintedFacts<'a> {
         let mut facts = Self {
             order: Vec::new(),
             focused: None,
+            modal: None,
             styled: HashMap::new(),
             painted: HashMap::new(),
             markers: HashMap::new(),
@@ -138,7 +143,26 @@ impl<'a> PaintedFacts<'a> {
                 content_origin,
             });
         });
+        facts.leave_out_what_waits(dom);
         facts
+    }
+
+    /// Leaves out all that lies around an open dialog, and is not kept in use beside it.
+    fn leave_out_what_waits<D: LayoutDom<NodeId = NodeId>>(&mut self, dom: &D) {
+        let Some((modal, _)) = self.modal else {
+            return;
+        };
+        let mut in_use = HashSet::new();
+        for WalkedNode { node, .. } in self.order.iter().skip(1) {
+            let inside = dom
+                .parent(*node)
+                .is_some_and(|parent| in_use.contains(&parent));
+            if inside || *node == modal || cambium::stays_beside(dom, *node, modal) {
+                in_use.insert(*node);
+            } else if let Some((rendered, _)) = self.styled.get_mut(node) {
+                *rendered = false;
+            }
+        }
     }
 
     fn read_attributes<D: LayoutDom<NodeId = NodeId>>(
@@ -175,6 +199,7 @@ impl<'a> PaintedFacts<'a> {
                 SECRET_ATTRIBUTE => secret = true,
                 TEXT_VALUE_ATTRIBUTE => text = Some(value),
                 FOCUSABLE_ATTRIBUTE => offers.focus = true,
+                MODAL_ATTRIBUTE if value == "true" => self.modal = Some((node, opaque)),
                 SET_VALUE_ATTRIBUTE => offers.set_value = value == "true",
                 STEP_ATTRIBUTE => offers.step = positive(value),
                 PAGE_STEP_ATTRIBUTE => offers.page_step = positive(value),
@@ -299,6 +324,10 @@ impl PaintedFacts<'_> {
         }
         if self.markers.get(&id).is_some_and(|marker| marker.secret) {
             node.set_role(Role::PasswordInput);
+        }
+        let is_dialog = matches!(node.role(), Role::Dialog | Role::AlertDialog);
+        if is_dialog && self.modal.is_some_and(|(_, modal)| modal == id) {
+            node.set_modal();
         }
         if node.is_hidden() {
             return;

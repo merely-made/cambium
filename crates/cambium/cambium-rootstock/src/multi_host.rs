@@ -3,9 +3,9 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use cambium::{
-    DispatchOutcome, DomHandle, FileEvent, FileRequest, GenetMultiRunner, HoverEvent, KeyEvent,
-    Operation, OperationKind, PointerClick, PointerEvent, ProjectionId, TextCommand, ValueEvent,
-    WheelEvent,
+    DispatchOutcome, DomHandle, FileEvent, FileRequest, GenetMultiRunner, HoverDelays, HoverEvent,
+    KeyEvent, Operation, OperationKind, PointerClick, PointerEvent, ProjectionId, TextCommand,
+    Unavailable, ValueEvent, Wake, WheelEvent,
 };
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{DomMutation, LayoutDom as _, LayoutDomMut as _};
@@ -152,6 +152,14 @@ where
         self.runner.focus_target(self.window, hit)
     }
 
+    fn unavailable(&self, node: NodeId) -> Option<Unavailable> {
+        self.runner.unavailable(self.window, node)
+    }
+
+    fn modal_scope(&self) -> Option<NodeId> {
+        self.runner.modal_scope(self.window)
+    }
+
     fn dispatch_activation(&mut self, target: NodeId, event: PointerClick) {
         self.runner.dispatch_activation(self.window, target, event);
     }
@@ -223,6 +231,30 @@ where
 
     fn dispatch_wheel(&mut self, target: NodeId, event: WheelEvent) {
         self.runner.dispatch_wheel(self.window, target, event);
+    }
+
+    fn note_press(&mut self, target: NodeId) {
+        self.runner.note_press(self.window, target);
+    }
+
+    fn pointer_over(&mut self, hit: Option<NodeId>) {
+        self.runner.pointer_over(self.window, hit);
+    }
+
+    fn set_hover_delays(&mut self, delays: HoverDelays) {
+        self.runner.set_hover_delays(self.window, delays);
+    }
+
+    fn take_focus_to_show(&mut self) -> Option<NodeId> {
+        self.runner.take_focus_to_show(self.window)
+    }
+
+    fn take_wakes(&mut self) -> Vec<Wake> {
+        self.runner.take_wakes(self.window)
+    }
+
+    fn dispatch_wake(&mut self, id: u64) {
+        self.runner.dispatch_wake(self.window, id);
     }
 }
 

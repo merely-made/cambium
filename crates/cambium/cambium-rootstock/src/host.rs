@@ -240,6 +240,11 @@ where
     pub last_hover: Option<u64>,
     pub last_focus: Option<u64>,
     pub last_hover_hit: Option<NodeId>,
+    pub(crate) pointer: crate::input::PointerPlace,
+    /// What the runner was told that the pointer is on, and the layout in which that was looked up.
+    pub(crate) rests_on: Option<NodeId>,
+    pub(crate) rests_in: Option<crate::SemanticStamp>,
+    pub(crate) wakes: Vec<(crate::Instant, u64)>,
     pub anim_base: crate::Instant,
     pub a11y: Option<Box<dyn Accessibility>>,
     pub a11y_publication_observer: Option<Box<dyn FnMut(crate::A11yPublicationSnapshot)>>,

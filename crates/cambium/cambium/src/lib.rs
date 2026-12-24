@@ -42,6 +42,7 @@ mod face;
 mod file;
 mod focus;
 mod focus_request;
+mod focus_scope;
 mod focusable;
 mod fold_projection;
 mod frisket;
@@ -51,6 +52,7 @@ mod grid;
 #[cfg(feature = "highlight")]
 mod highlight;
 mod hover;
+mod hover_content;
 mod ids;
 mod key;
 mod keyed;
@@ -167,6 +169,10 @@ pub use event::{OnClick, OnClickState, PointerClick, clickable, on_click};
 pub use events::{CAMBIUM_OWNER, NativeOwner};
 pub use focus::{FocusEvent, FocusPhase, OnFocus, OnFocusState, on_focus};
 pub use focus_request::{FocusRequest, FocusRequestState, request_focus};
+pub use focus_scope::{
+    BESIDE_MODAL_ATTRIBUTE, FocusScope, FocusScoped, FocusScopedState, InitialFocus,
+    MODAL_ATTRIBUTE, focus_scope, on_dismiss,
+};
 pub use focusable::{FOCUSABLE_ATTRIBUTE, Focusable, FocusableState, focusable, focusable_if};
 pub use fold_projection::{
     FOLD_GUTTER_CLASS, FOLD_LINE_CLASS, FOLD_MARKER_ACCESSIBLE_LABEL, FOLD_MARKER_CLASS,
@@ -180,7 +186,8 @@ pub use highlight::{
     syntax_css_with,
 };
 pub use hover::{HoverEvent, HoverPhase, OnHover, OnHoverState, on_hover};
-pub use ids::{IdScope, WithIds, WithIdsState, with_ids};
+pub use hover_content::{HoverContent, HoverDelays, Wake, on_hover_content};
+pub use ids::{AttrValue, WithIds, WithIdsState, part, parts, with_ids};
 pub use key::{CompositionEvent, Key, KeyEvent, Modifiers, NamedKey, OnKey, OnKeyState, on_key};
 pub use keyed::Keyed;
 pub use multi::{GenetMultiRunner, Projection as RunnerProjection, ProjectionId};
@@ -211,7 +218,7 @@ pub use retained_composition::{
 pub use retained_mount::{RetainedMount, RetainedMountView};
 pub use runner::{
     BLOCKING_ATTRIBUTES, DISABLED_ATTRIBUTE, DispatchOutcome, FocusExit, GenetAppRunner,
-    PreparationPurpose, blocks,
+    PreparationPurpose, Unavailable, blocks, stays_beside,
 };
 pub use select::{SelectState, select};
 pub use selection_bar::{

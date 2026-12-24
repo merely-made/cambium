@@ -2,7 +2,7 @@ use accesskit::{Action, HasPopup, Live, Node, NodeId, Orientation, Role, Toggled
 use cambium_rootstock::{A11yAction, SemanticProjection};
 use std::collections::HashMap;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct MirrorNode {
     pub id: u64,
     pub attrs: Vec<(&'static str, String)>,
@@ -35,15 +35,28 @@ pub fn plan(projection: &SemanticProjection, scale: f32) -> Vec<MirrorNode> {
         .tree
         .tree
         .as_ref()
-        .and_then(|tree| nodes.get(&tree.root))
+        .and_then(|tree| nodes.get(&tree.root).copied())
     else {
         return Vec::new();
+    };
+    let source = Source {
+        nodes,
+        actions: &projection.produced_targets,
+        focus: projection.tree.focus,
+        scale,
     };
     let place = Place {
         space: translation(root),
         origin: [0.0, 0.0],
     };
-    lower_children(&nodes, root, place, scale, &projection.produced_targets)
+    source.lower_children(root, place)
+}
+
+struct Source<'a> {
+    nodes: HashMap<NodeId, &'a Node>,
+    actions: &'a HashMap<NodeId, cambium_rootstock::ProducedAction>,
+    focus: NodeId,
+    scale: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -59,84 +72,75 @@ fn translation(node: &Node) -> [f64; 2] {
     })
 }
 
-fn lower_children(
-    nodes: &HashMap<NodeId, &Node>,
-    parent: &Node,
-    place: Place,
-    scale: f32,
-    actions: &HashMap<NodeId, cambium_rootstock::ProducedAction>,
-) -> Vec<MirrorNode> {
-    parent
-        .children()
-        .iter()
-        .filter_map(|id| nodes.get(id).map(|node| (*id, *node)))
-        .filter(|(_, node)| !node.is_hidden())
-        .map(|(id, node)| lower(nodes, id, node, place, scale, actions))
-        .collect()
-}
-fn lower(
-    nodes: &HashMap<NodeId, &Node>,
-    id: NodeId,
-    node: &Node,
-    place: Place,
-    scale: f32,
-    actions: &HashMap<NodeId, cambium_rootstock::ProducedAction>,
-) -> MirrorNode {
-    let offset = translation(node);
-    let space = [place.space[0] + offset[0], place.space[1] + offset[1]];
-    let origin = place.origin;
-    let (rect, child_origin) = node.bounds().map_or((None, origin), |bounds| {
-        let (x0, y0) = (bounds.x0 + space[0], bounds.y0 + space[1]);
-        (
-            Some([
-                ((x0 - origin[0]) * f64::from(scale)) as f32,
-                ((y0 - origin[1]) * f64::from(scale)) as f32,
-                ((bounds.x1 - bounds.x0) * f64::from(scale)) as f32,
-                ((bounds.y1 - bounds.y0) * f64::from(scale)) as f32,
-            ]),
-            [x0, y0],
-        )
-    });
-    let place = Place {
-        space,
-        origin: child_origin,
-    };
-    let children = lower_children(nodes, node, place, scale, actions);
-    let role = aria_role(node.role());
-    let mut attrs = Vec::new();
-    if let Some(role) = role {
-        attrs.push(("role", role.to_owned()));
+impl Source<'_> {
+    fn lower_children(&self, parent: &Node, place: Place) -> Vec<MirrorNode> {
+        let children = parent.children().iter();
+        children
+            .filter_map(|id| self.nodes.get(id).map(|node| (*id, *node)))
+            .filter(|(_, node)| !node.is_hidden())
+            .map(|(id, node)| self.lower(id, node, place))
+            .collect()
     }
-    let mut text = None;
-    if let Some(name) = node.label().filter(|name| !name.trim().is_empty()) {
-        // What such a control holds says the name already.
-        if label_role(node.role()) || (named_by_content(node.role()) && !children.is_empty()) {
-            attrs.push(("aria-label", name.to_owned()));
-        } else {
-            text = Some(name.to_owned());
+
+    fn lower(&self, id: NodeId, node: &Node, place: Place) -> MirrorNode {
+        let scale = self.scale;
+        let offset = translation(node);
+        let space = [place.space[0] + offset[0], place.space[1] + offset[1]];
+        let origin = place.origin;
+        let (rect, child_origin) = node.bounds().map_or((None, origin), |bounds| {
+            let (x0, y0) = (bounds.x0 + space[0], bounds.y0 + space[1]);
+            (
+                Some([
+                    ((x0 - origin[0]) * f64::from(scale)) as f32,
+                    ((y0 - origin[1]) * f64::from(scale)) as f32,
+                    ((bounds.x1 - bounds.x0) * f64::from(scale)) as f32,
+                    ((bounds.y1 - bounds.y0) * f64::from(scale)) as f32,
+                ]),
+                [x0, y0],
+            )
+        });
+        let place = Place {
+            space,
+            origin: child_origin,
+        };
+        let children = self.lower_children(node, place);
+        let role = aria_role(node.role());
+        let mut attrs = Vec::new();
+        if let Some(role) = role {
+            attrs.push(("role", role.to_owned()));
         }
-    }
-    if let Some(description) = node.description().filter(|s| !s.trim().is_empty()) {
-        attrs.push(("aria-description", description.to_owned()));
-    }
-    if is_text_field(node.role()) || node.role() == Role::ComboBox {
-        text = node.value().filter(|s| !s.is_empty()).map(str::to_owned);
-    }
-    attrs.extend(states(node));
-    let field = field_kind(node.role()).filter(|_| children.is_empty());
-    if let Some(field) = field {
-        leave_to_browser(field, &mut attrs);
-    }
-    MirrorNode {
-        id: id.0,
-        attrs,
-        text,
-        rect,
-        focusable: node.supports_action(Action::Focus),
-        press: press_of(node),
-        action: actions.get(&id).cloned(),
-        field,
-        children,
+        let mut text = None;
+        if let Some(name) = node.label().filter(|name| !name.trim().is_empty()) {
+            // What such a control holds says the name already.
+            if label_role(node.role()) || (named_by_content(node.role()) && !children.is_empty()) {
+                attrs.push(("aria-label", name.to_owned()));
+            } else {
+                text = Some(name.to_owned());
+            }
+        }
+        if let Some(description) = node.description().filter(|s| !s.trim().is_empty()) {
+            attrs.push(("aria-description", description.to_owned()));
+        }
+        if is_text_field(node.role()) || node.role() == Role::ComboBox {
+            text = node.value().filter(|s| !s.is_empty()).map(str::to_owned);
+        }
+        attrs.extend(states(node));
+        let field = field_kind(node.role()).filter(|_| children.is_empty());
+        if let Some(field) = field {
+            leave_to_browser(field, &mut attrs);
+        }
+        MirrorNode {
+            id: id.0,
+            attrs,
+            text,
+            rect,
+            // A dialog with nothing to stop at has the focus itself.
+            focusable: node.supports_action(Action::Focus) || id == self.focus,
+            press: press_of(node),
+            action: self.actions.get(&id).cloned(),
+            field,
+            children,
+        }
     }
 }
 
@@ -164,6 +168,15 @@ fn press_of(node: &Node) -> Option<A11yAction> {
     ]
     .into_iter()
     .find_map(|(offered, asked)| node.supports_action(offered).then_some(asked))
+}
+
+/// The first and the last of what can have the focus, in the order of the page.
+pub fn ends(nodes: &[MirrorNode]) -> Option<[u64; 2]> {
+    let ends = nodes.iter().flat_map(|node| {
+        let own = node.focusable.then_some([node.id; 2]);
+        [own, ends(&node.children)]
+    });
+    ends.flatten().reduce(|[first, _], [_, last]| [first, last])
 }
 
 pub fn presses(nodes: &[MirrorNode]) -> HashMap<u64, A11yAction> {
@@ -241,6 +254,7 @@ fn label_role(role: Role) -> bool {
             | Role::Main
             | Role::Form
             | Role::Dialog
+            | Role::AlertDialog
             | Role::List
             | Role::ListBox
             | Role::ListBoxOption
@@ -283,6 +297,7 @@ fn states(node: &Node) -> Vec<(&'static str, String)> {
     if node.role() == Role::Heading {
         push("aria-level", node.level().map(|v| (v + 1).to_string()));
     }
+    push("aria-modal", flag(node.is_modal()));
     push("aria-disabled", flag(node.is_disabled()));
     push("aria-selected", node.is_selected().map(|v| v.to_string()));
     push("aria-expanded", node.is_expanded().map(|v| v.to_string()));

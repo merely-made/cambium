@@ -1,8 +1,8 @@
 use meristem::AnyView;
 
 use crate::{
-    GenetCtx, GenetElement, Key, NamedKey, OverlayDismiss, PointerClick, el, on_click,
-    on_key, request_focus,
+    BESIDE_MODAL_ATTRIBUTE, FocusScope, GenetCtx, GenetElement, OverlayDismiss, PointerClick, el,
+    focus_scope, on_click, on_dismiss, part, request_focus, with_ids,
 };
 
 pub type PopoverView<State, Action> = Box<dyn AnyView<State, Action, GenetCtx, GenetElement>>;
@@ -128,8 +128,11 @@ where
     let open = body.is_some();
 
     let toggle = on_change.clone();
-    let hint = mark.map(|_| el("span", popover.label.to_owned())
-        .attr("class", "title-command-hint").attr("aria-hidden", "true"));
+    let hint = mark.map(|_| {
+        el("span", popover.label.to_owned())
+            .attr("class", "title-command-hint")
+            .attr("aria-hidden", "true")
+    });
     let mut trigger = crate::button_with(
         (mark.unwrap_or(popover.label).to_owned(), hint),
         move |app: &mut State, _: PointerClick| toggle(app, PopoverEvent::Toggle),
@@ -137,8 +140,13 @@ where
     .attr("aria-haspopup", "dialog")
     .attr("aria-expanded", if open { "true" } else { "false" });
     if mark.is_some() {
-        trigger = trigger.attr("data-icon-button", "true")
-            .attr("aria-label", popover.label.to_owned()).attr("title", popover.label.to_owned());
+        trigger = trigger
+            .attr("data-icon-button", "true")
+            .attr("aria-label", popover.label.to_owned())
+            .attr("title", popover.label.to_owned());
+    }
+    if open {
+        trigger = trigger.attr("aria-controls", part("popover"));
     }
     for (name, value) in popover.trigger_attrs {
         trigger = trigger.attr(name, value);
@@ -147,6 +155,13 @@ where
 
     let panel = body.map(|body| {
         let outside = on_change.clone();
+        let panel = el::<_, State, Action>("div", body)
+            .attr("class", "popover")
+            .attr("role", "dialog")
+            .attr("aria-modal", "true")
+            .attr("id", part("popover"))
+            .attr("aria-label", popover.label.to_string())
+            .attr("data-placement", popover.placement.token());
         (
             on_click(
                 el::<_, State, Action>("div", ())
@@ -156,27 +171,17 @@ where
                     outside(app, PopoverEvent::Dismiss(OverlayDismiss::OutsideClick));
                 },
             ),
-            el::<_, State, Action>("div", body)
-                .attr("class", "popover")
-                .attr("role", "dialog")
-                .attr("aria-label", popover.label.to_string())
-                .attr("data-placement", popover.placement.token()),
+            on_dismiss(
+                focus_scope(panel, FocusScope::modal()),
+                move |app: &mut State, reason| on_change(app, PopoverEvent::Dismiss(reason)),
+            ),
         )
     });
-
-    let escape = on_change;
-    Box::new(
-        on_key(
-            el::<_, State, Action>("div", (trigger, panel)).attr("class", "popover-anchor"),
-            move |app: &mut State, event| {
-                if open && matches!(event.key, Key::Named(NamedKey::Escape)) {
-                    event.prevent_default();
-                    escape(app, PopoverEvent::Dismiss(OverlayDismiss::Escape));
-                }
-            },
-        )
-        .focusable(false),
-    )
+    // What says that it is open can also be asked to close.
+    let anchor = el::<_, State, Action>("div", (trigger, panel))
+        .attr("class", "popover-anchor")
+        .attr(BESIDE_MODAL_ATTRIBUTE, "group");
+    Box::new(with_ids(anchor))
 }
 
 #[cfg(test)]
@@ -187,7 +192,7 @@ mod tests {
     use layout_dom_api::{LayoutDom, LocalName, Namespace};
 
     use super::*;
-    use crate::{DomHandle, GenetAppRunner, KeyEvent, button};
+    use crate::{DomHandle, GenetAppRunner, Key, KeyEvent, NamedKey, button};
 
     #[derive(Default)]
     struct State {
@@ -292,6 +297,33 @@ mod tests {
         assert!(!runner.state().popover.open);
         let trigger = find(&dom.borrow(), root, "id", "open").expect("trigger");
         assert_eq!(runner.focus(), Some(trigger));
+    }
+
+    #[test]
+    fn an_open_popover_leaves_only_itself_and_its_trigger_in_use() {
+        let (dom, mut runner) = runner();
+        let root = runner.root();
+        let at = |id| find(&dom.borrow(), root, "id", id).expect(id);
+        runner.dispatch_click(at("open"), PointerClick::at((1.0, 1.0)));
+        let panel = find(&dom.borrow(), root, "role", "dialog").expect("panel");
+        assert_eq!(
+            attr(&dom.borrow(), at("open"), "aria-controls"),
+            attr(&dom.borrow(), panel, "id")
+        );
+        assert_eq!(runner.modal_scope(), Some(panel));
+        assert_eq!(runner.focus(), Some(at("confirm")));
+        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Tab)));
+        assert_eq!(runner.focus(), Some(at("confirm")));
+        assert_eq!(
+            runner.unavailable(at("open")),
+            None,
+            "it closes what it opened"
+        );
+
+        runner.dispatch_click(at("open"), PointerClick::at((1.0, 1.0)));
+        assert!(!runner.state().popover.open);
+        assert_eq!(runner.modal_scope(), None);
+        assert_eq!(attr(&dom.borrow(), at("open"), "aria-controls"), None);
     }
 
     #[test]

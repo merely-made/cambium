@@ -193,8 +193,24 @@ pub enum ScrollRequest {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IdlePolicy {
     Wait,
+    /// Draws at once, and comes back after this long to draw again.
     Animate(std::time::Duration),
+    /// Comes back after this long. There is nothing to draw until then.
+    WakeAfter(std::time::Duration),
     A11yWake,
+}
+
+impl IdlePolicy {
+    /// What suits both of two windows that share a loop.
+    pub fn sooner(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::A11yWake, _) | (_, Self::A11yWake) => Self::A11yWake,
+            (Self::Animate(a), Self::Animate(b) | Self::WakeAfter(b))
+            | (Self::WakeAfter(b), Self::Animate(a)) => Self::Animate(a.min(b)),
+            (Self::WakeAfter(a), Self::WakeAfter(b)) => Self::WakeAfter(a.min(b)),
+            (Self::Wait, policy) | (policy, Self::Wait) => policy,
+        }
+    }
 }
 
 impl FrameProfile {

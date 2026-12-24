@@ -8,6 +8,9 @@ use taproot::{
 use crate::{Checkpoints, Ctx, Lane, Product, pixels};
 
 #[cfg(test)]
+#[path = "dialog_tests.rs"]
+mod dialog_tests;
+#[cfg(test)]
 #[path = "probe_tests.rs"]
 mod owner_tests;
 #[cfg(test)]
@@ -54,7 +57,9 @@ impl<P: Product> Automatable for Probe<'_, '_, P> {
             let taproot::SemanticTarget::Dom(owner) = target else {
                 return SelectorTarget::Miss;
             };
-            let placement = self.ctx.painted_rect(owner).map(|r| (owner, r));
+            let behind = self.ctx.runner.unavailable(owner) == Some(cambium::Unavailable::Behind);
+            let placement = self.ctx.painted_rect(owner).filter(|_| !behind);
+            let placement = placement.map(|r| (owner, r));
             if let Some((owner, (x, y, width, height))) = placement
                 && [x, y, width, height].iter().all(|v| v.is_finite())
                 && width > 0.0
@@ -92,10 +97,12 @@ impl<P: Product> Automatable for Probe<'_, '_, P> {
                 self.lane.product.target_point(ctx, node, rect)
             });
         if !accepted {
+            let modal = self.ctx.runner.modal_scope();
+            let open = modal.map_or("", |_| " while a dialog is open");
             self.lane
                 .misses
                 .borrow_mut()
-                .push(format!("selector click refused for {selector:?}"));
+                .push(format!("selector click refused for {selector:?}{open}"));
         }
         Some(accepted)
     }

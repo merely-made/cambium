@@ -1,6 +1,5 @@
 use crate::{
-    FocusPhase, HoverPhase, OptionalAction, ShellSlot, clickable, el, on_focus, on_hover,
-    shell_control,
+    HoverContent, OptionalAction, ShellSlot, clickable, el, on_hover_content, shell_control,
 };
 use serde::{Deserialize, Serialize};
 use std::rc::Rc;
@@ -176,7 +175,7 @@ pub fn scope_controls<S: 'static, A: 'static, T: 'static, O: OptionalAction<A> +
             None => label.into(),
         };
         let click = handler.clone();
-        let hover = handler.clone();
+        let hint = handler.clone();
         let arrow = || el("span", ()).attr("class", "scope-arrow").attr("aria-hidden", "true");
         let view = el("button", (arrow(), trail.then(arrow)))
             .attr("class", if trail { "shell-control scope-trail-step" } else { "shell-control" })
@@ -189,23 +188,12 @@ pub fn scope_controls<S: 'static, A: 'static, T: 'static, O: OptionalAction<A> +
                     "false"
                 },
             );
-        let focus = handler.clone();
         let button: ShellSlot<S, A> = if destination.is_none() {
             Box::new(view.attr("disabled", ""))
         } else {
-            Box::new(on_focus(
-                clickable(view, move |s, _| {
-                    click(s, ScopeCommand::Navigate(direction))
-                }),
-                move |s: &mut S, event| {
-                    focus(
-                        s,
-                        ScopeCommand::Hint(
-                            (event.phase == FocusPhase::Gained).then_some(direction),
-                        ),
-                    )
-                },
-            ))
+            Box::new(clickable(view, move |s, _| {
+                click(s, ScopeCommand::Navigate(direction))
+            }))
         };
         let mut content: Vec<ShellSlot<S, A>> = vec![button];
         if controls.hint == Some(direction) && destination.is_some() {
@@ -215,22 +203,18 @@ pub fn scope_controls<S: 'static, A: 'static, T: 'static, O: OptionalAction<A> +
                     .attr("role", "tooltip"),
             ));
         }
-        children.push(Box::new(on_hover(
-            el("span", content).attr(
-                "class",
-                format!("scope-control scope-{}", label.to_lowercase()),
-            ),
-            move |s: &mut S, event| {
-                hover(
-                    s,
-                    ScopeCommand::Hint(match event.phase {
-                        HoverPhase::Enter => Some(direction),
-                        HoverPhase::Leave => None,
-                        HoverPhase::Move => controls.hint,
-                    }),
-                )
-            },
-        )) as ShellSlot<S, A>);
+        let control = el("span", content).attr(
+            "class",
+            format!("scope-control scope-{}", label.to_lowercase()),
+        );
+        let hinted = on_hover_content(control, move |s: &mut S, content: HoverContent| {
+            let others = controls.hint.filter(|hint| *hint != direction);
+            hint(
+                s,
+                ScopeCommand::Hint(if content.shown { Some(direction) } else { others }),
+            )
+        });
+        children.push(Box::new(hinted.enabled(destination.is_some())) as ShellSlot<S, A>);
     }
     Box::new(
         el("div", children)

@@ -139,6 +139,17 @@ impl Table {
         assert_eq!(patched.dom_targets, full.dom_targets);
     }
 
+    /// The names of the cells in the kept tree, as they stand in the page.
+    fn names(&self) -> Vec<String> {
+        let nodes = self.retained.projection.tree.nodes.iter();
+        let mut names: Vec<_> = nodes
+            .filter(|(_, node)| node.role() == Role::Cell)
+            .filter_map(|(_, node)| node.label().map(str::to_owned))
+            .collect();
+        names.sort();
+        names
+    }
+
     /// Makes a row a field that holds `text`.
     fn write(&mut self, row: NodeId, text: &str) {
         let dom = &mut self.dom;
@@ -275,6 +286,40 @@ fn an_attribute_write_on_a_kept_row_changes_that_row() {
     let changes = table.frame().expect("a kept write patches");
     assert_eq!(changes.changed, vec![id(&table.dom, row)]);
     assert!(changes.added.is_empty() && changes.removed.is_empty());
+}
+
+#[test]
+fn while_a_dialog_is_open_the_tree_holds_nothing_else() {
+    let mut table = Table::new(6);
+    let (all, asks, beside) = (table.names().len(), table.rows[2], table.rows[4]);
+    table.dom.set_attribute(asks, name("role"), "dialog");
+    table.frame();
+    let modal = name(cambium::MODAL_ATTRIBUTE);
+    table.dom.set_attribute(asks, modal.clone(), "true");
+    assert!(table.frame().is_none(), "the whole tree is read again");
+    assert_eq!(table.names(), ["r2c0", "r2c1", "r2c2"]);
+    let node = table.retained.index[&id(&table.dom, asks)];
+    assert!(table.retained.projection.tree.nodes[node].1.is_modal());
+
+    let write = table.dom.dom_children(asks).next().unwrap();
+    table.dom.set_attribute(write, name("aria-label"), "Yes");
+    table.frame().expect("a change in the dialog patches");
+    let stays = name(cambium::BESIDE_MODAL_ATTRIBUTE);
+    table.dom.set_attribute(beside, stays.clone(), "any");
+    table.frame();
+    assert_eq!(
+        table.names(),
+        ["Yes", "r2c1", "r2c2", "r4c0", "r4c1", "r4c2"]
+    );
+    table.dom.remove_attribute(beside, stays);
+    table.frame();
+    assert_eq!(table.names(), ["Yes", "r2c1", "r2c2"]);
+
+    table.dom.remove_attribute(asks, modal);
+    table.frame();
+    assert_eq!(table.names().len(), all);
+    let node = table.retained.index[&id(&table.dom, asks)];
+    assert!(!table.retained.projection.tree.nodes[node].1.is_modal());
 }
 
 #[test]

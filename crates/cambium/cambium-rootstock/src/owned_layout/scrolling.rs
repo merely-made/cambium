@@ -1,5 +1,15 @@
 use super::*;
 
+/// How far a page moves to show an element, as CSSOM View defines "nearest": the edge that is out
+/// comes in, and what covers the whole area stays.
+fn nearest(to_start: f32, to_end: f32) -> f32 {
+    match (to_start < 0.0, to_end > 0.0) {
+        (true, false) => to_start.max(to_end),
+        (false, true) => to_end.min(to_start),
+        _ => 0.0,
+    }
+}
+
 impl OwnedLayout {
     pub fn element_scroll(&self) -> &HashMap<NodeId, (f32, f32)> {
         &self.element_scroll
@@ -29,16 +39,20 @@ impl OwnedLayout {
         self.clamp_viewport_scroll();
     }
 
+    /// Scrolls the innermost box at a point that can still move that way. An open dialog keeps
+    /// what lies around it where it is.
     pub(crate) fn scroll_at_target<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
-        x: f32,
-        y: f32,
-        dx: f32,
-        dy: f32,
+        (x, y): (f32, f32),
+        (dx, dy): (f32, f32),
+        in_use: impl Fn(NodeId) -> bool,
     ) -> Option<ScrollTarget> {
         let mut candidate = self.hit_test(dom, x, y);
         while let Some(node) = candidate {
+            if !in_use(node) {
+                return None;
+            }
             let (scrolls_x, scrolls_y) = scroll_axes(&self.styles, node);
             if scrolls_x || scrolls_y {
                 let range = element_scroll_range(dom, &self.styles, &self.fragments, node);
@@ -61,6 +75,9 @@ impl OwnedLayout {
                 }
             }
             candidate = dom.parent(node);
+        }
+        if !in_use(dom.document()) {
+            return None;
         }
         let before = self.viewport_scroll;
         self.viewport_scroll.0 += dx;
@@ -117,6 +134,24 @@ impl OwnedLayout {
         moved
     }
 
+    /// Brings what just got the focus into view. What is too tall to be seen at once stays where it
+    /// is while any of it shows: whoever comes back to it finds the place they were at.
+    pub(crate) fn focus_into_view<D: LayoutDom<NodeId = NodeId>>(
+        &mut self,
+        dom: &D,
+        node: NodeId,
+    ) -> Vec<ScrollTarget> {
+        let container = self.vertical_scroll_container(dom, node);
+        let area = container
+            .and_then(|(container, _)| self.content_clip(dom, container))
+            .map_or(self.viewport.1, |(_, _, _, height)| height);
+        let rect = self.painted_rect(dom, node);
+        if rect.is_some_and(|rect| rect.3 > area) && self.visible_rect(dom, node).is_some() {
+            return Vec::new();
+        }
+        self.scroll_into_view(dom, node, ScrollAlign::Nearest)
+    }
+
     pub(super) fn reveal_horizontal<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -165,16 +200,7 @@ impl OwnedLayout {
         };
         let to_left = left - area_left;
         let to_right = right - (area_left + area_width);
-        let delta = if to_left < 0.0 && to_right > 0.0 {
-            0.0
-        } else if to_left < 0.0 {
-            to_left
-        } else if to_right > 0.0 {
-            to_right.min(to_left)
-        } else {
-            0.0
-        };
-        let next = (current + delta).clamp(0.0, range);
+        let next = (current + nearest(to_left, to_right)).clamp(0.0, range);
         if next == current {
             return false;
         }
@@ -237,9 +263,7 @@ impl OwnedLayout {
         let delta = match align {
             ScrollAlign::Start => to_top,
             ScrollAlign::End => to_bottom,
-            ScrollAlign::Nearest if to_top < 0.0 => to_top,
-            ScrollAlign::Nearest if to_bottom > 0.0 => to_bottom.min(to_top),
-            ScrollAlign::Nearest => 0.0,
+            ScrollAlign::Nearest => nearest(to_top, to_bottom),
         };
         let next = (current + delta).clamp(0.0, range);
         if next == current {
@@ -400,5 +424,28 @@ pub(super) fn extend_scroll_extent<D: LayoutDom<NodeId = NodeId>>(
     }
     for child in dom.dom_children(node) {
         extend_scroll_extent(dom, styles, fragments, child, end, axes, extent);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::nearest;
+
+    #[test]
+    fn nearest_moves_as_little_as_it_can() {
+        // An area of 100, and an element from `start` to `end` in it.
+        for ((start, end), moves) in [
+            ((10.0, 30.0), 0.0),
+            ((-5.0, 15.0), -5.0),
+            ((90.0, 110.0), 10.0),
+            ((-300.0, -280.0), -300.0),
+            ((300.0, 320.0), 220.0),
+            ((-20.0, 180.0), 0.0),
+            ((-150.0, 50.0), -50.0),
+            ((50.0, 250.0), 50.0),
+            ((0.0, 100.0), 0.0),
+        ] {
+            assert_eq!(nearest(start, end - 100.0), moves, "{start} to {end}");
+        }
     }
 }

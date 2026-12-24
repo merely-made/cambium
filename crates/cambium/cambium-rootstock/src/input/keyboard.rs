@@ -117,7 +117,7 @@ where
             return false;
         };
         let node = runner.focus().unwrap_or_else(|| runner.root());
-        self.context_menu(node, false) != cambium::DispatchOutcome::Unhandled
+        self.context_menu(node, false).was_taken()
     }
 
     pub(super) fn zoom_chord(&mut self, press: &KeyPress) -> bool {

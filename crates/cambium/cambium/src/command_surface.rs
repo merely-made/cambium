@@ -1,8 +1,8 @@
 use meristem::AnyView;
 
 use crate::{
-    Action, ElementView, GenetCtx, GenetElement, Key, KeyEvent, NamedKey, PointerClick, View, el,
-    on_click, on_key,
+    Action, ElementView, FocusScope, GenetCtx, GenetElement, Key, KeyEvent, NamedKey, PointerClick,
+    View, el, focus_scope, on_click, on_dismiss, on_key,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -248,13 +248,20 @@ pub fn command_surface(
     }
 
     let root_for_key = root.clone();
-    on_key(root_view, move |state: &mut CommandState, event| {
+    let root_view = on_key(root_view, move |state: &mut CommandState, event| {
         let output = handle_key(state, &root_for_key, kind, &event);
         if output.prevent_default {
             event.prevent_default();
         }
         output.event
-    })
+    });
+    // A picker is a part of what it stands in. The others open over it.
+    let opens = kind != CommandSurfaceKind::Picker;
+    on_dismiss(
+        focus_scope(root_view, opens.then(FocusScope::returning)),
+        |_: &mut CommandState, _| CommandEvent::Dismiss,
+    )
+    .enabled(opens)
 }
 
 pub fn command_palette(

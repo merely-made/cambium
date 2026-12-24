@@ -319,13 +319,7 @@ where
             let Some(window_policy) = multi.with_window(id, |window| window.idle_turn()) else {
                 continue;
             };
-            policy = match (policy, window_policy) {
-                (IdlePolicy::A11yWake, _) | (_, IdlePolicy::A11yWake) => IdlePolicy::A11yWake,
-                (IdlePolicy::Animate(a), IdlePolicy::Animate(b)) => IdlePolicy::Animate(a.min(b)),
-                (IdlePolicy::Animate(a), IdlePolicy::Wait)
-                | (IdlePolicy::Wait, IdlePolicy::Animate(a)) => IdlePolicy::Animate(a),
-                (IdlePolicy::Wait, IdlePolicy::Wait) => IdlePolicy::Wait,
-            };
+            policy = policy.sooner(window_policy);
         }
         let asked = |multi: &MultiHost<State, Logic, V, WindowHost<State, Logic, V>>, id| {
             multi

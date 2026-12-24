@@ -1,7 +1,8 @@
 use meristem::AnyView;
 
 use crate::{
-    GenetCtx, GenetElement, OverlayDismiss, Popover, PopoverEvent, PopoverPlacement, el, popover,
+    BESIDE_MODAL_ATTRIBUTE, GenetCtx, GenetElement, OverlayDismiss, Popover, PopoverEvent,
+    PopoverPlacement, el, popover,
 };
 
 pub type StatusView<State, Action> = Box<dyn AnyView<State, Action, GenetCtx, GenetElement>>;
@@ -226,7 +227,10 @@ where
             "div",
             (
                 message,
-                el::<_, State, Action>("div", chips).attr("class", "status-chips"),
+                // With one open, a press on another goes straight to that one.
+                el::<_, State, Action>("div", chips)
+                    .attr("class", "status-chips")
+                    .attr(BESIDE_MODAL_ATTRIBUTE, "group"),
             ),
         )
         .attr("class", "status-bar")
@@ -394,6 +398,14 @@ mod tests {
         let retry = find(&dom.borrow(), root, "id", "retry").expect("the host's action");
         runner.dispatch_click(retry, PointerClick::at((1.0, 1.0)));
         assert_eq!(runner.state().retried, 1);
+
+        let format = find(&dom.borrow(), root, "data-status-key", "format").expect("chip");
+        runner.dispatch_click(format, PointerClick::at((1.0, 1.0)));
+        assert_eq!(
+            runner.state().bar.open.as_deref(),
+            Some("format"),
+            "one press switches to another chip"
+        );
     }
 
     #[test]

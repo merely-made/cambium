@@ -9,6 +9,7 @@ use meristem::{DynMessage, MessageCtx, MessageResult, View, ViewId};
 
 use crate::context::FocusRequest;
 use crate::events::{NativeOwner, Routing};
+use crate::operation::Operation as _;
 use crate::{
     CompositionEvent, DomHandle, FocusEvent, FocusPhase, GenetCtx, GenetElement, GenetElementMut,
     HoverEvent, Key, KeyEvent, NamedKey, PointerButton, PointerClick, PointerEvent, Propagation,
@@ -25,6 +26,8 @@ pub enum FocusExit {
 pub enum DispatchOutcome {
     #[default]
     Unhandled,
+    /// The element is out of use now.
+    Refused,
     Unchanged,
     Handled,
 }
@@ -36,6 +39,10 @@ impl DispatchOutcome {
         } else {
             Self::Unhandled
         }
+    }
+
+    pub fn was_taken(self) -> bool {
+        matches!(self, Self::Unchanged | Self::Handled)
     }
 }
 
@@ -78,7 +85,13 @@ where
     last_outcome: DispatchOutcome,
     focus_exits: bool,
     focus_exit: Option<FocusExit>,
+    focus_to_show: Option<NodeId>,
     file_request: Option<crate::FileRequest>,
+    layers: Vec<layers::OpenLayer>,
+    marked_modal: Vec<NodeId>,
+    hover_contents: hover_contents::HoverContents,
+    /// A key is being answered.
+    at_keys: bool,
     foreign: Option<Box<dyn Invoker>>,
     phantom: PhantomData<fn() -> (State, Action)>,
 }
@@ -163,13 +176,18 @@ where
             event_type,
             true,
         );
-        let muted = disabled::muted(&self.dom.borrow(), target);
         let muted = match event_type {
-            // Not even what is around a disabled control hears a click on it.
-            "click" if !muted.is_empty() => return Walk::default(),
-            // Focus still leaves a control that was disabled while it had it.
+            // Focus still leaves what went out of use while it had it.
             "focus" | "blur" => Vec::new(),
-            _ => muted,
+            _ => {
+                let mut muted = disabled::muted(&self.dom.borrow(), target);
+                // Not even what is around a disabled control hears a click on it.
+                if event_type == "click" && !muted.is_empty() {
+                    return Walk::default();
+                }
+                muted.extend(self.out_of_reach(target));
+                muted
+            },
         };
         let init = EventInit {
             event_type: event_type.to_owned(),
@@ -239,7 +257,11 @@ where
     ) -> Vec<Action> {
         self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
-        if !event.value.is_finite() || !self.takes_requests(node) {
+        if !event.value.is_finite() {
+            return Vec::new();
+        }
+        if !self.takes_requests(node) {
+            self.last_outcome = DispatchOutcome::Refused;
             return Vec::new();
         }
         let Some(path) = self.ctx.value_handler(node).map(<[ViewId]>::to_vec) else {
@@ -262,7 +284,10 @@ where
         self.scrub_dead_interaction_handles();
         match self.wheel_target(target) {
             Some(node) => self.route_wheel(logic, state, node, event),
-            None => Vec::new(),
+            None => {
+                self.last_outcome = self.unheard(target);
+                Vec::new()
+            },
         }
     }
 
@@ -307,23 +332,26 @@ where
     tree: RunnerTree<State, V, Action>,
 }
 
-/// Collects what Tab stops at below a node, and `focused` as well wherever it stands.
-fn collect_focusables(
-    dom: &ScriptedDom,
-    ctx: &GenetCtx,
-    node: NodeId,
+/// Collects what Tab stops at from a node down, and `focused` as well wherever it stands.
+struct Focusables<'a> {
+    dom: &'a ScriptedDom,
+    ctx: &'a GenetCtx,
     focused: Option<NodeId>,
-    out: &mut Vec<NodeId>,
-) {
-    if !node_is_accessibility_admitted_in_dom(dom, node) {
-        return;
-    }
-    let stops = || ctx.is_focusable(node) && disabled::disabled_at(dom, node).is_none();
-    if focused == Some(node) || stops() {
-        out.push(node);
-    }
-    for child in dom.dom_children(node) {
-        collect_focusables(dom, ctx, child, focused, out);
+    found: Vec<NodeId>,
+}
+
+impl Focusables<'_> {
+    fn collect(&mut self, node: NodeId, enabled: bool) {
+        if hides(self.dom, node) || is_aria_hidden(self.dom, node) {
+            return;
+        }
+        let enabled = enabled && attr(self.dom, node, DISABLED_ATTRIBUTE).is_none();
+        if self.focused == Some(node) || (enabled && self.ctx.is_focusable(node)) {
+            self.found.push(node);
+        }
+        for child in self.dom.dom_children(node) {
+            self.collect(child, enabled);
+        }
     }
 }
 
@@ -344,35 +372,23 @@ fn is_true_token(value: &str) -> bool {
     )
 }
 
+fn hides(dom: &ScriptedDom, node: NodeId) -> bool {
+    BLOCKING_ATTRIBUTES
+        .iter()
+        .any(|name| attr(dom, node, name).is_some_and(|value| blocks(name, value)))
+}
+
+fn is_aria_hidden(dom: &ScriptedDom, node: NodeId) -> bool {
+    attr(dom, node, "aria-hidden").is_some_and(is_true_token)
+}
+
 fn node_is_admitted_in_dom(dom: &ScriptedDom, node: NodeId) -> bool {
-    if !dom.is_live(node) {
-        return false;
-    }
-    let mut current = Some(node);
-    while let Some(ancestor) = current {
-        if BLOCKING_ATTRIBUTES
-            .iter()
-            .any(|name| attr(dom, ancestor, name).is_some_and(|value| blocks(name, value)))
-        {
-            return false;
-        }
-        current = dom.parent(ancestor);
-    }
-    true
+    dom.is_live(node) && !layers::chain(dom, node).any(|node| hides(dom, node))
 }
 
 fn node_is_accessibility_admitted_in_dom(dom: &ScriptedDom, node: NodeId) -> bool {
-    if !node_is_admitted_in_dom(dom, node) {
-        return false;
-    }
-    let mut current = Some(node);
-    while let Some(ancestor) = current {
-        if attr(dom, ancestor, "aria-hidden").is_some_and(is_true_token) {
-            return false;
-        }
-        current = dom.parent(ancestor);
-    }
-    true
+    node_is_admitted_in_dom(dom, node)
+        && !layers::chain(dom, node).any(|node| is_aria_hidden(dom, node))
 }
 
 fn attr<'a>(dom: &'a ScriptedDom, node: NodeId, name: &str) -> Option<&'a str> {
@@ -407,8 +423,16 @@ pub use app_runner::PreparationPurpose;
 mod disabled;
 pub use disabled::DISABLED_ATTRIBUTE;
 
+#[path = "runner/hover_contents.rs"]
+mod hover_contents;
+
 #[path = "runner/keyboard.rs"]
 mod keyboard;
+
+#[path = "runner/layers.rs"]
+mod layers;
+use layers::Reach;
+pub use layers::{Unavailable, stays_beside};
 
 #[path = "runner/operation.rs"]
 mod operation;

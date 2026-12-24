@@ -19,6 +19,15 @@ pub(super) fn covered<D: LayoutDom<NodeId = NodeId>>(
     ))
 }
 
+pub(super) fn behind<D: LayoutDom<NodeId = NodeId>>(
+    dom: &D,
+    target: NodeId,
+    dialog: NodeId,
+) -> String {
+    let (target, dialog) = (describe(dom, target), describe(dom, dialog));
+    format!("{target} is behind {dialog}")
+}
+
 fn within<D: LayoutDom<NodeId = NodeId>>(dom: &D, target: NodeId, node: NodeId) -> bool {
     let mut current = Some(node);
     while let Some(id) = current {

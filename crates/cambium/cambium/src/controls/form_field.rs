@@ -4,7 +4,7 @@ use super::text_input::{TextFieldMode, TextInput};
 use super::{SINGLE_LINE_FIELD_STYLE, TextField};
 use crate::pod::GenetElement;
 use crate::styled_field::{FieldLook, field_children_with};
-use crate::{DISABLED_ATTRIBUTE, El, GenetCtx, View, el, with_ids};
+use crate::{DISABLED_ATTRIBUTE, El, GenetCtx, View, el, part, parts, with_ids};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FieldSpec {
@@ -110,41 +110,32 @@ pub fn form_field(
     input: &TextInput,
     spec: &FieldSpec,
 ) -> impl View<TextInput, (), GenetCtx, Element = GenetElement> + use<> {
-    let (input, spec) = (input.picture(), spec.clone());
-    with_ids(move |ids| {
-        let part = |name: &str| {
-            let class = format!("form-field-{name}");
-            move |text: String| -> El<String, TextInput, ()> {
-                el("div", text).attr("class", class)
-            }
-        };
-        let mut field = spec.field(&input).attr("aria-labelledby", ids.id("label"));
-        let notes: Vec<_> = spec.notes().map(|(name, _)| ids.id(name)).collect();
-        if !notes.is_empty() {
-            field = field.attr("aria-describedby", notes.join(" "));
+    let note = |name: &'static str| {
+        let class = format!("form-field-{name}");
+        move |text: String| -> El<String, TextInput, ()> {
+            el("div", text).attr("class", class).attr("id", part(name))
         }
-        // The field says that it is required, so the mark is only for the eye.
-        let mark = spec.required.then(|| {
-            el::<_, TextInput, ()>("span", "*")
-                .attr("class", "form-field-required")
-                .attr("aria-hidden", "true")
-        });
-        let label = el::<_, TextInput, ()>("div", (spec.label.clone(), mark))
-            .attr("class", "form-field-label")
-            .attr("id", ids.id("label"));
-        let hint = spec.hint.clone().map(part("hint"));
-        let error = spec.error.clone().map(part("error"));
-        el(
-            "div",
-            (
-                label,
-                field,
-                hint.map(|hint| hint.attr("id", ids.id("hint"))),
-                error.map(|error| error.attr("id", ids.id("error")).attr("role", "alert")),
-            ),
-        )
-        .attr("class", "form-field")
-    })
+    };
+    let field = spec
+        .field(input)
+        .attr("aria-labelledby", part("label"))
+        .attr(
+            "aria-describedby",
+            parts(spec.notes().map(|(name, _)| name)),
+        );
+    // The field says that it is required, so the mark is only for the eye.
+    let mark = spec.required.then(|| {
+        el::<_, TextInput, ()>("span", "*")
+            .attr("class", "form-field-required")
+            .attr("aria-hidden", "true")
+    });
+    let label = el::<_, TextInput, ()>("div", (spec.label.clone(), mark))
+        .attr("class", "form-field-label")
+        .attr("id", part("label"));
+    let hint = spec.hint.clone().map(note("hint"));
+    let error = spec.error.clone().map(note("error"));
+    let error = error.map(|error| error.attr("role", "alert"));
+    with_ids(el("div", (label, field, hint, error)).attr("class", "form-field"))
 }
 
 #[cfg(test)]

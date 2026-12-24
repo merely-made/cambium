@@ -3,7 +3,9 @@ import { createServer } from "node:http";
 import { mkdtempSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
+import { checkDialogs } from "./dialogs.mjs";
 import { checkFields } from "./fields.mjs";
+import { checkLeaving } from "./leaving.mjs";
 import { checkLooks } from "./looks.mjs";
 
 const [dir, browser, out, ...extra] = process.argv.slice(2);
@@ -188,6 +190,8 @@ try {
   const notes = await evaluate("at('textbox', 'Notes').value");
   check("a field of several lines is mirrored whole", [true, true], [notes.startsWith("Cafe\u0301"), notes.endsWith("\n\nThe end")]);
   await checkFields({ check, click, evaluate, key, picture, send, settle });
+  await checkDialogs({ check, click, evaluate, heard, key, mouse, pause, picture, settle });
+  await checkLeaving({ check, click, evaluate, key, settle });
   await checkLooks({ check, click, colours, evaluate, printed, settle, webgl: query === "?webgl" });
 
   const { nodes } = await send("Accessibility.getFullAXTree");

@@ -444,6 +444,7 @@ where
 
     pub fn hover(&mut self) {
         let hovered_node = self.hit_at_cursor();
+        let hovered_node = hovered_node.filter(|node| !self.is_behind(*node));
         let (Some(runner), Some(layout)) = (self.s.runner.as_ref(), self.s.layout.as_mut()) else {
             return;
         };
@@ -480,9 +481,9 @@ where
 
     pub fn hover_dispatch(&mut self) {
         use cambium::{HoverEvent, HoverPhase};
-        let target = self
-            .hit_at_cursor()
-            .and_then(|hit| self.s.runner.as_ref()?.hover_target(hit));
+        let hit = self.hit_at_cursor();
+        self.tell_pointer(hit);
+        let target = hit.and_then(|hit| self.s.runner.as_ref()?.hover_target(hit));
         if target == self.s.last_hover_hit {
             if let Some(target) = target {
                 let Some((local, size)) = self.input_local(target) else {

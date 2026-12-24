@@ -1,4 +1,4 @@
-use crate::{AnyView, GenetCtx, GenetElement, el};
+use crate::{AnyView, BESIDE_MODAL_ATTRIBUTE, GenetCtx, GenetElement, el};
 
 pub type TitleBarSlot<State> = Box<dyn AnyView<State, (), GenetCtx, GenetElement>>;
 
@@ -17,7 +17,10 @@ pub fn title_bar<State: 'static>(
                 el("div", ornament).attr("class", "title-bar-ornament"),
                 el("div", title).attr("class", "title-bar-title"),
                 el("div", actions).attr("class", "title-bar-actions"),
-                el("div", captions).attr("class", "title-bar-captions"),
+                // A window with an open dialog can still be put away or closed.
+                el("div", captions)
+                    .attr("class", "title-bar-captions")
+                    .attr(BESIDE_MODAL_ATTRIBUTE, "any"),
             ),
         )
         .attr("class", "cambium-title-bar"),

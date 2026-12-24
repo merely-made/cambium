@@ -1,14 +1,16 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use cambium::{AnyView, GenetCtx, GenetElement, button, button_with, el};
+use cambium::{AnyView, FocusScope, GenetCtx, GenetElement, button, button_with, el, focus_scope};
 use cambium_genet_winit_host::{Harness, Init, inert_hooks};
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
 use taproot::Selector;
 
+#[derive(Default)]
 struct Clicks {
     count: u32,
     overlay: bool,
+    dialog: bool,
 }
 
 type Child = Box<dyn AnyView<Clicks, (), GenetCtx, GenetElement>>;
@@ -29,10 +31,15 @@ fn root(clicks: &Clicks) -> Child {
                 el("span", "Wrapped").attr("id", "inner"),
                 |clicks: &mut Clicks, _| clicks.count += 1,
             )
-            .attr("id", "wrapped"),
+            .attr("id", "wrapped")
+            .attr("class", "wrapped"),
             el("div", "Search results")
                 .attr("id", "overlay")
                 .attr("class", if clicks.overlay { "on" } else { "off" }),
+            clicks.dialog.then(|| {
+                let close = button("Close", |clicks: &mut Clicks, _| clicks.dialog = false);
+                focus_scope(el("div", close).attr("id", "asks"), FocusScope::modal())
+            }),
         ),
     ))
 }
@@ -40,10 +47,7 @@ fn root(clicks: &Clicks) -> Child {
 fn harness() -> Harness<Clicks, Logic, Child> {
     let mut host = Harness::with_hooks(
         Init {
-            state: Clicks {
-                count: 0,
-                overlay: false,
-            },
+            state: Clicks::default(),
             logic: root as Logic,
             sheet: SHEET.to_string(),
             fonts: Vec::new(),
@@ -110,6 +114,21 @@ fn a_covered_target_is_refused_naming_both_elements_and_the_point() {
     );
     assert!(message.contains(&format!("({x:.1}, {y:.1})")), "{message}");
     assert_eq!(host.state().count, 1, "the refused click was not delivered");
+}
+
+#[test]
+fn a_target_behind_a_dialog_is_refused_naming_the_dialog() {
+    let mut host = harness();
+    host.update(|clicks| clicks.dialog = true);
+    host.relayout();
+    let message = refusal(&mut host, &Selector::class("wrapped")).expect("it is refused");
+    assert!(message.contains("<button id=\"wrapped\""), "{message}");
+    assert!(message.contains("is behind <div id=\"asks\">"), "{message}");
+    assert!(!host.click_on(&plain()), "nothing is published of it");
+    assert_eq!(host.state().count, 0);
+    assert!(host.click_on(&Selector::role("button").containing("Close")));
+    assert!(host.click_on(&plain()));
+    assert_eq!(host.state().count, 1);
 }
 
 #[test]

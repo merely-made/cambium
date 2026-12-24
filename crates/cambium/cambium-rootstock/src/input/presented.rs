@@ -158,7 +158,8 @@ where
             let dom = runner.dom();
             let dom_ref = dom.borrow();
             let view = crate::WindowDom::new(&dom_ref, runner.mount());
-            layout.scroll_at_target(&view, x, y, dx, dy)
+            let in_use = |node| runner.unavailable(node) != Some(cambium::Unavailable::Behind);
+            layout.scroll_at_target(&view, (x, y), (dx, dy), in_use)
         } else {
             None
         };

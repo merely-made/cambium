@@ -1,6 +1,6 @@
 use super::super::*;
 use super::admission::Target;
-use crate::{A11yDispatch, NodeId, ScrollAlign};
+use crate::{A11yDispatch, A11yRejection, NodeId, ScrollAlign};
 use accesskit::{Action, ActionData};
 use cambium::{
     ContextMenuEvent, DispatchOutcome, ExpandEvent, OperationKind, StepEvent, TextCommand,
@@ -13,6 +13,7 @@ impl From<DispatchOutcome> for A11yDispatch {
             DispatchOutcome::Handled => Self::Handled,
             DispatchOutcome::Unchanged => Self::Unchanged,
             DispatchOutcome::Unhandled => Self::Unhandled,
+            DispatchOutcome::Refused => Self::Rejected(A11yRejection::Unavailable),
         }
     }
 }

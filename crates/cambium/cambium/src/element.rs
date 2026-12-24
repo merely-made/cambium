@@ -1,5 +1,6 @@
+use crate::ids::AttrValue;
 use crate::pod::GenetElement;
-use crate::{DomHandle, GenetChildrenSplice, GenetCtx, attr_qual, html_qual};
+use crate::{GenetChildrenSplice, GenetCtx, attr_qual, html_qual};
 use layout_dom_api::LayoutDomMut;
 use meristem::{AppendVec, MessageCtx, MessageResult, Mut, View, ViewMarker, ViewSequence};
 
@@ -13,7 +14,7 @@ pub trait ElementView<State: 'static, Action>:
 pub struct El<Seq, State, Action> {
     name: String,
     children: Seq,
-    attrs: Vec<(String, String)>,
+    attrs: Vec<(String, AttrValue)>,
     phantom: core::marker::PhantomData<fn() -> (State, Action)>,
 }
 
@@ -38,7 +39,9 @@ impl<Seq, State, Action> El<Seq, State, Action> {
         if declarations.is_empty() {
             return self;
         }
-        if let Some((_, style)) = self.attrs.iter_mut().find(|(name, _)| name == "style") {
+        let mut attrs = self.attrs.iter_mut();
+        let style = attrs.find(|(name, _)| name == "style");
+        if let Some(style) = style.and_then(|(_, style)| style.text_mut()) {
             if !style.trim_end().ends_with(';') {
                 style.push(';');
             }
@@ -50,7 +53,7 @@ impl<Seq, State, Action> El<Seq, State, Action> {
         self
     }
     #[must_use]
-    pub fn attr(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+    pub fn attr(mut self, name: impl Into<String>, value: impl Into<AttrValue>) -> Self {
         let name = name.into();
         let value = value.into();
         if let Some(existing) = self.attrs.iter_mut().find(|(n, _)| *n == name) {
@@ -70,19 +73,23 @@ pub struct ElementState<SeqState> {
 }
 
 fn apply_attr_diff(
-    dom: &DomHandle,
+    ctx: &GenetCtx,
     node: genet_scripted_dom::NodeId,
-    prev: &[(String, String)],
-    next: &[(String, String)],
+    prev: &[(String, AttrValue)],
+    next: &[(String, AttrValue)],
 ) {
+    let dom = ctx.dom();
     let mut dom = dom.borrow_mut();
+    let moved = ctx.route_refresh_requested();
     for (name, value) in next {
-        let changed = match prev.iter().find(|(n, _)| n == name) {
-            Some((_, old)) => old != value,
-            None => true,
-        };
-        if changed {
-            dom.set_attribute(node, attr_qual(name), value);
+        let old = prev.iter().find(|(n, _)| n == name).map(|(_, old)| old);
+        if old == Some(value) && !(moved && value.has_ids()) {
+            continue;
+        }
+        match value.resolve(ctx) {
+            Some(value) => dom.set_attribute(node, attr_qual(name), &value),
+            None if old.is_some() => dom.remove_attribute(node, attr_qual(name)),
+            None => {},
         }
     }
     for (name, _) in prev {
@@ -118,7 +125,7 @@ where
             }
         }
 
-        apply_attr_diff(&dom, node, &[], &self.attrs);
+        apply_attr_diff(ctx, node, &[], &self.attrs);
 
         let state = ElementState {
             seq_state,
@@ -156,7 +163,7 @@ where
             app_state,
         );
 
-        apply_attr_diff(&dom, node, &prev.attrs, &self.attrs);
+        apply_attr_diff(ctx, node, &prev.attrs, &self.attrs);
     }
 
     fn teardown(

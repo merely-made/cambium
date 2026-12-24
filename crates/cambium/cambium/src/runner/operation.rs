@@ -31,6 +31,7 @@ where
         self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if !event.reaches_blocked() && !self.takes_requests(node) {
+            self.last_outcome = DispatchOutcome::Refused;
             return Vec::new();
         }
         let Some(path) = self
@@ -66,6 +67,7 @@ where
         self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
         if !self.takes_requests(target) {
+            self.last_outcome = DispatchOutcome::Refused;
             return Vec::new();
         }
         let event = KeyEvent::carrying(edit);

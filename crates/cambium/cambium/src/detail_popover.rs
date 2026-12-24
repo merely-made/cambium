@@ -1,8 +1,8 @@
 use meristem::{AnyView, ViewSequence};
 
 use crate::{
-    GenetCtx, GenetElement, HoverPhase, OverlayDismiss, OverlayRole, OverlaySurface, clickable, el,
-    on_hover, overlay_surface, request_focus,
+    GenetCtx, GenetElement, HoverContent, OverlayDismiss, OverlayRole, OverlaySurface, clickable,
+    el, on_hover_content, overlay_surface, part, request_focus, with_ids,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -50,8 +50,9 @@ impl DetailPopoverState {
                 }
             },
             DetailPopoverEvent::Dismiss(_) => {
+                // The focus was never in what only showed.
+                self.return_focus = self.mode == DetailPopoverMode::Pinned;
                 self.mode = DetailPopoverMode::Hidden;
-                self.return_focus = true;
             },
         }
     }
@@ -74,33 +75,34 @@ where
     Change: Fn(&mut State, DetailPopoverEvent) + Clone + 'static,
 {
     let change = on_change.clone();
-    let trigger = clickable(
-        el::<_, State, Action>("div", trigger)
-            .attr("class", "detail-popover-trigger")
-            .attr("role", "button")
-            .attr(
-                "aria-expanded",
-                if state.mode == DetailPopoverMode::Pinned {
-                    "true"
-                } else {
-                    "false"
-                },
-            )
-            .attr("aria-haspopup", "dialog"),
-        move |app_state: &mut State, _| change(app_state, DetailPopoverEvent::TogglePinned),
-    );
-    let change = on_change.clone();
-    let trigger = on_hover(trigger, move |app_state: &mut State, event| {
-        match event.phase {
-            HoverPhase::Enter => change(app_state, DetailPopoverEvent::Hover(true)),
-            HoverPhase::Leave => change(app_state, DetailPopoverEvent::Hover(false)),
-            HoverPhase::Move => {},
-        }
+    let pinned = state.mode == DetailPopoverMode::Pinned;
+    let mut trigger = el::<_, State, Action>("div", trigger)
+        .attr("class", "detail-popover-trigger")
+        .attr("role", "button")
+        .attr("aria-expanded", if pinned { "true" } else { "false" })
+        .attr("aria-haspopup", "dialog");
+    if let Some(relation) = match state.mode {
+        DetailPopoverMode::Hidden => None,
+        DetailPopoverMode::Peek => Some("aria-describedby"),
+        DetailPopoverMode::Pinned => Some("aria-controls"),
+    } {
+        trigger = trigger.attr(relation, part("panel"));
+    }
+    let trigger = clickable(trigger, move |app_state: &mut State, _| {
+        change(app_state, DetailPopoverEvent::TogglePinned);
     });
     let trigger = request_focus(trigger, state.return_focus);
-    let panel = detail_popover_panel(state, surface, preview, content, on_change);
+    let change = on_change.clone();
+    let surface = surface.clone().with_id(part("panel"));
+    let panel = detail_popover_panel(state, &surface, preview, content, on_change);
 
-    Box::new(el::<_, State, Action>("div", (trigger, panel)).attr("class", "detail-popover-root"))
+    let root = el::<_, State, Action>("div", (trigger, panel)).attr("class", "detail-popover-root");
+    Box::new(with_ids(
+        on_hover_content(root, move |app_state: &mut State, preview: HoverContent| {
+            change(app_state, DetailPopoverEvent::Hover(preview.shown));
+        })
+        .enabled(!pinned),
+    ))
 }
 
 pub fn detail_popover_panel<State, Action, Preview, Content, Change>(
@@ -157,8 +159,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        DomHandle, GenetAppRunner, HoverEvent, Key, KeyEvent, NamedKey, Placement, PointerClick,
-        button,
+        DomHandle, GenetAppRunner, Key, KeyEvent, NamedKey, Placement, PointerClick, button,
     };
 
     #[derive(Default)]
@@ -200,10 +201,6 @@ mod tests {
             .find_map(|child| find_attr(dom, child, name, value))
     }
 
-    fn hover(phase: HoverPhase) -> HoverEvent {
-        HoverEvent::new(phase, (1.0, 1.0), (20.0, 20.0))
-    }
-
     #[test]
     fn peek_pin_dismiss_and_restore_focus() {
         let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -212,9 +209,16 @@ mod tests {
         let trigger =
             find_attr(&dom.borrow(), root, "class", "detail-popover-trigger").expect("trigger");
 
-        runner.dispatch_hover(trigger, hover(HoverPhase::Enter));
+        runner.pointer_over(Some(trigger));
+        for wake in runner.take_wakes() {
+            runner.dispatch_wake(wake.id);
+        }
         assert_eq!(runner.state().popover.mode, DetailPopoverMode::Peek);
-        assert!(find_attr(&dom.borrow(), root, "role", "tooltip").is_some());
+        let preview = find_attr(&dom.borrow(), root, "role", "tooltip").expect("preview");
+        assert_eq!(
+            attr(&dom.borrow(), trigger, "aria-describedby"),
+            attr(&dom.borrow(), preview, "id")
+        );
         assert!(
             find_attr(
                 &dom.borrow(),
@@ -225,13 +229,25 @@ mod tests {
             .is_none()
         );
 
-        runner.dispatch_hover(trigger, hover(HoverPhase::Leave));
+        runner.pointer_over(Some(preview));
+        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Escape)));
         assert_eq!(runner.state().popover.mode, DetailPopoverMode::Hidden);
+        assert_eq!(runner.focus(), None);
+        assert_eq!(attr(&dom.borrow(), trigger, "aria-describedby"), None);
 
-        runner.dispatch_click(trigger, PointerClick::at((1.0, 1.0)));
+        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Tab)));
+        assert_eq!(runner.focus(), Some(trigger));
+        assert_eq!(runner.state().popover.mode, DetailPopoverMode::Peek);
+
+        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Enter)));
         assert_eq!(runner.state().popover.mode, DetailPopoverMode::Pinned);
+        let panel = find_attr(&dom.borrow(), root, "role", "dialog").expect("detail");
+        assert_eq!(
+            attr(&dom.borrow(), trigger, "aria-controls"),
+            attr(&dom.borrow(), panel, "id")
+        );
         let inside = find_attr(&dom.borrow(), root, "id", "detail-use").expect("inside button");
-        runner.set_focus(Some(inside));
+        assert_eq!(runner.focus(), Some(inside));
         runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Escape)));
         assert_eq!(runner.state().popover.mode, DetailPopoverMode::Hidden);
         assert_eq!(runner.focus(), Some(trigger));

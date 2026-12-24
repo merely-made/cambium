@@ -6,8 +6,8 @@ use std::hash::Hash;
 use std::rc::Rc;
 
 use crate::DomHandle;
+use crate::FocusScope;
 use crate::events::{Kind, Listeners, NativeOwner};
-use crate::ids::IdScope;
 use crate::operation::OperationKind;
 use crate::pod::{GenetElement, GenetElementMut};
 use genet_events::Registry;
@@ -36,11 +36,14 @@ pub struct GenetCtx {
     hover_handlers: HashMap<NodeId, Vec<ViewId>>,
     wheel_handlers: HashMap<NodeId, Vec<ViewId>>,
     operation_handlers: HashMap<(NodeId, OperationKind), Vec<ViewId>>,
+    /// What opens over the rest, with its focus scope if it is one.
+    layers: HashMap<NodeId, Option<FocusScope>>,
     focus_request: Option<FocusRequest>,
     file_request: Option<crate::FileRequest>,
     nursery: HashMap<TypeId, Box<dyn NurseryBucket>>,
     id_seed: u64,
-    id_scopes: u64,
+    id_bases: u64,
+    id_base: Rc<str>,
 }
 
 struct ParkedChild<V, VS> {
@@ -123,20 +126,32 @@ impl GenetCtx {
             hover_handlers: HashMap::new(),
             wheel_handlers: HashMap::new(),
             operation_handlers: HashMap::new(),
+            layers: HashMap::new(),
             focus_request: None,
             file_request: None,
             nursery: HashMap::new(),
             id_seed,
-            id_scopes: 0,
+            id_bases: 0,
+            id_base: format!("cambium-{id_seed}-0").into(),
         }
     }
 
-    /// Ids for one more view. The seed is how often the document had changed before this context
-    /// came to it, which tells apart those that share it.
-    pub(crate) fn id_scope(&mut self) -> IdScope {
-        self.id_scopes += 1;
-        let base = format!("cambium-{}-{}", self.id_seed, self.id_scopes);
-        IdScope::new(base, self.native_owner())
+    /// What the ids of one more view begin with. The seed is how often the document had changed
+    /// before this context came to it, which tells apart those that share it.
+    pub(crate) fn new_id_base(&mut self) -> Rc<str> {
+        self.id_bases += 1;
+        format!("cambium-{}-{}", self.id_seed, self.id_bases).into()
+    }
+
+    pub(crate) fn with_id_base<R>(&mut self, base: &Rc<str>, f: impl FnOnce(&mut Self) -> R) -> R {
+        let outer = std::mem::replace(&mut self.id_base, base.clone());
+        let result = f(self);
+        self.id_base = outer;
+        result
+    }
+
+    pub(crate) fn id_of(&self, part: &str) -> String {
+        format!("{}-{part}", self.id_base)
     }
 
     pub(crate) fn request_focus(&mut self, node: NodeId) {
@@ -430,10 +445,37 @@ impl GenetCtx {
 
     pub fn register_operation(&mut self, node: NodeId, kind: OperationKind, path: Vec<ViewId>) {
         self.operation_handlers.insert((node, kind), path);
+        self.note_layer(node, self.scope(node));
     }
 
     pub fn unregister_operation(&mut self, node: NodeId, kind: OperationKind) {
         self.operation_handlers.remove(&(node, kind));
+        self.note_layer(node, self.scope(node));
+    }
+
+    pub(crate) fn set_scope(&mut self, node: NodeId, scope: Option<FocusScope>) {
+        self.note_layer(node, scope);
+    }
+
+    fn note_layer(&mut self, node: NodeId, scope: Option<FocusScope>) {
+        let dismiss = (node, OperationKind::Dismiss);
+        if scope.is_some() || self.operation_handlers.contains_key(&dismiss) {
+            self.layers.insert(node, scope);
+        } else {
+            self.layers.remove(&node);
+        }
+    }
+
+    pub(crate) fn layers(&self) -> impl Iterator<Item = NodeId> + '_ {
+        self.layers.keys().copied()
+    }
+
+    pub(crate) fn is_layer(&self, node: NodeId) -> bool {
+        self.layers.contains_key(&node)
+    }
+
+    pub(crate) fn scope(&self, node: NodeId) -> Option<FocusScope> {
+        self.layers.get(&node).copied().flatten()
     }
 
     pub fn operation_handler(&self, node: NodeId, kind: OperationKind) -> Option<&[ViewId]> {

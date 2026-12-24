@@ -9,15 +9,9 @@ pub const DISABLED_ATTRIBUTE: &str = "disabled";
 
 /// The outermost disabled element at or above a node.
 pub(super) fn disabled_at(dom: &ScriptedDom, node: NodeId) -> Option<NodeId> {
-    let mut found = None;
-    let mut current = Some(node);
-    while let Some(node) = current {
-        if attr(dom, node, DISABLED_ATTRIBUTE).is_some() {
-            found = Some(node);
-        }
-        current = dom.parent(node);
-    }
-    found
+    layers::chain(dom, node)
+        .filter(|&node| attr(dom, node, DISABLED_ATTRIBUTE).is_some())
+        .last()
 }
 
 /// The elements between a target and the outermost disabled one around it, both included.
@@ -35,22 +29,6 @@ pub(super) fn muted(dom: &ScriptedDom, target: NodeId) -> Vec<NodeId> {
     chain
 }
 
-/// The first element from a node upwards that takes something.
-pub(super) fn climb(
-    dom: &ScriptedDom,
-    from: Option<NodeId>,
-    takes: impl Fn(NodeId) -> bool,
-) -> Option<NodeId> {
-    let mut current = from;
-    while let Some(node) = current {
-        if takes(node) {
-            return Some(node);
-        }
-        current = dom.parent(node);
-    }
-    None
-}
-
 impl<State, V, Action> RunnerTree<State, V, Action>
 where
     State: 'static,
@@ -63,8 +41,8 @@ where
 
     /// Whether a request made for this node alone may reach it.
     pub(super) fn takes_requests(&self, node: NodeId) -> bool {
-        let dom = self.dom.borrow();
-        node_is_accessibility_admitted_in_dom(&dom, node) && disabled_at(&dom, node).is_none()
+        self.unavailable(node).is_none()
+            && node_is_accessibility_admitted_in_dom(&self.dom.borrow(), node)
     }
 
     /// The nearest enabled element at or above a hit that takes something.
@@ -76,12 +54,12 @@ where
         if !self.node_is_admitted(hit) {
             return None;
         }
-        let dom = self.dom.borrow();
-        let from = match disabled_at(&dom, hit) {
-            Some(top) => dom.parent(top),
-            None => Some(hit),
+        let heard = self.heard_from(hit);
+        let from = match disabled_at(&self.dom.borrow(), hit) {
+            Some(top) => heard.iter().position(|node| *node == top)? + 1,
+            None => 0,
         };
-        climb(&dom, from, takes)
+        heard[from..].iter().copied().find(|node| takes(*node))
     }
 }
 
