@@ -30,6 +30,8 @@ struct Driver {
     host: WinitHost<(), Logic, Child>,
     tenant: Rc<RefCell<Option<Arc<RenderCore>>>>,
     drop_core: bool,
+    resumed: Option<Readings>,
+    deadline: std::time::Instant,
     readings: Rc<RefCell<Option<Readings>>>,
 }
 
@@ -51,6 +53,26 @@ impl ApplicationHandler for Driver {
         if self.readings.borrow().is_some() {
             return;
         }
+        let presents = self.host.s.presentation_sequence;
+        assert!(
+            std::time::Instant::now() < self.deadline,
+            "no new frame was shown after {presents}, resumed {:?}",
+            self.resumed
+        );
+        event_loop.set_control_flow(ControlFlow::wait_duration(
+            std::time::Duration::from_millis(16),
+        ));
+        if let Some(readings) = self.resumed.as_mut() {
+            if presents > readings.presents_before {
+                readings.presents_after = presents;
+                *self.readings.borrow_mut() = self.resumed.take();
+                event_loop.exit();
+            }
+            return;
+        }
+        if presents == 0 {
+            return;
+        }
         let before = self
             .host
             .s
@@ -60,13 +82,14 @@ impl ApplicationHandler for Driver {
             .expect("a core was booted");
         let mut readings = Readings {
             boots_before: self.host.core_boots,
-            presents_before: self.host.s.presentation_sequence,
+            presents_before: presents,
             ..Readings::default()
         };
         self.host.destroy_surfaces(event_loop);
         readings.surface_dropped = self.host.s.surface.is_none();
         if self.drop_core {
             self.host.s.shared.render_core = None;
+            self.host.s.shared.render_recovery = None;
         }
         self.host.can_create_surfaces(event_loop);
         let after = self
@@ -77,7 +100,6 @@ impl ApplicationHandler for Driver {
             .clone()
             .expect("a core after resume");
         readings.boots_after = self.host.core_boots;
-        readings.presents_after = self.host.s.presentation_sequence;
         readings.core_kept = Arc::ptr_eq(&before, &after);
         readings.tenant_device_is_surface_device = self
             .tenant
@@ -85,8 +107,7 @@ impl ApplicationHandler for Driver {
             .as_ref()
             .zip(self.host.s.surface.as_ref())
             .is_some_and(|(tenant, surface)| std::ptr::eq(tenant.device(), surface.device()));
-        *self.readings.borrow_mut() = Some(readings);
-        event_loop.exit();
+        self.resumed = Some(readings);
     }
 }
 
@@ -142,6 +163,8 @@ fn drive(drop_core: bool) -> Readings {
         host: WinitHost::new(Host::new(options, Some(Box::new(init)), hooks, s, wake)),
         tenant,
         drop_core,
+        resumed: None,
+        deadline: std::time::Instant::now() + std::time::Duration::from_secs(12),
         readings: readings.clone(),
     };
     event_loop.run_app(Box::new(driver)).expect("the event loop ran");
@@ -332,10 +355,6 @@ impl WindowsDriver {
     fn launched(&mut self) {
         let multi = self.windows.multi.as_ref().unwrap();
         self.readings.windows = multi.windows().count();
-        self.readings.sizes = multi
-            .windows()
-            .filter_map(|id| multi.slot(id).map(|w| w.s.layout_size))
-            .collect();
         self.readings.boots = self.boots();
         let devices = [self.device_of(A), self.device_of(B)];
         let tenant = self
@@ -356,6 +375,10 @@ impl WindowsDriver {
     fn click(&mut self, event_loop: &dyn ActiveEventLoop) {
         let a_before = self.presents(A);
         let multi = self.windows.multi.as_mut().unwrap();
+        self.readings.sizes = multi
+            .windows()
+            .filter_map(|id| multi.slot(id).map(|w| w.s.layout_size))
+            .collect();
         multi.with_window(A, |w| {
             let tree = w.s.runner.as_ref().unwrap();
             let (dom, root) = (HostTree::dom(tree), HostTree::mount(tree));
@@ -438,18 +461,20 @@ impl WindowsDriver {
 
     fn animating(&mut self, event_loop: &dyn ActiveEventLoop, a0: u64, b0: u64) {
         let frames = self.presents(A).saturating_sub(a0);
-        if frames < 8 {
+        let idle_frames = self.presents(B).saturating_sub(b0);
+        if frames < 8 || (self.control && idle_frames == 0) {
             return;
         }
         self.animate_a.set(false);
         self.readings.animated_frames = frames;
-        self.readings.idle_frames = self.presents(B).saturating_sub(b0);
+        self.readings.idle_frames = idle_frames;
         self.readings.idle_presents_held = self.presents(B) == b0;
         if self.control {
             let multi = self.windows.multi.as_mut().unwrap();
             let third = multi
                 .with_window(B, |w| {
                     w.s.shared.render_core = None;
+                    w.s.shared.render_recovery = None;
                     w.s.runner.as_mut().unwrap().open(
                         window_lens("C"),
                         HostOptions {
@@ -600,8 +625,9 @@ fn windows() {
         r.one_device,
         "both surfaces and the tenant share one device"
     );
-    assert_ne!(
-        r.sizes[0], r.sizes[1],
+    assert_eq!(
+        r.sizes,
+        [(480.0, 360.0), (720.0, 480.0)],
         "the windows lay out at their own sizes"
     );
     assert!(r.other_saw_click, "B shows the click A took");

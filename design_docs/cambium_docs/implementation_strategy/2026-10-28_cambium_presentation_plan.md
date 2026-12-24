@@ -274,6 +274,19 @@ frame; none is built, and no phase is sized yet (open question 14).
 
 ## Findings
 
+- 2026-12-24: two windows of one `run_windows` app that animate at the same
+  time do not share the frames. One frame is in flight for the whole render
+  core. When it ends, every waiting window is woken, and they race for the
+  next one (`redraw_native_inner` in `cambium-rootstock/src/presentation/native.rs`,
+  `notify_native_frame_available` in Genet's render host). In three of three
+  measured runs on Linux one window got every frame, 2,454 to 0 in one and
+  0 to 1,636 in another (`headed_tests::windows_control`). In some runs of
+  `headed_tests::windows` a window also showed two frames for one click; by
+  reading, the same race explains it. Open. No app used `run_windows` when
+  this was written. Turnstone's theme editor and Alembic workshop share one
+  render core through `with_shared_render_core`, so those two can meet the
+  same race.
+
 - 2026-12-21: Turnstone's first detached Roster draw in Chrome passed
   the primary viewport's active producer node to the second document's
   accessibility sync. The single-producer shortcut must check window
