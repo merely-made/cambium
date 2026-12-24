@@ -120,6 +120,15 @@ fn hover_without_dependent_rules_skips_cascade_even_when_focus_has_rules() {
 }
 
 #[test]
+fn a_focus_that_no_rule_asks_for_styles_nothing_again() {
+    let (dom, mut layout, a, b) = fixture("div:focus-visible { height: 90px; }");
+    for focused in [Some(a), Some(b), None] {
+        assert!(!layout.set_interaction(&dom, None, focused));
+        assert_eq!(layout.stage_timings(), (0, 0, 0));
+    }
+}
+
+#[test]
 fn escaped_commented_and_mixed_case_hover_rules_still_apply() {
     for selector in [r"div:\68 over", "div:/**/hover", "div:HoVeR"] {
         let sheet = format!("div {{ height: 40px; }} {selector} {{ height: 80px; }}");
@@ -234,6 +243,9 @@ fn rules_name_the_elements_they_can_reach() {
         ("#top:hover", true, vec![], vec![]),
         ("[role=menu]:hover", true, vec![], vec![]),
         (".a:not(:hover)", true, vec![], vec![]),
+        (":is(:hover):is(b)", true, vec![], vec![]),
+        // Another pseudo-class whose name only begins like it.
+        (":hover-visible, a:is(.b:hovers)", false, vec![], vec![]),
     ] {
         let mut reach = Reach::default();
         for compound in compounds(selector) {
