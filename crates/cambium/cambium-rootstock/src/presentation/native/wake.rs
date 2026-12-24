@@ -25,6 +25,18 @@ where
     }
 
     pub(crate) fn wake_native_waiter(&mut self) -> bool {
+        if !self.take_frame_turn() {
+            return false;
+        }
+        self.request_native_turn();
+        true
+    }
+
+    pub fn waits_for_frame(&self) -> bool {
+        self.s.native_waiter.is_some()
+    }
+
+    pub fn take_frame_turn(&mut self) -> bool {
         if !self
             .s
             .native_waiter
@@ -33,14 +45,14 @@ where
         {
             return false;
         }
-        self.s.native_waiter.take();
-        if !self.s.hidden && !self.s.close_requested && !self.s.capture_owner.is_disposed() {
-            if let Some(window) = self.s.window.as_ref() {
-                window.request_redraw();
-                return true;
-            }
-        }
-        false
+        self.s.native_waiter = None;
+        self.s
+            .native_completion_pending
+            .store(false, Ordering::Release);
+        !self.s.hidden
+            && !self.s.close_requested
+            && !self.s.capture_owner.is_disposed()
+            && self.s.window.is_some()
     }
 
     pub fn coalesce_presentation_redraw(&mut self) -> bool {

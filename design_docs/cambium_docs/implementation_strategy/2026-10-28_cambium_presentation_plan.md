@@ -274,18 +274,21 @@ frame; none is built, and no phase is sized yet (open question 14).
 
 ## Findings
 
-- 2026-12-24: two windows of one `run_windows` app that animate at the same
-  time do not share the frames. One frame is in flight for the whole render
-  core. When it ends, every waiting window is woken, and they race for the
-  next one (`redraw_native_inner` in `cambium-rootstock/src/presentation/native.rs`,
-  `notify_native_frame_available` in Genet's render host). In three of three
-  measured runs on Linux one window got every frame, 2,454 to 0 in one and
-  0 to 1,636 in another (`headed_tests::windows_control`). In some runs of
-  `headed_tests::windows` a window also showed two frames for one click; by
-  reading, the same race explains it. Open. No app used `run_windows` when
-  this was written. Turnstone's theme editor and Alembic workshop share one
-  render core through `with_shared_render_core`, so those two can meet the
-  same race.
+- 2026-12-24, fixed the same day: windows of one `run_windows` app that
+  animate at the same time did not share the frames. One frame is in flight
+  for the whole render core. When it ended, the window that had been refused
+  only asked for a redraw, and a window that kept animating asked first. One
+  window got nearly every frame (three windows: 0, 90 and 0 on Linux, 89, 0
+  and 1 on Windows). Now the windows that wait draw first, the longest
+  waiting before the others, straight from the wake
+  (`WinitWindows::draw_waiting`, order in `windows/turns.rs`). Nothing is
+  reserved, so a hidden or minimized window holds nobody up. `headed_tests::windows_control` animates three windows,
+  and each gets 30 of 90 frames on Linux (Wayland) and on Windows.
+  `headed_tests::windows` had shown two frames for one click in 2 of 5 runs;
+  it passed 10 of 10 with the fix, but also 5 of 5 without it that day.
+  This entry first said that Turnstone's theme editor and Alembic workshop
+  can meet the same race. They cannot: Turnstone queues all its windows
+  itself (`src/shell/native_frames.rs`). macOS is not tried.
 
 - 2026-12-21: Turnstone's first detached Roster draw in Chrome passed
   the primary viewport's active producer node to the second document's

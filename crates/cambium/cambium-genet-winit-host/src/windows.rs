@@ -17,6 +17,9 @@ use winit::window::WindowId;
 
 use crate::{WinitHost, WinitWindow, control_flow, env_ui_zoom};
 
+mod turns;
+use turns::FrameTurns;
+
 struct PacedWindow {
     window: WinitWindow,
     wanted: Rc<Cell<bool>>,
@@ -102,6 +105,7 @@ where
     hooks: Option<WindowHooks<State, Logic, V>>,
     wake: HostWake,
     by_native: HashMap<WindowId, ProjectionId>,
+    turns: FrameTurns,
 }
 
 impl<State, Logic, V> WinitWindows<State, Logic, V>
@@ -128,6 +132,7 @@ where
             hooks: Some(hooks),
             wake,
             by_native: HashMap::new(),
+            turns: FrameTurns::default(),
         }
     }
 
@@ -249,13 +254,35 @@ where
         for id in self.multi().windows().collect::<Vec<_>>() {
             if self
                 .multi()
-                .with_window(id, |window| window.presentation_wake_turn())
+                .with_window(id, |window| {
+                    if window.waits_for_frame() {
+                        window.settle_before_presentation();
+                        false
+                    } else {
+                        window.presentation_wake_turn()
+                    }
+                })
                 .unwrap_or(false)
             {
                 collected.push(id);
             }
         }
         collected
+    }
+
+    fn draw_waiting(&mut self) -> Vec<ProjectionId> {
+        let multi = self.multi.as_mut().expect("the windows opened");
+        let waiting = multi
+            .windows()
+            .filter(|id| multi.slot(*id).is_some_and(|w| w.waits_for_frame()))
+            .collect::<Vec<_>>();
+        let mut drew = Vec::new();
+        for id in self.turns.order(&waiting) {
+            if multi.with_window(id, |window| window.draw_if_its_turn()) == Some(true) {
+                drew.push(id);
+            }
+        }
+        drew
     }
 
     fn launch(&mut self, event_loop: &dyn ActiveEventLoop) {
@@ -329,7 +356,8 @@ where
         };
         #[cfg(target_os = "windows")]
         let owed = {
-            let mut drew = Vec::new();
+            let mut drew = self.draw_waiting();
+            let multi = self.multi();
             for id in multi.windows().collect::<Vec<_>>() {
                 let showing = multi.slot(id).is_some_and(|window| {
                     !window.s.hidden
@@ -359,7 +387,9 @@ where
         let owed = {
             for id in multi.windows().collect::<Vec<_>>() {
                 if asked(multi, id)
-                    && let Some(native) = multi.slot(id).and_then(|w| w.native_window.as_ref())
+                    && let Some(window) = multi.slot(id)
+                    && !window.waits_for_frame()
+                    && let Some(native) = window.native_window.as_ref()
                 {
                     native.request_redraw();
                 }
@@ -375,8 +405,9 @@ where
 
     fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.poll_shared_device_recovery();
-        let collected = self.process_wake_turns(event_loop);
-        self.after_turn(event_loop, &collected);
+        let mut acting = self.process_wake_turns(event_loop);
+        acting.extend(self.draw_waiting());
+        self.after_turn(event_loop, &acting);
     }
 
     fn window_event(
@@ -388,9 +419,17 @@ where
         let Some(&id) = self.by_native.get(&native) else {
             return;
         };
-        self.multi()
-            .with_window(id, |window| window.handle_window_event(event));
-        self.after_turn(event_loop, &[id]);
+        let mut acting = if matches!(event, WindowEvent::RedrawRequested) {
+            self.draw_waiting()
+        } else {
+            Vec::new()
+        };
+        if !acting.contains(&id) {
+            self.multi()
+                .with_window(id, |window| window.handle_window_event(event));
+            acting.push(id);
+        }
+        self.after_turn(event_loop, &acting);
     }
 }
 
@@ -472,6 +511,7 @@ mod recovery_tests {
             hooks: None,
             wake,
             by_native: HashMap::new(),
+            turns: FrameTurns::default(),
         };
         windows.poll_shared_device_recovery();
         assert!(matches!(owner.status(), RecoveryStatus::Failed { .. }));

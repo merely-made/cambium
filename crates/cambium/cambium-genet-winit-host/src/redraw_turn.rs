@@ -17,17 +17,46 @@ where
         application
     }
 
-    pub(crate) fn presentation_wake_turn(&mut self) -> bool {
+    pub(crate) fn settle_before_presentation(&mut self) {
         self.sync_app_frame_extents();
         self.run_window_commands();
         if self.core.take_a11y_wake() {
             self.drain_a11y_action_turn();
         }
         self.refresh_geometry();
+    }
+
+    pub(crate) fn presentation_wake_turn(&mut self) -> bool {
+        self.settle_before_presentation();
         #[cfg(not(target_arch = "wasm32"))]
         if self.core.collect_presentation_wake() {
             self.finish_redraw_attempt();
             return true;
+        }
+        false
+    }
+
+    pub(crate) fn waits_for_frame(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.core.waits_for_frame();
+        #[cfg(target_arch = "wasm32")]
+        false
+    }
+
+    pub(crate) fn draw_if_its_turn(&mut self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.core.take_frame_turn() {
+            let minimized = self
+                .native_window
+                .as_ref()
+                .is_some_and(|native| native.is_minimized() == Some(true));
+            if let Some(wanted) = self.paced.as_ref() {
+                wanted.set(minimized);
+            }
+            if !minimized {
+                self.handle_window_event(WindowEvent::RedrawRequested);
+            }
+            return !minimized;
         }
         false
     }

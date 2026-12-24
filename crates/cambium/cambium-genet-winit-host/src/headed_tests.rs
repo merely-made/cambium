@@ -281,10 +281,11 @@ struct WindowsReadings {
     animated_frames: u64,
     idle_frames: u64,
     idle_presents_held: bool,
+    shared_frames: Vec<u64>,
     open_after_close: usize,
     other_still_shown: bool,
-    third_boots: u32,
-    third_on_its_own_device: bool,
+    late_boots: u32,
+    late_on_its_own_device: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -314,6 +315,7 @@ struct WindowsDriver {
     animate_a: Rc<Cell<bool>>,
     tenant: Rc<RefCell<Option<Arc<RenderCore>>>>,
     control: bool,
+    before_animation: Vec<u64>,
     step: Step,
     turns: u32,
     readings: WindowsReadings,
@@ -342,6 +344,11 @@ impl WindowsDriver {
     fn presents(&self, id: ProjectionId) -> u64 {
         let multi = self.windows.multi.as_ref().unwrap();
         multi.slot(id).map_or(0, |w| w.s.presentation_sequence)
+    }
+
+    fn all_presents(&self) -> Vec<u64> {
+        let multi = self.windows.multi.as_ref().unwrap();
+        multi.windows().map(|id| self.presents(id)).collect()
     }
 
     fn device_of(&self, id: ProjectionId) -> Option<*const wgpu::Device> {
@@ -446,9 +453,9 @@ impl WindowsDriver {
         }
         let b = now.1;
         self.animate_a.set(true);
+        self.before_animation = self.all_presents();
         let multi = self.windows.multi.as_ref().unwrap();
-        let kicked: &[ProjectionId] = if self.control { &[A, B] } else { &[A] };
-        for &id in kicked {
+        for id in multi.windows().filter(|id| self.control || *id == A) {
             if let Some(native) = multi.slot(id).and_then(|w| w.native_window.as_ref()) {
                 native.request_redraw();
             }
@@ -462,23 +469,31 @@ impl WindowsDriver {
     fn animating(&mut self, event_loop: &dyn ActiveEventLoop, a0: u64, b0: u64) {
         let frames = self.presents(A).saturating_sub(a0);
         let idle_frames = self.presents(B).saturating_sub(b0);
-        if frames < 8 || (self.control && idle_frames == 0) {
+        let shared = self
+            .all_presents()
+            .iter()
+            .zip(&self.before_animation)
+            .map(|(now, before)| now - before)
+            .collect::<Vec<_>>();
+        let shown = shared.iter().sum::<u64>();
+        if shown < if self.control { 90 } else { 8 } {
             return;
         }
+        self.readings.shared_frames = shared;
         self.animate_a.set(false);
         self.readings.animated_frames = frames;
         self.readings.idle_frames = idle_frames;
         self.readings.idle_presents_held = self.presents(B) == b0;
         if self.control {
             let multi = self.windows.multi.as_mut().unwrap();
-            let third = multi
+            let late = multi
                 .with_window(B, |w| {
                     w.s.shared.render_core = None;
                     w.s.shared.render_recovery = None;
                     w.s.runner.as_mut().unwrap().open(
-                        window_lens("C"),
+                        window_lens("D"),
                         HostOptions {
-                            title: "cambium window C".into(),
+                            title: "cambium window D".into(),
                             initial_logical_size: (360.0, 240.0),
                             ..Default::default()
                         },
@@ -486,9 +501,9 @@ impl WindowsDriver {
                 })
                 .unwrap();
             self.windows.after_turn(event_loop, &[B]);
-            self.readings.third_boots = self.boots();
-            self.readings.third_on_its_own_device =
-                self.device_of(third).is_some() && self.device_of(third) != self.device_of(B);
+            self.readings.late_boots = self.boots();
+            self.readings.late_on_its_own_device =
+                self.device_of(late).is_some() && self.device_of(late) != self.device_of(B);
         }
         let multi = self.windows.multi.as_mut().unwrap();
         multi.with_window(A, |w| w.request_close(crate::CloseRequest::Native));
@@ -584,7 +599,10 @@ fn drive_windows(control: bool) -> WindowsReadings {
             },
         )
     };
-    let windows = vec![window("A", (480.0, 360.0)), window("B", (720.0, 480.0))];
+    let mut windows = vec![window("A", (480.0, 360.0)), window("B", (720.0, 480.0))];
+    if control {
+        windows.push(window("C", (400.0, 300.0)));
+    }
     let init = move |_: &HostWake| WindowsInit {
         state: Shared::default(),
         sheet: WSHEET.into(),
@@ -598,6 +616,7 @@ fn drive_windows(control: bool) -> WindowsReadings {
         animate_a,
         tenant,
         control,
+        before_animation: Vec::new(),
         step: Step::Launched,
         turns: 0,
         readings: WindowsReadings::default(),
@@ -640,12 +659,17 @@ fn windows() {
 }
 
 #[test]
-#[ignore = "headed: opens three windows on a GPU"]
+#[ignore = "headed: opens four windows on a GPU"]
 #[cfg(not(target_os = "macos"))]
 fn windows_control() {
     let r = drive_windows(true);
-    assert_eq!(r.third_boots, 2, "forgetting the core boots another");
-    assert!(r.third_on_its_own_device);
-    assert!(r.idle_frames > 0, "an animating B presents");
-    assert_eq!(r.open_after_close, 2);
+    assert_eq!(r.late_boots, 2, "forgetting the core boots another");
+    assert!(r.late_on_its_own_device);
+    let (least, most) = (r.shared_frames.iter().min(), r.shared_frames.iter().max());
+    assert!(
+        least.unwrap() + 2 >= *most.unwrap(),
+        "three animating windows share the frames: {:?}",
+        r.shared_frames
+    );
+    assert_eq!(r.open_after_close, 3);
 }
