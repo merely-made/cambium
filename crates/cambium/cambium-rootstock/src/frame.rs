@@ -558,7 +558,7 @@ where
 mod layout;
 
 #[path = "frame/offscreen.rs"]
-mod offscreen;
+pub(crate) mod offscreen;
 
 #[path = "frame/shadows.rs"]
 mod shadows;

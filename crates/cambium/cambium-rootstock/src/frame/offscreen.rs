@@ -1,6 +1,7 @@
 //! A renderer admits a fixed number of letters in a frame, so a page scrolled inside a
 //! pane sends the letters near the part in view and not the rest.
 
+use netrender::{Scene, SceneOp};
 use paint_list_api::{
     ClipKind, LayoutPoint, LayoutRect, PaintCmd, PaintEnvelope, TransformKind, TransformSpec,
 };
@@ -58,6 +59,45 @@ pub(super) fn drop_letters(envelope: &mut PaintEnvelope) {
                 run.glyphs.retain(|glyph| {
                     let LayoutPoint { x, y, .. } = glyph.point;
                     !(x < near.min.x || x > near.max.x || y < near.min.y || y > near.max.y)
+                });
+                return !run.glyphs.is_empty();
+            },
+            _ => {},
+        }
+        true
+    });
+}
+
+/// The same for a scene a producer has drawn, whose letters are placed by its transforms.
+pub(crate) fn drop_scene_letters(scene: &mut Scene) {
+    let (width, height) = (scene.viewport_width as f32, scene.viewport_height as f32);
+    let transforms = &scene.transforms;
+    let mut filtered: Vec<bool> = Vec::new();
+    scene.ops.retain_mut(|op| {
+        match op {
+            SceneOp::PushLayer(layer) => {
+                let inside = filtered.last().copied().unwrap_or(false);
+                filtered.push(inside || !layer.filters.is_empty());
+            },
+            SceneOp::PopLayer => {
+                filtered.pop();
+            },
+            SceneOp::GlyphRun(run) if !run.glyphs.is_empty() => {
+                let Some(m) = transforms
+                    .get(run.transform_id as usize)
+                    .map(|transform| transform.m)
+                    .filter(|m| m[3] == 0.0 && m[7] == 0.0 && m[15] == 1.0)
+                    .filter(|_| filtered.last() != Some(&true))
+                else {
+                    return true;
+                };
+                let reach = run.font_size * REACH;
+                let across = reach * (m[0].abs() + m[4].abs());
+                let down = reach * (m[1].abs() + m[5].abs());
+                run.glyphs.retain(|glyph| {
+                    let x = m[0] * glyph.x + m[4] * glyph.y + m[12];
+                    let y = m[1] * glyph.x + m[5] * glyph.y + m[13];
+                    !(x < -across || x > width + across || y < -down || y > height + down)
                 });
                 return !run.glyphs.is_empty();
             },

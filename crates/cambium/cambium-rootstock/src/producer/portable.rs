@@ -187,7 +187,7 @@ impl ProducerRegistry {
                 texture_key: key,
                 error,
             })?;
-            let output = match output {
+            let mut output = match output {
                 PortableSceneUpdate::Produced(output) => output,
                 PortableSceneUpdate::Retain {
                     source_identity,
@@ -223,6 +223,7 @@ impl ProducerRegistry {
                     error: PortableProducerError::InvalidSource,
                 });
             }
+            crate::frame::offscreen::drop_scene_letters(&mut output.scene);
             let alpha = match output.alpha {
                 SourceAlpha::Straight => ResourceAlpha::Straight,
                 SourceAlpha::Premultiplied => ResourceAlpha::Premultiplied,

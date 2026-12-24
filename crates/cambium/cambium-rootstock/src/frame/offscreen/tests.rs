@@ -148,3 +148,63 @@ fn a_clip_inside_a_turned_part_still_counts() {
     ];
     assert_eq!(kept(commands), lines(0..=7));
 }
+
+/// The letters a scene of 100 by 100 keeps of one run of a letter a line.
+fn kept_of_scene(lines: u32, transform: netrender::Transform, filtered: bool) -> Vec<u32> {
+    let mut scene = Scene::new(100, 100);
+    scene.transforms.push(transform);
+    let transform_id = scene.transforms.len() as u32 - 1;
+    if filtered {
+        let mut layer = netrender::SceneLayer::clip(netrender::SceneClip::None);
+        layer.filters.push(netrender::SceneFilter::Blur(4.0));
+        scene.push_layer(layer);
+    }
+    scene.ops.push(SceneOp::GlyphRun(netrender::SceneGlyphRun {
+        font_id: 1,
+        font_size: 10.0,
+        glyphs: (0..lines)
+            .map(|id| netrender::Glyph {
+                id,
+                x: 5.0,
+                y: id as f32 * LINE,
+            })
+            .collect(),
+        color: [0.0, 0.0, 0.0, 1.0],
+        transform_id,
+        clip_rect: netrender::NO_CLIP,
+        clip_corner_radii: [0.0; 4],
+        font_axis_values: Vec::new(),
+    }));
+    drop_scene_letters(&mut scene);
+    scene
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            SceneOp::GlyphRun(run) => Some(run.glyphs.iter().map(|glyph| glyph.id)),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+#[test]
+fn a_producers_long_page_keeps_the_letters_near_its_window() {
+    use netrender::Transform;
+    let page = |transform| kept_of_scene(50_000, transform, false);
+    assert_eq!(page(Transform::IDENTITY), Vec::from_iter(0..=7));
+    assert_eq!(
+        page(Transform::translate_2d(0.0, -1000.0)),
+        Vec::from_iter(48..=57)
+    );
+    assert_eq!(
+        page(Transform::rotate_2d(-std::f32::consts::FRAC_PI_2)),
+        Vec::from_iter(0..=7)
+    );
+    assert!(page(Transform::translate_2d(0.0, 2000.0)).is_empty());
+}
+
+#[test]
+fn a_producers_filtered_letters_are_left_whole() {
+    let kept = kept_of_scene(100, netrender::Transform::IDENTITY, true);
+    assert_eq!(kept, Vec::from_iter(0..100));
+}
