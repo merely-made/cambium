@@ -324,16 +324,16 @@ fn register_fonts(
         match font.family.as_deref() {
             Some(generic @ ("sans-serif" | "serif" | "monospace" | "system-ui")) => {
                 match text.register_generic_font_bytes(font.bytes.clone(), generic) {
-                    Ok(_) => {
-                        let normal = "normal".parse().expect("`normal` font-feature-settings");
-                        text.register_font_face_bytes(font.bytes.clone(), generic, &normal);
-                    },
+                    Ok(_) => text.register_font_face_bytes(
+                        font.bytes.clone(),
+                        generic,
+                        Default::default(),
+                    ),
                     Err(error) => errors.push(error),
                 }
             },
             Some(family) => {
-                let normal = "normal".parse().expect("`normal` font-feature-settings");
-                text.register_font_face_bytes(font.bytes.clone(), family, &normal)
+                text.register_font_face_bytes(font.bytes.clone(), family, Default::default())
             },
             None => text.register_font_bytes(font.bytes.clone()),
         }
