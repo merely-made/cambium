@@ -53,6 +53,9 @@ impl std::fmt::Display for LeafFragmentAdmissionError {
 }
 
 #[cfg(test)]
+#[path = "frame/border_tests.rs"]
+mod border_tests;
+#[cfg(test)]
 #[path = "frame/gpu_binding_controls.rs"]
 mod gpu_binding_controls;
 
@@ -95,6 +98,15 @@ impl Drop for FrameTrace {
             format_args!("unwinding={}", std::thread::panicking()),
         );
     }
+}
+
+fn paint_envelope(list: &genet_livery::LiveryPaintList) -> PaintEnvelope {
+    let mut envelope = PaintEnvelope::from_list(list);
+    let solid = paint_list_render::draw_unsupported_borders_solid(&mut envelope.commands);
+    if solid > 0 && FrameTrace::enabled() {
+        eprintln!("[cambium-frame] phase=borders-drawn-solid count={solid}");
+    }
+    envelope
 }
 
 struct SpriggingSource<'a> {
@@ -272,7 +284,7 @@ where
             .s
             .shared
             .producers
-            .admit_portable(plan, shadows::as_shapes(PaintEnvelope::from_list(&list)))?;
+            .admit_portable(plan, shadows::as_shapes(paint_envelope(&list)))?;
         if let Some((profile, plan_started, assembly_started)) = timing {
             profile.portable_producer_plan_us =
                 elapsed_us(assembly_started.duration_since(plan_started));
@@ -292,7 +304,7 @@ where
         let Some(list) = self.emit_paint_list(lw, lh, None) else {
             return Ok(None);
         };
-        let envelope = PaintEnvelope::from_list(&list);
+        let envelope = paint_envelope(&list);
         let mut translated =
             paint_list_render::translate_envelope_with_external_textures(&envelope)?;
         if let Err(error) = self

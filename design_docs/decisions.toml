@@ -142,6 +142,12 @@ area = "Surfaces"
 summary = "Lend one application runner to a separately presented browser viewport"
 draws_on = ["cambium-presentation D2", "turnstone:graphshell-synthesis D81"]
 
+[decisions."cambium-presentation D5"]
+title = "A border the renderer cannot draw is drawn solid (Mark, 2026-12-24)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-10-28_cambium_presentation_plan.md"
+area = "Surfaces"
+summary = "An app window draws a border its renderer cannot draw as a solid one instead of refusing the frame"
+
 [decisions."conformance D1"]
 title = "Genet may change, and so may the callers that breaks in four repositories (Mark, 2026-12-23)"
 source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md"

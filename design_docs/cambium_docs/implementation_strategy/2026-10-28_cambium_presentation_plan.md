@@ -1,6 +1,6 @@
 # Cambium presentation: browser tenants, UA widgets, portable tiles and operator presence
 
-**Status:** 2026-12-21: in progress. The second browser viewport (V1, D4) has landed in Cambium. Browser acceptance belongs to Turnstone. Previous review, 2026-12-08: in progress; no phase here is recorded as done. The composition plan is archived: its P0 to P5 are implemented and P6's machine-checkable part is met on macOS (2026-11-20); what it left open is under "Received from the composition plan". The raster retention plan is archived with R8 complete; its open items are under "Received from the raster retention plan". D1 to D3 (2026-11-21) are ruled and unbuilt. This plan retains the browser-tenant, UA-widget, portable-tile and operator-presence residue cut on 2026-10-28. Browser presentation tenants are built and qualified within their recorded scopes; overlay roots P0–P2 retired with their substrate and P3–P6 remain unstarted. Turnstone already supplies the retained whole-pane owner used by the settings pilot; broader portable-tile and headed acceptance remain below. Operator presence still lacks a live host/source.
+**Status:** 2026-12-24: in progress. Borders the renderer cannot draw are drawn solid (D5, landed). The second browser viewport (V1, D4) landed on 2026-12-21. Browser acceptance belongs to Turnstone. Previous review, 2026-12-08: in progress; no phase here is recorded as done. The composition plan is archived: its P0 to P5 are implemented and P6's machine-checkable part is met on macOS (2026-11-20); what it left open is under "Received from the composition plan". The raster retention plan is archived with R8 complete; its open items are under "Received from the raster retention plan". D1 to D3 (2026-11-21) are ruled and unbuilt. This plan retains the browser-tenant, UA-widget, portable-tile and operator-presence residue cut on 2026-10-28. Browser presentation tenants are built and qualified within their recorded scopes; overlay roots P0–P2 retired with their substrate and P3–P6 remain unstarted. Turnstone already supplies the retained whole-pane owner used by the settings pilot; broader portable-tile and headed acceptance remain below. Operator presence still lacks a live host/source.
 
 Revised 2026-12-08 against graphshell host code: status brought up to date; the composition and raster retention plans' open items received below; citations of the 2026-10-28 archive now name Mere's archive by path, where those plans are; `PortableKeyed`'s file and workbench's version corrected.
 
@@ -239,6 +239,21 @@ frame; none is built, and no phase is sized yet (open question 14).
 
   Links: area Surfaces · draws on cambium-presentation D2, turnstone:graphshell-synthesis D81 · summary Lend one application runner to a separately presented browser viewport
 
+- **D5. A border the renderer cannot draw is drawn solid (Mark, 2026-12-24):**
+  Evidence: Netrender draws solid and grooved borders, and dashes or dots
+  when all four sides match. It refuses a frame with any other border, and
+  the window then keeps its last picture. Redshank's Overview stopped that
+  way (Woodshed c5b302ce). Web pages have had a solid line instead since
+  Netrender fe9f85905. Offered: draw it solid in app windows too
+  (recommended), or keep refusing. Answer: "Draw it solid". What follows:
+  Rootstock makes those borders solid before the desktop's renderer or the
+  browser's sees them. A border with a size or colour that is no number
+  still refuses the frame, and so does anything else the renderer cannot
+  draw. Outcome: refines the constraint that required unsupported paint is
+  refused.
+
+  Links: area Surfaces · summary An app window draws a border its renderer cannot draw as a solid one instead of refusing the frame
+
 ## Open questions
 
 1. The viewer-level task boxes: Task 1 and Tasks 3 to 7 of the tenants plan stayed unticked although its Progress reports them done (Task 2 is ticked). Reconcile the record, or drop the boxes? From: `mere/design_docs/archive_docs/2026-10-28/2026-10-13_browser_presentation_tenants_plan.md:53-69, 130-255, 277-296`
@@ -283,6 +298,11 @@ frame; none is built, and no phase is sized yet (open question 14).
 - 2026-10-06: the overlay roots' surviving library parts are the controls (`crates/cambium/cambium/src/controls/`, `select.rs`, `slider.rs`) and `host_pool` with its splice-safety test (`tags.rs`); no `HighlightRegistry`, `OverlayRegistry`, `set_overlay` or `ContentLayout` remains in Mere or Genet's components. From: `mere/design_docs/archive_docs/2026-10-28/2026-07-05_overlay_roots_and_ua_widgets_plan.md:4-12, 118-123`
 
 ## Progress
+
+- 2026-12-24: D5 landed: `paint_envelope` in `cambium-rootstock/src/frame.rs`,
+  with Netrender's `draw_unsupported_borders_solid`, so one rule says which
+  borders can be drawn. `CAMBIUM_HOST_FRAME_TRACE=1` tells how many were made
+  solid.
 
 - 2026-12-21: V1 landed in `cambium-web`. Each viewport draws its own
   projection and routes input through a scoped lease of the mounted host's

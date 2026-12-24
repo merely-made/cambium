@@ -585,7 +585,7 @@ Found by following a frozen page, 2026-12-23:
 
 - Netrender's portable renderer refuses a whole frame over one shadow with rounded corners or a blur. The page then keeps its last picture, or none, while everything else on it goes on working. A web host uses that renderer when `wgpu_portable_scene` is set, and always on WebGL2. Turnstone's Companion is the one app that does.
 - A selected radio button had such a shadow, and so had every open menu of the menu bar and every overlay panel. Rootstock now draws shadows as shapes before that renderer sees them, and the browser's console says why a frame was refused. A test draws the whole component catalog and an open menu.
-- The same renderer still refuses a blurred shadow in a producer's own scene, text shadows, inverted or elliptical rounded clips, all but six blend modes, filters, masks, tiled gradients, image borders, dotted or dashed lines, and some border styles. An app's sheet that uses one of these stops the page.
+- The same renderer still refuses a blurred shadow in a producer's own scene, text shadows, inverted or elliptical rounded clips, all but six blend modes, filters, masks, tiled gradients, image borders, and dotted or dashed lines. An app's sheet that uses one of these stops the page. Borders it cannot draw are drawn solid since 2026-12-24 (cambium-presentation D5).
 - On the desktop a shadow without blur is drawn with square corners. Hocket, Redshank and Cleromancy make their focus rings of inset shadows, which then do not follow a rounded control. Read, not looked at on a screen.
 - Genet makes no box for an `::after` in the flow whose content is empty, whatever size the sheet gives it. A positioned one works.
 
