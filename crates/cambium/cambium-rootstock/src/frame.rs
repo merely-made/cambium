@@ -180,7 +180,10 @@ where
         if let Some(zoom) = self.s.pending_ui_zoom.take() {
             self.set_ui_zoom(zoom);
         }
-        animating
+        let now_ms = self.s.anim_base.elapsed().as_secs_f64() * 1000.0;
+        let inertia = self.step_touch_inertia(now_ms);
+        let scrollbar_fading = self.s.scrollbar_fade.any_visible(crate::Instant::now());
+        animating || inertia || scrollbar_fading
     }
 
     pub(crate) fn emit_paint_list(
@@ -209,7 +212,14 @@ where
         );
         let now = crate::Instant::now();
         let fade = &self.s.scrollbar_fade;
-        layout.append_scrollbars(&view, &mut list, &|t| fade.alpha(t, now));
+        let cursor = self.s.cursor;
+        let dragging = self
+            .s
+            .scrollbar_drag
+            .map(|drag| (drag.target, drag.axis));
+        layout.append_scrollbars_with_state(&view, &mut list, cursor, dragging, &|t| {
+            fade.alpha(t, now)
+        });
         Some(list)
     }
 

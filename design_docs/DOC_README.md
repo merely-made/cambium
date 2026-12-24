@@ -11,6 +11,8 @@ graphshell/design_docs/archive_docs/2026-12-14/2026-12-13_cambium_split_plan.md.
 
 - Scenograph engine boundary (2026-12-19): `scenograph/design_docs/scenograph_docs/implementation_strategy/2026-12-19_scenograph_engine_plan.md`. The [toolkit architecture](cambium_docs/technical_architecture/2026-09-03_cambium_architecture.md) describes how Cambium hosts it.
 
+- [Touch, scroll, and scrollbar input stack](cambium_docs/implementation_strategy/2026-12-23_touch_and_scroll_stack_plan.md): **in progress, 2026-12-23**: shared Rootstock touch-pan/inertia, non-passive cursor-synced web wheel, painted/interactive overlay scrollbars (D1–D3), and keyboard container scrolling across `cambium-web` and `cambium-desktop`.
+
 - [Paper fallback](cambium_docs/implementation_strategy/2026-12-10_paper_fallback_plan.md): **complete, 2026-12-15**: Turnstone 7001a15c uses Tabard paper and ink for unstyled web pages and standalone text, with independent Reader colours, Workshop preview and Pandect persistence. Genet 4bc64ceef33 supplies the page defaults.
 
 - [Split closeout](cambium_docs/implementation_strategy/2026-12-14_split_closeout_plan.md): dependency gates, desktop probes, surface clients and Pelt Workshop.

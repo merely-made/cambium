@@ -426,6 +426,28 @@ where
     draw(&mut host.borrow_mut());
     lifetime.check()?;
 
+    let prior_touch_action = (
+        canvas
+            .style()
+            .get_property_value("touch-action")
+            .unwrap_or_default(),
+        canvas.style().get_property_priority("touch-action"),
+    );
+    let _ = canvas.style().set_property("touch-action", "none");
+    let restore_canvas = canvas.clone();
+    lifetime.on_dispose(move || {
+        let style = restore_canvas.style();
+        if prior_touch_action.0.is_empty() {
+            let _ = style.remove_property("touch-action");
+        } else {
+            let _ = style.set_property_with_priority(
+                "touch-action",
+                &prior_touch_action.0,
+                &prior_touch_action.1,
+            );
+        }
+    });
+
     let event_host = host.clone();
     let target: crate::events::InputTarget<State, Logic, V> = Rc::new(move |handle| {
         if let Ok(mut host) = event_host.try_borrow_mut() {

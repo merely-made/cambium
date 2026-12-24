@@ -114,12 +114,4 @@ impl OwnedLayout {
         });
         list.scrolled(-self.viewport_scroll.0, -self.viewport_scroll.1)
     }
-
-    pub(crate) fn append_scrollbars<D: LayoutDom<NodeId = NodeId>>(
-        &self,
-        _dom: &D,
-        _list: &mut LiveryPaintList,
-        _alpha: &impl Fn(ScrollTarget) -> f32,
-    ) {
-    }
 }

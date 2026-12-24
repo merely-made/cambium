@@ -472,6 +472,50 @@ where
         self.relayout();
     }
 
+    pub fn wheel_at(&mut self, x: f32, y: f32, dx: f32, dy: f32) {
+        self.host.wheel_at(x, y, dx, dy);
+        self.relayout();
+    }
+
+    pub fn touch_start(&mut self, id: i32, x: f32, y: f32, timestamp_ms: f64) {
+        self.host.touch_start(id, x, y, timestamp_ms);
+        self.relayout();
+    }
+
+    pub fn touch_move(&mut self, id: i32, x: f32, y: f32, timestamp_ms: f64) {
+        self.host.touch_move(id, x, y, timestamp_ms);
+        self.relayout();
+    }
+
+    pub fn touch_end(&mut self, id: i32, x: f32, y: f32, timestamp_ms: f64) {
+        self.host.touch_end(id, x, y, timestamp_ms);
+        self.relayout();
+    }
+
+    pub fn touch_cancel(&mut self, id: i32) {
+        self.host.touch_cancel(id);
+        self.relayout();
+    }
+
+    pub fn step_touch_inertia(&mut self, now_ms: f64) -> bool {
+        let active = self.host.step_touch_inertia(now_ms);
+        self.relayout();
+        active
+    }
+
+    pub fn set_reduced_motion(&mut self, reduced: bool) {
+        self.host.set_reduced_motion(reduced);
+    }
+
+    pub fn scrollbars(&self) -> Vec<cambium_rootstock::ScrollbarGeometry> {
+        let Some(layout) = self.host.s.layout.as_ref() else {
+            return Vec::new();
+        };
+        let dom = self.runner().dom();
+        let dom_ref = dom.borrow();
+        layout.scrollbars(&*dom_ref)
+    }
+
     pub fn wheel_from_winit(&mut self, delta: winit::event::MouseScrollDelta, scale_factor: f64) {
         let (dx, dy) = genet_winit_host::wheel_delta_from_winit_logical(delta, scale_factor);
         self.host.wheel(dx, dy);

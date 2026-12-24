@@ -73,6 +73,7 @@ where
         };
         host.s.user_zoom = host.options.ui_zoom.clamp(MIN_ZOOM, MAX_ZOOM);
         host.s.zoom_seen = host.ui_zoom();
+        host.s.reduced_motion = host.options.reduced_motion;
         host
     }
 

@@ -44,7 +44,8 @@ mod owned_layout;
 pub use cambium::{CaretAffinity, CaretPosition, CaretSelection};
 pub use genet_livery::VectorImage;
 pub use owned_layout::{
-    HostVectors, LayoutUpdate, OwnedLayout, PaintPlanes, ScrollAlign, ScrollTarget, SemanticStamp,
+    HostVectors, LayoutUpdate, OwnedLayout, PaintPlanes, ScrollAlign, ScrollAxis, ScrollTarget,
+    ScrollbarGeometry, SemanticStamp,
 };
 pub mod producer;
 mod scene_producer;

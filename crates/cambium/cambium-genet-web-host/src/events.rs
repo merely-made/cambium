@@ -142,6 +142,13 @@ where
                     meta: e.meta_key(),
                 };
                 let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
+                if e.pointer_type() == "touch" {
+                    e.prevent_default();
+                    let _ = c.set_pointer_capture(e.pointer_id());
+                    host.touch_start(e.pointer_id(), x, y, e.time_stamp());
+                    w.request_redraw();
+                    return;
+                }
                 host.pointer_moved(x, y);
                 match e.button() {
                     0 => host.click_again(presses.press((x, y), Instant::now())),
@@ -175,6 +182,12 @@ where
                     meta: e.meta_key(),
                 };
                 let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
+                if e.pointer_type() == "touch" {
+                    e.prevent_default();
+                    host.touch_move(e.pointer_id(), x, y, e.time_stamp());
+                    w.request_redraw();
+                    return;
+                }
                 host.pointer_moved(x, y);
                 w.request_redraw();
             });
@@ -200,6 +213,13 @@ where
                     meta: e.meta_key(),
                 };
                 let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
+                if e.pointer_type() == "touch" {
+                    let _ = c.release_pointer_capture(e.pointer_id());
+                    host.touch_end(e.pointer_id(), x, y, e.time_stamp());
+                    w.request_redraw();
+                    draw(host);
+                    return;
+                }
                 host.pointer_moved(x, y);
                 match e.button() {
                     0 => host.release(),
@@ -239,6 +259,11 @@ where
         web_sys::PointerEvent,
         move |e: web_sys::PointerEvent| {
             h(&mut |host| {
+                if e.pointer_type() == "touch" {
+                    host.touch_cancel(e.pointer_id());
+                    w.request_redraw();
+                    return;
+                }
                 if host.holds_pointer(e.pointer_id()) {
                     host.cancel_pointer();
                     w.request_redraw();
@@ -274,9 +299,27 @@ where
         }
     );
 
+    macro_rules! listen_non_passive {
+        ($target:expr, $name:literal, $ty:ty, $handler:expr) => {{
+            let listener_lifetime = lifetime.clone();
+            #[allow(unused_mut)]
+            let mut handler = $handler;
+            let closure = Closure::<dyn FnMut($ty)>::new(move |event| {
+                if listener_lifetime.admitted() {
+                    handler(event);
+                }
+            });
+            let callback = closure.as_ref().clone();
+            lifetime.listen_non_passive($target.as_ref(), $name, &callback, move || {
+                drop(closure)
+            })?;
+        }};
+    }
+
     let h = host.clone();
+    let c = canvas.clone();
     let w = window.clone();
-    listen!(
+    listen_non_passive!(
         canvas,
         "wheel",
         web_sys::WheelEvent,
@@ -290,7 +333,8 @@ where
                     alt: e.alt_key(),
                     meta: e.meta_key(),
                 };
-                host.wheel(dx, dy);
+                let (x, y) = local(&c, e.client_x(), e.client_y(), host.ui_zoom());
+                host.wheel_at(x, y, dx, dy);
                 w.request_redraw();
             });
         }

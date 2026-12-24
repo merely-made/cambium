@@ -42,7 +42,8 @@ pub use cambium_rootstock::{
     FrameProfile, HOST_WHEEL_LINE_PX, Host, HostFont, HostHooks, HostImage, HostOptions,
     HostPointer, HostWake, HostWindow, IdlePolicy, Init, Key, KeyInterceptHook, KeyPress,
     Modifiers, NamedKey, PaintCaptureFn, PreparedPresentationObserver, RelayoutCause,
-    RelayoutProfile, RelayoutWork, Runner, ScrollAlign, ScrollIntoView, Surface, VectorImage,
+    RelayoutProfile, RelayoutWork, Runner, ScrollAlign, ScrollAxis, ScrollIntoView, ScrollTarget,
+    ScrollbarGeometry, Surface, VectorImage,
     VectorImageSource, WheelUnit, WindowCommand, WindowCommands, WindowFrame, WindowGeometry,
     WindowTree, ZOOM_LADDER, fit_zoom, ladder_step, read_frame,
 };
@@ -977,6 +978,44 @@ where
                 kind: winit::event::PointerKind::Mouse,
                 ..
             } => self.pointer_left(),
+            WindowEvent::PointerMoved {
+                source: winit::event::PointerSource::Touch { finger_id, .. },
+                position,
+                ..
+            } => {
+                let (x, y) = self.layout_point(position.x, position.y);
+                let now_ms = self.core.s.anim_base.elapsed().as_secs_f64() * 1000.0;
+                self.core
+                    .touch_move(finger_id.into_raw() as i32, x, y, now_ms);
+            },
+            WindowEvent::PointerButton {
+                state: ElementState::Pressed,
+                button: winit::event::ButtonSource::Touch { finger_id, .. },
+                position,
+                ..
+            } => {
+                let (x, y) = self.layout_point(position.x, position.y);
+                let now_ms = self.core.s.anim_base.elapsed().as_secs_f64() * 1000.0;
+                self.core
+                    .touch_start(finger_id.into_raw() as i32, x, y, now_ms);
+            },
+            WindowEvent::PointerButton {
+                state: ElementState::Released,
+                button: winit::event::ButtonSource::Touch { finger_id, .. },
+                position,
+                ..
+            } => {
+                let (x, y) = self.layout_point(position.x, position.y);
+                let now_ms = self.core.s.anim_base.elapsed().as_secs_f64() * 1000.0;
+                self.core
+                    .touch_end(finger_id.into_raw() as i32, x, y, now_ms);
+            },
+            WindowEvent::PointerLeft {
+                kind: winit::event::PointerKind::Touch(finger_id),
+                ..
+            } => {
+                self.core.touch_cancel(finger_id.into_raw() as i32);
+            },
             WindowEvent::PointerButton {
                 state: ElementState::Pressed,
                 button: winit::event::ButtonSource::Mouse(MouseButton::Left),

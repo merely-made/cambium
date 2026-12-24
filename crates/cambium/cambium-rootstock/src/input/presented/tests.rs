@@ -345,3 +345,16 @@ fn a_press_moves_the_caret_only_in_the_field_it_lands_on() {
     host.click();
     assert_eq!(caret(&host), 0);
 }
+
+#[test]
+fn wheel_at_updates_cursor_and_scrolls_without_prior_pointer_move() {
+    let mut host = fixture(false);
+    let scroller = node(&host, "scroller");
+    assert_eq!(host.cursor(), (0.0, 0.0));
+    host.wheel_at(230.0, 20.0, 0.0, 35.0);
+    assert_eq!(host.cursor(), (230.0, 20.0));
+    assert_eq!(
+        host.s.layout.as_ref().unwrap().element_scroll()[&scroller].1,
+        35.0
+    );
+}

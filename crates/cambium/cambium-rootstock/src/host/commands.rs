@@ -64,6 +64,9 @@ where
             return IdlePolicy::A11yWake;
         }
         let policy = next_wake.map_or(IdlePolicy::Wait, IdlePolicy::WakeAfter);
+        if self.has_touch_inertia() {
+            return policy.sooner(IdlePolicy::Animate(std::time::Duration::from_millis(16)));
+        }
         if self.s.scrollbar_fade.any_visible(now) {
             return policy.sooner(IdlePolicy::Animate(std::time::Duration::from_millis(33)));
         }

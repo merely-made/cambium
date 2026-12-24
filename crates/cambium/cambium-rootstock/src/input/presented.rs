@@ -108,8 +108,15 @@ where
         std::iter::successors(Some(node), |&node| dom.parent(node)).collect()
     }
 
+    pub fn wheel_at(&mut self, x: f32, y: f32, dx: f32, dy: f32) {
+        self.s.cursor = (x, y);
+        self.s.pointer = PointerPlace::Inside;
+        self.wheel(dx, dy);
+    }
+
     pub fn wheel(&mut self, dx: f32, dy: f32) {
         let _trace = trace::InputSpan::start("wheel");
+        self.s.touch.clear_inertia();
         if self.s.native_receiving && self.s.displayed_input.is_none() {
             return;
         }

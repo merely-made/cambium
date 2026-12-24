@@ -222,11 +222,49 @@ impl MountLifetime {
         callback: &wasm_bindgen::JsValue,
         keep_closure: impl FnOnce() + 'static,
     ) -> Result<(), String> {
+        self.listen_with_passive(target, name, callback, None, keep_closure)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn listen_non_passive(
+        &self,
+        target: &web_sys::EventTarget,
+        name: &str,
+        callback: &wasm_bindgen::JsValue,
+        keep_closure: impl FnOnce() + 'static,
+    ) -> Result<(), String> {
+        self.listen_with_passive(target, name, callback, Some(false), keep_closure)
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn listen_with_passive(
+        &self,
+        target: &web_sys::EventTarget,
+        name: &str,
+        callback: &wasm_bindgen::JsValue,
+        passive: Option<bool>,
+        keep_closure: impl FnOnce() + 'static,
+    ) -> Result<(), String> {
         use wasm_bindgen::JsCast;
         self.check()?;
-        target
-            .add_event_listener_with_callback(name, callback.unchecked_ref())
-            .map_err(|_| format!("could not attach {name}"))?;
+        match passive {
+            Some(passive) => {
+                let options = web_sys::AddEventListenerOptions::new();
+                options.set_passive(passive);
+                target
+                    .add_event_listener_with_callback_and_add_event_listener_options(
+                        name,
+                        callback.unchecked_ref(),
+                        &options,
+                    )
+                    .map_err(|_| format!("could not attach {name}"))?;
+            },
+            None => {
+                target
+                    .add_event_listener_with_callback(name, callback.unchecked_ref())
+                    .map_err(|_| format!("could not attach {name}"))?;
+            },
+        }
         let target = target.clone();
         let name = name.to_owned();
         let callback = callback.clone();

@@ -505,6 +505,13 @@ mod scrolling;
 
 use scrolling::{element_scroll_range, extend_scroll_extent};
 
+#[path = "owned_layout/scrollbars.rs"]
+pub(crate) mod scrollbars;
+pub use scrollbars::{ScrollAxis, ScrollbarGeometry};
+
+#[path = "owned_layout/touch_action.rs"]
+pub(crate) mod touch_action;
+
 #[path = "owned_layout/painting.rs"]
 mod painting;
 
