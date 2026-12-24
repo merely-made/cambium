@@ -285,7 +285,8 @@ fn raw_decoration_geometry_inherits_nested_scroll_clip_opacity_and_transform_onc
 #[test]
 fn an_empty_field_still_paints_a_caret_inside_its_scope() {
     let mut dom = ScriptedDom::new();
-    let root = dom.document();
+    let document = dom.document();
+    let root = element(&mut dom, document, "div", "");
     let field = element(
         &mut dom,
         root,

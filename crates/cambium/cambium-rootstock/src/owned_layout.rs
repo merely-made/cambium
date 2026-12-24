@@ -1,7 +1,7 @@
 use std::{collections::HashMap, rc::Rc};
 
 use genet_livery::{
-    Device, IncrementalStyle, InteractionStates, LiveryLayout, LiveryPaintList, StylePlane,
+    Device, IncrementalStyle, InteractionStates, LiveryLayout, LiveryPaintList, Overflow, StylePlane,
     StyleSet, TextPaintPhase, TextRange, TextSystem, ViewportSizes,
     emit_paint_list_with_text_system_scrolled_with_images, hit_test_with_scroll,
     layout_with_text_system,
@@ -34,6 +34,8 @@ pub(crate) use presented_input::{FrozenDomCapture, FrozenDomWork};
 mod tests;
 #[cfg(test)]
 mod text_paint_tests;
+#[cfg(test)]
+mod window_overflow_tests;
 
 pub(crate) type FocusedTextPaint = (NodeId, VisualCaret, Option<(usize, usize)>);
 
@@ -91,6 +93,8 @@ pub struct OwnedLayout {
     viewport: (f32, f32),
     viewport_scroll: (f32, f32),
     element_scroll: Rc<HashMap<NodeId, (f32, f32)>>,
+    /// The axes the window scrolls along: a page can hide what overflows its outermost box.
+    window_axes: (bool, bool),
     content_extent: (f32, f32),
     images: HashMap<String, Vec<u8>>,
     vectors: Option<HostVectors>,
@@ -262,21 +266,23 @@ impl OwnedLayout {
 }
 
 fn clips_content(styles: &StylePlane<NodeId>, node: NodeId) -> bool {
-    let clips = |property| {
-        styles
-            .computed_style(node, property)
-            .is_some_and(|value| value != "visible")
-    };
-    clips("overflow-x") || clips("overflow-y")
+    used_overflow(styles, node)
+        .into_iter()
+        .any(|used| used != Overflow::Visible)
 }
 
 fn scroll_axes(styles: &StylePlane<NodeId>, node: NodeId) -> (bool, bool) {
-    let scrolls = |property| {
-        styles
-            .computed_style(node, property)
-            .is_some_and(|value| matches!(value.as_str(), "auto" | "scroll"))
-    };
-    (scrolls("overflow-x"), scrolls("overflow-y"))
+    let [x, y] =
+        used_overflow(styles, node).map(|used| matches!(used, Overflow::Auto | Overflow::Scroll));
+    (x, y)
+}
+
+/// What a box does with its overflow. The outermost box has none left once the window takes it,
+/// though its computed style still says what the page set.
+fn used_overflow(styles: &StylePlane<NodeId>, node: NodeId) -> [Overflow; 2] {
+    styles
+        .get(node)
+        .map_or([Overflow::Visible; 2], |style| [style.overflow_x, style.overflow_y])
 }
 
 fn computed_px(styles: &StylePlane<NodeId>, node: NodeId, property: &str) -> f32 {
@@ -355,6 +361,7 @@ fn content_extent<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     styles: &StylePlane<NodeId>,
     fragments: &LiveryLayout<NodeId>,
+    window_axes: (bool, bool),
 ) -> (f32, f32) {
     let mut extent = (0.0, 0.0);
     extend_scroll_extent(
@@ -363,7 +370,7 @@ fn content_extent<D: LayoutDom<NodeId = NodeId>>(
         fragments,
         dom.document(),
         (0.0, 0.0),
-        (true, true),
+        window_axes,
         &mut extent,
     );
     extent

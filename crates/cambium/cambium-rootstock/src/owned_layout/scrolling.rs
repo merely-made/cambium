@@ -402,15 +402,8 @@ pub(super) fn extend_scroll_extent<D: LayoutDom<NodeId = NodeId>>(
             extent.1 = extent.1.max(fragment.y + fragment.height + end.1);
         }
     }
-    let visible = |property| {
-        styles
-            .computed_style(node, property)
-            .is_none_or(|value| value == "visible")
-    };
-    let axes = (
-        axes.0 && visible("overflow-x"),
-        axes.1 && visible("overflow-y"),
-    );
+    let [x, y] = used_overflow(styles, node).map(|used| used == Overflow::Visible);
+    let axes = (axes.0 && x, axes.1 && y);
     if !axes.0 && !axes.1 {
         return;
     }

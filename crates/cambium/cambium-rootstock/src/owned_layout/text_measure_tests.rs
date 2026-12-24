@@ -19,7 +19,10 @@ fn name(name: &str) -> QualName {
 pub(super) fn field(pieces: &[Piece<'_>], style: &str) -> (ScriptedDom, OwnedLayout, NodeId) {
     let mut dom = ScriptedDom::new();
     let node = dom.create_element(name("div"));
-    dom.append_child(dom.document(), node);
+    // The window takes the outermost box's direction and overflow, so the field goes inside one.
+    let page = dom.create_element(name("div"));
+    dom.append_child(dom.document(), page);
+    dom.append_child(page, node);
     dom.set_attribute(node, name("style"), &format!("{FIELD}{style}"));
     for piece in pieces {
         let (parent, text) = match piece {

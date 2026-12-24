@@ -89,3 +89,18 @@ hashing. The full layout leaves restyling out.
 | row insert, sheet with `:nth-child` | 263, 329 | 1,194, 1,766 | 35,695 |
 
 The "before" run was on a busier machine: its full layout took nearly twice as long.
+
+## 2026-12-23: rows that enter and leave
+
+Genet's `replay_timing` (release, O-PC), median of three, restyle and layout together. Raw runs:
+`Code/testing/cambium/cheap-inserts-2026-12-23/`. "Before" is Genet 3406dfe72d8. The machine was
+busier for "before": its full layout took 1.5 to 2.7 times as long, so compare the shares too.
+
+| ms | before | after |
+|---|---|---|
+| 1,000 rows: full layout | 752 | 283 |
+| 1,000 rows: row insert | 352 | 62 |
+| 5,000 rows: full layout | 6,569 | 4,364 |
+| 5,000 rows: row insert | 2,386 (36% of full) | 339 (8% of full) |
+| 5,000 rows, fractional line height: full layout | 7,691 | 4,413 |
+| 5,000 rows, fractional line height: row insert | 3,596 (47%) | 1,401 (32%) |

@@ -2,7 +2,7 @@ use super::*;
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::{LayoutDomMut, QualName};
 
-const VIEWPORT: (f32, f32) = (300.0, 400.0);
+pub(super) const VIEWPORT: (f32, f32) = (300.0, 400.0);
 
 impl OwnedLayout {
     pub(super) fn rebuild_drained(&mut self, dom: &mut ScriptedDom, width: f32, height: f32) {
@@ -12,7 +12,7 @@ impl OwnedLayout {
     }
 }
 
-fn style(dom: &mut ScriptedDom, node: NodeId, declarations: &str) {
+pub(super) fn style(dom: &mut ScriptedDom, node: NodeId, declarations: &str) {
     dom.set_attribute(
         node,
         QualName::new(None, Namespace::from(""), LocalName::from("style")),
@@ -20,7 +20,7 @@ fn style(dom: &mut ScriptedDom, node: NodeId, declarations: &str) {
     );
 }
 
-fn div(dom: &mut ScriptedDom, parent: NodeId, declarations: &str) -> NodeId {
+pub(super) fn div(dom: &mut ScriptedDom, parent: NodeId, declarations: &str) -> NodeId {
     let node = dom.create_element(QualName::new(
         None,
         Namespace::from(""),
@@ -31,9 +31,15 @@ fn div(dom: &mut ScriptedDom, parent: NodeId, declarations: &str) -> NodeId {
     node
 }
 
+/// The page's outermost box. The window takes its overflow, so what scrolls by itself goes inside.
+fn page(dom: &mut ScriptedDom) -> NodeId {
+    let document = dom.document();
+    div(dom, document, "")
+}
+
 fn fixture() -> (ScriptedDom, OwnedLayout, NodeId, NodeId, NodeId) {
     let mut dom = ScriptedDom::new();
-    let root = dom.document();
+    let root = page(&mut dom);
     let scroller = div(&mut dom, root, "width:100px;height:50px;overflow:auto;");
     let content = div(&mut dom, scroller, "width:100px;height:200px;");
     let other = div(&mut dom, root, "width:100px;height:50px;overflow:auto;");
@@ -52,7 +58,7 @@ fn fixture() -> (ScriptedDom, OwnedLayout, NodeId, NodeId, NodeId) {
 #[test]
 fn element_reveal_notifies_each_two_axis_plane_once_and_keeps_start_vertical() {
     let mut dom = ScriptedDom::new();
-    let root = dom.document();
+    let root = page(&mut dom);
     let scroller = div(
         &mut dom,
         root,
@@ -226,7 +232,7 @@ fn document_extent_nested_recorder_repeated_wheel_stays_in_child() {
 fn document_extent_excludes_hidden_clip_auto_and_scroll_descendants() {
     for overflow in ["hidden", "clip", "auto", "scroll"] {
         let mut dom = ScriptedDom::new();
-        let root = dom.document();
+        let root = page(&mut dom);
         let boundary = div(
             &mut dom,
             root,
@@ -253,7 +259,7 @@ fn document_extent_clips_only_the_bounded_axis() {
         ("overflow-x:visible;overflow-y:clip;", (600.0, 0.0)),
     ] {
         let mut dom = ScriptedDom::new();
-        let root = dom.document();
+        let root = page(&mut dom);
         let boundary = div(
             &mut dom,
             root,
@@ -280,7 +286,7 @@ fn document_extent_clips_only_the_bounded_axis() {
 fn document_extent_preserves_visible_outer_overflow_and_boundary_border_box() {
     for bounded in [false, true] {
         let mut dom = ScriptedDom::new();
-        let root = dom.document();
+        let root = page(&mut dom);
         let outer_style = if bounded {
             "margin-left:100px;margin-top:100px;width:500px;height:600px;overflow:auto;"
         } else {
@@ -373,7 +379,7 @@ fn a_caret_paints_in_its_fields_text_colour() {
 fn formatting_lines_supply_own_and_visible_descendant_scroll_range() {
     for descendant in [false, true] {
         let mut dom = ScriptedDom::new();
-        let root = dom.document();
+        let root = page(&mut dom);
         let scroller = div(
             &mut dom,
             root,
@@ -407,7 +413,7 @@ fn formatting_lines_supply_own_and_visible_descendant_scroll_range() {
 fn clipped_descendant_lines_do_not_expand_the_outer_scroll_range() {
     for overflow in ["hidden", "clip", "auto", "scroll"] {
         let mut dom = ScriptedDom::new();
-        let root = dom.document();
+        let root = page(&mut dom);
         let scroller = div(&mut dom, root, "width:220px;height:180px;overflow:auto;");
         let child = div(
             &mut dom,
@@ -441,7 +447,7 @@ fn clipped_descendant_lines_do_not_expand_the_outer_scroll_range() {
 #[test]
 fn later_text_fragments_contribute_beyond_short_formatting_lines() {
     let mut dom = ScriptedDom::new();
-    let root = dom.document();
+    let root = page(&mut dom);
     let scroller = div(
         &mut dom,
         root,

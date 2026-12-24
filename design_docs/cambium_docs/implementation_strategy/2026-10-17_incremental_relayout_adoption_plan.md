@@ -1,9 +1,10 @@
 # Cambium native hosts: incremental relayout adoption plan
 
-**Date:** 2026-10-17. **Status:** 2026-12-23: in progress. P0, P1 and P3 landed. P3 landed as a
+**Date:** 2026-10-17. **Status:** 2026-12-24: in progress. P0, P1 and P3 landed. P3 landed as a
 general route inside `OwnedLayout`'s existing Genet call, so P2's extraction was not needed for it.
-Any change at an unchanged viewport now lays out only the boxes it reaches. P4 is partly open; see
-"State on 2026-12-23". Other work after 2026-11-20 is recorded by the table projection plan
+Any change at an unchanged viewport now lays out only the boxes it reaches. An inserted or
+removed row restyles and rebuilds only what it affects. P4 is partly open; see "State on
+2026-12-24". Other work after 2026-11-20 is recorded by the table projection plan
 (`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-11-14_table_projection_plan.md`)
 (its D59 to D85). Approved by the owner 2026-10-17 as proposed; P1 landed be7906481.
 
@@ -357,16 +358,58 @@ placed outside them are laid out again rather than reused.
 
 **Still proportional to the page:**
 
-- A change of style or structure rebuilds the box tree, and copies reused fragments.
+- A change of style or structure rebuilds the box tree, and copies reused fragments. (Rows entering
+  and leaving: see "State on 2026-12-24".)
 - An insert also restyles its later siblings when the sheet has sibling rules; this is the largest
-  cost of an insert.
+  cost of an insert. (Changed since: see "State on 2026-12-24".)
 - Accessibility and the paint list are made whole after this route.
 - A second copy of the page for input is copied whole, except after a change laid out in one box.
 
 **Gates.** E holds in Genet's `layout/replay_tests.rs` (with text-find rectangles) and Rootstock's
 `incremental_tests.rs` (100 and 1,000 rows, scrolled and not). T: 5,000 rows take 20 to 22 ms for
 one text change, inside the proposed 50 ms. The other proposed condition, under twice the 1,000-row
-time, is missed: 2.5 and 5.2 times in two runs. The bar is still the owner's to set.
+time, is missed: 2.5 and 5.2 times in two runs. See "The T bar in use" below.
+
+### State on 2026-12-24
+
+**The T bar in use.** 5,000 rows under 50 ms for one text change. The coordinator of this work chose
+it on 2026-12-23. It is not the owner's approval, and it is easy to change back; decision 2 below
+stays open. **Known scaling gap:** the other proposed condition, 5,000 rows in under twice the
+1,000-row time, is missed at 2.5 and 5.2 times, and this bar does not hide that.
+
+**Rows that enter or leave (Genet 0aa7ba26).**
+
+- **Restyling.** Each element keeps a mark of the position-dependent rules it matched. After an
+  insert, removal or move, the new elements are restyled, and the others are only asked whether
+  their mark changed. An element whose mark changed is restyled by itself, and its children only if
+  a value they inherit changed. Documents with shadow trees, and sheets that use `sibling-index()`
+  or `sibling-count()`, still restyle the whole parent.
+- **Boxes.** A list whose children are all blocks (in a block, flex or grid parent) adds and removes
+  boxes in the box tree it has. Debug builds check that the result equals a regenerated tree. Text
+  or inline siblings, table parts, list items as parents, and the first or last in-flow block of a
+  block parent still regenerate it.
+- **Time.** A row insert in the `:nth-child` sheet takes 339 ms at 5,000 rows, from 2,386 ms, and
+  62 ms at 1,000, from 352. The runs are in the receipts, with their different machine load.
+
+**Still proportional to the page after an insert (5,000 rows):** half the rows really do change
+between odd and even, and restyling them is 174 of the 339 ms. Placing and copying the unchanged
+rows is about 117, and comparing styles 34. With a fractional line height, rows that land on another
+pixel are laid out again: 6,983 boxes and 1,401 ms.
+
+**P4, item by item.** Style passes and box-tree regeneration: as above. A multi-root local
+formatter: covered by the general route, which lays out several changed boxes in one pass
+(`two_rows_in_one_frame`). Hover and focus: done on 2026-12-23. **Open:** paint-list reuse for
+unchanged regions, and copying of unchanged fragments. The partial accessibility publish belongs to
+the table projection plan (its D59 to D78).
+
+**Gates.** E: `replay_tests/splices.rs` covers rows entering and leaving block, flex and grid lists,
+lists emptied and refilled, and rows among text, floats and table parts;
+`tests/positional_restyle.rs` compares 17 sheets with a fresh cascade.
+
+**The window's overflow.** Genet gives the `overflow` of a page's outermost box to the window, as CSS
+does. Rootstock's window now follows it: it does not scroll along an axis set to `hidden` or `clip`.
+Rootstock reads used values (`StylePlane::get`) to decide what scrolls and clips, because
+`computed_style` still answers what the page set. `owned_layout/window_overflow_tests.rs` covers it.
 
 ### An app that lays out its own panes, 2026-12-23
 

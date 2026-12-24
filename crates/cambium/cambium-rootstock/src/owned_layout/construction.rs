@@ -48,7 +48,8 @@ impl OwnedLayout {
         .expect("Cambium's authored Livery layout must resolve");
         let layout_with_text_us = elapsed_us(phase.elapsed());
         let phase = crate::Instant::now();
-        let content_extent = content_extent(dom, &styles, &fragments);
+        let window_axes = styles.viewport_scroll_axes();
+        let content_extent = content_extent(dom, &styles, &fragments, window_axes);
         let content_extent_us = elapsed_us(phase.elapsed());
         Self {
             style_set,
@@ -68,6 +69,7 @@ impl OwnedLayout {
             viewport: (width, height),
             viewport_scroll: (0.0, 0.0),
             element_scroll: Rc::default(),
+            window_axes,
             content_extent,
             images: images.clone(),
             vectors,
@@ -202,9 +204,13 @@ impl OwnedLayout {
     }
 
     fn publish_geometry<D: LayoutDom<NodeId = NodeId>>(&mut self, dom: &D, measure_extent: bool) {
+        let window_axes = self.styles.viewport_scroll_axes();
+        let measure_extent = measure_extent || window_axes != self.window_axes;
+        self.window_axes = window_axes;
         self.content_extent_us = if measure_extent {
             let phase = crate::Instant::now();
-            self.content_extent = content_extent(dom, &self.styles, &self.fragments);
+            self.content_extent =
+                content_extent(dom, &self.styles, &self.fragments, self.window_axes);
             elapsed_us(phase.elapsed())
         } else {
             0
