@@ -102,6 +102,7 @@ impl Drop for FrameTrace {
 
 fn paint_envelope(list: &genet_livery::LiveryPaintList) -> PaintEnvelope {
     let mut envelope = PaintEnvelope::from_list(list);
+    offscreen::drop_letters(&mut envelope);
     let solid = paint_list_render::draw_unsupported_borders_solid(&mut envelope.commands);
     if solid > 0 && FrameTrace::enabled() {
         eprintln!("[cambium-frame] phase=borders-drawn-solid count={solid}");
@@ -555,6 +556,9 @@ where
 
 #[path = "frame/layout.rs"]
 mod layout;
+
+#[path = "frame/offscreen.rs"]
+mod offscreen;
 
 #[path = "frame/shadows.rs"]
 mod shadows;
