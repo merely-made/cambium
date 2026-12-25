@@ -860,7 +860,7 @@ fn open_lane<F: 'static>(
                     .surface_profile
                     .clone()
                     .unwrap_or_else(|| registries.surface_profile().clone()),
-                fence_handle: None,
+                ..Default::default()
             };
             let producer = registries
                 .surfaces()
