@@ -54,20 +54,28 @@ fn find(dom: &ScriptedDom, node: NodeId, name: &str, value: &str) -> Option<Node
         .find_map(|child| find(dom, child, name, value))
 }
 
-fn rect_of(case: Case, name: &str, value: &str) -> Rect {
+fn host(case: Case, sheet: &str) -> Harness<Case, Logic, Child> {
     let mut host = Harness::with_hooks(
         Init {
             state: case,
             logic: root as Logic,
-            sheet: POPOVER_CSS.to_string(),
+            sheet: format!("{POPOVER_CSS}{sheet}"),
             fonts: Vec::new(),
             images: Vec::new(),
         },
         inert_hooks(),
     );
     host.layout_at(800.0, 400.0);
+    host
+}
+
+fn rect_in(host: &Harness<Case, Logic, Child>, name: &str, value: &str) -> Rect {
     let node = host.with_dom(|dom| find(dom, dom.document(), name, value).expect(value));
     host.painted_rect(node).expect("layout")
+}
+
+fn rect_of(case: Case, name: &str, value: &str) -> Rect {
+    rect_in(&host(case, ""), name, value)
 }
 
 fn rects(case: Case) -> (Rect, Rect) {
@@ -134,4 +142,65 @@ fn an_open_popover_moves_nothing_in_its_toolbar() {
         )
     };
     assert_eq!(after(true), after(false), "the button after the popover");
+}
+
+#[test]
+fn a_panel_stays_between_the_sides_of_the_window() {
+    let at_the_right = Case {
+        placement: PopoverPlacement::BelowStart,
+        toolbar: "display:flex; padding-left:600px;",
+        open: true,
+    };
+    let at_the_left = Case {
+        placement: PopoverPlacement::BelowEnd,
+        toolbar: "display:flex;",
+        open: true,
+    };
+    let margins = ".popover { margin-left:6px; margin-right:6px; }";
+    for (case, inside, sheet) in [
+        (at_the_right, 640.0, ""),
+        (at_the_right, 640.0, margins),
+        (at_the_left, 0.0, ""),
+        (at_the_left, 0.0, margins),
+    ] {
+        let mut host = host(case, sheet);
+        let what = format!("{:?} with `{sheet}`", case.placement);
+        near(rect_in(&host, "class", "popover").0, inside, &what);
+        assert_eq!(host.viewport_scroll(), (0.0, 0.0));
+
+        // With room enough it is where its styles put it.
+        let trigger = rect_in(&host, "id", "trigger");
+        host.layout_at(1600.0, 400.0);
+        if case.toolbar == at_the_right.toolbar {
+            let margin = if sheet.is_empty() { 0.0 } else { 6.0 };
+            near(rect_in(&host, "class", "popover").0, trigger.0 + margin, &what);
+        }
+        host.layout_at(100.0, 400.0);
+        near(rect_in(&host, "class", "popover").0, 0.0, &what);
+    }
+}
+
+#[test]
+fn a_panel_opens_inside_a_window_that_is_scrolled_and_stays_put() {
+    let mut host = host(
+        Case {
+            placement: PopoverPlacement::BelowStart,
+            toolbar: "display:flex; width:1200px; padding-left:800px;",
+            open: false,
+        },
+        "",
+    );
+    host.wheel_at(10.0, 10.0, 200.0, 0.0);
+    let scrolled = host.viewport_scroll();
+    assert!(scrolled.0 > 100.0);
+
+    host.update(|case| case.open = true);
+    let moved = |host: &Harness<Case, Logic, Child>| {
+        rect_in(host, "class", "popover").0 - rect_in(host, "id", "trigger").0
+    };
+    near(rect_in(&host, "class", "popover").0, 640.0, "the panel");
+    let by = moved(&host);
+    host.update(|case| case.toolbar = "display:flex; width:1300px; padding-left:800px;");
+    near(moved(&host), by, "the panel beside its trigger");
+    assert_eq!(host.viewport_scroll(), scrolled);
 }

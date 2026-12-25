@@ -240,6 +240,7 @@ where
     pub(crate) text_input: Option<(NodeId, crate::TextPurpose)>,
     pub last_hover: Option<u64>,
     pub last_focus: Option<u64>,
+    pub(crate) placed_layers: std::collections::HashMap<NodeId, (i32, i32, i32)>,
     pub last_hover_hit: Option<NodeId>,
     pub(crate) pointer: crate::input::PointerPlace,
     /// What the runner was told that the pointer is on, and the layout in which that was looked up.

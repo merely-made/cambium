@@ -147,6 +147,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/frame/accessibility/admission.rs`
 - `crates/cambium/cambium-rootstock/src/frame/accessibility/retained.rs`
 - `crates/cambium/cambium-rootstock/src/frame/accessibility/route.rs`
+- `crates/cambium/cambium-rootstock/src/frame/aside.rs`
 - `crates/cambium/cambium-rootstock/src/frame/gpu_binding_controls.rs`
 - `crates/cambium/cambium-rootstock/src/frame/layout.rs`
 - `crates/cambium/cambium-rootstock/src/frame/layout/list_tests.rs`
@@ -366,6 +367,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium/src/retained_composition/view.rs`
 - `crates/cambium/cambium/src/retained_mount.rs`
 - `crates/cambium/cambium/src/retained_mount/tests.rs`
+- `crates/cambium/cambium/src/runner/aside.rs`
 - `crates/cambium/cambium/src/runner/disabled.rs`
 - `crates/cambium/cambium/src/runner/disabled_tests.rs`
 - `crates/cambium/cambium/src/runner/focus_within.rs`

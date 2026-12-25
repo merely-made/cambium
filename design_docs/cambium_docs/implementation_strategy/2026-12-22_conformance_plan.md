@@ -298,6 +298,7 @@ pub fn on_hover_content(child, |state, HoverContent { shown }| ..);
 - The focus goes to the first control, unless something in the scope asks for it.
 - Escape closes the topmost thing that listens, wherever the focus is, and nothing below it.
 - `overlay_surface`, popovers and command surfaces use this. A `select` list does not contain the focus.
+- What hangs off its opener stays between the sides of the window. Rootstock moves it back in after the layout, by margins at the end of its own style, so its styles go on saying where it belongs. One that is wider than the window begins at the left edge. Its height is left to the styles.
 
 **What a key or a request gives the focus to is scrolled into view**, by the least that shows it, as browsers do (CSSOM View, "nearest"). Something taller than its area stays where it is if any of it shows. A press scrolls nothing.
 
@@ -667,6 +668,7 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-25: a menu or popover near the edge of the window stays inside it. Knot's "Open" stuck out by 21 px, and the focus going into it scrolled the whole window sideways.
 - 2026-12-25: CF1, CF9 and most of CF8 landed on main, together with Genet's part and Inker's fix (D5). Scripts find controls by role and name, and the catalog is used that way from end to end. The checker's first pass over the catalog found some 50 faults; most are of controls that CF5 has yet to rework.
 - 2026-12-25: every renderer draws rounded and blurred shadows (D4), and Rootstock's own shapes for them are gone.
 - 2026-12-24: the first part of CF5 landed on main: menus, tabs, the select box, radio groups, selection bars, check boxes, labels, and one Tab stop to a list. Turnstone, Cleromancy, Woodshed and Knot follow with the look of an open list's highlight, and Turnstone and Knot with a few lines for check boxes and menu items that stay open.

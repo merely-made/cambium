@@ -555,6 +555,9 @@ where
     }
 }
 
+#[path = "frame/aside.rs"]
+mod aside;
+
 #[path = "frame/layout.rs"]
 mod layout;
 

@@ -166,6 +166,13 @@ impl OwnedLayout {
         ))
     }
 
+    /// Where an element's box begins across the document, however far that is scrolled, and how wide
+    /// it is.
+    pub(crate) fn start_and_width(&self, node: NodeId) -> Option<(f32, f32)> {
+        let fragment = self.fragments.get(node)?;
+        Some((fragment.x, fragment.width))
+    }
+
     pub(crate) fn walk_painted_geometry<'a, D: LayoutDom<NodeId = NodeId>>(
         &'a self,
         dom: &D,

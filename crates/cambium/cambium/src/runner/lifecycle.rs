@@ -64,6 +64,7 @@ where
             file_request: None,
             layers: Vec::new(),
             marked_modal: Vec::new(),
+            aside: Default::default(),
             hover_contents: Default::default(),
             at_keys: false,
             foreign: None,

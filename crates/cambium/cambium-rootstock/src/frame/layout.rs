@@ -119,6 +119,12 @@ where
         if let Some(layout) = self.s.layout.as_mut() {
             layout.set_vector_scale(scale);
         }
+        drop(dom_ref);
+        if rebuilt {
+            self.keep_layers_inside(&mut muts);
+        }
+        let dom_ref = dom.borrow();
+        let view = crate::WindowDom::new(&dom_ref, mount);
         let runner = self.s.runner.as_mut();
         let focused = runner.and_then(|runner| runner.take_focus_to_show());
         if let (Some(node), Some(layout)) = (focused, self.s.layout.as_mut()) {

@@ -4,7 +4,7 @@ use crate::{BESIDE_MODAL_ATTRIBUTE, MODAL_ATTRIBUTE};
 use crate::{FocusScope, InitialFocus, OverlayDismiss};
 
 pub(super) struct OpenLayer {
-    node: NodeId,
+    pub(super) node: NodeId,
     scope: Option<FocusScope>,
     /// What had the focus when it opened, and everything around that.
     opener: Vec<NodeId>,

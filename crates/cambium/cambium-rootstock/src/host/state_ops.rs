@@ -116,6 +116,7 @@ where
             draining_a11y: false,
             pending_scroll: Vec::new(),
             caret_followed: None,
+            placed_layers: std::collections::HashMap::new(),
             last_frame_profile: None,
             tab_held: false,
         }

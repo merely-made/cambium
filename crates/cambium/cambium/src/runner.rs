@@ -92,6 +92,7 @@ where
     file_request: Option<crate::FileRequest>,
     layers: Vec<layers::OpenLayer>,
     marked_modal: Vec<NodeId>,
+    aside: std::collections::HashMap<NodeId, aside::Aside>,
     hover_contents: hover_contents::HoverContents,
     /// A key is being answered.
     at_keys: bool,
@@ -397,6 +398,9 @@ mod tests;
 
 #[path = "runner/app_runner.rs"]
 mod app_runner;
+
+#[path = "runner/aside.rs"]
+mod aside;
 pub use app_runner::PreparationPurpose;
 
 #[path = "runner/disabled.rs"]

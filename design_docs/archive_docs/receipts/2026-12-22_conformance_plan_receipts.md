@@ -252,3 +252,17 @@ CF1, CF9, most of CF8 and Cambium's side of D4, with Genet's five commits up to 
   `cambium-desktop` from Windows for `x86_64-unknown-linux-gnu` and `aarch64-apple-darwin`: no
   errors, with the stand-in for the C compiler.
 - Not run: any of it with a screen reader, which takes a person.
+
+## 2026-12-25
+
+The same landing on e5b217e4, the zoom dial's gestures, with Genet 2dc1c312977, Inker 38cf1d8 with
+its fix and popovers that stay inside the window, Windows, debug build:
+
+- The test programs of `cargo test --workspace`, one after another: 2,135 passed, the same 3 failed,
+  32 ignored, in 117 programs. Genet's own for the seven packages: 801 passed, 5 ignored.
+
+With Genet's five commits on 540cfd59ce1 instead, before its box alignment:
+
+- The component catalog: 2 passed, with its pages written again.
+- Chromium 151 headless, `examples/actions_page` through `run.mjs`: 111 of 111 checks with WebGPU,
+  with the portable renderer and with WebGL2.

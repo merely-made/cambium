@@ -488,6 +488,17 @@ where
         self.projection(id)?.tree.modal_scope()
     }
 
+    pub fn open_layers(&self, id: ProjectionId) -> Vec<(NodeId, f32)> {
+        self.projection(id)
+            .map_or_else(Vec::new, |p| p.tree.open_layers())
+    }
+
+    pub fn move_layer(&mut self, id: ProjectionId, node: NodeId, by: f32, margins: (f32, f32)) {
+        if let Some(Some(projection)) = self.projections.get_mut(id.0) {
+            projection.tree.move_layer(node, by, margins);
+        }
+    }
+
     pub fn focus_target(&self, id: ProjectionId, hit: NodeId) -> Option<NodeId> {
         self.projection(id).and_then(|p| p.tree.focus_target(hit))
     }

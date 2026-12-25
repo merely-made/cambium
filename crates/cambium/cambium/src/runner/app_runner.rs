@@ -182,6 +182,17 @@ where
         self.tree.modal_scope()
     }
 
+    /// What is open over the rest, and how far to the right each of it was moved.
+    pub fn open_layers(&self) -> Vec<(NodeId, f32)> {
+        self.tree.open_layers()
+    }
+
+    /// Moves an open layer to the right of where its styles put it. `margins` are the ones that it
+    /// has on the left and the right while it has not been moved.
+    pub fn move_layer(&mut self, node: NodeId, by: f32, margins: (f32, f32)) {
+        self.tree.move_layer(node, by, margins);
+    }
+
     pub fn take_file_request(&mut self) -> Option<crate::FileRequest> {
         self.tree.take_file_request()
     }
