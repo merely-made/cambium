@@ -148,6 +148,16 @@ where
         self.tree.outcome()
     }
 
+    /// Whether anything hears a click that is asked for here.
+    pub fn takes_click(&self, node: NodeId) -> bool {
+        self.tree.takes_click(node)
+    }
+
+    /// Whether anything hears keys here, and so may take an edit.
+    pub fn takes_edit(&self, node: NodeId) -> bool {
+        self.tree.takes_edit(node)
+    }
+
     pub fn takes_value(&self, node: NodeId) -> bool {
         self.tree.takes_value(node)
     }

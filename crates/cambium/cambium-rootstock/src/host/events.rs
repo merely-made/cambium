@@ -118,7 +118,6 @@ pub struct FrameProfile {
     pub portable_assembly_us: u64,
     pub portable_materialize_us: u64,
     pub portable_materialization_reused: bool,
-    pub shadows_us: u64,
     pub raster_us: u64,
     pub raster_reused: bool,
     pub native_pending: bool,

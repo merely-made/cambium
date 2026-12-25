@@ -91,6 +91,9 @@ pub struct Lane<P: Product> {
     pub(crate) errors: Vec<String>,
     pub(crate) misses: RefCell<Vec<String>>,
     pub(crate) clicks: crate::Clicks,
+    /// What a script asked for the way assistive technology does, until it is answered.
+    pub(crate) asked: Option<cambium_rootstock::A11yReceipt>,
+    pub(crate) conformance: crate::conform::Conformance,
     exit_code: Rc<Cell<i32>>,
     frame_limit: Option<u32>,
     frames: u64,
@@ -140,6 +143,8 @@ impl<P: Product> Lane<P> {
             errors: Vec::new(),
             misses: RefCell::new(Vec::new()),
             clicks: crate::Clicks::default(),
+            asked: None,
+            conformance: Default::default(),
             exit_code,
             frame_limit: None,
             frames: 0,
@@ -283,6 +288,9 @@ impl<P: Product> Lane<P> {
         if let Some(publication) = &self.a11y_publication {
             receipt["a11y_publication"] = serde_json::json!(publication);
         }
+        if !self.conformance.checks.is_empty() {
+            receipt["conformance"] = serde_json::json!(self.conformance.checks);
+        }
         if let Some(commands) = &self.commands {
             receipt["commands"] = serde_json::json!(commands);
         }
@@ -385,7 +393,9 @@ impl<P: Product> Lane<P> {
                     true
                 },
             };
+            let settled = self.conformance.settle(&mut self.errors);
             if !clicked
+                && settled
                 && self.pending.is_none()
                 && let Some(mut scenario) = self.scenario.take()
             {
@@ -770,6 +780,7 @@ impl<P: Product> Lane<P> {
                 .iter()
                 .cloned(),
         );
+        lines.extend(self.conformance.checks.iter().map(|check| check.line()));
         for c in &self.records {
             lines.push(format!(
                 "capture {} {}x{} digest={:016x}{}{}",

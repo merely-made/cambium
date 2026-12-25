@@ -1,0 +1,110 @@
+# The component catalog, used by role and name alone, the way a person uses it.
+# cambium-desktop's tests/catalog_by_name.rs runs it in a window of 900 by 700 pixels.
+patience 60
+
+# Check boxes, switches, radio buttons and chips
+click checkbox "Wrap lines"
+expect checkbox "Wrap lines" [checked]
+click switch "Follow the caret"
+expect switch "Follow the caret" [checked]
+click radio "Detailed" in radiogroup "Detail density"
+expect radio "Detailed" [checked]
+expect 1 radio [checked] in radiogroup "Detail density"
+click checkbox "All layers"
+expect 4 checkbox [checked] in group "Layers"
+click checkbox "Rivers"
+expect checkbox "All layers" [checked=mixed]
+expect checkbox "Satellite" [disabled]
+click button "Tags" in toolbar "Visible node kinds"
+expect 2 button [pressed] in toolbar "Visible node kinds"
+
+# Select boxes and sliders
+click combobox "Rendering mode"
+expect combobox "Rendering mode" [expanded]
+click option "Detailed" in listbox "Rendering mode"
+expect combobox "Rendering mode" [expanded=false] [value="Detailed"]
+expect no listbox "Rendering mode"
+request increment slider "Zoom"
+expect slider "Zoom" [value="0.4"]
+request set-value slider "Consultation strength" with 50
+expect slider "Consultation strength" [value="50"]
+
+# Tabs
+click tab "Links" in tablist "Related panel"
+expect tab "Links" [selected]
+expect tabpanel "Links"
+expect no tabpanel "Overview"
+click button "Close Letters"
+expect no tab "Letters"
+expect tab "Plan" [selected]
+
+# A list that is put in another order
+request focus listitem "Notes, position 1 of 3"
+key Space
+key ArrowDown
+key Space
+expect listitem "Notes, position 2 of 3"
+expect listitem "People, position 1 of 3"
+
+# What opens and closes
+click button "Node details"
+expect button "Node details" [expanded]
+click button "Activity" in heading "Activity"
+expect region "Activity"
+expect no region "Identity"
+request expand treeitem "People"
+expect treeitem "Authors" [level=3]
+
+# Text
+fill textbox "Single line" with graphshell
+expect textbox "Single line" [value="graphshell"] [focused]
+expect alert "Add the part after the @."
+fill textbox "Email" with ada@example.org
+expect no alert "Add the part after the @."
+expect textbox "Region" [disabled]
+
+# Menus
+expect menuitem "View" [expanded] in menubar "Page commands"
+click menuitemradio "Double"
+expect no menu "View"
+click menuitem "View" in menubar "Page commands"
+expect menuitemradio "Double" [checked]
+expect menuitemradio "Actual size" [checked=false]
+key Escape
+expect no menu "View"
+expect menuitem "View" [focused] in menubar "Page commands"
+
+# What lies over the page
+click button "Use detail" in dialog "Catalog detail"
+key Escape
+expect no dialog "Catalog detail"
+click button "Open detail surface"
+expect dialog "Catalog detail"
+key Escape
+click button "Marker details"
+click button "Use marker" in dialog "Marker detail"
+key Escape
+expect no dialog
+
+# Lists of commands
+click option "Close tab" in combobox "Catalog actions"
+click option "Close tab" in listbox "Open mode"
+request expand menuitem "Export" in menu "Canvas commands"
+click menuitem "JSON" in menu "Canvas commands"
+
+# A component with a state of its own
+click button "+1"
+expect status "1" in group "Count by 1"
+click button "Count by 5"
+click button "+5"
+expect status "6" in group "Count by 5"
+click button "Report"
+expect status "1 reports"
+click button "Unmount counter"
+expect no group "Count by 5"
+
+# A grid, and controls that the page paints itself
+click columnheader "Name"
+expect gridcell "Node 9999"
+click button "Related person" in group "Related nodes"
+click button "Open graph"

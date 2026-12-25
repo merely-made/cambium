@@ -418,7 +418,7 @@ fn the_grid_tree_is_current_after_a_scroll_and_a_sort() {
         "{:?}",
         probe.texts
     );
-    assert!(probe.has("Row") && probe.has("GridCell") && probe.has("r989c0r989c1"));
+    assert!(probe.has("Row") && probe.has("GridCell") && probe.has("r989c0 r989c1"));
 }
 
 #[test]

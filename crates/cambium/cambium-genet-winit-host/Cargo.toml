@@ -49,6 +49,7 @@ paint_list_render = { workspace = true, features = ["resource-bundle"] }
 sceno = { workspace = true }
 scenograph = { workspace = true }
 scenomise = { workspace = true }
+surface-api = { workspace = true }
 
 layout_dom_api = { workspace = true }
 

@@ -5,8 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use accesskit::{
-    Action, ActionData, Affine, HasPopup, Live, Node as AccessNode, NodeId as AccessNodeId,
-    Orientation, Rect as AccessRect, Role, Toggled, TreeUpdate,
+    Action, ActionData, Affine, Node as AccessNode, NodeId as AccessNodeId, Role, TreeUpdate,
 };
 use genet_host_api::ResourceFetcher;
 use genet_winit_host::{
@@ -15,10 +14,10 @@ use genet_winit_host::{
 };
 use inker::{
     A11yCapability, DocumentA11yAction, DocumentA11yActionData, DocumentA11yActionRequest,
-    DocumentA11yNodeId, DocumentA11yProjection, DocumentA11yRole, EngineProfileBinding,
-    NativeSurfaceHost, SessionButtonState, SessionCursor, SessionIme, SessionInput, SessionKey,
-    SessionModifiers, SessionNavigationCommand, SessionPointerButton, SessionRegistry,
-    SessionScrollKey, SessionSpawnRequest, SurfaceEngineRegistry, SurfaceFrame,
+    DocumentA11yNodeId, DocumentA11yProjection, EngineProfileBinding, NativeSurfaceHost,
+    SessionButtonState, SessionCursor, SessionIme, SessionInput, SessionKey, SessionModifiers,
+    SessionNavigationCommand, SessionPointerButton, SessionRegistry, SessionScrollKey,
+    SessionSpawnRequest, SurfaceEngineRegistry, SurfaceFrame,
 };
 #[cfg(target_os = "windows")]
 use inker::{FrameHandleOwnership, NativeTextureHandle, WebSurfaceEvent};

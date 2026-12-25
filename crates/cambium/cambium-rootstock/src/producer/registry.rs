@@ -10,10 +10,6 @@ use paint_list_api::{
 use super::*;
 use crate::{NodeId, OwnedLayout, Surface};
 
-#[cfg(test)]
-#[path = "shadow_namespace_tests.rs"]
-mod shadow_namespace_tests;
-
 #[path = "portable.rs"]
 mod portable;
 pub use portable::PortableCaptureError;
@@ -27,9 +23,8 @@ mod legacy;
 mod native;
 
 const LOCAL_PRODUCER_END: u64 = 1 << 62;
-const SHADOW_MASK_IMAGE_KEY_BASE: u64 = 0xFFFF_0000_0000_0000;
 const PHYSICAL_PRODUCER_BASE: u64 = 1 << 61;
-const PHYSICAL_PRODUCER_END: u64 = SHADOW_MASK_IMAGE_KEY_BASE - netrender::EXTERNAL_IMAGE_KEY_BASE;
+const PHYSICAL_PRODUCER_END: u64 = LOCAL_PRODUCER_END;
 static NEXT_PHYSICAL_PRODUCER: AtomicU64 = AtomicU64::new(PHYSICAL_PRODUCER_BASE);
 
 fn allocate_renderer_key(next: &AtomicU64) -> Result<u64, ProducerRegistrationError> {
@@ -65,9 +60,6 @@ pub enum ProducerGpuRemapError {
     ForeignInlineImage {
         renderer_key: u64,
     },
-    InconsistentShadowMask {
-        renderer_key: u64,
-    },
     UnsupportedRetainedFragment {
         fragment_id: u64,
     },
@@ -93,17 +85,6 @@ fn remap_gpu_display_list(
     translated: &mut paint_list_render::TranslatedDisplayList,
     binding: impl Fn(u64) -> Result<GpuBinding, ProducerGpuRemapError>,
 ) -> Result<(), ProducerGpuRemapError> {
-    let mut mask_keys = BTreeSet::new();
-    for mask in &translated.box_shadow_masks {
-        if mask.key < SHADOW_MASK_IMAGE_KEY_BASE
-            || !mask_keys.insert(mask.key)
-            || translated.scene.image_sources.contains_key(&mask.key)
-        {
-            return Err(ProducerGpuRemapError::InconsistentShadowMask {
-                renderer_key: mask.key,
-            });
-        }
-    }
     for &key in translated.scene.image_sources.keys() {
         if local_external_key(key).is_some() {
             return Err(ProducerGpuRemapError::ForeignInlineImage { renderer_key: key });
@@ -136,12 +117,7 @@ fn remap_gpu_display_list(
     let mut op_rewrites = Vec::new();
     for (index, op) in translated.scene.ops.iter().enumerate() {
         let key = match op {
-            netrender::SceneOp::Image(image) => {
-                if mask_keys.contains(&image.key) && !producer_boundaries.contains(&index) {
-                    continue;
-                }
-                image.key
-            },
+            netrender::SceneOp::Image(image) => image.key,
             netrender::SceneOp::Pattern(pattern) => pattern.tile,
             netrender::SceneOp::Fragment(fragment) => {
                 return Err(ProducerGpuRemapError::UnsupportedRetainedFragment {

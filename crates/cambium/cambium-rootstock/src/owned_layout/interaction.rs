@@ -147,7 +147,7 @@ impl OwnedLayout {
         if self.retain_layout(dom, &[]) {
             return self.borrowed_work.restyled_nodes > 0;
         }
-        self.layout_resolved(dom);
+        self.layout_resolved(dom, &[]);
         true
     }
 

@@ -843,6 +843,15 @@ impl FrisketSurface {
                 rendered: &|node| self.document.rendered_visible(node),
             },
         ));
+        // The viewer keeps the focus itself, and gives it to whatever takes a press.
+        for (id, access) in &mut tree.nodes {
+            let target = nodes
+                .get(id)
+                .and_then(|node| self.accessibility_target(*node));
+            if target.is_some() && access.supports_action(Action::Click) {
+                access.add_action(Action::Focus);
+            }
+        }
 
         if let Some(focused) = focus.and_then(|target| {
             tree.nodes.iter().find_map(|(id, access)| {

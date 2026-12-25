@@ -445,6 +445,15 @@ where
             .unwrap_or_default()
     }
 
+    pub fn takes_click(&self, id: ProjectionId, node: NodeId) -> bool {
+        self.projection(id)
+            .is_some_and(|p| p.tree.takes_click(node))
+    }
+
+    pub fn takes_edit(&self, id: ProjectionId, node: NodeId) -> bool {
+        self.projection(id).is_some_and(|p| p.tree.takes_edit(node))
+    }
+
     pub fn takes_value(&self, id: ProjectionId, node: NodeId) -> bool {
         self.projection(id)
             .is_some_and(|p| p.tree.takes_value(node))

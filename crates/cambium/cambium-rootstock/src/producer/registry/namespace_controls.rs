@@ -71,7 +71,7 @@ fn physical_identity_exhaustion_is_typed_and_never_wraps() {
     let next = AtomicU64::new(PHYSICAL_PRODUCER_END - 1);
     assert_eq!(
         allocate_renderer_key(&next),
-        Ok(SHADOW_MASK_IMAGE_KEY_BASE - 1)
+        Ok(netrender::external_image_key(PHYSICAL_PRODUCER_END - 1))
     );
     for _ in 0..2 {
         assert_eq!(

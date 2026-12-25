@@ -7,13 +7,12 @@ use crate::document_projection::{
 };
 use crate::owned_layout::A11yJournal;
 use crate::{LeafRegistry, NodeId, OwnedLayout, ProducerRegistry};
-use accesskit::{NodeId as A11yNodeId, Rect, Role};
+use accesskit::{NodeId as A11yNodeId, Rect};
 use cambium::DISABLED_ATTRIBUTE;
-use document_session_api::{
-    DocumentA11yNodeId, DocumentA11yProjection, DocumentA11yRole, DocumentA11ySupport,
-};
+use document_session_api::DocumentA11yNodeId;
+use document_session_api::a11y::accesskit_node;
 use genet_render::{A11ySession, A11yStyleQueries, A11yUpdate};
-use layout_dom_api::{DomMutation, LayoutDom, LocalName, Namespace, QualName};
+use layout_dom_api::{DomMutation, LayoutDom};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -36,7 +35,6 @@ pub struct ComposedSemantics<'a> {
 
 pub(crate) struct RetainedSemantics {
     session: A11ySession<NodeId>,
-    support: DocumentA11ySupport,
     projection: SemanticProjection,
     index: HashMap<A11yNodeId, usize>,
     absolute: HashMap<A11yNodeId, Option<Rect>>,
@@ -86,10 +84,9 @@ impl RetainedSemantics {
         style_queries!(style, &inputs);
         let fragments = source.layout.fragments();
         let session = A11ySession::new(source.dom, fragments, facts.focused, 0, None, &style);
-        let (support, projection) = compose(&session, &inputs);
+        let projection = compose(&session, &inputs);
         let mut retained = Self {
             session,
-            support,
             index: HashMap::new(),
             projection,
             absolute: HashMap::new(),
@@ -137,13 +134,9 @@ impl RetainedSemantics {
             facts: &facts,
         };
         let batch = journal.filter(|journal| {
-            !journal.full
-                && facts.modal == self.modal
-                && !journal.mutations.iter().any(blocks_a_subtree)
+            facts.modal == self.modal && !journal.mutations.iter().any(blocks_a_subtree)
         });
-        let mutations = batch
-            .as_ref()
-            .map_or_else(Vec::new, |journal| on_elements(dom, &journal.mutations));
+        let mutations = batch.as_ref().map_or(&[][..], |journal| &journal.mutations);
         style_queries!(style, &inputs);
         let update = self.session.update(
             dom,
@@ -153,7 +146,7 @@ impl RetainedSemantics {
             None,
             &style,
             batch.as_ref().and_then(|journal| journal.restyled.as_ref()),
-            &mutations,
+            mutations,
         );
         let contributed = !source.leaves.is_empty() || !source.producers.is_empty();
         self.changes = match update {
@@ -162,7 +155,7 @@ impl RetainedSemantics {
                 changed,
                 removed,
                 ..
-            } if !contributed => self.admit(&inputs, &mutations).and_then(|fields| {
+            } if !contributed => self.admit(&inputs, mutations).and_then(|fields| {
                 let shown = |id: &DocumentA11yNodeId| !self.in_a_field(&facts, *id);
                 let added: Vec<_> = added.into_iter().filter(shown).collect();
                 let changed: HashSet<_> = changed.into_iter().filter(shown).chain(fields).collect();
@@ -171,8 +164,7 @@ impl RetainedSemantics {
             _ => None,
         };
         if self.changes.is_none() {
-            let (support, projection) = compose(&self.session, &inputs);
-            (self.support, self.projection) = (support, projection);
+            self.projection = compose(&self.session, &inputs);
             self.composed_whole(&facts);
         }
         self.finish(&inputs);
@@ -353,24 +345,21 @@ impl RetainedSemantics {
                 node
             })
             .collect();
-        let multiline: HashSet<_> = fresh
+        let touched: HashSet<_> = fresh.iter().map(|node| A11yNodeId(node.id.get())).collect();
+        let published = |id: DocumentA11yNodeId| {
+            let id = A11yNodeId(id.get());
+            (touched.contains(&id) || self.index.contains_key(&id)).then_some(id)
+        };
+        let lowered: Vec<_> = fresh
             .iter()
-            .filter(|node| node.role == DocumentA11yRole::TextField && node.state.multiline)
-            .map(|node| A11yNodeId(node.id.get()))
+            .map(|node| {
+                let id = A11yNodeId(node.id.get());
+                let mut node = accesskit_node(node, published);
+                facts.finish(id.0, &mut node);
+                (id, node)
+            })
             .collect();
-        let lowered = genet_render::accesskit_tree_from_projection(DocumentA11yProjection::new(
-            0,
-            self.support.clone(),
-            self.session.root(),
-            fresh,
-        ));
-        let mut touched = HashSet::new();
-        for (id, mut node) in lowered.nodes {
-            if multiline.contains(&id) {
-                node.set_role(Role::MultilineTextInput);
-            }
-            facts.finish(id.0, &mut node);
-            touched.insert(id);
+        for (id, node) in lowered {
             let nodes = &mut self.projection.tree.nodes;
             match self.index.get(&id) {
                 Some(&i) => nodes[i].1 = node,
@@ -389,7 +378,7 @@ impl RetainedSemantics {
             let session = self.session.node(DocumentA11yNodeId::new(id.0));
             let absolute = session
                 .and_then(|node| node.bounds)
-                .map(|bounds| rect(facts.painted.get(&id.0).copied().unwrap_or(bounds)));
+                .map(|bounds| rect(facts.place(id.0, bounds)));
             self.absolute.insert(*id, absolute);
         }
     }
@@ -459,28 +448,6 @@ impl<D: LayoutDom<NodeId = NodeId>> Inputs<'_, D> {
     }
 }
 
-/// The session patches elements, so a change of text becomes one of the element that holds it.
-fn on_elements<D: LayoutDom<NodeId = NodeId>>(
-    dom: &D,
-    mutations: &[DomMutation<NodeId>],
-) -> Vec<DomMutation<NodeId>> {
-    let text = QualName::new(None, Namespace::default(), LocalName::from("#text"));
-    mutations
-        .iter()
-        .filter_map(|mutation| match mutation {
-            DomMutation::CharacterDataChanged { node } => {
-                let holder = dom.is_live(*node).then(|| dom.parent(*node)).flatten();
-                holder.map(|node| DomMutation::AttributeChanged {
-                    node,
-                    name: text.clone(),
-                    old_value: None,
-                })
-            },
-            mutation => Some(mutation.clone()),
-        })
-        .collect()
-}
-
 fn blocks_a_subtree(mutation: &DomMutation<NodeId>) -> bool {
     matches!(mutation, DomMutation::AttributeChanged { name, .. }
         if cambium::BLOCKING_ATTRIBUTES.contains(&&*name.local)
@@ -490,13 +457,16 @@ fn blocks_a_subtree(mutation: &DomMutation<NodeId>) -> bool {
 fn compose<D: LayoutDom<NodeId = NodeId>>(
     session: &A11ySession<NodeId>,
     inputs: &Inputs<'_, D>,
-) -> (DocumentA11ySupport, SemanticProjection) {
-    let projection = session.projection();
+) -> SemanticProjection {
     let source = inputs.source;
-    let document = host_projection(&projection, inputs.facts, source.focus);
-    let (leaves, producers) = (source.leaves, source.producers);
-    let composed = compose_from(document, inputs.facts, leaves, producers, None);
-    (projection.support().clone(), composed)
+    let document = host_projection(&session.projection(), inputs.facts, source.focus);
+    compose_from(
+        document,
+        inputs.facts,
+        source.leaves,
+        source.producers,
+        None,
+    )
 }
 
 fn rect(bounds: document_session_api::DocumentA11yBounds) -> Rect {
@@ -534,6 +504,9 @@ pub(crate) fn index(projection: &SemanticProjection) -> HashMap<A11yNodeId, usiz
         .collect()
 }
 
+#[cfg(test)]
+#[path = "retained_page_tests.rs"]
+mod page_tests;
 #[cfg(test)]
 #[path = "retained_tests.rs"]
 mod tests;

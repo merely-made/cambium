@@ -5,7 +5,7 @@ use cambium::PointerClick;
 use genet_render::VisualCaret;
 use genet_scripted_dom::NodeId;
 use layout_dom_api::{DomMutation, LayoutDom as _};
-use paint_list_api::{DeviceIntSize, PaintEnvelope};
+use paint_list_api::{DeviceIntSize, PaintCmd, PaintEnvelope};
 
 use crate::input::to_visual_caret;
 use crate::meristem_bounds::RootView;
@@ -117,7 +117,7 @@ struct SpriggingSource<'a> {
 }
 
 impl SpriggingSource<'_> {
-    fn leaf_commands(&self, key: u64) -> Option<Vec<paint_list_api::PaintCmd>> {
+    fn leaf_commands(&self, key: u64) -> Option<Vec<PaintCmd>> {
         if let Some(plan) = self.portable {
             return plan
                 .commands(key)
@@ -172,6 +172,7 @@ where
                 capture_paint: &mut self.s.pending_paint_capture,
                 pointer: &mut self.s.pending_pointer,
                 a11y: &mut self.s.pending_a11y,
+                checks: &mut self.s.pending_checks,
                 a11y_owner: &self.s.a11y_owner,
                 a11y_publication: crate::A11yPublicationSnapshot {
                     host: self.s.presentation_host,
@@ -285,7 +286,7 @@ where
             .s
             .shared
             .producers
-            .admit_portable(plan, shadows::as_shapes(paint_envelope(&list)))?;
+            .admit_portable(plan, paint_envelope(&list))?;
         if let Some((profile, plan_started, assembly_started)) = timing {
             profile.portable_producer_plan_us =
                 elapsed_us(assembly_started.duration_since(plan_started));
@@ -557,11 +558,11 @@ where
 #[path = "frame/layout.rs"]
 mod layout;
 
+#[path = "frame/marked.rs"]
+mod marked;
+
 #[path = "frame/offscreen.rs"]
 pub(crate) mod offscreen;
-
-#[path = "frame/shadows.rs"]
-mod shadows;
 
 #[path = "frame/accessibility.rs"]
 mod accessibility;

@@ -30,9 +30,6 @@ impl Picture {
         let translated = checked
             .translate()
             .map_err(|refused| format!("{refused:?}"))?;
-        if !translated.box_shadow_masks.is_empty() {
-            return Err("a shadow needs a mask".into());
-        }
         let mut session = CpuSession::new(SparseResourceLimits::default());
         let frame = session
             .render(&translated.scene)

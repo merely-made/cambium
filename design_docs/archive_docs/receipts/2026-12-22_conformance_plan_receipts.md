@@ -218,11 +218,37 @@ The first part of CF5 on 62510b17 with Genet 3cfa357 and Netrender b3f5f96, Wind
   `cambium-desktop` from Windows for `x86_64-unknown-linux-gnu` and `aarch64-apple-darwin`: no
   errors, with the stand-in for the C compiler.
 - `cargo check --all-targets` of the app workspaces with these controls and their few lines of
-  changes, 15 of 16 so far, no errors: Turnstone 9b43cf99 and its web workspace, Knot bb11690f and
+  changes, all 16, no errors: Turnstone 9b43cf99 and its web workspace, Knot bb11690f and
   `knot-document`, Woodshed c3bf02c1 with Hocket, Redshank and Ringdown, Cleromancy 0c577dbc, and
   Isocosm 56966f69 with `cosmograph-host`, `eponym`, `mesocosm`, `shared/isomere` and
-  `shared/isometer`. Graphshell's `host` is the sixteenth. Turnstone, Redshank and Cleromancy were
+  `shared/isometer`, and Graphshell 9f8a502b. Turnstone, Redshank, Cleromancy and Graphshell were
   resolved with every family repository at its newest. Two needed a line under `[patch.crates-io]`:
   `rust-ipns` in Turnstone's web workspace and `gopher-protocol` in Cleromancy.
 - Not run: these controls with a screen reader, which takes a person; an open menu or list under a
   finger.
+
+1d8e94ec, which is that part of CF5, on Linux (Fedora 45, x86_64, without a display):
+
+- `cargo test --workspace`: 2,092 passed, the same 3 failed, 32 ignored, in 135 programs.
+
+D4 in Netrender e9620da7, Windows:
+
+- `paint_list_render` with `resource-bundle,replay-cpu,replay-hybrid`, and `netrender` with
+  `vello-all`: all passed, 4 ignored. Its new tests compare rounded and blurred shadows of the GPU,
+  CPU and hybrid renderers with each other and with what CSS says: at most 0.06 apart from each
+  other; from CSS at most 0.07 without a blur, and 0.26 with one, where the mean stays under 0.03.
+
+CF1, CF9, most of CF8 and Cambium's side of D4, with Genet's five commits up to cfd932883a8 on
+6ac9dda2634, Inker's fix and Netrender e9620da7, Windows, debug build:
+
+- The test programs of `cargo test --workspace`, one after another: 2,121 passed, the same 3 failed,
+  32 ignored, in 117 programs. Genet's own for the seven packages this changes: 801 passed.
+- Windows UI Automation from a separate process: 32 of 32.
+- The component catalog, `--example component_catalog --all-features`: 2 passed, with its pages
+  written again.
+- Chromium 151 headless, `examples/actions_page` through `run.mjs`: 111 of 111 checks with WebGPU,
+  with the portable renderer and with WebGL2.
+- `cargo check --all-targets` of `cambium`, `cambium-rootstock`, `mandrake`, `cambium-a11y` and
+  `cambium-desktop` from Windows for `x86_64-unknown-linux-gnu` and `aarch64-apple-darwin`: no
+  errors, with the stand-in for the C compiler.
+- Not run: any of it with a screen reader, which takes a person.

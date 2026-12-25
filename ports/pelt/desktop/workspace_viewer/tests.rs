@@ -2521,20 +2521,24 @@ fn livery_child_accessibility_text_values_are_namespaced_stale_safe_and_submit_f
         &initial,
         TileId(1),
         "Accessible note",
-        Role::TextInput,
+        Role::MultilineTextInput,
     );
     let sibling_note = node(
         &app,
         &initial,
         TileId(2),
         "Accessible note",
-        Role::TextInput,
+        Role::MultilineTextInput,
     );
     assert_eq!(value(&initial, note), Some("cedar"));
     assert_eq!(value(&initial, sibling_note), Some("cedar"));
     assert!(supports(&initial, note, Action::SetValue));
-    for label in ["Read-only note", "Count", "Password"] {
-        let protected = node(&app, &initial, TileId(1), label, Role::TextInput);
+    for (label, role) in [
+        ("Read-only note", Role::TextInput),
+        ("Count", Role::SpinButton),
+        ("Password", Role::PasswordInput),
+    ] {
+        let protected = node(&app, &initial, TileId(1), label, role);
         assert!(
             !supports(&initial, protected, Action::SetValue),
             "{label} must not advertise SetValue"
@@ -2588,14 +2592,14 @@ fn livery_child_accessibility_text_values_are_namespaced_stale_safe_and_submit_f
         &changed,
         TileId(1),
         "Accessible note",
-        Role::TextInput,
+        Role::MultilineTextInput,
     );
     let unchanged_sibling = node(
         &app,
         &changed,
         TileId(2),
         "Accessible note",
-        Role::TextInput,
+        Role::MultilineTextInput,
     );
     assert_eq!(value(&changed, changed_note), Some("birch"));
     assert_eq!(value(&changed, unchanged_sibling), Some("cedar"));
@@ -2705,7 +2709,7 @@ fn livery_nested_editor_rejects_a_queued_pre_scroll_set_value() {
         &app.accessibility,
         TileId(1),
         "Nested note",
-        Role::TextInput,
+        Role::MultilineTextInput,
     )
     .expect("initial nested textarea");
     assert!(
@@ -2744,7 +2748,7 @@ fn livery_nested_editor_rejects_a_queued_pre_scroll_set_value() {
         &app.accessibility,
         TileId(1),
         "Nested note",
-        Role::TextInput,
+        Role::MultilineTextInput,
     )
     .expect("scrolled nested textarea");
     let node = scrolled

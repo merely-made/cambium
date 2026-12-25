@@ -104,7 +104,7 @@ impl OwnedLayout {
         let retained = retain && stable_viewport && self.retain_layout(dom, mutations);
         if !retained {
             let attempted_us = elapsed_us(phase.elapsed());
-            self.layout_resolved(dom);
+            self.layout_resolved(dom, mutations);
             self.layout_with_text_us = self.layout_with_text_us.saturating_add(attempted_us);
         }
         retained
@@ -151,11 +151,7 @@ impl OwnedLayout {
             });
             self.record_input_plane_batch(delta);
             self.layout_with_text_us = elapsed_us(phase.elapsed());
-            if self.borrowed_work.route == genet_livery::BorrowedLayoutRoute::Changed {
-                self.journal_full_layout();
-            } else {
-                self.journal_batch(mutations);
-            }
+            self.journal_batch(mutations);
             self.publish_geometry(dom, !self.borrowed_work.document_scroll_extent_unchanged);
         }
         retained
@@ -177,7 +173,11 @@ impl OwnedLayout {
         self.style_resolve_us = elapsed_us(phase.elapsed());
     }
 
-    pub(super) fn layout_resolved<D: LayoutDom<NodeId = NodeId>>(&mut self, dom: &D) {
+    pub(super) fn layout_resolved<D: LayoutDom<NodeId = NodeId>>(
+        &mut self,
+        dom: &D,
+        mutations: &[DomMutation<NodeId>],
+    ) {
         self.invalidate_text_paint();
         let (width, height) = self.viewport;
         let phase = crate::Instant::now();
@@ -199,7 +199,7 @@ impl OwnedLayout {
         self.styles = Rc::new(styles);
         self.fragments = Rc::new(fragments);
         self.input_planes.reset();
-        self.journal_full_layout();
+        self.journal_batch(mutations);
         self.publish_geometry(dom, true);
     }
 

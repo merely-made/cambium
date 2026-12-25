@@ -1,12 +1,17 @@
-use accesskit::{Action, HasPopup, Live, Node, NodeId, Orientation, Role, Toggled};
+use accesskit::{Action, Node, NodeId, Role};
 use cambium_rootstock::{A11yAction, SemanticProjection, WindowDom};
 use layout_dom_api::LayoutDom as _;
 use std::collections::{HashMap, HashSet};
+
+mod names;
+mod states;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MirrorNode {
     pub id: u64,
     pub attrs: Vec<(&'static str, String)>,
+    /// The nodes that this one names, by the attribute that names them.
+    pub related: Vec<(&'static str, Vec<u64>)>,
     pub text: Option<String>,
     pub rect: Option<[f32; 4]>,
     pub focusable: bool,
@@ -14,6 +19,17 @@ pub struct MirrorNode {
     pub action: Option<cambium_rootstock::ProducedAction>,
     pub field: Option<FieldKind>,
     pub children: Vec<MirrorNode>,
+}
+
+impl MirrorNode {
+    pub(crate) fn attr(&self, name: &str) -> Option<&str> {
+        let attr = self.attrs.iter().find(|(key, _)| *key == name);
+        attr.map(|(_, value)| value.as_str())
+    }
+
+    pub(crate) fn role(&self) -> Option<&str> {
+        self.attr("role")
+    }
 }
 
 /// The browser's own field that stands for a text field. A text box with parts of its own has
@@ -49,6 +65,7 @@ pub fn plan(projection: &SemanticProjection, scale: f32) -> Vec<MirrorNode> {
     let place = Place {
         space: translation(root),
         origin: [0.0, 0.0],
+        set: root.size_of_set(),
     };
     source.lower_children(root, place)
 }
@@ -64,6 +81,8 @@ struct Source<'a> {
 struct Place {
     space: [f64; 2],
     origin: [f64; 2],
+    /// How many there are in the set around it.
+    set: Option<usize>,
 }
 
 fn translation(node: &Node) -> [f64; 2] {
@@ -100,32 +119,26 @@ impl Source<'_> {
                 [x0, y0],
             )
         });
-        let place = Place {
+        let within = Place {
             space,
             origin: child_origin,
+            set: node.size_of_set().or(place.set),
         };
-        let children = self.lower_children(node, place);
+        let children = self.lower_children(node, within);
         let role = aria_role(node.role());
         let mut attrs = Vec::new();
         if let Some(role) = role {
             attrs.push(("role", role.to_owned()));
         }
-        let mut text = None;
-        if let Some(name) = node.label().filter(|name| !name.trim().is_empty()) {
-            // What such a control holds says the name already.
-            if label_role(node.role()) || (named_by_content(node.role()) && !children.is_empty()) {
-                attrs.push(("aria-label", name.to_owned()));
-            } else {
-                text = Some(name.to_owned());
-            }
-        }
+        let (label, mut text) = names::called(node, role, &children);
+        attrs.extend(label.map(|label| ("aria-label", label)));
         if let Some(description) = node.description().filter(|s| !s.trim().is_empty()) {
             attrs.push(("aria-description", description.to_owned()));
         }
-        if is_text_field(node.role()) || node.role() == Role::ComboBox {
+        if holds_a_value(node.role()) {
             text = node.value().filter(|s| !s.is_empty()).map(str::to_owned);
         }
-        attrs.extend(states(node));
+        attrs.extend(states::states(node, role, place.set));
         let field = field_kind(node.role()).filter(|_| children.is_empty());
         if let Some(field) = field {
             leave_to_browser(field, &mut attrs);
@@ -133,6 +146,7 @@ impl Source<'_> {
         MirrorNode {
             id: id.0,
             attrs,
+            related: states::related(node),
             text,
             rect,
             // A dialog with nothing to stop at has the focus itself.
@@ -151,10 +165,14 @@ fn leave_to_browser(field: FieldKind, attrs: &mut Vec<(&'static str, String)>) {
     let fixed = attrs
         .iter()
         .any(|(name, _)| matches!(*name, "aria-readonly" | "aria-disabled"));
-    attrs.retain(|(name, _)| match *name {
-        "aria-readonly" | "aria-multiline" => false,
-        "role" => field != FieldKind::Password,
-        _ => true,
+    attrs.retain_mut(|(name, _)| {
+        match *name {
+            "aria-readonly" | "aria-multiline" => return false,
+            "role" => return field != FieldKind::Password,
+            "aria-placeholder" => *name = "placeholder",
+            _ => {},
+        }
+        true
     });
     if fixed {
         attrs.push(("readonly", String::new()));
@@ -227,72 +245,13 @@ fn field_kind(role: Role) -> Option<FieldKind> {
     }
 }
 
-fn is_text_field(role: Role) -> bool {
+/// Whether what stands in the element is what it holds, and not what it is called.
+fn holds_a_value(role: Role) -> bool {
     field_kind(role).is_some()
-}
-
-fn named_by_content(role: Role) -> bool {
-    matches!(
-        role,
-        Role::Button
-            | Role::Link
-            | Role::CheckBox
-            | Role::RadioButton
-            | Role::Switch
-            | Role::Tab
-            | Role::MenuItem
-            | Role::MenuItemCheckBox
-            | Role::MenuItemRadio
-            | Role::TreeItem
-            | Role::ListItem
-            | Role::Heading
-            | Role::Cell
-            | Role::GridCell
-            | Role::ColumnHeader
-            | Role::RowHeader
-    )
-}
-
-fn label_role(role: Role) -> bool {
-    matches!(
-        role,
-        Role::TextInput
-            | Role::MultilineTextInput
-            | Role::PasswordInput
-            | Role::ComboBox
-            | Role::Slider
-            | Role::SpinButton
-            | Role::Splitter
-            | Role::Document
-            | Role::Article
-            | Role::Region
-            | Role::Group
-            | Role::Navigation
-            | Role::Main
-            | Role::Form
-            | Role::Dialog
-            | Role::AlertDialog
-            | Role::List
-            | Role::ListBox
-            | Role::ListBoxOption
-            | Role::Table
-            | Role::Row
-            | Role::TabList
-            | Role::TabPanel
-            | Role::Tree
-            | Role::Menu
-            | Role::MenuBar
-            | Role::Toolbar
-            | Role::RadioGroup
-            | Role::ProgressIndicator
-            | Role::Meter
-            | Role::Image
-            | Role::Canvas
-            | Role::ColorWell
-            | Role::GraphicsDocument
-            | Role::GraphicsObject
-            | Role::GraphicsSymbol
-    )
+        || matches!(
+            role,
+            Role::ComboBox | Role::EditableComboBox | Role::SearchInput
+        )
 }
 
 /// ARIA has no role for a password, which is a text box that shows masked letters.
@@ -303,98 +262,5 @@ pub fn aria_role(role: Role) -> Option<&'static str> {
     }
 }
 
-fn states(node: &Node) -> Vec<(&'static str, String)> {
-    let mut attrs = Vec::new();
-    let mut push = |name, value: Option<String>| {
-        if let Some(value) = value {
-            attrs.push((name, value));
-        }
-    };
-    let flag = |value: bool| value.then(|| "true".to_owned());
-    if node.role() == Role::Heading {
-        push("aria-level", node.level().map(|v| (v + 1).to_string()));
-    }
-    push("aria-modal", flag(node.is_modal()));
-    push("aria-disabled", flag(node.is_disabled()));
-    push("aria-selected", node.is_selected().map(|v| v.to_string()));
-    push("aria-expanded", node.is_expanded().map(|v| v.to_string()));
-    let toggled = node.toggled().map(|v| {
-        match v {
-            Toggled::True => "true",
-            Toggled::False => "false",
-            Toggled::Mixed => "mixed",
-        }
-        .to_owned()
-    });
-    push(
-        if node.role() == Role::Button {
-            "aria-pressed"
-        } else {
-            "aria-checked"
-        },
-        toggled,
-    );
-    if is_text_field(node.role()) {
-        push(
-            "aria-multiline",
-            flag(node.role() == Role::MultilineTextInput),
-        );
-    }
-    push("aria-readonly", flag(node.is_read_only()));
-    push("aria-required", flag(node.is_required()));
-    push(
-        "aria-live",
-        node.live().map(|v| {
-            match v {
-                Live::Off => "off",
-                Live::Polite => "polite",
-                Live::Assertive => "assertive",
-            }
-            .to_owned()
-        }),
-    );
-    push(
-        "aria-orientation",
-        node.orientation().map(|v| {
-            match v {
-                Orientation::Horizontal => "horizontal",
-                Orientation::Vertical => "vertical",
-            }
-            .to_owned()
-        }),
-    );
-    push(
-        "aria-haspopup",
-        node.has_popup().map(|v| {
-            match v {
-                HasPopup::Menu => "menu",
-                HasPopup::Listbox => "listbox",
-                HasPopup::Tree => "tree",
-                HasPopup::Grid => "grid",
-                HasPopup::Dialog => "dialog",
-            }
-            .to_owned()
-        }),
-    );
-    push(
-        "aria-valuenow",
-        node.numeric_value()
-            .filter(|v| v.is_finite())
-            .map(|v| v.to_string()),
-    );
-    push(
-        "aria-valuemin",
-        node.min_numeric_value()
-            .filter(|v| v.is_finite())
-            .map(|v| v.to_string()),
-    );
-    push(
-        "aria-valuemax",
-        node.max_numeric_value()
-            .filter(|v| v.is_finite())
-            .map(|v| v.to_string()),
-    );
-    attrs
-}
 #[cfg(test)]
 mod tests;

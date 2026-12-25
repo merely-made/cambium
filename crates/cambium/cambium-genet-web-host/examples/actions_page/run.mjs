@@ -7,6 +7,7 @@ import { checkDialogs } from "./dialogs.mjs";
 import { checkFields } from "./fields.mjs";
 import { checkLeaving } from "./leaving.mjs";
 import { checkLooks } from "./looks.mjs";
+import { checkSaying } from "./saying.mjs";
 
 const [dir, browser, out, ...extra] = process.argv.slice(2);
 if (!dir || !browser || !out) {
@@ -190,6 +191,7 @@ try {
   const notes = await evaluate("at('textbox', 'Notes').value");
   check("a field of several lines is mirrored whole", [true, true], [notes.startsWith("Cafe\u0301"), notes.endsWith("\n\nThe end")]);
   await checkFields({ check, click, evaluate, key, picture, send, settle });
+  await checkSaying({ check, click, evaluate, key, settle });
   await checkDialogs({ check, click, evaluate, heard, key, mouse, pause, picture, settle });
   await checkLeaving({ check, click, evaluate, key, settle });
   await checkLooks({ check, click, colours, evaluate, printed, settle, webgl: query === "?webgl" });
@@ -206,6 +208,8 @@ try {
   const spoken = (role, name) => tree.find((node) => node.role === role && node.name === name);
   check("the browser computes the slider", true, !!spoken("slider", "Gain"));
   check("the browser computes the spin button", 1, Number(spoken("spinbutton", "Copies")?.value));
+  check("the browser computes the select box", "Medium", spoken("combobox", "Size")?.value);
+  check("the browser reads the words of a plain box", true, !!spoken("StaticText", "Nothing is lost"));
   check("the browser computes a read-only field", true, spoken("textbox", "Code")?.readonly);
   const page = await evaluate(`document.documentElement.outerHTML
     + [...document.querySelectorAll('input, textarea')].map((field) => field.value)`);

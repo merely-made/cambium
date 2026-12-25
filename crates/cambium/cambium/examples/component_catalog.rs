@@ -37,7 +37,7 @@ mod menus;
 #[path = "support/form_fields.rs"]
 mod form_fields;
 
-fn theme() -> String {
+pub(crate) fn theme() -> String {
     [
         cambium::CONTROLS_CSS,
         cambium::SHELL_CSS,
@@ -75,8 +75,8 @@ const LEAF_KEYS: [u64; 12] = [
     DIMENSION_COINCIDENT_KEY,
 ];
 
-type CatalogView = Box<dyn AnyView<CatalogState, (), GenetCtx, GenetElement>>;
-type CatalogLogic = fn(&CatalogState) -> CatalogView;
+pub(crate) type CatalogView = Box<dyn AnyView<CatalogState, (), GenetCtx, GenetElement>>;
+pub(crate) type CatalogLogic = fn(&CatalogState) -> CatalogView;
 type CatalogRunner = GenetAppRunner<CatalogState, CatalogLogic, CatalogView, ()>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,7 +108,7 @@ impl CatalogWidth {
     }
 }
 
-struct CatalogState {
+pub(crate) struct CatalogState {
     width: CatalogWidth,
     checked: bool,
     toggled: bool,
@@ -658,7 +658,7 @@ fn counter_body(props: &CounterProps, count: &i64) -> ComponentView<i64, Counter
     )
 }
 
-fn catalog(state: &CatalogState) -> CatalogView {
+pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
     let choices = ["Quiet", "Balanced", "Detailed"];
 
     let controls = el::<_, CatalogState, ()>(

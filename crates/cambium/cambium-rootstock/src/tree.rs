@@ -24,8 +24,14 @@ pub trait HostTree<State>: sealed::Sealed {
     /// What has the focus, if it should now be scrolled into view.
     fn take_focus_to_show(&mut self) -> Option<NodeId>;
     fn focusables(&self) -> Vec<NodeId>;
+    /// What Tab stops at, one after another.
+    fn tab_stops(&self) -> Vec<NodeId>;
     fn default_prevented(&self) -> bool;
     fn outcome(&self) -> DispatchOutcome;
+    /// Whether anything hears a click that is asked for here.
+    fn takes_click(&self, node: NodeId) -> bool;
+    /// Whether anything hears keys here, and so may take an edit.
+    fn takes_edit(&self, node: NodeId) -> bool;
     fn takes_value(&self, node: NodeId) -> bool;
     fn takes_operation(&self, node: NodeId, kind: OperationKind) -> bool;
     fn operation_target(&self, hit: NodeId, kind: OperationKind) -> Option<NodeId>;
@@ -116,12 +122,24 @@ where
         GenetAppRunner::focusables(self)
     }
 
+    fn tab_stops(&self) -> Vec<NodeId> {
+        GenetAppRunner::tab_stops(self)
+    }
+
     fn default_prevented(&self) -> bool {
         GenetAppRunner::default_prevented(self)
     }
 
     fn outcome(&self) -> DispatchOutcome {
         GenetAppRunner::outcome(self)
+    }
+
+    fn takes_click(&self, node: NodeId) -> bool {
+        GenetAppRunner::takes_click(self, node)
+    }
+
+    fn takes_edit(&self, node: NodeId) -> bool {
+        GenetAppRunner::takes_edit(self, node)
     }
 
     fn takes_value(&self, node: NodeId) -> bool {

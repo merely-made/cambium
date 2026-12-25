@@ -4,7 +4,7 @@ use inker::{
     DocumentA11yAction, DocumentA11yActionData, DocumentA11yActionRequest, DocumentA11yNodeId,
     DocumentA11yProjection,
 };
-use taproot::{SemanticLookup, SemanticNode, SemanticTarget};
+use taproot::{SemanticLookup, SemanticNode, SemanticState, SemanticTarget};
 use uxtree::envelope::{Address, Envelope, Stability};
 
 use crate::{PeltController, PeltSessionIdentity};
@@ -19,6 +19,7 @@ pub struct DocumentSemanticLookup {
 
 struct Entry {
     node_index: usize,
+    depth: usize,
     hidden: bool,
     opaque_address: String,
     envelope: ScopedDocumentEnvelope,
@@ -37,19 +38,21 @@ impl DocumentSemanticLookup {
         }
         let mut entries = Vec::with_capacity(indices.len());
         let mut by_id = HashMap::with_capacity(indices.len());
-        let mut pending = vec![(projection.root(), false)];
+        let mut pending = vec![(projection.root(), 0, false)];
         let revision = projection.revision();
-        while let Some((id, inherited_hidden)) = pending.pop() {
+        while let Some((id, depth, inherited_hidden)) = pending.pop() {
             let node_index = *indices.get(&id)?;
             if by_id.insert(id, entries.len()).is_some() {
                 return None;
             }
             let node = &projection.nodes()[node_index];
             let hidden = inherited_hidden || node.state.hidden;
-            pending.extend(node.children.iter().rev().map(|child| (*child, hidden)));
+            let children = node.children.iter().rev();
+            pending.extend(children.map(|child| (*child, depth + 1, hidden)));
             let address = Address::new(session, accesskit::NodeId(id.get()));
             entries.push(Entry {
                 node_index,
+                depth,
                 hidden,
                 opaque_address: format!(
                     "pelt-document:{}:{}:{revision}:{}",
@@ -82,11 +85,13 @@ impl SemanticLookup for DocumentSemanticLookup {
                 let node = &self.projection.nodes()[entry.node_index];
                 SemanticNode {
                     target: SemanticTarget::Contributed(node.id.get()),
-                    role: taproot::document_role_token(node.role),
+                    role: node.role.token(),
                     name: node.name.as_deref(),
                     hidden: entry.hidden,
                     authored_key: entry.envelope.authored_key.as_deref(),
                     opaque_address: Some(&entry.opaque_address),
+                    depth: entry.depth,
+                    state: SemanticState::of_document(node),
                 }
             })
             .collect()

@@ -1,11 +1,11 @@
 use cambium::Clipboard as _;
 use cambium_rootstock::{HostPointer, WindowCommand};
 use taproot::{
-    Automatable, AutomatableExt, Driveable, Hit, ProbeSnapshot, ProbeSurface, Selector,
-    SelectorTarget,
+    Automatable, AutomatableExt, Control, Driveable, Hit, ProbeSnapshot, ProbeSurface, Selector,
+    SelectorTarget, SemanticNode, SemanticRequest, Standing,
 };
 
-use crate::{Checkpoints, Ctx, Lane, Product, pixels};
+use crate::{Checkpoints, Ctx, Lane, Product, operate, pixels};
 
 #[cfg(test)]
 #[path = "dialog_tests.rs"]
@@ -131,6 +131,39 @@ impl<P: Product> Automatable for Probe<'_, '_, P> {
         self.ctx.pointer.push(HostPointer::Release(x, y));
     }
 
+    fn read_published<R>(
+        &self,
+        surface: &str,
+        read: impl FnOnce(&[SemanticNode<'_>]) -> R,
+    ) -> Option<R> {
+        (surface == P::SURFACE).then(|| operate::read_published::<P, _>(self.ctx, read))?
+    }
+
+    fn standing(&self, control: &Control) -> Standing {
+        operate::standing(self.ctx, &self.lane.product, control.target)
+    }
+
+    fn bring_into_view(&mut self, control: &Control) {
+        operate::bring_into_view::<P>(self.ctx, control.target);
+    }
+
+    fn type_over(&mut self, text: &str) -> Result<(), String> {
+        operate::type_over::<P>(self.ctx, text);
+        Ok(())
+    }
+
+    fn request(&mut self, control: &Control, request: &SemanticRequest) -> Result<(), String> {
+        let asked = operate::request::<P>(self.ctx, control, request)?;
+        self.lane.asked = Some(asked);
+        Ok(())
+    }
+
+    fn answer(&mut self) -> Option<Result<(), String>> {
+        let answer = self.lane.asked.as_ref()?.result()?;
+        self.lane.asked = None;
+        Some(operate::in_words(answer))
+    }
+
     fn busy(&mut self) -> Option<bool> {
         let pending = self.lane.capture_pending();
         self.lane.product.busy_mut(self.ctx, pending)
@@ -181,6 +214,9 @@ impl<P: Product> Driveable for Probe<'_, '_, P> {
             return (held == text)
                 .then_some(())
                 .ok_or_else(|| "the clipboard holds another text".to_owned());
+        }
+        if let Some(done) = crate::conform::step(self, line) {
+            return done;
         }
         let words: Vec<_> = line.split_whitespace().collect();
         match words.as_slice() {
@@ -310,28 +346,12 @@ fn scenario_key(name: &str) -> Option<cambium::KeyEvent> {
         }
         base = rest;
     }
-    let named = match base {
-        "Tab" => NamedKey::Tab,
-        "Enter" => NamedKey::Enter,
-        "Space" => NamedKey::Space,
-        "Escape" => NamedKey::Escape,
-        "ArrowLeft" => NamedKey::ArrowLeft,
-        "ArrowRight" => NamedKey::ArrowRight,
-        "ArrowUp" => NamedKey::ArrowUp,
-        "ArrowDown" => NamedKey::ArrowDown,
-        "Home" => NamedKey::Home,
-        "End" => NamedKey::End,
-        "PageUp" => NamedKey::PageUp,
-        "PageDown" => NamedKey::PageDown,
-        "Insert" => NamedKey::Insert,
-        "Delete" => NamedKey::Delete,
-        "Backspace" => NamedKey::Backspace,
-        _ if base.chars().count() == 1 => {
-            return Some(KeyEvent::with_mods(Key::Character(base.into()), mods));
-        },
-        _ => return None,
+    let key = match NamedKey::from_name(base) {
+        Some(named) => Key::Named(named),
+        None if base.chars().count() == 1 => Key::Character(base.into()),
+        None => return None,
     };
-    Some(KeyEvent::with_mods(Key::Named(named), mods))
+    Some(KeyEvent::with_mods(key, mods))
 }
 
 fn input_text_events(line: &str) -> Option<[cambium::KeyEvent; 2]> {
@@ -374,6 +394,10 @@ mod tests {
         let paste = super::scenario_key("Ctrl+Shift+v").expect("a chord");
         assert!(matches!(paste.key, Key::Character(ref letter) if letter == "v"));
         assert!(paste.mods.ctrl && paste.mods.shift && !paste.mods.alt && !paste.mods.meta);
+        for named in NamedKey::ALL {
+            let key = super::scenario_key(&format!("{named:?}")).expect("every key has a name");
+            assert!(matches!(key.key, Key::Named(key) if key == *named));
+        }
         let back = super::scenario_key("Shift+Tab").expect("a named key");
         assert!(matches!(back.key, Key::Named(NamedKey::Tab)) && back.mods.shift);
         for name in ["+", "Ctrl++"] {

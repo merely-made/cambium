@@ -1,0 +1,127 @@
+use super::*;
+use cambium::{AnyView, GenetCtx, GenetElement, button, el};
+use cambium_rootstock::{Hook, Host, HostHooks, HostOptions, HostState, HostWake, Runner};
+use genet_scripted_dom::ScriptedDom;
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeMap,
+    rc::Rc,
+    sync::Arc,
+};
+use taproot::{ProbeSnapshot, Scenario};
+
+use crate::Lane;
+
+type View = Box<dyn AnyView<(), (), GenetCtx, GenetElement>>;
+
+fn view(_: &()) -> View {
+    let press = |words: &str| button(words, |_: &mut (), _| {});
+    let faint = press("Later").attr("class", "faint");
+    Box::new(el("main", (press("Save"), faint)).attr("lang", "en"))
+}
+
+struct Page;
+
+impl Product for Page {
+    type State = ();
+    type Logic = fn(&()) -> View;
+    type View = View;
+    const KIND: &'static str = "conform-test";
+    const SURFACE: &'static str = "local";
+    const LOG_PREFIX: &'static str = "conform-test";
+    fn sheet(&self) -> &str {
+        "main { display:block; height:200px; background:#fff; color:#000; } \
+         button { display:block; width:80px; height:30px; } .faint { color:#aaa; }"
+    }
+    fn snapshot(&self, _: &Ctx<'_, Self>, _: usize, _: f32) -> ProbeSnapshot {
+        ProbeSnapshot::default()
+    }
+}
+
+/// Runs a script to its end and gives back what failed, and the receipt.
+fn run(script: &str) -> (Vec<String>, serde_json::Value) {
+    let scenario = Scenario::parse(script).expect("a script");
+    let lane = Lane::new(Page, Some(scenario), None, None, Rc::new(Cell::new(0)));
+    let lane = Rc::new(RefCell::new(lane));
+    let mut state: HostState<(), fn(&()) -> View, View> = HostState::new();
+    state.shared.sheet = Page.sheet().into();
+    let dom = Rc::new(RefCell::new(ScriptedDom::new()));
+    state.runner = Some(Runner::new(dom, view as fn(&()) -> View, ()));
+    let wake = HostWake::new(state.wake_pending.clone(), Arc::new(|| {}));
+    let mut hooks = HostHooks::inert();
+    let driving = lane.clone();
+    hooks.after_frame = Box::new(move |ctx| driving.borrow_mut().after_frame(ctx));
+    let mut host = Host::new(HostOptions::default(), None, hooks, state, wake);
+    host.set_surface_size(200.0, 200.0);
+    host.relayout(200.0, 200.0);
+    for _ in 0..12 {
+        host.with_ctx(Hook::AfterFrame);
+    }
+    let lane = lane.borrow();
+    assert!(lane.finished(), "the script came to its end");
+    let receipt = lane.receipt_value(true, &BTreeMap::new());
+    let failed = receipt["errors"].as_array().expect("errors").iter();
+    let logged = receipt["scenario_log"].as_array().expect("a log").iter();
+    let said = |line: &serde_json::Value| line.as_str().expect("a line").to_owned();
+    let mut failed: Vec<String> = failed.map(said).collect();
+    failed.extend(logged.map(said).filter(|line| line.starts_with("FAIL")));
+    (failed, receipt)
+}
+
+#[test]
+fn a_fault_fails_the_script_unless_it_is_excused() {
+    let (failed, receipt) = run("conforms\n");
+    let [fault] = &failed[..] else {
+        panic!("one fault: {failed:?}");
+    };
+    assert!(
+        fault.starts_with("conforms: contrast: Button \"Later\""),
+        "{fault}"
+    );
+    assert_eq!(
+        receipt["conformance"][0]["findings"][0],
+        fault["conforms: ".len()..]
+    );
+
+    let excused = "waive contrast button \"Later\" because the brand wants it\nconforms\n";
+    let (failed, receipt) = run(excused);
+    assert!(failed.is_empty(), "{failed:?}");
+    let waived = receipt["conformance"][0]["waived"][0]
+        .as_str()
+        .expect("waived");
+    assert!(waived.ends_with(": the brand wants it"), "{waived}");
+
+    // It counts for one check.
+    let (failed, _) = run(&format!("{excused}conforms\n"));
+    assert_eq!(failed.len(), 1, "{failed:?}");
+}
+
+#[test]
+fn a_waiver_has_to_excuse_something() {
+    let (failed, _) = run("waive name button \"Save\" because it had none\nconforms\n");
+    let unused = "waive name: it excuses nothing (it had none)";
+    assert!(failed.iter().any(|line| line == unused), "{failed:?}");
+}
+
+#[test]
+fn a_waiver_names_a_rule_one_control_and_a_reason() {
+    for (line, why) in [
+        (
+            "waive colour button \"Save\" because so",
+            "\"colour\" is no rule",
+        ),
+        ("waive contrast button \"Save\"", "`because` and a reason"),
+        (
+            "waive contrast button \"Save\" because ",
+            "`because` and a reason",
+        ),
+        ("waive contrast button because so", "2 fit"),
+        ("waive contrast button \"Open\" because so", "nothing fits"),
+    ] {
+        let (failed, _) = run(line);
+        assert!(
+            failed.len() == 1 && failed[0].contains(why),
+            "{line}: {failed:?}"
+        );
+    }
+}

@@ -76,7 +76,6 @@ fn raster(
         .rasterize_scene(
             packet,
             &translated.scene,
-            &translated.box_shadow_masks,
             packet.scale,
             &mut profile,
             cache,
@@ -240,7 +239,6 @@ fn retained_output_never_bypasses_a_pending_native_batch() {
     let result = WgpuPresentation::new(&surface).rasterize_scene(
         &packet,
         &translated.scene,
-        &translated.box_shadow_masks,
         packet.scale,
         &mut profile,
         &mut cache,

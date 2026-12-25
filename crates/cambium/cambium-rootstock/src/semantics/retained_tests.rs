@@ -2,7 +2,7 @@ use super::*;
 use crate::WindowDom;
 use crate::semantics::derived_id;
 use crate::semantics::text::TextStyle;
-use accesskit::{Node, TextPosition, TextSelection};
+use accesskit::{Node, Role, TextPosition, TextSelection};
 use cambium::{CaretAffinity, CaretPosition, CaretSelection};
 use genet_scripted_dom::ScriptedDom;
 use layout_dom_api::{LayoutDomMut, LocalName, Namespace, QualName};
@@ -14,20 +14,20 @@ const SHEET: &str = "
     .row span { display: block; width: 60px; height: 20px; }
     .field { display: block; white-space: pre-wrap; font-size: 10px; }";
 
-fn name(local: &str) -> QualName {
+pub(super) fn name(local: &str) -> QualName {
     QualName::new(None, Namespace::from(""), LocalName::from(local))
 }
 
-struct Table {
-    dom: ScriptedDom,
+pub(super) struct Table {
+    pub(super) dom: ScriptedDom,
     strip: NodeId,
     rows: Vec<NodeId>,
     next: usize,
-    layout: OwnedLayout,
-    retained: RetainedSemantics,
+    pub(super) layout: OwnedLayout,
+    pub(super) retained: RetainedSemantics,
     leaves: LeafRegistry<u64>,
     producers: ProducerRegistry,
-    focus: Option<u64>,
+    pub(super) focus: Option<u64>,
     selection: Option<FieldSelection>,
 }
 
@@ -62,10 +62,22 @@ impl Table {
             dom.append_child(strip, row);
             table_rows.push(row);
         }
+        Self::showing(dom, strip, table_rows, SHEET)
+    }
+
+    /// A page without a table.
+    pub(super) fn page(html: &str, sheet: &str) -> Self {
+        let mut dom = ScriptedDom::new();
+        let root = dom.document();
+        dom.set_inner_html(root, html);
+        Self::showing(dom, root, Vec::new(), sheet)
+    }
+
+    fn showing(mut dom: ScriptedDom, strip: NodeId, rows: Vec<NodeId>, sheet: &str) -> Self {
         dom.drain_mutations(&mut Vec::new());
         let layout = OwnedLayout::new(
             &WindowDom::document(&dom),
-            &[SHEET],
+            &[sheet],
             400.0,
             300.0,
             &[],
@@ -84,8 +96,8 @@ impl Table {
         let mut table = Self {
             dom,
             strip,
-            rows: table_rows,
-            next: rows,
+            next: rows.len(),
+            rows,
             layout,
             retained,
             leaves,
@@ -98,7 +110,12 @@ impl Table {
         table
     }
 
-    fn frame(&mut self) -> Option<SemanticChanges> {
+    fn lay_out_anew(&mut self) {
+        let view = WindowDom::document(&self.dom);
+        self.layout.rebuild(&view, 400.0, 300.0, &[], false);
+    }
+
+    pub(super) fn frame(&mut self) -> Option<SemanticChanges> {
         let mut mutations = Vec::new();
         self.dom.drain_mutations(&mut mutations);
         let view = WindowDom::document(&self.dom);
@@ -247,6 +264,7 @@ fn row(dom: &mut ScriptedDom, index: usize) -> NodeId {
     dom.set_attribute(row, name("class"), "row");
     dom.set_attribute(row, name("role"), "row");
     dom.set_attribute(row, name("data-key"), &format!("row-{index}"));
+    dom.set_attribute(row, name("id"), &format!("row-{index}"));
     dom.set_attribute(row, name("style"), &format!("top: {}px", index * 20));
     for column in 0..3 {
         let cell = dom.create_element(name("span"));
@@ -417,13 +435,17 @@ fn moving_the_caret_changes_only_the_field() {
 }
 
 #[test]
-fn a_full_layout_in_between_composes_everything() {
+fn a_whole_layout_in_between_still_patches_and_a_new_sheet_does_not() {
     let mut table = Table::new(6);
-    table.layout.journal_full_layout();
+    table.lay_out_anew();
+    let changes = table.frame().expect("a whole layout patches");
+    assert_eq!(changes, SemanticChanges::default());
+    table.layout.replace_sheets(&[SHEET]);
+    table.lay_out_anew();
     assert_eq!(table.frame(), None);
 }
 
-const EDITS: [(&str, &[&str]); 19] = [
+const EDITS: [(&str, &[&str]); 30] = [
     ("inert", &[""]),
     ("hidden", &[""]),
     ("data-cambium-parked", &["true"]),
@@ -443,6 +465,17 @@ const EDITS: [(&str, &[&str]); 19] = [
     ("data-cambium-set-value", &["true"]),
     ("data-cambium-step", &["0.5", "-1"]),
     ("data-cambium-text-value", &["one", "two"]),
+    ("id", &["row-1", "row-9"]),
+    ("aria-controls", &["row-1", "row-2 row-5 row-9"]),
+    ("aria-activedescendant", &["row-1", "row-9"]),
+    ("aria-labelledby", &["row-2", "row-9 row-3"]),
+    ("aria-errormessage", &["row-4"]),
+    ("aria-level", &["1", "3"]),
+    ("aria-posinset", &["2"]),
+    ("aria-setsize", &["40", "-1"]),
+    ("aria-invalid", &["true", "false", "spelling"]),
+    ("aria-live", &["polite", "off"]),
+    ("lang", &["de", "en"]),
 ];
 
 #[test]

@@ -63,6 +63,13 @@ pub(crate) fn make_relative(tree: &mut TreeUpdate) {
 }
 
 impl SemanticProjection {
+    /// Where a node is painted: left, top, width and height in the window.
+    pub fn painted_place(&self, id: u64) -> Option<[f32; 4]> {
+        let place = self.absolute_bounds(A11yNodeId(id))?;
+        let (width, height) = (place.width(), place.height());
+        Some([place.x0, place.y0, width, height].map(|side| side as f32))
+    }
+
     pub fn absolute_bounds(&self, id: A11yNodeId) -> Option<Rect> {
         let mut parents = HashMap::new();
         let mut nodes = HashMap::new();

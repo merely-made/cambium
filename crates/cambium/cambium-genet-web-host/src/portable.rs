@@ -107,12 +107,6 @@ fn assemble(
     capture: &CheckedCapture,
 ) -> Result<(SparseFragmentRegistry, Scene, Sources), PortablePresentationError> {
     let mut translated = capture.translate().map_err(bundle_failure)?;
-    if !translated.box_shadow_masks.is_empty() {
-        return Err(failure(
-            None,
-            "generated shadow masks need an explicit portable source",
-        ));
-    }
     let external: BTreeMap<_, _> = translated
         .external_textures
         .iter()

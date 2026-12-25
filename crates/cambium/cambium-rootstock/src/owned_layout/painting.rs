@@ -1,6 +1,54 @@
 use super::*;
 
+/// Where in a paint list the content of an element begins or ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Content {
+    Begins(u64),
+    Ends(u64),
+}
+
 impl OwnedLayout {
+    /// The paint list with a `HitTest` command, which draws nothing, at both ends of each
+    /// element's content. Its tag is a place in the second list.
+    pub(crate) fn emit_marked_paint_list<D: LayoutDom<NodeId = NodeId>>(
+        &mut self,
+        dom: &D,
+        viewport: DeviceIntSize,
+        mut commands: impl FnMut(u64) -> Option<Vec<PaintCmd>>,
+    ) -> (LiveryPaintList, Vec<Content>) {
+        self.invalidate_text_paint();
+        let mut list = emit_paint_list_with_text_system_scrolled_with_images(
+            dom,
+            &self.styles,
+            &self.fragments,
+            viewport,
+            self.generation,
+            &mut self.text,
+            &self.element_scroll,
+            &HostImageLookup {
+                bytes: &self.images,
+                vectors: self.vectors.as_ref(),
+            },
+        );
+        let without_tags = |mut commands: Vec<PaintCmd>| {
+            commands.retain(|command| !matches!(command, PaintCmd::HitTest(_)));
+            commands
+        };
+        list.splice_host_leaf_slots(|key| commands(key).map(without_tags), |_| None);
+        let mut marks = Vec::new();
+        list.splice_text_paint_slots(|owner, phase| {
+            let tag = marks.len() as u64;
+            marks.push(match phase {
+                TextPaintPhase::BeforeContent => Content::Begins(owner),
+                TextPaintPhase::AfterContent => Content::Ends(owner),
+            });
+            let placement = CommonPlacement::new(LayoutRect::zero());
+            Some(vec![PaintCmd::HitTest(HitTestItem { placement, tag })])
+        });
+        let (x, y) = self.viewport_scroll;
+        (list.scrolled(-x, -y), marks)
+    }
+
     pub(super) fn invalidate_text_paint(&mut self) {
         self.pending_paint_text = None;
         self.paint_cache.clear();

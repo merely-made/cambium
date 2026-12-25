@@ -697,7 +697,7 @@ impl WorkspaceApp {
                     &self.accessibility,
                     tile,
                     "Nested note",
-                    Role::TextInput,
+                    Role::MultilineTextInput,
                 )?;
                 let node = tree
                     .nodes
@@ -729,7 +729,7 @@ impl WorkspaceApp {
                     &self.accessibility,
                     sibling,
                     "Nested note",
-                    Role::TextInput,
+                    Role::MultilineTextInput,
                 )?;
                 let sibling_node = tree
                     .nodes
@@ -859,7 +859,7 @@ impl WorkspaceApp {
                     &self.accessibility,
                     tile,
                     "Nested note",
-                    Role::TextInput,
+                    Role::MultilineTextInput,
                 )?;
                 let node = tree
                     .nodes
@@ -880,7 +880,7 @@ impl WorkspaceApp {
                     &self.accessibility,
                     sibling,
                     "Nested note",
-                    Role::TextInput,
+                    Role::MultilineTextInput,
                 )?;
                 let sibling_node = tree
                     .nodes
@@ -925,7 +925,7 @@ impl WorkspaceApp {
                     &self.accessibility,
                     tile,
                     "Accessible note",
-                    Role::TextInput,
+                    Role::MultilineTextInput,
                 )?;
                 let note_node = tree
                     .nodes
@@ -946,7 +946,7 @@ impl WorkspaceApp {
                     &self.accessibility,
                     sibling,
                     "Accessible note",
-                    Role::TextInput,
+                    Role::MultilineTextInput,
                 )?;
                 if tree
                     .nodes
@@ -960,14 +960,13 @@ impl WorkspaceApp {
                             .to_owned(),
                     );
                 }
-                for label in ["Read-only note", "Count", "Password"] {
-                    let protected = livery_a11y_node_for_tile(
-                        &tree,
-                        &self.accessibility,
-                        tile,
-                        label,
-                        Role::TextInput,
-                    )?;
+                for (label, role) in [
+                    ("Read-only note", Role::TextInput),
+                    ("Count", Role::SpinButton),
+                    ("Password", Role::PasswordInput),
+                ] {
+                    let protected =
+                        livery_a11y_node_for_tile(&tree, &self.accessibility, tile, label, role)?;
                     if tree
                         .nodes
                         .iter()
@@ -1030,7 +1029,7 @@ impl WorkspaceApp {
                     &self.accessibility,
                     tile,
                     "Accessible note",
-                    Role::TextInput,
+                    Role::MultilineTextInput,
                 )?;
                 let reprojected = tree
                     .nodes
@@ -1054,7 +1053,7 @@ impl WorkspaceApp {
                     &self.accessibility,
                     sibling,
                     "Accessible note",
-                    Role::TextInput,
+                    Role::MultilineTextInput,
                 )?;
                 if tree
                     .nodes

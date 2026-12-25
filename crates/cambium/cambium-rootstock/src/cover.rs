@@ -1,31 +1,20 @@
-use genet_scripted_dom::NodeId;
+//! What a pointer meets instead of an element, in words.
+use crate::NodeId;
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
 
 const TEXT_LIMIT: usize = 40;
 
-pub(super) fn covered<D: LayoutDom<NodeId = NodeId>>(
+/// What was hit in place of the target. None when the target or something in it was.
+pub fn covered_by<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     target: NodeId,
     hit: Option<NodeId>,
 ) -> Option<String> {
-    let covering = match hit {
-        Some(hit) if within(dom, target, hit) => return None,
-        Some(hit) => describe(dom, hit),
-        None => "nothing (no node is hit there)".to_string(),
-    };
-    Some(format!(
-        "{} is covered by {covering}",
-        describe(dom, target)
-    ))
-}
-
-pub(super) fn behind<D: LayoutDom<NodeId = NodeId>>(
-    dom: &D,
-    target: NodeId,
-    dialog: NodeId,
-) -> String {
-    let (target, dialog) = (describe(dom, target), describe(dom, dialog));
-    format!("{target} is behind {dialog}")
+    match hit {
+        Some(hit) if within(dom, target, hit) => None,
+        Some(hit) => Some(describe(dom, hit)),
+        None => Some("nothing (no node is hit there)".to_string()),
+    }
 }
 
 fn within<D: LayoutDom<NodeId = NodeId>>(dom: &D, target: NodeId, node: NodeId) -> bool {
@@ -39,7 +28,8 @@ fn within<D: LayoutDom<NodeId = NodeId>>(dom: &D, target: NodeId, node: NodeId) 
     false
 }
 
-fn describe<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId) -> String {
+/// An element as it is written, with the beginning of its text.
+pub fn describe<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId) -> String {
     let Some(name) = dom.element_name(node) else {
         return match dom.parent(node) {
             Some(parent) => format!("text in {}", describe(dom, parent)),

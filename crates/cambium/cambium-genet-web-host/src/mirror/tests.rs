@@ -296,22 +296,7 @@ fn a_box_sits_where_the_layout_painted_its_node() {
 }
 
 fn blank(id: u64, role: DocumentA11yRole) -> DocumentA11yNode {
-    DocumentA11yNode {
-        id: DocumentA11yNodeId::new(id),
-        parent: None,
-        children: Vec::new(),
-        role,
-        description: None,
-        name: None,
-        value: None,
-        numeric_value: None,
-        numeric_minimum: None,
-        numeric_maximum: None,
-        table: Default::default(),
-        bounds: None,
-        state: DocumentA11yState::default(),
-        actions: Vec::new(),
-    }
+    DocumentA11yNode::new(DocumentA11yNodeId::new(id), role)
 }
 
 fn projection(top: &[u64], nodes: Vec<DocumentA11yNode>) -> DocumentA11yProjection {
@@ -341,7 +326,7 @@ fn names_go_where_aria_reads_them() {
         named(2, DocumentA11yRole::Button, "Save"),
         named(3, DocumentA11yRole::Group, "Tools"),
         field,
-        named(5, DocumentA11yRole::Unknown, "Plain words"),
+        named(5, DocumentA11yRole::Label, "Plain words"),
         menubar,
         named(7, DocumentA11yRole::MenuItem, "File"),
     ];
@@ -371,6 +356,161 @@ fn names_go_where_aria_reads_them() {
     assert_eq!(menubar.children.len(), 1);
     assert_eq!(attr(&menubar.children[0], "role"), Some("menuitem"));
     assert_eq!(menubar.children[0].text.as_deref(), Some("File"));
+}
+
+/// Who says what a node is called: its label, itself in words, or neither.
+#[test]
+fn a_name_is_said_once_and_where_it_is_allowed() {
+    use DocumentA11yRole as Role;
+    let (label, words, nothing) = ((Some("Name"), None), (None, Some("Name")), (None, None));
+    let cases = [
+        // role, on its own, around words, around a button
+        (Role::Label, words, words, words),
+        (Role::Unknown, nothing, nothing, nothing),
+        (Role::Paragraph, words, nothing, words),
+        (Role::Tooltip, words, nothing, words),
+        (Role::Status, words, label, words),
+        (Role::Alert, words, label, words),
+        (Role::Heading { level: 2 }, words, label, label),
+        (Role::ListItem, words, label, label),
+        (Role::Button, words, label, label),
+        (Role::Group, label, label, label),
+        (Role::Banner, label, label, label),
+        (Role::Figure, label, label, label),
+        (Role::ListBoxOption, label, label, label),
+        (Role::Slider, label, label, label),
+    ];
+    for (role, alone, around_words, around_a_button) in cases {
+        let named = |id, role| DocumentA11yNode {
+            name: Some("Name".into()),
+            ..blank(id, role)
+        };
+        for (inside, wanted) in [
+            (None, alone),
+            (Some(Role::Unknown), alone),
+            (Some(Role::Label), around_words),
+            (Some(Role::Button), around_a_button),
+        ] {
+            let mut nodes = vec![named(2, role)];
+            if let Some(inside) = inside {
+                nodes[0].children.push(DocumentA11yNodeId::new(3));
+                nodes.push(named(3, inside));
+            }
+            let mirror = plan_document(&projection(&[2], nodes), 1.0);
+            let got = (mirror[0].attr("aria-label"), mirror[0].text.as_deref());
+            assert_eq!(got, wanted, "{role:?} around {inside:?}");
+        }
+    }
+}
+
+#[test]
+fn an_open_list_is_tied_to_what_opened_it() {
+    let mut dom = ScriptedDom::new();
+    let root = dom.document();
+    dom.set_inner_html(
+        root,
+        r#"<div id="box" role="combobox" aria-label="Colour" aria-expanded="true" tabindex="0"
+            aria-controls="list gone" aria-activedescendant="green">Red</div>
+        <div id="list" role="listbox" aria-label="Colours">
+            <div role="option">Red</div>
+            <div id="green" role="option" aria-selected="true">Green</div>
+            <div role="option">Blue</div>
+        </div>"#,
+    );
+    let layout =
+        cambium_rootstock::OwnedLayout::new(&dom, &[""], 360.0, 180.0, &[], &Default::default());
+    let id = |id| dom.opaque_id(element_with_id(&dom, root, id).unwrap());
+    let projection = cambium_rootstock::project_semantics(
+        &dom,
+        &layout,
+        &cambium_rootstock::LeafRegistry::new(),
+        &cambium_rootstock::ProducerRegistry::new(),
+        Some(id("box")),
+    );
+    let mirror = plan(&projection, 1.0);
+    let [combobox] = with_role(&mirror, "combobox")[..] else {
+        panic!("{mirror:?}")
+    };
+    assert_eq!(combobox.text.as_deref(), Some("Red"));
+    assert_eq!(combobox.attr("aria-expanded"), Some("true"));
+    assert_eq!(
+        combobox.related,
+        [
+            ("aria-controls", vec![id("list")]),
+            ("aria-activedescendant", vec![id("green")]),
+        ]
+    );
+    let places: Vec<_> = with_role(&mirror, "option")
+        .iter()
+        .map(|option| {
+            let place = ["aria-posinset", "aria-setsize"].map(|name| option.attr(name).unwrap());
+            (option.attr("aria-label").unwrap(), place)
+        })
+        .collect();
+    assert_eq!(
+        places,
+        [
+            ("Red", ["1", "3"]),
+            ("Green", ["2", "3"]),
+            ("Blue", ["3", "3"]),
+        ]
+    );
+}
+
+#[test]
+fn what_aria_says_about_an_element_is_written_again() {
+    let page = r##"<div lang="de">
+        <div role="treegrid" aria-label="Files" aria-rowcount="900" aria-colcount="2" aria-multiselectable="true">
+          <div role="row" aria-rowindex="41" aria-level="2" aria-posinset="3" aria-setsize="-1" aria-expanded="false">
+            <div role="columnheader" aria-colindex="1" aria-sort="ascending">Name</div>
+            <div role="gridcell" aria-colindex="2" aria-colspan="2">12 KB</div>
+          </div>
+        </div>
+        <div role="textbox" aria-label="Mail" aria-invalid="spelling" aria-placeholder="you@example.org" aria-autocomplete="list" data-cambium-text-value="">x</div>
+        <button aria-current="page" aria-keyshortcuts="Control+S" aria-roledescription="tile">Go</button>
+        <div role="slider" aria-label="Zoom" aria-valuenow="1.5" aria-valuemin="0.5" aria-valuemax="3" aria-valuetext="150%"></div>
+        <div role="group" aria-label="Results" aria-busy="true" aria-live="polite" aria-atomic="true">3 found</div>
+        <div role="status">Saved</div>
+        <div role="alert" aria-live="polite">Low disk</div>
+      </div>"##;
+    let mut dom = ScriptedDom::new();
+    let root = dom.document();
+    dom.set_inner_html(root, page);
+    let layout =
+        cambium_rootstock::OwnedLayout::new(&dom, &[""], 600.0, 400.0, &[], &Default::default());
+    let projection = cambium_rootstock::document_projection(
+        &cambium_rootstock::WindowDom::document(&dom),
+        &layout,
+        None,
+    );
+    let mirror = plan_document(&projection, 1.0);
+    let said: Vec<String> = flat(&mirror)
+        .into_iter()
+        .map(|node| {
+            let attrs = node.attrs.iter().filter(|(name, _)| *name != "aria-label");
+            let attrs: Vec<_> = attrs
+                .map(|(name, value)| format!("{name}={value}"))
+                .collect();
+            attrs.join(" ").replace("aria-", "").replace("role=", "")
+        })
+        .filter(|said| !said.is_empty())
+        .collect();
+    assert_eq!(
+        said,
+        [
+            "lang=de",
+            "treegrid multiselectable=true rowcount=900 colcount=2",
+            "row level=2 posinset=3 setsize=-1 expanded=false rowindex=41",
+            "columnheader colindex=1 sort=ascending",
+            "gridcell colindex=2 colspan=2",
+            "textbox placeholder=you@example.org autocomplete=list invalid=spelling",
+            "button roledescription=tile keyshortcuts=Control+S current=page",
+            "slider orientation=horizontal valuenow=1.5 valuemin=0.5 valuemax=3 valuetext=150%",
+            "group busy=true live=polite atomic=true",
+            "status",
+            "alert live=polite",
+        ]
+    );
 }
 
 #[test]
@@ -580,7 +720,9 @@ fn an_open_dialog_is_modal_and_can_hold_the_focus_itself() {
     let mirror = planned(None);
     let ends = ends(&mirror, &HashSet::new());
     assert_eq!(ends, None, "Tab finds nothing to stop at");
-    assert_eq!(flat(&mirror).len(), 1, "what it covers is not there");
+    let words = &mirror[0].children[0];
+    assert_eq!(words.text.as_deref(), Some("It cannot be undone."));
+    assert_eq!(flat(&mirror).len(), 2, "what it covers is not there");
     assert_eq!(attr(&mirror[0], "role"), Some("dialog"));
     assert_eq!(attr(&mirror[0], "aria-label"), Some("Delete it?"));
     assert_eq!(attr(&mirror[0], "aria-modal"), Some("true"));
@@ -616,12 +758,7 @@ fn a_control_says_its_name_once() {
     let words = |text: &str| Some(text.to_owned());
     assert_eq!(
         named,
-        [
-            (words("Map"), None),
-            (words("Notes (3)"), None),
-            (words("Close"), None),
-            (None, words("Save")),
-        ]
+        ["Map", "Notes (3)", "Close", "Save"].map(|name| (None, words(name)))
     );
 }
 

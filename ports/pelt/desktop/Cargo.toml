@@ -28,6 +28,7 @@ livery = [
     "dep:genet-render", "dep:accesskit", "dep:layout-dom-api", "dep:paint_list_render", "dep:url",
     "dep:windows", "dep:dpi", "dep:scrying-engine", "dep:uxtree",
     "dep:tabard-workshop", "dep:cambium-rootstock", "dep:mandrake", "dep:taproot", "dep:dirs",
+    "dep:document-session-api",
 ]
 tabard-preview = ["livery", "dep:tinct"]
 tabard-reader-preview = ["livery", "reader", "dep:tinct"]
@@ -81,6 +82,7 @@ surface-api = { workspace = true }
 mere-lanes = { workspace = true, optional = true }
 workbench = { workspace = true }
 genet-documents = { workspace = true, optional = true, default-features = false }
+document-session-api = { workspace = true, optional = true, features = ["accesskit"] }
 genet-livery = { workspace = true, optional = true }
 genet-render = { workspace = true, optional = true }
 inker = { workspace = true, optional = true }

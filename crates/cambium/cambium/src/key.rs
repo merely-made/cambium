@@ -30,27 +30,33 @@ pub enum CompositionEvent {
     Disabled,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NamedKey {
-    Backspace,
-    Enter,
-    Tab,
-    Escape,
-    Space,
-    ArrowLeft,
-    ArrowRight,
-    ArrowUp,
-    ArrowDown,
-    Delete,
-    Home,
-    End,
-    F10,
-    ContextMenu,
-    Alt,
-    PageUp,
-    PageDown,
-    Insert,
-    Other,
+macro_rules! named_keys {
+    ($($key:ident)*) => {
+        /// The keys that a control can listen to, by the names UI Events gives them.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum NamedKey {
+            $($key,)*
+            Other,
+        }
+
+        impl NamedKey {
+            /// All but `Other`.
+            pub const ALL: &'static [Self] = &[$(Self::$key),*];
+
+            pub fn from_name(name: &str) -> Option<Self> {
+                match name {
+                    $(stringify!($key) => Some(Self::$key),)*
+                    _ => None,
+                }
+            }
+        }
+    };
+}
+
+named_keys! {
+    Backspace Enter Tab Escape Space
+    ArrowLeft ArrowRight ArrowUp ArrowDown
+    Delete Home End F10 ContextMenu Alt PageUp PageDown Insert
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

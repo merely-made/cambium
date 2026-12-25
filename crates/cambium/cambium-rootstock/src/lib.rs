@@ -26,6 +26,8 @@ pub use semantics::{
     SemanticProjection, SemanticPublication, project_semantics, project_semantics_retaining_list,
 };
 
+pub mod conformance;
+pub mod cover;
 mod files;
 pub use files::{FileAnswer, FileChooser};
 mod leaf_presence;

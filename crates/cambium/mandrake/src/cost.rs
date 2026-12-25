@@ -415,7 +415,6 @@ fn sample(
         leaf_fragments_us,
         ime_us,
         emit_scene_us,
-        shadows_us,
         raster_us,
         acquire_us,
         clear_us,

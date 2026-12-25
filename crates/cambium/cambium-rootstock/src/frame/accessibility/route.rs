@@ -70,7 +70,10 @@ where
                     let child = request.provenance.as_ref().and_then(|p| p.child());
                     self.act_on_produced(produced, child, node)
                 } else {
-                    self.activate(target)
+                    match self.activate(target) {
+                        A11yDispatch::Unhandled => self.open_or_close(target),
+                        said => said,
+                    }
                 }
             },
             A11yAction::Focus => self.focus_on(node),
@@ -136,6 +139,21 @@ where
                 }
             },
             outcome => outcome.into(),
+        }
+    }
+
+    /// What a click does to something that hears no clicks, but opens and closes.
+    fn open_or_close(&mut self, target: &Target) -> A11yDispatch {
+        let node = target.node;
+        let tree = self.s.runner.as_ref().expect("admission requires a runner");
+        match target.expanded {
+            Some(expanded) if tree.takes_operation(node, OperationKind::Expand) => {
+                let event = ExpandEvent {
+                    expanded: !expanded,
+                };
+                self.with_tree(|tree| tree.dispatch_operation(node, event))
+            },
+            _ => A11yDispatch::Unhandled,
         }
     }
 

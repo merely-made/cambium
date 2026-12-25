@@ -206,6 +206,8 @@ fn each_request_reaches_one_handler_and_reports_what_happened() {
         (Do::Expand, "details", D::Handled, &["open true"]),
         (Do::Expand, "details", D::Unchanged, quiet),
         (Do::Collapse, "details", D::Handled, &["open false"]),
+        (Do::Click, "details", D::Handled, &["open true"]),
+        (Do::Click, "details", D::Handled, &["open false"]),
         (Do::Expand, "panel", D::Handled, &["panel"]),
         (Do::Expand, "panel", D::Unchanged, quiet),
         (Do::Collapse, "panel", D::Handled, &["panel"]),
@@ -223,17 +225,14 @@ fn an_action_is_offered_only_where_it_has_somewhere_to_go() {
     for (id, actions) in [
         ("save", &[Click, Focus, ScrollIntoView][..]),
         ("text", &[ScrollIntoView]),
-        ("details", &[Expand, ScrollIntoView]),
+        ("details", &[Click, Expand, ScrollIntoView]),
         ("panel", &[Click, Focus, Expand, ScrollIntoView]),
-        ("coarse", &[Click, Focus, SetValue, ScrollIntoView]),
+        ("coarse", &[Focus, SetValue, ScrollIntoView]),
         (
             "level",
-            &[Click, Focus, Increment, Decrement, SetValue, ScrollIntoView],
+            &[Focus, Increment, Decrement, SetValue, ScrollIntoView],
         ),
-        (
-            "copies",
-            &[Click, Focus, Increment, Decrement, ScrollIntoView],
-        ),
+        ("copies", &[Click, Increment, Decrement, ScrollIntoView]),
     ] {
         assert_eq!(offered(&host, id), actions, "{id}");
     }
@@ -251,7 +250,7 @@ fn an_action_is_offered_only_where_it_has_somewhere_to_go() {
     }
     assert!(logged(&mut host).is_empty());
     ask(&mut host, Do::Expand, "details");
-    assert_eq!(offered(&host, "details"), [Collapse, ScrollIntoView]);
+    assert_eq!(offered(&host, "details"), [Click, Collapse, ScrollIntoView]);
 }
 
 #[test]

@@ -33,6 +33,7 @@ where
             None
         };
         self.s.pending_a11y.clear();
+        self.s.pending_checks.clear();
         self.s.needs_recovery_surface = false;
         self.s.last_redraw_presentation = None;
         self.s.pending_presentation_observer = None;
@@ -240,6 +241,7 @@ where
                 capture_paint: &mut self.s.pending_paint_capture,
                 pointer: &mut self.s.pending_pointer,
                 a11y: &mut self.s.pending_a11y,
+                checks: &mut self.s.pending_checks,
                 a11y_owner: &self.s.a11y_owner,
                 a11y_publication: crate::A11yPublicationSnapshot {
                     host: self.s.presentation_host,
@@ -318,6 +320,7 @@ where
                 capture_paint: &mut self.s.pending_paint_capture,
                 pointer: &mut self.s.pending_pointer,
                 a11y: &mut self.s.pending_a11y,
+                checks: &mut self.s.pending_checks,
                 a11y_owner: &self.s.a11y_owner,
                 a11y_publication: crate::A11yPublicationSnapshot {
                     host: self.s.presentation_host,
@@ -408,6 +411,7 @@ where
             }
             self.s.draining_a11y = false;
         }
+        self.check_what_was_asked();
     }
 
     pub fn after_dispatch(&mut self) {

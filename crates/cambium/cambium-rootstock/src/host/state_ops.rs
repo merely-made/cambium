@@ -111,6 +111,7 @@ where
             pending_paint_capture: None,
             pending_pointer: Vec::new(),
             pending_a11y: Vec::new(),
+            pending_checks: Vec::new(),
             a11y_owner: Rc::new(std::cell::Cell::new(true)),
             draining_a11y: false,
             pending_scroll: Vec::new(),

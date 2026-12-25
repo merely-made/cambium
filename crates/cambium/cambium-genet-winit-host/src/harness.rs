@@ -8,9 +8,8 @@ use crate::{
     CloseRequest, Host, HostHooks, HostOptions, HostState, HostWake, Init, KeyPress, Runner,
     ScrollAlign, ScrollIntoView, WindowCommands, WinitHost,
 };
-use cambium_rootstock::meristem_bounds::RootView;
-
-mod cover;
+use cambium_rootstock::conformance::{Report, Waiver};
+use cambium_rootstock::{cover, meristem_bounds::RootView};
 
 pub struct Harness<State: 'static, Logic, V>
 where
@@ -451,13 +450,22 @@ where
         let dialog = self.runner().modal_scope().filter(|_| behind);
         let dom = self.runner().dom();
         let dom = dom.borrow();
-        let message = match dialog {
-            Some(dialog) => Some(cover::behind(&*dom, target, dialog)),
-            None => cover::covered(&*dom, target, hit),
+        let in_the_way = match dialog {
+            Some(dialog) => Some(format!("behind {}", cover::describe(&*dom, dialog))),
+            None => {
+                cover::covered_by(&*dom, target, hit).map(|cover| format!("covered by {cover}"))
+            },
         };
-        if let Some(message) = message {
-            panic!("{verb}({selector:?}) at ({x:.1}, {y:.1}): {message}");
+        if let Some(in_the_way) = in_the_way {
+            let target = cover::describe(&*dom, target);
+            panic!("{verb}({selector:?}) at ({x:.1}, {y:.1}): {target} is {in_the_way}");
         }
+    }
+
+    /// Checks the window against WCAG 2.2 and ARIA. It has to be laid out.
+    pub fn conformance(&mut self, waivers: &[Waiver]) -> Report {
+        self.relayout();
+        self.host.conformance(waivers).expect("laid out")
     }
 
     pub fn visible_rect(&self, node: NodeId) -> Option<(f32, f32, f32, f32)> {

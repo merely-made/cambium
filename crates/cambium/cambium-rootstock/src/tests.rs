@@ -9,7 +9,7 @@ fn cambium_textbox_projection_reads_committed_value_and_preserves_semantics() {
     let root = dom.document();
     dom.set_inner_html(
         root,
-        "<div role=\"textbox\" aria-label=\"Draft\" aria-multiline=\"true\" data-cambium-text-value=\"Café 👩🏽‍🚀\nSecond line\" style=\"display:block;width:240px;height:40px\">Café 👩🏽‍🚀<span> ghost</span><span>preedit</span><span>│</span></div><div role=\"textbox\" aria-label=\"Title\" data-cambium-text-value=\"Résumé 🇫🇷\" style=\"display:block;width:240px;height:32px\">Résumé 🇫🇷</div><div role=\"button\" data-cambium-text-value=\"not a field\">Button</div>",
+        "<div role=\"textbox\" tabindex=\"0\" aria-label=\"Draft\" aria-multiline=\"true\" data-cambium-text-value=\"Café 👩🏽‍🚀\nSecond line\" style=\"display:block;width:240px;height:40px\">Café 👩🏽‍🚀<span> ghost</span><span>preedit</span><span>│</span></div><div role=\"textbox\" tabindex=\"0\" aria-label=\"Title\" data-cambium-text-value=\"Résumé 🇫🇷\" style=\"display:block;width:240px;height:32px\">Résumé 🇫🇷</div><div role=\"button\" data-cambium-text-value=\"not a field\">Button</div>",
     );
     let node_for = |needle: &str| {
         let mut pending = vec![dom.document()];

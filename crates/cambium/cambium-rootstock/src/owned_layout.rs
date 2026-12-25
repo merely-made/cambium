@@ -10,7 +10,8 @@ use genet_render::{VisualAffinity, VisualCaret, VisualSelection};
 use genet_scripted_dom::NodeId;
 use layout_dom_api::{DomMutation, LayoutDom, LocalName, Namespace, NodeKind};
 use paint_list_api::{
-    ColorF, CommonPlacement, DeviceIntSize, LayoutPoint, LayoutRect, LayoutSize, PaintCmd, RectItem,
+    ColorF, CommonPlacement, DeviceIntSize, HitTestItem, LayoutPoint, LayoutRect, LayoutSize,
+    PaintCmd, RectItem,
 };
 
 mod a11y_journal;
@@ -184,6 +185,8 @@ impl OwnedLayout {
                     rect.0 -= self.viewport_scroll.0;
                     rect.1 -= self.viewport_scroll.1;
                 }
+                geometry.ancestor_scroll.0 += self.viewport_scroll.0;
+                geometry.ancestor_scroll.1 += self.viewport_scroll.1;
                 visit(node, geometry);
             },
         );
@@ -507,6 +510,7 @@ pub(crate) mod touch_action;
 
 #[path = "owned_layout/painting.rs"]
 mod painting;
+pub(crate) use painting::Content;
 
 #[path = "owned_layout/construction.rs"]
 mod construction;

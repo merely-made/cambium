@@ -27,17 +27,8 @@ fn projection(s: &State) -> DocumentA11yProjection {
         DocumentA11ySupport::new(A11yCapability::Partial, ["test field"]).unwrap(),
         DocumentA11yNodeId::new(1),
         vec![DocumentA11yNode {
-            id: DocumentA11yNodeId::new(1),
-            parent: None,
-            children: vec![],
-            role: DocumentA11yRole::TextField,
             name: Some("Field".into()),
-            description: None,
             value: Some(s.value.clone()),
-            numeric_value: None,
-            numeric_minimum: None,
-            numeric_maximum: None,
-            table: Default::default(),
             bounds: Some(DocumentA11yBounds {
                 x: 0.,
                 y: 0.,
@@ -53,6 +44,7 @@ fn projection(s: &State) -> DocumentA11yProjection {
                 DocumentA11yAction::SetValue,
                 DocumentA11yAction::Click,
             ],
+            ..DocumentA11yNode::new(DocumentA11yNodeId::new(1), DocumentA11yRole::TextField)
         }],
     )
 }

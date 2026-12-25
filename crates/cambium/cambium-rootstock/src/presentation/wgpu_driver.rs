@@ -143,7 +143,6 @@ impl PresentationDriver for WgpuDriver {
                 presenter.present_scene(
                     frame,
                     scene,
-                    &[],
                     1.0,
                     &mut profile,
                     &mut self.raster_cache,

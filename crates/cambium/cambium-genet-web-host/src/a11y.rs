@@ -6,7 +6,7 @@ use cambium_rootstock::{
     A11yAction, A11yRequest, Accessibility, LeafRegistry, OwnedLayout, WindowDom,
 };
 use wasm_bindgen::JsCast;
-use web_sys::{Document, Element, HtmlCanvasElement, HtmlElement, Text};
+use web_sys::{Document, Element, HtmlCanvasElement, HtmlElement};
 
 use crate::mirror::{self, MirrorNode};
 use cambium_rootstock::{
@@ -14,15 +14,16 @@ use cambium_rootstock::{
     A11yPublicationSkip, A11ySync,
 };
 
+mod elements;
 mod fields;
 mod labels;
 mod stops;
+use elements::{Ids, Mirrored, Written, mirrored, update};
 pub(crate) use fields::{Field, Held};
 use labels::{LabelPublication, SyncInputs};
 use stops::Stops;
 
 pub(crate) const NODE_ATTR: &str = "data-node";
-const MIRRORED_STYLE: &str = "position:absolute;margin:0;padding:0;";
 
 #[derive(Clone)]
 pub(crate) struct MirrorHandle {
@@ -122,25 +123,11 @@ impl MirrorHandle {
     }
 }
 
-#[derive(Clone, Default, PartialEq)]
-struct Written {
-    attrs: Vec<(&'static str, String)>,
-    text: Option<String>,
-    rect: Option<[f32; 4]>,
-    focusable: bool,
-}
-
-struct Mirrored {
-    element: HtmlElement,
-    field: Option<Field>,
-    text: Option<Text>,
-    written: Written,
-}
-
 pub struct DomAccessibility {
     canvas: HtmlCanvasElement,
     document: Document,
     handle: MirrorHandle,
+    ids: Ids,
     elements: HashMap<u64, Mirrored>,
     focus: Option<u64>,
     /// The focused element had to be made anew.
@@ -164,12 +151,16 @@ impl DomAccessibility {
             .create_element("div")
             .map_err(|_| "could not create the mirror")?
             .unchecked_into();
-        root.set_attribute("role", "region")
-            .map_err(|_| "could not configure the mirror")?;
-        root.set_attribute("aria-label", &label.into())
-            .map_err(|_| "could not configure the mirror")?;
-        root.set_attribute("data-cambium-mirror", "")
-            .map_err(|_| "could not configure the mirror")?;
+        let ids = Ids::unused(&document);
+        for (name, value) in [
+            ("id", ids.root()),
+            ("role", "region"),
+            ("aria-label", label.into().as_str()),
+            ("data-cambium-mirror", ""),
+        ] {
+            root.set_attribute(name, value)
+                .map_err(|_| "could not configure the mirror")?;
+        }
         let _ = root.style().set_css_text(
             "position:absolute;margin:0;padding:0;border:0;overflow:clip;\
              pointer-events:none;opacity:0;",
@@ -194,6 +185,7 @@ impl DomAccessibility {
                 moving: Rc::new(Cell::new(false)),
                 shared: Rc::new(RefCell::new(shared)),
             },
+            ids,
             elements: HashMap::new(),
             focus: None,
             focus_lost: false,
@@ -268,14 +260,9 @@ impl DomAccessibility {
                 self.focus_lost |= self.handle.shared.borrow().has_focus_in(&old.element);
                 old.element.remove();
             }
-            let mirrored = mirrored(&mut self.elements, &self.document, node)?;
+            let mirrored = mirrored(&mut self.elements, &self.document, &self.ids, node)?;
             let element = mirrored.element.clone();
-            let wanted = Written {
-                attrs: node.attrs.clone(),
-                text: node.text.clone(),
-                rect: node.rect,
-                focusable: node.focusable,
-            };
+            let wanted = Written::of(node, &self.ids);
             if mirrored.written != wanted {
                 update(&self.document, mirrored, &wanted)?;
                 mirrored.written = wanted;
@@ -291,100 +278,6 @@ impl DomAccessibility {
         }
         Ok(())
     }
-}
-
-fn mirrored<'a>(
-    elements: &'a mut HashMap<u64, Mirrored>,
-    document: &Document,
-    node: &MirrorNode,
-) -> Result<&'a mut Mirrored, wasm_bindgen::JsValue> {
-    let id = node.id;
-    if let std::collections::hash_map::Entry::Vacant(entry) = elements.entry(id) {
-        let field = node
-            .field
-            .map(|kind| Field::new(document, kind))
-            .transpose()?;
-        let element: HtmlElement = match &field {
-            Some(field) => {
-                let element = field.element().clone();
-                // Without this the browser would stop at every field.
-                element.set_attribute("tabindex", "-1")?;
-                element
-            },
-            None => document.create_element("div")?.unchecked_into(),
-        };
-        element.set_attribute(NODE_ATTR, &id.to_string())?;
-        let plain = if field.is_some() { fields::PLAIN } else { "" };
-        element
-            .style()
-            .set_css_text(&format!("{MIRRORED_STYLE}{plain}"));
-        entry.insert(Mirrored {
-            element,
-            field,
-            text: None,
-            written: Written::default(),
-        });
-    }
-    Ok(elements.get_mut(&id).expect("inserted mirror element"))
-}
-
-fn update(
-    document: &Document,
-    mirrored: &mut Mirrored,
-    wanted: &Written,
-) -> Result<(), wasm_bindgen::JsValue> {
-    let element = &mirrored.element;
-    let old = &mirrored.written;
-    for (name, _) in &old.attrs {
-        if !wanted.attrs.iter().any(|(key, _)| key == name) {
-            element.remove_attribute(name)?;
-        }
-    }
-    for (name, value) in &wanted.attrs {
-        if !old
-            .attrs
-            .iter()
-            .any(|(key, old)| key == name && old == value)
-        {
-            element.set_attribute(name, value)?;
-        }
-    }
-    if let Some(field) = &mirrored.field {
-        if old.text != wanted.text {
-            field.write_app_text(wanted.text.as_deref().unwrap_or(""));
-        }
-        if old.rect != wanted.rect {
-            field.place(wanted.rect)?;
-        }
-    } else if old.text != wanted.text {
-        match (&mirrored.text, &wanted.text) {
-            (Some(node), Some(text)) => node.set_data(text),
-            (None, Some(text)) => {
-                let node = document.create_text_node(text);
-                element.insert_before(&node, element.first_child().as_ref())?;
-                mirrored.text = Some(node);
-            },
-            (Some(node), None) => {
-                element.remove_child(node)?;
-                mirrored.text = None;
-            },
-            (None, None) => {},
-        }
-    }
-    if old.rect != wanted.rect && mirrored.field.is_none() {
-        let [x, y, width, height] = wanted.rect.unwrap_or_default();
-        element.style().set_css_text(&format!(
-            "{MIRRORED_STYLE}left:{x}px;top:{y}px;width:{width}px;height:{height}px;"
-        ));
-    }
-    if old.focusable != wanted.focusable && mirrored.field.is_none() {
-        if wanted.focusable {
-            element.set_attribute("tabindex", "-1")?;
-        } else {
-            element.remove_attribute("tabindex")?;
-        }
-    }
-    Ok(())
 }
 
 impl Accessibility for DomAccessibility {

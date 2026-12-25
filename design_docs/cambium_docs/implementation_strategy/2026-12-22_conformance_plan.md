@@ -1,6 +1,6 @@
 # Standards conformance: controls, assistive technology, automation and diagnostics
 
-**Status:** 2026-12-24: CF2, CF3, CF4, CF11 and CF12 are on main, and so is CF5 for menus, tabs, the select box, radio groups, selection bars, check boxes and labels. They pass in Chromium and through Windows UI Automation. The rest of CF5 is being built, and the other phases are not. Mark has answered all five questions (Decisions).
+**Status:** 2026-12-25: CF1 to CF4, CF9, CF11 and CF12 are on main, and so are CF5 for menus, tabs, the select box, radio groups, selection bars, check boxes and labels, and CF8 without its pass over the catalog. The rest of CF5 is being built, and CF6, CF7, CF10 and CF13 are not. Mark has answered all five questions (Decisions).
 
 **For:** everything in Cambium that a published accessibility or automation standard speaks to: what a control says and does, what assistive technology can do to it, how a script finds and operates it, and how the result is checked. Mark, 2026-12-22: "i authorize a max, ultra opus 5.6 thread to work on standards conformance. implementing ui staples, performance, really anything's good automation, diagnostics, accessibility, all sound reasonable to me. plans on hand?"
 
@@ -440,6 +440,11 @@ pub enum PreferenceChoice<T> { System, Fixed(T) }
 
 A finding names the rule, node, authored key, role, name and measured value. A waiver names the rule and node, and carries a reason.
 
+- The rules that need only the tree are in `uxtree::conformance`. What has to be measured in a window comes from Rootstock's `conformance`: contrast, the size of targets, what covers a control, and which offered action nothing takes. `Host::conformance` and the desktop harness's `conformance` give the report.
+- Contrast is worked out from the paint list, letter by letter and edge by edge, against what is painted below. A picture, a gradient or a filter leaves that open, and the report says how much was left out.
+- In a script `conforms` checks the window as it stands. `waive <rule> <control> because <reason>` before it excuses one fault, for the next check only, and a waiver that excuses nothing fails. The report is in the lane's receipt.
+- `focus-visible` stays unmeasured until CF7's focus state, and the report says so.
+
 **Done when:** each rule has a tree that passes and one that fails, the catalog test runs the checker over every state, and a Mandrake step runs it on a live window and writes the findings into the report.
 
 ### CF9. Finding and operating controls by role and name
@@ -548,7 +553,7 @@ D4 and D5 were asked on 2026-12-23 and 2026-12-24. He answered both on 2026-12-2
 
 - **D4. Netrender's portable renderer may learn shadows (Mark, 2026-12-24).** Asked whether this
   plan may change Netrender so that its portable renderer draws rounded and blurred shadows itself,
-  he accepted yes. Today it refuses the whole frame, and Rootstock draws those shadows as shapes for
+  he accepted yes. It refused the whole frame, and Rootstock drew those shadows as shapes for
   everything Cambium paints. Drawn in Netrender, a producer's own blurred shadow works too, and so
   does an app that draws without Rootstock.
   Links: area rendering · summary Netrender's portable renderer draws rounded and blurred shadows itself, and the conformance plan may change it for that
@@ -618,9 +623,9 @@ Found by building CF4, 2026-12-23:
 Found by following a frozen page, 2026-12-23:
 
 - Netrender's portable renderer refuses a whole frame over one shadow with rounded corners or a blur. The page then keeps its last picture, or none, while everything else on it goes on working. A web host uses that renderer when `wgpu_portable_scene` is set, and always on WebGL2. Turnstone's Companion is the one app that does.
-- A selected radio button had such a shadow, and so had every open menu of the menu bar and every overlay panel. Rootstock now draws shadows as shapes before that renderer sees them, and the browser's console says why a frame was refused. A test draws the whole component catalog and an open menu.
-- The same renderer still refuses a blurred shadow in a producer's own scene, text shadows, inverted or elliptical rounded clips, all but six blend modes, filters, masks, tiled gradients, image borders, and dotted or dashed lines. An app's sheet that uses one of these stops the page. Borders it cannot draw are drawn solid since 2026-12-24 (cambium-presentation D5).
-- On the desktop a shadow without blur is drawn with square corners. Hocket, Redshank and Cleromancy make their focus rings of inset shadows, which then do not follow a rounded control. Read, not looked at on a screen.
+- A selected radio button had such a shadow, and so had every open menu of the menu bar and every overlay panel. Netrender draws them on every renderer since D4, and the browser's console says why a frame was refused. A test draws the whole component catalog and an open menu.
+- The same renderer still refuses text shadows, inverted or elliptical rounded clips, all but six blend modes, filters, masks, tiled gradients, image borders, and dotted or dashed lines. An app's sheet that uses one of these stops the page. Borders it cannot draw are drawn solid since 2026-12-24 (cambium-presentation D5).
+- On the desktop a shadow without blur was drawn with square corners, and under the box too. Hocket, Redshank and Cleromancy make their focus rings of inset shadows, which follow a rounded control since D4.
 - Genet makes no box for an `::after` in the flow whose content is empty, whatever size the sheet gives it. A positioned one works.
 
 Found by building CF5, 2026-12-24:
@@ -634,6 +639,10 @@ Found by building CF5, 2026-12-24:
 - Genet gives the `overflow` of a page's outermost box to the window, as CSS does. A window whose outermost element is a text field or a scrolling box kept neither its own clip nor its own scrolling. Rootstock lets the window follow since 62510b17, which is not this plan's work. An app puts a scroller inside its outermost element.
 - Words in an element without a role never reach UI Automation, NSAccessibility or AT-SPI. Genet lowers such an element to a plain container, and AccessKit's consumer leaves plain containers out, with what they are called. Only the web mirror has them. CF1 makes words nodes of their own.
 - Genet's standards session (2026-12-24) takes over `inline-flex`, boxes for `::before` and `::after`, `calc()`, the states of form controls in selectors, and pointer events in pages. This plan changes only accessibility there.
+
+Found by the checker, 2026-12-24:
+
+- Genet offered the focus for a role alone, such as a menu item without `tabindex`, and a press on every slider. Nothing took either. It goes by HTML now, and Rootstock by what the views made focusable.
 
 Who outside Cambium uses what CF2 changed, by `git grep` and reading in Turnstone, Graphshell, Woodshed, Knot, Isocosm, Cleromancy, Genet, Mere and Eidetic:
 
@@ -658,6 +667,8 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-25: CF1, CF9 and most of CF8 landed on main, together with Genet's part and Inker's fix (D5). Scripts find controls by role and name, and the catalog is used that way from end to end. The checker's first pass over the catalog found some 50 faults; most are of controls that CF5 has yet to rework.
+- 2026-12-25: every renderer draws rounded and blurred shadows (D4), and Rootstock's own shapes for them are gone.
 - 2026-12-24: the first part of CF5 landed on main: menus, tabs, the select box, radio groups, selection bars, check boxes, labels, and one Tab stop to a list. Turnstone, Cleromancy, Woodshed and Knot follow with the look of an open list's highlight, and Turnstone and Knot with a few lines for check boxes and menu items that stay open.
 - 2026-12-24: a change of focus styles nothing again unless a rule asks for it (dc8f129b). Since Genet's default focus ring, every one did.
 - 2026-12-23: CF4 landed on main: dialogs that keep the focus and everything else inside, content that shows on hover with all of WCAG 1.4.13, scrolling to what gets the focus, and a page's canvas that Tab can leave. Every check passes in Chromium with each of the three renderers and through Windows UI Automation. Turnstone's one line for `IdlePolicy::WakeAfter` is on its main.

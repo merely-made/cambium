@@ -49,6 +49,7 @@ where
             capture_paint: &mut self.s.pending_paint_capture,
             pointer: &mut self.s.pending_pointer,
             a11y: &mut self.s.pending_a11y,
+            checks: &mut self.s.pending_checks,
             a11y_owner: &self.s.a11y_owner,
             a11y_publication: crate::A11yPublicationSnapshot {
                 host: self.s.presentation_host,

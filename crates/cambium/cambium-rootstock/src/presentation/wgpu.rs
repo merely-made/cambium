@@ -11,7 +11,6 @@ fn elapsed_us(elapsed: crate::Duration) -> u64 {
 
 fn reset_raster_profile(profile: &mut FrameProfile) {
     profile.raster_reused = false;
-    profile.shadows_us = 0;
     profile.raster_us = 0;
     profile.raster_total_us = 0;
     profile.tile_invalidate_us = 0;
@@ -74,7 +73,6 @@ impl<'a> WgpuPresentation<'a> {
         self.present_scene(
             packet,
             &translated.scene,
-            &translated.box_shadow_masks,
             packet.scale,
             profile,
             cache,
@@ -86,7 +84,6 @@ impl<'a> WgpuPresentation<'a> {
         &self,
         packet: &PreparedFrame,
         scene: &netrender::Scene,
-        box_shadow_masks: &[paint_list_render::BoxShadowMaskRequest],
         raster_scale: f32,
         profile: &mut FrameProfile,
         cache: &mut RasterCache,
@@ -120,25 +117,6 @@ impl<'a> WgpuPresentation<'a> {
             trace!("raster-reused", "qualified output retained");
             return Ok(output);
         }
-        let phase = crate::Instant::now();
-        trace!("shadows-begin", "");
-        if !box_shadow_masks.is_empty() {
-            let renderer = surface
-                .try_renderer()
-                .map_err(|failure| self.failure(packet, refused(failure)))?;
-            for mask in box_shadow_masks {
-                renderer.build_box_shadow_mask(
-                    mask.key,
-                    mask.dim,
-                    mask.bounds,
-                    mask.corner_radius,
-                    mask.blur_radius_px,
-                    mask.invert,
-                );
-            }
-        }
-        profile.shadows_us = elapsed_us(phase.elapsed());
-        trace!("shadows-end", "");
         let clear = wgpu::Color {
             r: f64::from(frame.clear[0]),
             g: f64::from(frame.clear[1]),
@@ -190,21 +168,12 @@ impl<'a> WgpuPresentation<'a> {
         &self,
         packet: &PreparedFrame,
         scene: &netrender::Scene,
-        box_shadow_masks: &[paint_list_render::BoxShadowMaskRequest],
         raster_scale: f32,
         profile: &mut FrameProfile,
         cache: &mut RasterCache,
         trace: Option<&crate::frame::FrameTrace>,
     ) -> Result<Option<WgpuOutput>, PresentationFailure> {
-        let output = self.rasterize_scene(
-            packet,
-            scene,
-            box_shadow_masks,
-            raster_scale,
-            profile,
-            cache,
-            trace,
-        )?;
+        let output = self.rasterize_scene(packet, scene, raster_scale, profile, cache, trace)?;
         if self.present_output_traced(packet, &output, profile, trace)?
             == OutputPresentation::Presented
         {

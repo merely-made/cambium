@@ -128,12 +128,24 @@ where
         self.runner.focusables(self.window)
     }
 
+    fn tab_stops(&self) -> Vec<NodeId> {
+        self.runner.tab_stops(self.window)
+    }
+
     fn default_prevented(&self) -> bool {
         self.runner.default_prevented(self.window)
     }
 
     fn outcome(&self) -> DispatchOutcome {
         self.runner.outcome(self.window)
+    }
+
+    fn takes_click(&self, node: NodeId) -> bool {
+        self.runner.takes_click(self.window, node)
+    }
+
+    fn takes_edit(&self, node: NodeId) -> bool {
+        self.runner.takes_edit(self.window, node)
     }
 
     fn takes_value(&self, node: NodeId) -> bool {

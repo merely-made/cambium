@@ -16,6 +16,19 @@ where
         self.ctx.operation_handler(node, kind).is_some()
     }
 
+    /// Whether anything hears a click that is asked for here.
+    pub(crate) fn takes_click(&self, node: NodeId) -> bool {
+        let node = self.click_is_for(node);
+        self.enabled_taker(node, |node| self.ctx.has_click(node))
+            .is_some()
+    }
+
+    /// Whether anything hears keys here, and so may take an edit.
+    pub(crate) fn takes_edit(&self, node: NodeId) -> bool {
+        self.enabled_taker(node, |node| self.ctx.has_key(node))
+            .is_some()
+    }
+
     pub(crate) fn operation_target(&self, hit: NodeId, kind: OperationKind) -> Option<NodeId> {
         self.enabled_taker(hit, |node| self.takes_operation(node, kind))
     }

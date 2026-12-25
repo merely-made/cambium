@@ -7,7 +7,7 @@ use crate::{
     ProducerSemantics,
 };
 use accesskit::{Action, NodeId as A11yNodeId, Rect, Role, TreeUpdate};
-use document_session_api::{DocumentA11yProjection, DocumentA11yRole};
+use document_session_api::DocumentA11yProjection;
 use layout_dom_api::LayoutDom;
 use sceno::SourceRef;
 use sprigging::restrict_actions;
@@ -17,6 +17,7 @@ mod publication;
 pub(crate) mod relative;
 pub(crate) mod retained;
 pub(crate) mod text;
+pub(crate) use publication::AUTHORED_KEY_ATTRIBUTES;
 pub use publication::{PublicationIssue, SemanticEnvelope, SemanticPublication};
 pub use retained::{ComposedSemantics, SemanticChanges};
 
@@ -46,8 +47,28 @@ impl SemanticProjection {
     pub fn dom_node(&self, id: u64) -> Option<NodeId> {
         self.dom_targets.get(&A11yNodeId(id)).copied()
     }
+
+    /// A published node, for a waiver or another tree to name.
+    pub fn address(&self, id: u64) -> uxtree::envelope::TreeAddress {
+        (self.tree.tree_id, A11yNodeId(id))
+    }
+
+    pub fn address_of(&self, node: NodeId) -> Option<uxtree::envelope::TreeAddress> {
+        let mut published = self.dom_targets.iter();
+        let (id, _) = published.find(|(_, published)| **published == node)?;
+        Some((self.tree.tree_id, *id))
+    }
+
     pub fn produced_action(&self, id: u64) -> Option<&ProducedAction> {
         self.produced_targets.get(&A11yNodeId(id))
+    }
+
+    /// The element whose producer contributed a node.
+    pub fn producer_of(&self, id: u64) -> Option<NodeId> {
+        match &self.produced_nodes.get(&A11yNodeId(id))?.target {
+            NodeTarget::Produced { slot, .. } => self.producer_slots.get(slot).copied(),
+            _ => None,
+        }
     }
 
     pub fn is_produced_list_item(&self, id: u64, list: &crate::ProducerLabelRevision) -> bool {
@@ -57,20 +78,8 @@ impl SemanticProjection {
         )
     }
     pub fn from_document(projection: DocumentA11yProjection) -> Self {
-        let multiline: HashSet<_> = projection
-            .nodes()
-            .iter()
-            .filter(|node| node.role == DocumentA11yRole::TextField && node.state.multiline)
-            .map(|node| A11yNodeId(node.id.get()))
-            .collect();
-        let mut tree = genet_render::accesskit_tree_from_projection(projection);
-        for (id, node) in &mut tree.nodes {
-            if multiline.contains(id) {
-                node.set_role(Role::MultilineTextInput);
-            }
-        }
         Self {
-            tree,
+            tree: genet_render::accesskit_tree_from_projection(projection),
             produced_nodes: HashMap::new(),
             dom_targets: HashMap::new(),
             produced_targets: HashMap::new(),

@@ -37,21 +37,6 @@ impl WgpuPresentation<'_> {
             profile.raster_reused = true;
             return Ok(output);
         }
-        let phase = crate::Instant::now();
-        if !translated.box_shadow_masks.is_empty() {
-            let renderer = surface.core().renderer();
-            for mask in &translated.box_shadow_masks {
-                renderer.build_box_shadow_mask(
-                    mask.key,
-                    mask.dim,
-                    mask.bounds,
-                    mask.corner_radius,
-                    mask.blur_radius_px,
-                    mask.invert,
-                );
-            }
-        }
-        profile.shadows_us = elapsed_us(phase.elapsed());
         let clear = wgpu::Color {
             r: f64::from(packet.clear[0]),
             g: f64::from(packet.clear[1]),

@@ -1,9 +1,9 @@
 use cambium::{
     AnyView, ContextMenuEvent, ExpandEvent, FocusScope, GenetCtx, GenetElement, HoverContent, Key,
-    KeyEvent, LeafSignal, NamedKey, PointerClick, RadioGroup, SHELL_CSS, Slider, StepEvent,
-    TextInput, button, custom_leaf, el, focus_scope, focusable, lens, on_click, on_context_menu,
-    on_dismiss, on_expand, on_hover_content, on_key, on_leaf, on_step, part, radio_group, slider,
-    text_field_typed, textarea_typed, with_ids,
+    KeyEvent, LeafSignal, NamedKey, PointerClick, RadioGroup, SHELL_CSS, SelectState, Slider,
+    StepEvent, TextInput, button, custom_leaf, el, focus_scope, focusable, lens, on_click,
+    on_context_menu, on_dismiss, on_expand, on_hover_content, on_key, on_leaf, on_step, part,
+    radio_group, select, slider, text_field_typed, textarea_typed, with_ids,
 };
 use cambium_rootstock::{FocusedTextSlot, Runner};
 use layout_dom_api::LayoutDom as _;
@@ -31,6 +31,7 @@ pub struct Board {
     /// How many dialogs are open.
     pub asks: usize,
     pub view: RadioGroup,
+    pub size: SelectState,
 }
 
 impl Default for Board {
@@ -53,6 +54,7 @@ impl Default for Board {
             tip: false,
             asks: 0,
             view: RadioGroup::new(0),
+            size: SelectState::new(1).with_label("Size"),
         }
     }
 }
@@ -99,6 +101,8 @@ const SHEET: &str = "\
     .texts { position: absolute; left: 260px; top: 16px; } \
     .remove { position: absolute; left: 260px; top: 240px; } \
     .remove button { width: 80px; height: 24px; background: #e8e4d8; } \
+    .size { position: absolute; left: 260px; top: 320px; width: 120px; } \
+    .select-list { width: 120px; background: #e8e4d8; } \
     [role=\"tooltip\"] { width: 180px; height: 24px; background: #fff3c4; } \
     [role=\"dialog\"] { position: absolute; left: 500px; width: 200px; background: #dfe8f4; } \
     .looks { position: absolute; left: 500px; top: 16px; } \
@@ -289,6 +293,15 @@ fn dialogs(open: usize) -> Vec<Child> {
     dialogs
 }
 
+/// A select box, and words that no element says.
+fn size() -> Child {
+    let sizes = lens(
+        |size: &mut SelectState| select(size, &["Small", "Medium", "Large"]),
+        |board: &mut Board| &mut board.size,
+    );
+    Box::new(el("div", (sizes, el("div", "Nothing is lost"))).attr("class", "size"))
+}
+
 fn looks() -> Child {
     let card = el("div", ())
         .attr("class", "card")
@@ -310,55 +323,58 @@ pub fn page(board: &Board) -> Child {
     let rows: Vec<_> = (1..=ROWS)
         .map(|row| el::<_, Board, ()>("li", format!("Row {row}")).attr("id", format!("row{row}")))
         .collect();
-    Box::new(el(
-        "main",
-        (
-            button("Save", |board: &mut Board, _: PointerClick| {
-                board.say("save clicked");
-            })
-            .attr("id", "save"),
-            button("Locked", |board: &mut Board, _: PointerClick| {
-                board.say("locked clicked");
-            })
-            .attr("aria-disabled", "true"),
-            el(
-                "div",
-                button("Behind", |board: &mut Board, _: PointerClick| {
-                    board.say("behind clicked");
-                }),
-            )
-            .attr("inert", ""),
-            details(board.open),
-            branch(board.branch),
-            lens(
-                |level: &mut Slider| slider(level),
-                |board: &mut Board| &mut board.level,
-            ),
-            copies(board.copies),
-            lens(
-                |name: &mut TextInput| {
-                    text_field_typed(name)
-                        .attr("id", "name")
-                        .attr("aria-label", "Name")
-                },
-                |board: &mut Board| &mut board.name,
-            ),
-            (texts(), remove(board.tip), dialogs(board.asks)),
-            on_context_menu(
-                focusable(file),
-                |board: &mut Board, event: ContextMenuEvent| {
-                    let (x, y) = event.local;
-                    board.say(format!("menu at {x:.0},{y:.0}"));
-                },
-            ),
-            gain(),
-            el("ul", rows).attr("class", "list"),
+    Box::new(
+        el(
+            "main",
             (
-                el("p", board.heard())
-                    .attr("id", "said")
-                    .attr("role", "status"),
-                looks(),
+                button("Save", |board: &mut Board, _: PointerClick| {
+                    board.say("save clicked");
+                })
+                .attr("id", "save"),
+                button("Locked", |board: &mut Board, _: PointerClick| {
+                    board.say("locked clicked");
+                })
+                .attr("aria-disabled", "true"),
+                el(
+                    "div",
+                    button("Behind", |board: &mut Board, _: PointerClick| {
+                        board.say("behind clicked");
+                    }),
+                )
+                .attr("inert", ""),
+                details(board.open),
+                branch(board.branch),
+                lens(
+                    |level: &mut Slider| slider(level),
+                    |board: &mut Board| &mut board.level,
+                ),
+                copies(board.copies),
+                lens(
+                    |name: &mut TextInput| {
+                        text_field_typed(name)
+                            .attr("id", "name")
+                            .attr("aria-label", "Name")
+                    },
+                    |board: &mut Board| &mut board.name,
+                ),
+                (texts(), remove(board.tip), size(), dialogs(board.asks)),
+                on_context_menu(
+                    focusable(file),
+                    |board: &mut Board, event: ContextMenuEvent| {
+                        let (x, y) = event.local;
+                        board.say(format!("menu at {x:.0},{y:.0}"));
+                    },
+                ),
+                gain(),
+                el("ul", rows).attr("class", "list"),
+                (
+                    el("p", board.heard())
+                        .attr("id", "said")
+                        .attr("role", "status"),
+                    looks(),
+                ),
             ),
-        ),
-    ))
+        )
+        .attr("lang", "en"),
+    )
 }

@@ -5,11 +5,12 @@ use layout_dom_api::DomMutation;
 use super::OwnedLayout;
 use crate::NodeId;
 
+/// What has changed since the accessibility tree was last read. Without `restyled` it can be
+/// anything.
 pub(crate) struct A11yJournal {
     start: u64,
     pub mutations: Vec<DomMutation<NodeId>>,
     pub restyled: Option<HashSet<NodeId>>,
-    pub full: bool,
 }
 
 impl A11yJournal {
@@ -24,7 +25,6 @@ impl OwnedLayout {
             start: drained,
             mutations: Vec::new(),
             restyled: Some(HashSet::new()),
-            full: false,
         });
     }
 
@@ -44,12 +44,6 @@ impl OwnedLayout {
         match (journal.restyled.as_mut(), self.style.restyled_elements()) {
             (Some(all), Some(batch)) => all.extend(batch.iter().copied()),
             _ => journal.restyled = None,
-        }
-    }
-
-    pub(crate) fn journal_full_layout(&mut self) {
-        if let Some(journal) = self.a11y_journal.as_mut() {
-            journal.full = true;
         }
     }
 }

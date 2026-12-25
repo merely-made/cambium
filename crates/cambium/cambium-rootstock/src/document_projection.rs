@@ -1,11 +1,12 @@
 use std::collections::{HashMap, HashSet};
 
-use accesskit::{Action, Role};
+use accesskit::Action;
 use cambium::{
     DISABLED_ATTRIBUTE, FOCUSABLE_ATTRIBUTE, MODAL_ATTRIBUTE, OperationKind, SECRET_ATTRIBUTE,
 };
 use document_session_api::{
     DocumentA11yAction, DocumentA11yBounds, DocumentA11yNode, DocumentA11yProjection,
+    DocumentA11yRole,
 };
 use layout_dom_api::{LayoutDom, NodeKind};
 
@@ -59,7 +60,8 @@ pub(crate) struct PaintedFacts<'a> {
     /// The open dialog that everything around it has to wait for, and its id.
     pub modal: Option<(NodeId, u64)>,
     styled: HashMap<NodeId, (bool, (&'a str, &'a str))>,
-    pub painted: HashMap<u64, DocumentA11yBounds>,
+    /// How far scrolling and transforms move what is laid out.
+    moved_by: HashMap<u64, (f32, f32)>,
     pub markers: HashMap<u64, FieldMarker>,
     offers: HashMap<u64, Offers>,
     menus: HashSet<u64>,
@@ -97,7 +99,7 @@ impl<'a> PaintedFacts<'a> {
             focused: None,
             modal: None,
             styled: HashMap::new(),
-            painted: HashMap::new(),
+            moved_by: HashMap::new(),
             markers: HashMap::new(),
             offers: HashMap::new(),
             menus: HashSet::new(),
@@ -120,17 +122,9 @@ impl<'a> PaintedFacts<'a> {
             facts
                 .styled
                 .insert(node, (rendered, geometry.generated_text));
-            if let Some((x, y, width, height)) = geometry.border_rect {
-                facts.painted.insert(
-                    opaque,
-                    DocumentA11yBounds {
-                        x,
-                        y,
-                        width,
-                        height,
-                    },
-                );
-            }
+            let (moved, scrolled) = (geometry.translation, geometry.ancestor_scroll);
+            let by = (moved.0 - scrolled.0, moved.1 - scrolled.1);
+            facts.moved_by.insert(opaque, by);
             let content_origin = geometry
                 .content_rect
                 .filter(|_| geometry.placement_visible)
@@ -199,6 +193,7 @@ impl<'a> PaintedFacts<'a> {
                 SECRET_ATTRIBUTE => secret = true,
                 TEXT_VALUE_ATTRIBUTE => text = Some(value),
                 FOCUSABLE_ATTRIBUTE => offers.focus = true,
+                "tabindex" => offers.focus |= value.trim().parse::<i64>().is_ok(),
                 MODAL_ATTRIBUTE if value == "true" => self.modal = Some((node, opaque)),
                 SET_VALUE_ATTRIBUTE => offers.set_value = value == "true",
                 STEP_ATTRIBUTE => offers.step = positive(value),
@@ -277,13 +272,33 @@ impl<'a> PaintedFacts<'a> {
         };
         node.value = Some(marker.value.clone());
         node.state.multiline = marker.multiline;
+        node.state.secret = marker.secret;
         node.state.editable = !node.state.disabled && !node.state.read_only;
         node.children.clear();
         true
     }
 
+    /// Where what was laid out at `bounds` is painted.
+    pub(crate) fn place(&self, id: u64, bounds: DocumentA11yBounds) -> DocumentA11yBounds {
+        let (x, y) = self.moved_by.get(&id).copied().unwrap_or_default();
+        DocumentA11yBounds {
+            x: bounds.x + x,
+            y: bounds.y + y,
+            ..bounds
+        }
+    }
+
     pub(crate) fn host_node(&self, node: &mut DocumentA11yNode) {
         let id = node.id.get();
+        let is_dialog = matches!(
+            node.role,
+            DocumentA11yRole::Dialog | DocumentA11yRole::AlertDialog
+        );
+        node.state.modal |= is_dialog && self.modal.is_some_and(|(_, modal)| modal == id);
+        if let Some(offers) = self.offers.get(&id) {
+            node.numeric_step = offers.step.or(node.numeric_step);
+            node.numeric_jump = offers.page_step.or(node.numeric_jump);
+        }
         if self.disabled.contains(&id) && (!node.actions.is_empty() || self.operable(id)) {
             node.state.disabled = true;
             node.actions.clear();
@@ -292,7 +307,8 @@ impl<'a> PaintedFacts<'a> {
             && !node.state.disabled
             && !node.state.read_only
         {
-            let sets = offers.set_value && node.actions.contains(&DocumentA11yAction::Click);
+            let scrolled = node.actions.contains(&DocumentA11yAction::ScrollIntoView);
+            let sets = offers.set_value && !scrolled;
             let steps =
                 offers.on_step || (sets && offers.step.is_some() && node.numeric_value.is_some());
             for (action, offered) in [
@@ -305,41 +321,27 @@ impl<'a> PaintedFacts<'a> {
                 }
             }
         }
-        if node.bounds.is_some()
-            && let Some(bounds) = self.painted.get(&node.id.get())
-        {
-            node.bounds = Some(*bounds);
-        }
+        node.bounds = node.bounds.map(|bounds| self.place(id, bounds));
     }
 }
 
 impl PaintedFacts<'_> {
     pub(crate) fn finish(&self, id: u64, node: &mut accesskit::Node) {
-        let offers = self.offers.get(&id).copied().unwrap_or_default();
-        if let Some(step) = offers.step {
-            node.set_numeric_value_step(step);
-        }
-        if let Some(step) = offers.page_step {
-            node.set_numeric_value_jump(step);
-        }
-        if self.markers.get(&id).is_some_and(|marker| marker.secret) {
-            node.set_role(Role::PasswordInput);
-        }
-        let is_dialog = matches!(node.role(), Role::Dialog | Role::AlertDialog);
-        if is_dialog && self.modal.is_some_and(|(_, modal)| modal == id) {
-            node.set_modal();
-        }
         if node.is_hidden() {
             return;
         }
+        let offers = self.offers.get(&id).copied().unwrap_or_default();
         if self.order.first().is_none_or(|root| root.opaque != id) {
             node.add_action(Action::ScrollIntoView);
         }
         if node.is_disabled() {
             return;
         }
+        // A native control that no view made focusable doesn't take the focus, unlike in HTML.
         if offers.focus {
             node.add_action(Action::Focus);
+        } else {
+            node.remove_action(Action::Focus);
         }
         if let Some(expanded) = node.is_expanded()
             && (offers.on_expand || node.supports_action(Action::Click))
