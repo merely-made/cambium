@@ -45,6 +45,7 @@ identity = { workspace = true, optional = true }
 control-tokens = { workspace = true }
 
 [dev-dependencies]
+accesskit.workspace = true
 cambium = { path = ".", features = ["frozen-table"] }
 
 [lints]

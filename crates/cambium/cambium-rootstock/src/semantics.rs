@@ -10,6 +10,7 @@ use accesskit::{Action, NodeId as A11yNodeId, Rect, Role, TreeUpdate};
 use document_session_api::{DocumentA11yProjection, DocumentA11yRole};
 use layout_dom_api::LayoutDom;
 use sceno::SourceRef;
+use sprigging::restrict_actions;
 use std::collections::{HashMap, HashSet};
 pub(crate) mod contributed;
 mod publication;
@@ -189,40 +190,8 @@ pub(crate) fn compose_from(
                 }
             } else if leaves.contains(&key) {
                 let access = &mut result.tree.nodes[index].1;
-                let label = access.label().map(str::to_owned);
-                let bounds = access.bounds();
-                let transform = access.transform().cloned();
-                let children = access.children().to_vec();
-                let (disabled, hidden, read_only) = (
-                    access.is_disabled(),
-                    access.is_hidden(),
-                    access.is_read_only(),
-                );
-                leaves.describe(&key, access);
+                leaves.describe_element(&key, access);
                 facts.finish_leaf(id.0, access);
-                if let Some(label) = label {
-                    access.set_label(label);
-                }
-                if let Some(bounds) = bounds {
-                    access.set_bounds(bounds);
-                } else {
-                    access.clear_bounds();
-                }
-                if let Some(transform) = transform {
-                    access.set_transform(transform);
-                } else {
-                    access.clear_transform();
-                }
-                access.set_children(children);
-                if disabled {
-                    access.set_disabled();
-                }
-                if hidden {
-                    access.set_hidden();
-                }
-                if read_only {
-                    access.set_read_only();
-                }
                 restrict_actions(access);
             }
         }
@@ -259,21 +228,6 @@ pub(crate) fn compose_from(
     result.produced_targets.retain(|id, _| visible.contains(id));
     relative::make_relative(&mut result.tree);
     result
-}
-
-fn restrict_actions(node: &mut accesskit::Node) {
-    if node.is_disabled() || node.is_hidden() {
-        let scrolls = node.supports_action(Action::ScrollIntoView) && !node.is_hidden();
-        node.clear_actions();
-        if scrolls {
-            node.add_action(Action::ScrollIntoView);
-        }
-    }
-    if node.is_read_only() {
-        for action in [Action::SetValue, Action::Increment, Action::Decrement] {
-            node.remove_action(action);
-        }
-    }
 }
 
 fn add_producer_semantics(

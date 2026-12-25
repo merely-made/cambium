@@ -9,6 +9,7 @@ use paint_list_api::{CommonPlacement, LayoutPoint, LayoutRect, RectItem};
 
 mod angle;
 mod arrange;
+mod dial;
 mod dimension;
 mod event;
 mod glyphs;
@@ -18,6 +19,7 @@ mod splice;
 
 pub use angle::{AngleStrip, AngleStripMark};
 pub use arrange::{Placement, VirtualWindow};
+pub use dial::{Dial, DialColors, DialTurn};
 pub use dimension::{DimensionLine, DimensionLineTraversal};
 pub use event::{
     CancelReason, InteractionId, LeafAction, LeafButton, LeafEvent, LeafInput, LeafKey,
@@ -259,6 +261,37 @@ impl<K: Eq + Hash> LeafRegistry<K> {
         true
     }
 
+    /// As `describe`, for a node made from the leaf's element: the name, place, children and
+    /// state the element gave stay.
+    pub fn describe_element(&self, key: &K, node: &mut accesskit::Node) -> bool {
+        let element = node.clone();
+        if !self.describe(key, node) {
+            return false;
+        }
+        if let Some(label) = element.label() {
+            node.set_label(label);
+        }
+        match element.bounds() {
+            Some(bounds) => node.set_bounds(bounds),
+            None => node.clear_bounds(),
+        }
+        match element.transform() {
+            Some(transform) => node.set_transform(transform.clone()),
+            None => node.clear_transform(),
+        }
+        node.set_children(element.children().to_vec());
+        if element.is_disabled() {
+            node.set_disabled();
+        }
+        if element.is_hidden() {
+            node.set_hidden();
+        }
+        if element.is_read_only() {
+            node.set_read_only();
+        }
+        true
+    }
+
     pub fn descriptions(&self) -> Vec<LeafDescription<K>>
     where
         K: Clone + Ord,
@@ -284,6 +317,23 @@ impl<K: Eq + Hash> LeafRegistry<K> {
 
     pub fn is_empty(&self) -> bool {
         self.leaves.is_empty()
+    }
+}
+
+/// Takes back the actions a disabled, hidden or read-only node must not offer.
+pub fn restrict_actions(node: &mut accesskit::Node) {
+    use accesskit::Action;
+    if node.is_disabled() || node.is_hidden() {
+        let scrolls = node.supports_action(Action::ScrollIntoView) && !node.is_hidden();
+        node.clear_actions();
+        if scrolls {
+            node.add_action(Action::ScrollIntoView);
+        }
+    }
+    if node.is_read_only() {
+        for action in [Action::SetValue, Action::Increment, Action::Decrement] {
+            node.remove_action(action);
+        }
     }
 }
 

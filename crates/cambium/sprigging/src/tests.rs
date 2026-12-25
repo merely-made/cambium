@@ -2,6 +2,7 @@ use super::*;
 use std::cell::Cell;
 use std::rc::Rc;
 
+mod dial_tests;
 mod event_tests;
 mod scene_leaf;
 mod splice_tests;

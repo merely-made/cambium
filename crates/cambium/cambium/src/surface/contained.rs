@@ -7,7 +7,7 @@ use sprigging::LeafRegistry;
 use super::{
     ContainedSession, MereFocus, ResolvedSurfaceEvent, RetainedSurfaceSession,
     SurfaceActionSubmission, SurfaceActions, SurfaceControlSubmission, SurfaceControls,
-    SurfaceEffect, SurfaceRecord, SurfaceSearch, SurfaceSearchActivation, SurfaceSearchQuery,
+    SurfaceEffect, SurfaceLeafEvent, SurfaceRecord, SurfaceSearch, SurfaceSearchActivation, SurfaceSearchQuery,
     SurfaceSearchRows, SurfaceViewport,
 };
 use crate::DomHandle;
@@ -108,6 +108,33 @@ impl<S: RetainedSurfaceSession> RetainedSurfaceSession for ContainedSession<S> {
                 None
             },
         }
+    }
+
+    fn shown_leaves(&self) -> Option<&LeafRegistry<u64>> {
+        if self.failed() {
+            return None;
+        }
+        match catch_unwind(AssertUnwindSafe(|| self.session.shown_leaves())) {
+            Ok(leaves) => leaves,
+            Err(payload) => {
+                self.record("shown_leaves", payload);
+                None
+            },
+        }
+    }
+
+    fn held_leaf(&self) -> Option<NodeId> {
+        self.read("held_leaf", None, |session| session.held_leaf())
+    }
+
+    fn dispatch_leaf(&mut self, event: SurfaceLeafEvent) -> Option<Vec<SurfaceEffect>> {
+        let mut taken = false;
+        let effects = self.drive("dispatch_leaf", |session| {
+            let effects = session.dispatch_leaf(event);
+            taken = effects.is_some();
+            effects.unwrap_or_default()
+        });
+        (taken || !effects.is_empty()).then_some(effects)
     }
 
     fn published_record(&self) -> Option<SurfaceRecord> {

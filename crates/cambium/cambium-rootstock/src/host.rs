@@ -257,7 +257,7 @@ where
     pub(crate) a11y_retained: Option<crate::frame::RetainedPublication>,
     pub(crate) a11y_admission: Option<crate::frame::Admission>,
     pub(crate) menu_taken: bool,
-    pub(crate) leaf_gesture: Option<crate::input::LeafGesture>,
+    pub(crate) leaf_gesture: Option<cambium::LeafGesture>,
     pub(crate) a11y_wake: Arc<AtomicBool>,
     pub files: Option<Box<dyn crate::FileChooser>>,
     pub(crate) file_answers: crate::files::FileAnswers,

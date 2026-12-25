@@ -1,3 +1,5 @@
+use layout_dom_api::LayoutDom;
+
 use super::*;
 
 pub struct RunnerSurfaceSession<State, Logic, V, Action, ViewportSync, ActionEffects>
@@ -26,6 +28,8 @@ where
     after_dispatch: Option<Box<dyn FnMut(&mut State)>>,
     paint: Option<fn(&State, &mut LeafRegistry<u64>)>,
     paint_pending: bool,
+    leaf_gesture: Option<LeafGesture>,
+    leaf_actions: Vec<Action>,
 }
 
 struct RunnerActions<State> {
@@ -71,6 +75,8 @@ where
             after_dispatch: None,
             paint: None,
             paint_pending: false,
+            leaf_gesture: None,
+            leaf_actions: Vec::new(),
         }
     }
 
@@ -130,6 +136,11 @@ where
         self
     }
 
+    fn leaf_effects(&mut self) -> Vec<SurfaceEffect> {
+        let actions = std::mem::take(&mut self.leaf_actions);
+        self.effects(actions)
+    }
+
     fn effects(&mut self, actions: Vec<Action>) -> Vec<SurfaceEffect> {
         let mut effects = Vec::with_capacity(actions.len() + 2);
         effects.push(SurfaceEffect::Redraw);
@@ -140,6 +151,62 @@ where
             effects.push(SurfaceEffect::FocusExit(exit));
         }
         effects
+    }
+}
+
+impl<State, Logic, V, Action, ViewportSync, ActionEffects> LeafHost
+    for RunnerSurfaceSession<State, Logic, V, Action, ViewportSync, ActionEffects>
+where
+    State: 'static,
+    Action: 'static,
+    Logic: FnMut(&State) -> V,
+    V: View<State, Action, GenetCtx, Element = GenetElement>,
+    ViewportSync: FnMut(&mut State, SurfaceViewport),
+    ActionEffects: FnMut(Action) -> Vec<SurfaceEffect>,
+{
+    fn leaf_gesture(&mut self) -> &mut Option<LeafGesture> {
+        &mut self.leaf_gesture
+    }
+
+    fn leaf_on(&self, node: NodeId) -> Option<LeafTarget> {
+        if !self.leaf_is_shown(node) {
+            return None;
+        }
+        let dom = self.runner.dom();
+        let dom = dom.borrow();
+        leaf_target(&*dom, self.leaves.as_ref()?, node, |node| {
+            self.runner.operation_target(node, OperationKind::Leaf)
+        })
+    }
+
+    fn leaf_is_shown(&self, node: NodeId) -> bool {
+        let dom = self.runner.dom();
+        let dom = dom.borrow();
+        let root = self.runner.root();
+        dom.is_live(node)
+            && std::iter::successors(Some(node), |node| dom.parent(*node)).any(|at| at == root)
+    }
+
+    fn leaf_registry(&mut self) -> &mut LeafRegistry<u64> {
+        self.leaves.get_or_insert_with(LeafRegistry::new)
+    }
+
+    fn leaf_signal(&mut self, target: &LeafTarget, signal: LeafSignal) {
+        let actions = self.runner.dispatch_operation(target.owner, signal);
+        self.leaf_actions.extend(actions);
+    }
+
+    fn leaf_focused_by_press(&mut self, node: NodeId) {
+        let actions = self.runner.note_press(node);
+        self.leaf_actions.extend(actions);
+        self.leaf_changed();
+    }
+
+    fn leaf_changed(&mut self) {
+        if let Some(update) = &mut self.after_dispatch {
+            self.runner.update(update);
+        }
+        self.paint_pending = true;
     }
 }
 
@@ -218,7 +285,8 @@ where
             return Vec::new();
         }
         self.paint_pending = true;
-        self.effects(Vec::new())
+        self.settle_leaf();
+        self.leaf_effects()
     }
 
     fn poll(&mut self) -> Vec<SurfaceEffect> {
@@ -227,7 +295,8 @@ where
         {
             self.runner.update(poll.run);
             self.paint_pending = true;
-            return vec![SurfaceEffect::Redraw];
+            self.settle_leaf();
+            return self.leaf_effects();
         }
         Vec::new()
     }
@@ -254,7 +323,41 @@ where
             self.runner.update(update);
         }
         self.paint_pending = true;
-        self.effects(actions)
+        self.leaf_actions.extend(actions);
+        self.settle_leaf();
+        self.leaf_effects()
+    }
+
+    fn shown_leaves(&self) -> Option<&LeafRegistry<u64>> {
+        self.leaves.as_ref()
+    }
+
+    fn held_leaf(&self) -> Option<NodeId> {
+        self.leaf_gesture.as_ref().map(LeafGesture::node)
+    }
+
+    fn dispatch_leaf(&mut self, event: SurfaceLeafEvent) -> Option<Vec<SurfaceEffect>> {
+        self.leaves.as_ref()?;
+        let taken = match event {
+            SurfaceLeafEvent::Press {
+                node,
+                button,
+                modifiers,
+                place,
+            } => self.press_leaf(node, 0, button, modifiers, Some(place)),
+            SurfaceLeafEvent::Move { modifiers, place } => self.move_leaf(0, modifiers, place),
+            SurfaceLeafEvent::Release {
+                button,
+                modifiers,
+                place,
+            } => self.release_leaf(0, button, modifiers, place),
+            SurfaceLeafEvent::Key { event, size } => {
+                self.key_leaf(self.runner.focus(), &event, size)
+            },
+            SurfaceLeafEvent::Once { node, input, size } => self.tell_leaf_once(node, input, size),
+            SurfaceLeafEvent::Cancel(reason) => self.cancel_leaf(reason),
+        };
+        taken.then(|| self.leaf_effects())
     }
 
     fn set_focus_exits(&mut self, exits: bool) -> bool {

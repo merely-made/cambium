@@ -3,10 +3,11 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use genet_scripted_dom::NodeId;
 use meristem::View;
-use sprigging::LeafRegistry;
+use sprigging::{CancelReason, LeafInput, LeafModifiers, LeafRegistry, Size};
 use surface_api::{SurfaceAvailability, SurfaceDescriptor};
 
 use crate::{
+    LeafGesture, LeafHost, LeafPlace, LeafSignal, LeafTarget, OperationKind, PointerButton, leaf_target,
     DetailSection, DomHandle, FocusExit, GenetAppRunner, GenetCtx, GenetElement, HoverEvent,
     KeyEvent, PointerClick, PointerEvent, WheelEvent,
 };
@@ -33,6 +34,37 @@ pub enum ResolvedSurfaceEvent {
     PointerUp(PointerEvent),
     Hover { target: NodeId, event: HoverEvent },
     Wheel { target: NodeId, event: WheelEvent },
+}
+
+/// What a leaf inside a surface can hear. The host resolves the leaf and the place in its box.
+#[derive(Clone, Debug)]
+pub enum SurfaceLeafEvent {
+    Press {
+        node: NodeId,
+        button: PointerButton,
+        modifiers: LeafModifiers,
+        place: LeafPlace,
+    },
+    Move {
+        modifiers: LeafModifiers,
+        place: Option<LeafPlace>,
+    },
+    Release {
+        button: PointerButton,
+        modifiers: LeafModifiers,
+        place: Option<LeafPlace>,
+    },
+    Key {
+        event: KeyEvent,
+        size: Size,
+    },
+    /// A wheel turn or an assistive request.
+    Once {
+        node: NodeId,
+        input: LeafInput,
+        size: Size,
+    },
+    Cancel(CancelReason),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,6 +131,21 @@ pub trait RetainedSurfaceSession {
     }
 
     fn leaves(&mut self) -> Option<&mut LeafRegistry<u64>> {
+        None
+    }
+
+    /// The leaves as they stand, to describe them without painting.
+    fn shown_leaves(&self) -> Option<&LeafRegistry<u64>> {
+        None
+    }
+
+    /// The leaf that holds the pointer.
+    fn held_leaf(&self) -> Option<NodeId> {
+        None
+    }
+
+    /// Asked before `dispatch`. `None` when no leaf took it.
+    fn dispatch_leaf(&mut self, _event: SurfaceLeafEvent) -> Option<Vec<SurfaceEffect>> {
         None
     }
 
@@ -213,3 +260,6 @@ impl<S: RetainedSurfaceSession> ContainedSession<S> {
 #[cfg(test)]
 #[path = "surface/tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "surface/leaf_tests.rs"]
+mod leaf_tests;

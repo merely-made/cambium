@@ -22,7 +22,6 @@ mod trace;
 
 pub use cadence::PressCadence;
 pub(crate) use focused_text::{TextDrag, TextGoal, with_clipboard};
-pub(crate) use leaf::LeafGesture;
 pub(crate) use platform_text::Composing;
 pub use platform_text::{FocusedField, TextPurpose};
 pub(crate) use resting::PointerPlace;

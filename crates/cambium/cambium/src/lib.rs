@@ -56,6 +56,7 @@ mod hover_content;
 mod ids;
 mod key;
 mod keyed;
+mod leaf_host;
 mod list_navigation;
 mod menu;
 mod multi;
@@ -196,6 +197,10 @@ pub use key::{CompositionEvent, Key, KeyEvent, Modifiers, NamedKey, OnKey, OnKey
 pub use keyed::Keyed;
 pub use list_navigation::{ListAxis, ListNavigation, TypeAhead};
 pub use multi::{GenetMultiRunner, Projection as RunnerProjection, ProjectionId};
+pub use leaf_host::{
+    LeafGesture, LeafHost, LeafPlace, LeafTarget, custom_leaf_key, is_custom_leaf, is_disabled,
+    leaf_button, leaf_key, leaf_modifiers, leaf_target,
+};
 pub use operation::{
     ContextMenuEvent, ExpandEvent, LeafSignal, OnOperation, OnOperationState, Operation,
     OperationKind, StepEvent, on_context_menu, on_expand, on_leaf, on_step,
@@ -275,9 +280,9 @@ pub use surface::{
     SessionFailure, SurfaceActionChoice, SurfaceActionField, SurfaceActionInput,
     SurfaceActionOffer, SurfaceActionSubmission, SurfaceActions, SurfaceControl,
     SurfaceControlKind, SurfaceControlOption, SurfaceControlSubmission, SurfaceControlValue,
-    SurfaceControls, SurfaceEffect, SurfaceRecord, SurfaceSearch, SurfaceSearchActivation,
-    SurfaceSearchQuery, SurfaceSearchRow, SurfaceSearchRows, SurfaceViewport, STALE_CONTROLS,
-    STALE_SEARCH,
+    SurfaceControls, SurfaceEffect, SurfaceLeafEvent, SurfaceRecord, SurfaceSearch,
+    SurfaceSearchActivation, SurfaceSearchQuery, SurfaceSearchRow, SurfaceSearchRows,
+    SurfaceViewport, STALE_CONTROLS, STALE_SEARCH,
 };
 pub use tabs::{
     TabAccentColors, TabBar, TabBarNames, TabItem, TabMark, TabStrip, TabStripPolicy, tab_bar_view,

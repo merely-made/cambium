@@ -400,21 +400,7 @@ fn walk<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId, visit: &mut impl F
     }
 }
 
-pub(crate) fn has_custom_leaf_tag<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId) -> bool {
-    dom.kind(node) == NodeKind::Element
-        && dom
-            .element_name(node)
-            .is_some_and(|name| matches!(name.local.as_ref(), "custom-leaf" | "chisel-leaf"))
-}
-
-pub(crate) fn custom_leaf_key<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId) -> Option<u64> {
-    if !has_custom_leaf_tag(dom, node) {
-        return None;
-    }
-    dom.attribute(node, &Namespace::default(), &LocalName::from("key"))?
-        .parse()
-        .ok()
-}
+pub(crate) use cambium::{custom_leaf_key, is_custom_leaf as has_custom_leaf_tag};
 
 fn ancestor_scroll<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
