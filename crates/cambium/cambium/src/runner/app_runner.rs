@@ -212,8 +212,14 @@ where
         self.tree.take_focus_to_show()
     }
 
+    /// Everything that can have the focus now.
     pub fn focusables(&self) -> Vec<NodeId> {
         self.tree.focusables()
+    }
+
+    /// What Tab stops at, one after another. It passes over a `tabindex` below 0.
+    pub fn tab_stops(&self) -> Vec<NodeId> {
+        self.tree.tab_stops()
     }
 
     pub fn dispatch_key(&mut self, event: KeyEvent) -> Vec<Action> {

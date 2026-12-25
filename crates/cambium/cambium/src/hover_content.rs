@@ -14,12 +14,14 @@ impl Operation for HoverContent {
     const KIND: OperationKind = OperationKind::HoverContent;
 }
 
-/// How long the pointer rests on something before its content shows, and how long that stays once
-/// the pointer has left.
+/// How long the pointer rests on something before its content shows, how long that stays once the
+/// pointer has left, and how long the pointer rests on an item of a menu before that item's own
+/// menu opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HoverDelays {
     pub show: Duration,
     pub hide: Duration,
+    pub menu: Duration,
 }
 
 impl Default for HoverDelays {
@@ -27,6 +29,7 @@ impl Default for HoverDelays {
         Self {
             show: Duration::from_millis(500),
             hide: Duration::from_millis(300),
+            menu: Duration::from_millis(300),
         }
     }
 }
@@ -51,6 +54,31 @@ where
     V: ElementView<State, Action>,
     OA: OptionalAction<Action>,
     F: Fn(&mut State, HoverContent) -> OA + 'static,
+{
+    on_operation(child, handler)
+}
+
+/// The pointer has moved onto something and stayed there for a while.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PointerRest;
+
+impl Operation for PointerRest {
+    const KIND: OperationKind = OperationKind::PointerRest;
+}
+
+/// Hears of a pointer that rests on an element, which also needs an
+/// [`on_hover`](crate::on_hover) for the time until then. A key or a press in between calls it off
+/// until the pointer moves again.
+pub fn on_pointer_rest<V, State, Action, OA, F>(
+    child: V,
+    handler: F,
+) -> OnOperation<V, State, Action, PointerRest, F>
+where
+    State: 'static,
+    Action: 'static,
+    V: ElementView<State, Action>,
+    OA: OptionalAction<Action>,
+    F: Fn(&mut State, PointerRest) -> OA + 'static,
 {
     on_operation(child, handler)
 }

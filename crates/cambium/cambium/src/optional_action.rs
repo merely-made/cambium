@@ -26,6 +26,16 @@ impl<A: Action> OptionalAction<A> for A {
     }
 }
 
+/// For a handler that has an answer only at times, whatever kind it is.
+pub(crate) struct Maybe<O>(pub Option<O>);
+
+impl<O> sealed::Sealed for Maybe<O> {}
+impl<A, O: OptionalAction<A>> OptionalAction<A> for Maybe<O> {
+    fn action(self) -> Option<A> {
+        self.0.and_then(O::action)
+    }
+}
+
 impl<A: Action> sealed::Sealed for Option<A> {}
 impl<A: Action> OptionalAction<A> for Option<A> {
     fn action(self) -> Self {

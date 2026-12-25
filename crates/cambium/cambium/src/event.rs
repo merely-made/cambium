@@ -50,6 +50,10 @@ pub struct OnClick<V, State, Action, F> {
 }
 
 impl<V, State, Action, F> OnClick<V, State, Action, F> {
+    pub(crate) fn inner(&self) -> &V {
+        &self.child
+    }
+
     pub fn capture(mut self, value: bool) -> Self {
         self.capture = value;
         self

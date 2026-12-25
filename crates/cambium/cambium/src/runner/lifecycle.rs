@@ -59,6 +59,8 @@ where
             focus_exits: false,
             focus_exit: None,
             focus_to_show: None,
+            focus_within: Vec::new(),
+            left_off: None,
             file_request: None,
             layers: Vec::new(),
             marked_modal: Vec::new(),
@@ -81,12 +83,20 @@ where
 
     pub(crate) fn rebuild(&mut self, logic: &mut impl FnMut(&State) -> V, state: &mut State) {
         for _ in 0..MOST_ANSWERS {
-            let around: Vec<NodeId> = match self.focus {
-                Some(node) => layers::chain(&self.dom.borrow(), node).collect(),
-                None => Vec::new(),
+            let (around, next): (Vec<NodeId>, Vec<_>) = match self.focus {
+                Some(node) => {
+                    let dom = self.dom.borrow();
+                    let around = layers::chain(&dom, node);
+                    around.map(|node| (node, dom.next_sibling(node))).unzip()
+                },
+                None => Default::default(),
             };
             self.rebuild_view(logic, state);
-            if !self.settle(state, &around) {
+            let again = self.settle(state, &around);
+            if self.focus.is_none() && !around.is_empty() {
+                self.left_off = self.left_off(&around, &next);
+            }
+            if !again {
                 break;
             }
         }
@@ -143,6 +153,7 @@ where
             return heard;
         }
         self.focus = focus;
+        self.left_off = None;
         if show {
             self.focus_to_show = focus;
         }

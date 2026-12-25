@@ -7,7 +7,7 @@ use workbench::{SplitAxis, TabStack, Tile, TileEvent, TileId, TilePath, TileTree
 use crate::pod::GenetElement;
 use crate::{
     AnyView, GenetCtx, PortableKeyed, TabAccentColors, TabBar, TabBarNames, TabItem, TabMark, View,
-    el, tab_bar_view,
+    el, part, with_ids,
 };
 
 pub type PaneView<State, AppAction> = Box<dyn AnyView<State, AppAction, GenetCtx, GenetElement>>;

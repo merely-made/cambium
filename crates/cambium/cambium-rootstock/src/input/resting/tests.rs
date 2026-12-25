@@ -359,6 +359,7 @@ fn the_host_sleeps_until_a_tip_is_due() {
     let delays = HoverDelays {
         show: ms(40),
         hide: ms(0),
+        ..HoverDelays::default()
     };
     host.s.runner.as_mut().unwrap().set_hover_delays(delays);
     host.pointer_moved(10.0, 10.0);

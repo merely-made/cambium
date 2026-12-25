@@ -15,6 +15,8 @@ pub enum OperationKind {
     Leaf,
     Dismiss,
     HoverContent,
+    FocusWithin,
+    PointerRest,
 }
 
 impl OperationKind {
@@ -26,6 +28,8 @@ impl OperationKind {
             Self::Leaf => "data-cambium-on-leaf",
             Self::Dismiss => "data-cambium-on-dismiss",
             Self::HoverContent => "data-cambium-on-hover-content",
+            Self::FocusWithin => "data-cambium-on-focus-within",
+            Self::PointerRest => "data-cambium-on-pointer-rest",
         }
     }
 
@@ -37,6 +41,8 @@ impl OperationKind {
             Self::Leaf => 0x4C45_4146,
             Self::Dismiss => 0x4449_534D,
             Self::HoverContent => 0x484F_5643,
+            Self::FocusWithin => 0x464F_5749,
+            Self::PointerRest => 0x5054_5253,
         })
     }
 }

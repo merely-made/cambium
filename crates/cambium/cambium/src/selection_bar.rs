@@ -1,5 +1,8 @@
+use std::rc::Rc;
+
+use crate::runner::ItemFocus;
 use crate::{
-    GenetCtx, GenetElement, Key, NamedKey, View, el, focusable_if, on_click, on_key, request_focus,
+    GenetCtx, GenetElement, ListAxis, ListNavigation, View, el, on_click, on_key, request_focus,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +57,7 @@ pub struct SelectionState {
     pub selected: Vec<usize>,
     pub label: String,
     pub id: String,
+    /// Asks for the focus on the active item. Keys move it by themselves.
     pub focus_active: bool,
 }
 
@@ -188,14 +192,25 @@ pub fn selection_bar(
     items: &[SelectionItem],
     config: SelectionBarConfig,
 ) -> impl View<SelectionState, (), GenetCtx, Element = GenetElement> + use<> {
-    let items = items.to_vec();
-    let enabled = enabled_positions(&items);
-    let active = nearest_enabled(state.active, &enabled);
+    let usable: Rc<[bool]> = items.iter().map(|item| !item.disabled).collect();
+    let active = nearest_usable(state.active, &usable);
+    // Tab stops at the selected one, and among chips at the last one that was used.
+    let stop = match config.kind {
+        SelectionBarKind::FilterChips => active,
+        _ => {
+            let selected = state.selected.first().copied();
+            selected
+                .filter(|&index| usable.get(index) == Some(&true))
+                .or(active)
+        },
+    };
+    let navigation = ListNavigation::new(items.len())
+        .wrapping()
+        .with_axis(config.axis());
     let children: Vec<_> = items
         .iter()
         .enumerate()
         .map(|(index, item)| {
-            let is_active = Some(index) == active;
             let selected = state.is_selected(index);
             let reason = item.disabled_reason.as_ref().map(|reason| {
                 el::<_, SelectionState, ()>("span", reason.clone())
@@ -220,7 +235,7 @@ pub fn selection_bar(
                 },
             )
             .attr("role", config.item_role())
-            .attr("tabindex", if is_active { "0" } else { "-1" })
+            .attr("tabindex", if stop == Some(index) { "0" } else { "-1" })
             .attr(
                 "aria-disabled",
                 if item.disabled { "true" } else { "false" },
@@ -248,57 +263,53 @@ pub fn selection_bar(
 
             let disabled = item.disabled;
             let kind = config.kind;
+            let item_view = on_click(item_view, move |state: &mut SelectionState, _| {
+                if !disabled {
+                    state.active = index;
+                    state.focus_active = false;
+                    activate(state, index, kind);
+                }
+            });
+            let usable = usable.clone();
+            let item_view = on_key(item_view, move |state: &mut SelectionState, event| {
+                let role = config.item_role();
+                if event.presses() {
+                    if !disabled {
+                        state.active = index;
+                        activate(state, index, kind);
+                    }
+                } else {
+                    let next = navigation.go(&event, Some(index), |index| usable[index]);
+                    let Some(next) = next.filter(|next| usable[*next]) else {
+                        return;
+                    };
+                    state.active = next;
+                    if automatically_selects(kind) {
+                        state.select_one(next);
+                        event
+                            .prop
+                            .request_item_focus(ItemFocus::Selected(role, next));
+                    } else {
+                        event.prop.request_item_focus(ItemFocus::At(role, next));
+                    }
+                }
+                state.focus_active = false;
+                event.prevent_default();
+            })
+            .focusable(!disabled);
             request_focus(
-                focusable_if(
-                    on_click(item_view, move |state: &mut SelectionState, _| {
-                        if !disabled {
-                            state.active = index;
-                            state.focus_active = false;
-                            activate(state, index, kind);
-                        }
-                    }),
-                    is_active && !disabled,
-                ),
-                state.focus_active && is_active && !disabled,
+                item_view,
+                state.focus_active && active == Some(index) && !disabled,
             )
         })
         .collect();
 
-    let root = el::<_, SelectionState, ()>("div", children)
+    el::<_, SelectionState, ()>("div", children)
         .attr("id", state.id.clone())
         .attr("class", config.root_class())
         .attr("role", config.root_role())
         .attr("aria-label", state.label.clone())
-        .attr("aria-orientation", config.orientation.as_str());
-    let items_for_key = items.clone();
-    on_key(root, move |state: &mut SelectionState, event| {
-        let enabled = enabled_positions(&items_for_key);
-        let current = nearest_enabled(state.active, &enabled);
-        let next = match &event.key {
-            Key::Named(NamedKey::Home) => enabled.first().copied(),
-            Key::Named(NamedKey::End) => enabled.last().copied(),
-            key if moves_previous(key, config) => Some(next_enabled(current, &enabled, false)),
-            key if moves_next(key, config) => Some(next_enabled(current, &enabled, true)),
-            Key::Named(NamedKey::Enter | NamedKey::Space) => {
-                if let Some(current) = current {
-                    activate(state, current, config.kind);
-                    state.focus_active = true;
-                }
-                event.prevent_default();
-                return;
-            },
-            _ => return,
-        };
-        if let Some(next) = next {
-            state.active = next;
-            state.focus_active = true;
-            if automatically_selects(config.kind) {
-                state.select_one(next);
-            }
-        }
-        event.prevent_default();
-    })
-    .focusable(false)
+        .attr("aria-orientation", config.orientation.as_str())
 }
 
 pub fn tab_bar(
@@ -340,6 +351,15 @@ impl SelectionBarConfig {
         }
     }
 
+    /// Any arrow key goes through segments, as through radio buttons.
+    fn axis(self) -> ListAxis {
+        match (self.kind, self.orientation) {
+            (SelectionBarKind::Segmented, _) => ListAxis::Both,
+            (_, Orientation::Horizontal) => ListAxis::Horizontal,
+            (_, Orientation::Vertical) => ListAxis::Vertical,
+        }
+    }
+
     fn root_class(self) -> &'static str {
         match self.kind {
             SelectionBarKind::Tabs { .. } => "selection-bar tab-bar",
@@ -365,68 +385,12 @@ fn automatically_selects(kind: SelectionBarKind) -> bool {
     )
 }
 
-fn moves_previous(key: &Key, config: SelectionBarConfig) -> bool {
-    match config.kind {
-        SelectionBarKind::Segmented => {
-            matches!(key, Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowUp))
-        },
-        SelectionBarKind::Tabs { .. } | SelectionBarKind::FilterChips => match config.orientation {
-            Orientation::Horizontal => matches!(key, Key::Named(NamedKey::ArrowLeft)),
-            Orientation::Vertical => matches!(key, Key::Named(NamedKey::ArrowUp)),
-        },
-    }
-}
-
-fn moves_next(key: &Key, config: SelectionBarConfig) -> bool {
-    match config.kind {
-        SelectionBarKind::Segmented => {
-            matches!(key, Key::Named(NamedKey::ArrowRight | NamedKey::ArrowDown))
-        },
-        SelectionBarKind::Tabs { .. } | SelectionBarKind::FilterChips => match config.orientation {
-            Orientation::Horizontal => matches!(key, Key::Named(NamedKey::ArrowRight)),
-            Orientation::Vertical => matches!(key, Key::Named(NamedKey::ArrowDown)),
-        },
-    }
-}
-
-fn enabled_positions(items: &[SelectionItem]) -> Vec<usize> {
-    items
-        .iter()
-        .enumerate()
-        .filter_map(|(index, item)| (!item.disabled).then_some(index))
-        .collect()
-}
-
-fn nearest_enabled(active: usize, enabled: &[usize]) -> Option<usize> {
-    enabled
-        .iter()
-        .copied()
+fn nearest_usable(active: usize, usable: &[bool]) -> Option<usize> {
+    let mut found = (0..usable.len()).filter(|index| usable[*index]);
+    found
+        .clone()
         .find(|index| *index >= active)
-        .or_else(|| enabled.first().copied())
-}
-
-fn next_enabled(current: Option<usize>, enabled: &[usize], forward: bool) -> usize {
-    let Some(current) = current else {
-        return enabled.first().copied().unwrap_or(0);
-    };
-    let position = enabled
-        .iter()
-        .position(|index| *index == current)
-        .unwrap_or(0);
-    if forward {
-        enabled
-            .get(position + 1)
-            .or_else(|| enabled.first())
-            .copied()
-            .unwrap_or(0)
-    } else {
-        position
-            .checked_sub(1)
-            .and_then(|previous| enabled.get(previous))
-            .or_else(|| enabled.last())
-            .copied()
-            .unwrap_or(0)
-    }
+        .or_else(|| found.next())
 }
 
 fn item_dom_id(state: &SelectionState, item: &SelectionItem) -> String {
@@ -445,120 +409,5 @@ fn item_dom_id(state: &SelectionState, item: &SelectionItem) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::{cell::RefCell, rc::Rc};
-
-    use genet_scripted_dom::{NodeId, ScriptedDom};
-    use layout_dom_api::{LayoutDom, LocalName, Namespace};
-
-    use super::*;
-    use crate::{DomHandle, GenetAppRunner, KeyEvent};
-
-    fn items() -> Vec<SelectionItem> {
-        vec![
-            SelectionItem::new("Overview").controls("panel-overview"),
-            SelectionItem::new("History").disabled_because("History is still loading"),
-            SelectionItem::new("Links").controls("panel-links"),
-        ]
-    }
-
-    fn attr<'a>(dom: &'a ScriptedDom, node: NodeId, name: &str) -> Option<&'a str> {
-        dom.attribute(node, &Namespace::from(""), &LocalName::from(name))
-    }
-
-    fn find_attr(dom: &ScriptedDom, root: NodeId, name: &str, value: &str) -> Option<NodeId> {
-        if attr(dom, root, name) == Some(value) {
-            return Some(root);
-        }
-        dom.dom_children(root)
-            .find_map(|child| find_attr(dom, child, name, value))
-    }
-
-    #[test]
-    fn manual_tabs_move_focus_before_selection() {
-        let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
-        let mut runner = GenetAppRunner::new(
-            dom.clone(),
-            |state: &SelectionState| tab_bar(state, &items(), TabActivation::Manual),
-            SelectionState::single(0),
-        );
-        let first = find_attr(
-            &dom.borrow(),
-            runner.root(),
-            "aria-controls",
-            "panel-overview",
-        )
-        .expect("first tab");
-        runner.set_focus(Some(first));
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::ArrowRight)));
-        assert_eq!(runner.state().active, 2, "disabled tab is skipped");
-        assert_eq!(runner.state().selected, [0]);
-        let links = find_attr(&dom.borrow(), runner.root(), "aria-controls", "panel-links")
-            .expect("links tab");
-        assert_eq!(runner.focus(), Some(links));
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Enter)));
-        assert_eq!(runner.state().selected, [2]);
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Home)));
-        assert_eq!(runner.state().active, 0);
-        assert_eq!(
-            runner.state().selected,
-            [2],
-            "manual tabs do not select on movement"
-        );
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Enter)));
-        assert_eq!(runner.state().selected, [0]);
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::End)));
-        assert_eq!(runner.state().active, 2);
-    }
-
-    #[test]
-    fn segmented_arrows_move_and_select() {
-        let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
-        let mut runner = GenetAppRunner::new(
-            dom.clone(),
-            |state: &SelectionState| segmented_control(state, &items()),
-            SelectionState::single(0),
-        );
-        let first = find_attr(&dom.borrow(), runner.root(), "aria-checked", "true")
-            .expect("checked segment");
-        runner.set_focus(Some(first));
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::ArrowDown)));
-        assert_eq!(runner.state().active, 2);
-        assert_eq!(runner.state().selected, [2]);
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Home)));
-        assert_eq!(runner.state().selected, [0]);
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::End)));
-        assert_eq!(runner.state().selected, [2]);
-    }
-
-    #[test]
-    fn filter_chip_navigation_does_not_toggle_until_activation() {
-        let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
-        let mut runner = GenetAppRunner::new(
-            dom.clone(),
-            |state: &SelectionState| filter_chips(state, &items()),
-            SelectionState::multiple([0, 2]),
-        );
-        assert_eq!(attr(&dom.borrow(), runner.root(), "role"), Some("toolbar"));
-        let first =
-            find_attr(&dom.borrow(), runner.root(), "aria-pressed", "true").expect("first chip");
-        runner.set_focus(Some(first));
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::ArrowRight)));
-        assert_eq!(runner.state().active, 2);
-        assert_eq!(runner.state().selected, [0, 2]);
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Space)));
-        assert_eq!(runner.state().selected, [0]);
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Home)));
-        assert_eq!(runner.state().active, 0);
-        runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::End)));
-        assert_eq!(runner.state().active, 2);
-        let disabled = find_attr(
-            &dom.borrow(),
-            runner.root(),
-            "aria-description",
-            "History is still loading",
-        )
-        .expect("disabled reason");
-        assert_eq!(attr(&dom.borrow(), disabled, "aria-disabled"), Some("true"));
-    }
-}
+#[path = "selection_bar/tests.rs"]
+mod tests;

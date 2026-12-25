@@ -166,6 +166,18 @@ source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformanc
 area = "accessibility"
 summary = "Cambium apps follow the system's contrast, text size and reduced motion by default, and an app can override each"
 
+[decisions."conformance D4"]
+title = "Netrender's portable renderer may learn shadows (Mark, 2026-12-24)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md"
+area = "rendering"
+summary = "Netrender's portable renderer draws rounded and blurred shadows itself, and the conformance plan may change it for that"
+
+[decisions."conformance D5"]
+title = "Three small fixes in Inker, Isocosm and Graphshell (Mark, 2026-12-24)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md"
+area = "accessibility"
+summary = "the conformance plan may make three small fixes, one each in Inker, Isocosm and Graphshell"
+
 [decisions."mere-title-bar D1"]
 title = "Two histories (Mark, 2026-12-13)"
 source = "design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md"

@@ -33,6 +33,12 @@ where
 }
 
 impl<Seq, State, Action> El<Seq, State, Action> {
+    /// What an attribute says, unless it names parts by their ids.
+    pub(crate) fn text_of(&self, name: &str) -> Option<&str> {
+        let mut attrs = self.attrs.iter();
+        attrs.find(|(known, _)| known == name)?.1.text()
+    }
+
     #[must_use]
     pub fn append_style(mut self, declarations: impl AsRef<str>) -> Self {
         let declarations = declarations.as_ref().trim();

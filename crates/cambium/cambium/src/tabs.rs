@@ -1,8 +1,5 @@
 use crate::pod::GenetElement;
-use crate::{
-    GenetCtx, Key, NamedKey, OptionalAction, PointerClick, View, clickable, el, focusable_if,
-    on_click, on_key,
-};
+use crate::{GenetCtx, OptionalAction, Orientation, TabActivation, View};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum TabStripPolicy {
@@ -24,6 +21,8 @@ pub struct TabStrip {
     pub selected: usize,
     pub label: String,
     pub current: bool,
+    pub orientation: Orientation,
+    pub activation: TabActivation,
 }
 
 impl TabStrip {
@@ -32,7 +31,27 @@ impl TabStrip {
             selected,
             label: "Tabs".into(),
             current: false,
+            orientation: Orientation::Horizontal,
+            activation: TabActivation::Automatic,
         }
+    }
+
+    pub fn with_orientation(mut self, orientation: Orientation) -> Self {
+        self.orientation = orientation;
+        self
+    }
+
+    pub fn with_activation(mut self, activation: TabActivation) -> Self {
+        self.activation = activation;
+        self
+    }
+
+    fn bar<'a>(&'a self, items: &'a [TabItem]) -> TabBar<'a> {
+        TabBar::new(items, self.selected)
+            .with_label(&self.label)
+            .with_current(self.current)
+            .with_orientation(self.orientation)
+            .with_activation(self.activation)
     }
 
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
@@ -127,6 +146,9 @@ pub struct TabItem {
     pub accent: Option<TabAccentColors>,
     pub mark: Option<TabMark>,
     pub face: Option<String>,
+    /// The tab's own id, for its panel to name it by.
+    pub id: Option<String>,
+    pub panel_id: Option<String>,
 }
 
 impl TabItem {
@@ -137,7 +159,19 @@ impl TabItem {
             accent: None,
             mark: None,
             face: None,
+            id: None,
+            panel_id: None,
         }
+    }
+
+    pub fn with_id(mut self, id: impl Into<String>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    pub fn controls(mut self, panel_id: impl Into<String>) -> Self {
+        self.panel_id = Some(panel_id.into());
+        self
     }
 
     pub fn with_face(mut self, url: impl Into<String>) -> Self {
@@ -190,6 +224,8 @@ pub struct TabBar<'a> {
     pub current: bool,
     pub names: TabBarNames,
     pub attrs: &'a [(&'a str, String)],
+    pub orientation: Orientation,
+    pub activation: TabActivation,
 }
 
 impl<'a> TabBar<'a> {
@@ -201,7 +237,19 @@ impl<'a> TabBar<'a> {
             current: false,
             names: TabBarNames::default(),
             attrs: &[],
+            orientation: Orientation::Horizontal,
+            activation: TabActivation::Automatic,
         }
+    }
+
+    pub fn with_orientation(mut self, orientation: Orientation) -> Self {
+        self.orientation = orientation;
+        self
+    }
+
+    pub fn with_activation(mut self, activation: TabActivation) -> Self {
+        self.activation = activation;
+        self
     }
 
     pub fn with_label(mut self, label: &'a str) -> Self {
@@ -225,133 +273,6 @@ impl<'a> TabBar<'a> {
     }
 }
 
-fn class_with(base: &str, extra: Option<&str>) -> String {
-    match extra {
-        Some(extra) => format!("{base} {extra}"),
-        None => base.to_string(),
-    }
-}
-
-pub fn tab_bar_view<State, Action, Out, A, C>(
-    bar: TabBar<'_>,
-    on_activate: A,
-    on_close: Option<C>,
-) -> impl View<State, Action, GenetCtx, Element = GenetElement> + use<State, Action, Out, A, C>
-where
-    State: 'static,
-    Action: 'static,
-    Out: OptionalAction<Action> + 'static,
-    A: Fn(&mut State, usize) + Clone + 'static,
-    C: Fn(&mut State, usize) -> Out + Clone + 'static,
-{
-    let len = bar.items.len();
-    let names = bar.names;
-    let tabs: Vec<_> = bar
-        .items
-        .iter()
-        .enumerate()
-        .map(|(i, item)| {
-            let selected = i == bar.selected;
-            let close = on_close.clone().map(|close| {
-                clickable(
-                    el::<_, State, Action>("span", "\u{00d7}")
-                        .attr("class", class_with("tab-close", names.close))
-                        .attr("role", "button")
-                        .attr("aria-label", format!("Close {}", item.label)),
-                    move |state: &mut State, ev: PointerClick| {
-                        ev.stop_propagation();
-                        close(state, i)
-                    },
-                )
-            });
-            let bare = names.label.is_none().then(|| item.label.clone());
-            let wrapped = names.label.map(|class| {
-                el::<_, State, Action>("span", item.label.clone()).attr("class", class)
-            });
-            let mark = item.mark.map(|mark| {
-                el::<_, State, Action>("span", mark.glyph())
-                    .attr("class", "tab-mark")
-                    .attr("data-mark", mark.token())
-                    .attr("aria-hidden", "true")
-            });
-            let face = item.face.clone().map(crate::face::<State, Action>);
-            let mut tab = el::<_, State, Action>("div", (face, bare, wrapped, mark, close))
-                .attr("role", "tab")
-                .attr("aria-selected", if selected { "true" } else { "false" })
-                .attr("tabindex", if selected { "0" } else { "-1" })
-                .attr(
-                    "class",
-                    if selected {
-                        class_with(&class_with("tab selected", names.tab), names.selected)
-                    } else {
-                        class_with("tab", names.tab)
-                    },
-                );
-            if names.label.is_some() {
-                tab = tab.attr("aria-label", item.label.clone());
-            }
-            if let Some(mark) = item.mark {
-                tab = tab.attr("aria-description", mark.description());
-            }
-            if let Some(key) = &item.key {
-                tab = tab.attr("data-tabkey", key.clone());
-                if let Some(alias) = names.key_alias {
-                    tab = tab.attr(alias, key.clone());
-                }
-            }
-            if let Some(accent) = item.accent {
-                tab = tab.attr("style", accent.style());
-            }
-            let activate = on_activate.clone();
-            let arrows = on_activate.clone();
-            focusable_if(
-                on_key(
-                    on_click(tab, move |state: &mut State, _| activate(state, i)),
-                    move |state: &mut State, event| {
-                        let target = match event.key {
-                            Key::Named(NamedKey::ArrowRight) => Some(step_index(i, 1, len)),
-                            Key::Named(NamedKey::ArrowLeft) => Some(step_index(i, -1, len)),
-                            Key::Named(NamedKey::Home) => Some(0),
-                            Key::Named(NamedKey::End) if len > 0 => Some(len - 1),
-                            _ => None,
-                        };
-                        if let Some(target) = target {
-                            arrows(state, target);
-                            event.prop.request_tab_focus(target);
-                            event.prevent_default();
-                        }
-                    },
-                ),
-                selected,
-            )
-        })
-        .collect();
-    let mut strip = el::<_, State, Action>("div", tabs)
-        .attr("role", "tablist")
-        .attr(
-            "class",
-            class_with(
-                if bar.current {
-                    "tablist current"
-                } else {
-                    "tablist"
-                },
-                names.bar,
-            ),
-        );
-    if !bar.label.is_empty() {
-        strip = strip.attr("aria-label", bar.label.to_string());
-    }
-    for (name, value) in bar.attrs {
-        strip = strip.attr(*name, value.clone());
-    }
-    if bar.current {
-        strip.attr("aria-current", "true")
-    } else {
-        strip
-    }
-}
-
 pub fn tab_strip<Action>(
     state: &TabStrip,
     tabs: &[&str],
@@ -371,9 +292,7 @@ where
     Action: 'static,
 {
     tab_bar_view::<TabStrip, Action, (), _, fn(&mut TabStrip, usize)>(
-        TabBar::new(items, state.selected)
-            .with_label(&state.label)
-            .with_current(state.current),
+        state.bar(items),
         |s: &mut TabStrip, i| s.selected = i,
         None,
     )
@@ -390,13 +309,16 @@ where
     F: Fn(usize) -> Out + Clone + 'static,
 {
     tab_bar_view(
-        TabBar::new(items, state.selected)
-            .with_label(&state.label)
-            .with_current(state.current),
+        state.bar(items),
         |s: &mut TabStrip, i| s.selected = i,
         Some(move |_: &mut TabStrip, i| on_close(i)),
     )
 }
+
+#[path = "tabs/view.rs"]
+mod view;
+pub use view::tab_bar_view;
+pub(crate) use view::{TAB_PANEL_PART, tab_bar_with_panel, tab_part};
 
 #[cfg(test)]
 #[path = "tabs/tests.rs"]

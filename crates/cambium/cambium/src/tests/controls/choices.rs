@@ -4,8 +4,12 @@ use super::*;
 fn checkbox_toggles_and_reflects_state() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
     let mut runner =
-        GenetAppRunner::<_, _, _, ()>::new(dom.clone(), |c: &bool| checkbox(*c), false);
+        GenetAppRunner::<_, _, _, ()>::new(dom.clone(), |c: &bool| checkbox("Wrap", *c), false);
     let cb = runner.root();
+    assert_eq!(
+        attr(&dom.borrow(), cb, "aria-label").as_deref(),
+        Some("Wrap")
+    );
 
     assert_eq!(runner.state(), &false);
     assert_eq!(
@@ -86,9 +90,9 @@ fn select_opens_picks_and_closes() {
         Some("green")
     );
 
-    runner.set_focus(Some(root));
+    runner.set_focus(Some(box_node));
     runner.dispatch_key(named(NamedKey::ArrowDown));
-    assert_eq!(runner.state().selected, 2);
+    assert_eq!(runner.state().selected, 1);
     assert!(runner.state().open, "ArrowDown opens the list");
     runner.dispatch_key(named(NamedKey::Escape));
     assert!(!runner.state().open, "Escape closes the list");
@@ -305,19 +309,24 @@ fn radio_options_keep_a_disabled_selection_but_move_the_tab_stop() {
 #[test]
 fn checkbox_mark_is_a_child_and_disabled_is_inert() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
-    let runner = GenetAppRunner::<_, _, _, ()>::new(
+    let mut runner = GenetAppRunner::<_, _, _, ()>::new(
         dom.clone(),
-        |c: &bool| checkbox_disabled::<bool, ()>(*c),
+        |c: &bool| checkbox("Wrap", *c).disabled(true),
         true,
     );
     let cb = runner.root();
+    runner.dispatch_click(cb, PointerClick::at((0.0, 0.0)));
+    runner.set_focus(Some(cb));
+    runner.dispatch_key(named(NamedKey::Space));
+    assert!(*runner.state(), "neither the mouse nor a key turns it over");
+    assert!(runner.tab_stops().is_empty());
     assert_eq!(
         attr(&dom.borrow(), cb, "aria-disabled").as_deref(),
         Some("true")
     );
     assert_eq!(
         attr(&dom.borrow(), cb, "class").as_deref(),
-        Some("checkbox checked disabled")
+        Some("checkbox checked")
     );
     let mark = dom.borrow().dom_children(cb).next().expect("mark");
     assert_eq!(
@@ -329,6 +338,121 @@ fn checkbox_mark_is_a_child_and_disabled_is_inert() {
         "no glyph text"
     );
     assert_eq!(attr(&dom.borrow(), cb, "tabindex"), None);
+}
+
+#[test]
+fn a_box_for_several_others_is_mixed_until_it_is_pressed() {
+    type Layers = [bool; 3];
+    let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
+    let mut runner = GenetAppRunner::<_, _, _, ()>::new(
+        dom.clone(),
+        |layers: &Layers| {
+            checkbox_with(
+                "All layers",
+                Checked::of(*layers),
+                |layers: &mut Layers, on| {
+                    *layers = [on; 3];
+                },
+            )
+        },
+        [true, false, true],
+    );
+    let all = runner.root();
+    for (checked, class, then) in [
+        ("mixed", "checkbox mixed", [true; 3]),
+        ("true", "checkbox checked", [false; 3]),
+        ("false", "checkbox", [true; 3]),
+    ] {
+        assert_eq!(
+            attr(&dom.borrow(), all, "aria-checked").as_deref(),
+            Some(checked)
+        );
+        assert_eq!(attr(&dom.borrow(), all, "class").as_deref(), Some(class));
+        runner.dispatch_click(all, PointerClick::at((0.0, 0.0)));
+        assert_eq!(runner.state(), &then, "after a press on {checked}");
+    }
+    assert_eq!(Checked::of([]), Checked::Off);
+}
+
+#[test]
+fn a_press_on_the_text_beside_a_box_is_one_on_the_box() {
+    let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
+    let mut runner = GenetAppRunner::<_, _, _, ()>::new(
+        dom.clone(),
+        |state: &(bool, bool)| {
+            let off = state.1;
+            toggle_with("Snap to grid", state.0, |state: &mut (bool, bool), on| {
+                state.0 = on
+            })
+            .disabled(off)
+            .with_text()
+        },
+        (false, false),
+    );
+    let label = runner.root();
+    let (control, text) = {
+        let dom = dom.borrow();
+        let mut parts = dom.dom_children(label);
+        (
+            parts.next().expect("the switch"),
+            parts.next().expect("its text"),
+        )
+    };
+    assert_eq!(
+        attr(&dom.borrow(), control, "role").as_deref(),
+        Some("switch")
+    );
+    assert_eq!(
+        attr(&dom.borrow(), control, "aria-labelledby"),
+        attr(&dom.borrow(), text, "id"),
+        "the text is its name"
+    );
+    runner.note_press(text);
+    assert_eq!(runner.focus(), Some(control));
+    runner.dispatch_click(text, PointerClick::at((0.0, 0.0)));
+    assert!(runner.state().0);
+    runner.dispatch_click(control, PointerClick::at((0.0, 0.0)));
+    assert!(!runner.state().0, "once, although the label is around it");
+
+    runner.update(|state| state.1 = true);
+    assert_eq!(
+        attr(&dom.borrow(), label, "class").as_deref(),
+        Some("check-label disabled")
+    );
+    runner.dispatch_click(text, PointerClick::at((0.0, 0.0)));
+    assert!(!runner.state().0);
+}
+
+#[test]
+fn a_button_says_whether_it_is_down_open_or_out_of_use() {
+    let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
+    let mut runner = GenetAppRunner::<_, _, _, ()>::new(
+        dom.clone(),
+        |state: &(bool, u32)| {
+            button("Filter", |state: &mut (bool, u32), _| state.1 += 1)
+                .pressed(state.0)
+                .expanded(!state.0)
+                .disabled(state.0)
+        },
+        (false, 0),
+    );
+    let root = runner.root();
+    let says = |name: &str| attr(&dom.borrow(), root, name);
+    assert_eq!(says("aria-pressed").as_deref(), Some("false"));
+    assert_eq!(says("aria-expanded").as_deref(), Some("true"));
+    assert_eq!(says("aria-disabled"), None);
+    runner.dispatch_click(root, PointerClick::at((0.0, 0.0)));
+    runner.update(|state| state.0 = true);
+    assert_eq!(says("aria-pressed").as_deref(), Some("true"));
+    assert_eq!(says("aria-expanded").as_deref(), Some("false"));
+    assert_eq!(says("aria-disabled").as_deref(), Some("true"));
+    assert_eq!(says("disabled").as_deref(), Some(""));
+    runner.dispatch_click(root, PointerClick::at((0.0, 0.0)));
+    assert_eq!(
+        runner.state().1,
+        1,
+        "it hears nothing while it is out of use"
+    );
 }
 
 #[test]

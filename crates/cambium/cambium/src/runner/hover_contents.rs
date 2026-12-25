@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use super::*;
-use crate::hover_content::{HoverContent, HoverDelays, Wake};
+use crate::hover_content::{HoverContent, HoverDelays, PointerRest, Wake};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {
@@ -58,6 +58,8 @@ type Told = Vec<(NodeId, bool)>;
 pub(super) struct HoverContents {
     delays: HoverDelays,
     anchors: Vec<Anchor>,
+    /// What the pointer has moved onto, and the wake for when it has rested there.
+    rests: Option<(NodeId, u64)>,
     wakes: Wakes,
 }
 
@@ -271,8 +273,23 @@ where
         state: &mut State,
         id: u64,
     ) -> (Vec<Action>, bool) {
+        let rests = self.hover_contents.rests;
+        if let Some((node, _)) = rests.filter(|(_, wake)| *wake == id) {
+            let actions = self.dispatch_operation(logic, state, node, PointerRest);
+            return (actions, self.last_outcome.was_taken());
+        }
         let told = self.hover_contents.woken(id);
         self.answer_hover_content(logic, state, told)
+    }
+
+    /// The pointer is moving on an element, or on none that hears it.
+    pub(super) fn pointer_moves_on(&mut self, node: Option<NodeId>) {
+        let node = node.filter(|node| self.takes_operation(*node, PointerRest::KIND));
+        let contents = &mut self.hover_contents;
+        if contents.rests.map(|(node, _)| node) != node {
+            let after = contents.delays.menu;
+            contents.rests = node.map(|node| (node, contents.wakes.ask(after)));
+        }
     }
 
     /// The focus has moved. What a key brought it to shows its content, and what it left hides it.
@@ -284,6 +301,7 @@ where
 
     /// A press puts away what goes with the pressed thing, unless it was on that content itself.
     pub(super) fn pressed(&mut self, state: &mut State, node: NodeId) -> (Vec<Action>, bool) {
+        self.pointer_moves_on(None);
         let mut pressed = Vec::new();
         let mut on_content = false;
         for node in self.heard_from(node) {

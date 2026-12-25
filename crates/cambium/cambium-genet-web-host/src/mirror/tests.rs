@@ -534,9 +534,26 @@ fn tab_comes_in_at_the_first_or_the_last_control() {
         node(5, true, vec![group(6, vec![node(7, true, vec![])])]),
         group(8, vec![]),
     ];
-    assert_eq!(ends(&nodes), Some([3, 7]));
-    assert_eq!(ends(&nodes[1..2]), Some([3, 4]));
-    assert_eq!(ends(&nodes[3..]), None);
+    let every = HashSet::new();
+    assert_eq!(ends(&nodes, &every), Some([3, 7]));
+    assert_eq!(ends(&nodes[1..2], &every), Some([3, 4]));
+    assert_eq!(ends(&nodes[3..], &every), None);
+    assert_eq!(ends(&nodes, &HashSet::from([3, 7])), Some([4, 5]));
+}
+
+#[test]
+fn tab_does_not_come_in_at_a_tab_that_is_not_open() {
+    let mut dom = ScriptedDom::new();
+    let root = dom.document();
+    dom.set_inner_html(
+        root,
+        r#"<div role="tablist"><span id="one" role="tab" tabindex="-1">One</span><span id="two" role="tab" tabindex="0">Two</span></div><button id="last">Go</button>"#,
+    );
+    let one = element_with_id(&dom, root, "one").unwrap();
+    assert_eq!(
+        passed_over(&WindowDom::document(&dom)),
+        HashSet::from([dom.opaque_id(one)])
+    );
 }
 
 #[test]
@@ -561,7 +578,8 @@ fn an_open_dialog_is_modal_and_can_hold_the_focus_itself() {
         plan(&projection, 1.0)
     };
     let mirror = planned(None);
-    assert_eq!(ends(&mirror), None, "Tab finds nothing to stop at");
+    let ends = ends(&mirror, &HashSet::new());
+    assert_eq!(ends, None, "Tab finds nothing to stop at");
     assert_eq!(flat(&mirror).len(), 1, "what it covers is not there");
     assert_eq!(attr(&mirror[0], "role"), Some("dialog"));
     assert_eq!(attr(&mirror[0], "aria-label"), Some("Delete it?"));

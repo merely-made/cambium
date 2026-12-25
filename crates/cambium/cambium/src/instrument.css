@@ -38,7 +38,7 @@
     font-size: var(--cambium-workspace-button-font-size);
 }
 .instrument-workspace .workspace-controls button:hover, .instrument-workspace .cambium-title-bar button:hover, .instrument-workspace .workspace-pane-actions button:hover { border-color: var(--cambium-workspace-button-hover-border); }
-.instrument-workspace .workspace-controls button:focus-visible, .instrument-workspace .cambium-title-bar button:focus-visible, .instrument-workspace .workspace-pane-actions button:focus-visible, .instrument-workspace [role=textbox]:focus-visible, .instrument-workspace .frisket-tab:focus-visible {
+.instrument-workspace .workspace-controls button:focus-visible, .instrument-workspace .cambium-title-bar button:focus-visible, .instrument-workspace .workspace-pane-actions button:focus-visible, .instrument-workspace [role=textbox]:focus-visible, .instrument-workspace .frisket-tab [role=tab]:focus-visible {
     outline: 2px solid var(--cambium-workspace-focus-outline);
     outline-offset: 2px;
 }

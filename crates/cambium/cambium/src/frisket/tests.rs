@@ -114,11 +114,8 @@ fn a_host_face_reaches_the_tab_of_its_tile_only() {
         1,
         "one tile faced, one face drawn"
     );
-    let tab = html
-        .split("role=\"tab\"")
-        .find(|tab| tab.contains("face:32"))
-        .expect("the face sits in a tab");
-    assert!(tab.contains("data-tabkey=\"2\""), "{tab}");
+    let tab = tab_of(&dom, runner.root(), "2");
+    assert!(dom.outer_html(tab).contains("face:32"), "{html}");
 }
 
 #[test]
@@ -132,13 +129,6 @@ fn a_host_mark_reaches_the_tab_of_its_tile_only() {
             |_: &Tile| Slot::Hole,
         ))
     }
-    fn find(dom: &ScriptedDom, node: NodeId, name: &str, value: &str) -> Option<NodeId> {
-        if attr(dom, node, name).as_deref() == Some(value) {
-            return Some(node);
-        }
-        dom.dom_children(node)
-            .find_map(|child| find(dom, child, name, value))
-    }
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
     let state = State {
         tree: sample(),
@@ -149,13 +139,39 @@ fn a_host_mark_reaches_the_tab_of_its_tile_only() {
     let root = runner.root();
     let marks = dom.outer_html(root).matches("data-mark=").count();
     assert_eq!(marks, 1, "one tile marked, one mark drawn");
-    let tab = find(&dom, root, "data-tabkey", "2").expect("tile 2's tab");
+    let tab = tab_of(&dom, root, "2");
     assert_eq!(
         attr(&*dom, tab, "aria-description").as_deref(),
         Some("Needs attention")
     );
-    let unmarked = find(&dom, root, "data-tabkey", "1").expect("tile 1's tab");
+    let unmarked = tab_of(&dom, root, "1");
     assert_eq!(attr(&*dom, unmarked, "aria-description"), None);
+}
+
+/// What is read as the tab of a tile. Its close button stands beside it.
+fn tab_of(dom: &ScriptedDom, root: NodeId, tile: &str) -> NodeId {
+    let around = find_attr(dom, root, ATTR_TABID, tile).expect("the tile's place in the strip");
+    find_attr(dom, around, "role", "tab").expect("its tab")
+}
+
+#[test]
+fn a_tab_and_the_pane_it_opens_name_each_other() {
+    let (dom, runner) = harness();
+    let dom = dom.borrow();
+    for (tile, open) in [("1", false), ("2", true), ("3", true)] {
+        let tab = tab_of(&dom, runner.root(), tile);
+        let Some(panel) = attr_of(&dom, tab, "aria-controls") else {
+            assert!(!open, "{tile}");
+            continue;
+        };
+        let panel = find_attr(&dom, runner.root(), "id", panel).expect("the panel");
+        assert_eq!(attr_of(&dom, panel, "role"), Some("tabpanel"));
+        assert_eq!(attr_of(&dom, panel, FRISKET_TILE_ATTR), Some(tile));
+        assert_eq!(
+            attr_of(&dom, panel, "aria-labelledby"),
+            attr_of(&dom, tab, "id")
+        );
+    }
 }
 
 fn harness() -> Harness {
@@ -409,9 +425,7 @@ fn a_tab_is_an_aria_tab_and_only_the_active_one_is_selected() {
     let (dom, runner) = harness();
     let root = runner.root();
     let dom = dom.borrow();
-    let first = find_attr(&dom, root, ATTR_TABID, "1").expect("first tab");
-    let second = find_attr(&dom, root, ATTR_TABID, "2").expect("second tab");
-    assert_eq!(attr_of(&dom, first, "role"), Some("tab"));
+    let (first, second) = (tab_of(&dom, root, "1"), tab_of(&dom, root, "2"));
     assert_eq!(attr_of(&dom, first, "aria-selected"), Some("false"));
     assert_eq!(attr_of(&dom, second, "aria-selected"), Some("true"));
     assert_eq!(attr_of(&dom, first, "aria-label"), Some("First"));
@@ -509,10 +523,7 @@ fn a_hit_inside_a_tab_resolves_to_its_tile_but_the_close_does_not() {
     let dom = dom.borrow();
 
     let tab = find_attr(&dom, root, ATTR_TABID, "3").expect("third tab");
-    let label = dom
-        .dom_children(tab)
-        .find(|child| has_class(&*dom, *child, "frisket-label"))
-        .expect("label");
+    let label = find_class(&dom, tab, "frisket-label").expect("label");
     assert_eq!(tab_target(&*dom, label), Some(TileId(3)));
 
     let close = find_attr(&dom, root, "aria-label", "Close Third").expect("close");

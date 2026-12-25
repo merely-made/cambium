@@ -17,4 +17,6 @@ pub use text_input::{
     SharedClipboard, TextCommand, TextFieldMode, TextInput, clipboard_command_from_key,
     text_command_from_key, word_ranges,
 };
-pub use toggle::{CheckElement, Checkbox, checkbox, checkbox_disabled, checkbox_typed, toggle};
+pub use toggle::{
+    CheckControl, CheckElement, Checkbox, Checked, checkbox, checkbox_with, toggle, toggle_with,
+};

@@ -75,6 +75,10 @@ where
     /// Sends a key to the focus, along with the clipboard. The caret goes by the text alone here;
     /// what a key does by painted lines, or without any handler, takes `Host::key`.
     pub fn press_key(&mut self, event: cambium::KeyEvent) {
+        let event = match event.time() {
+            Some(_) => event,
+            None => event.with_time(crate::input_types::key_time()),
+        };
         let event = crate::input::with_clipboard(event, self.clipboard.as_ref(), self.runner);
         self.runner.dispatch_key(event);
     }

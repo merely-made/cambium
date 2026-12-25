@@ -160,7 +160,7 @@ impl KeyPress {
             Key::Unidentified => cambium::Key::Character(self.injected_text()?.to_string()),
             Key::Dead => return None,
         };
-        Some(cambium::KeyEvent::with_mods(mapped, mods))
+        Some(cambium::KeyEvent::with_mods(mapped, mods).with_time(key_time()))
     }
 
     pub fn direction(&self) -> Option<Direction> {
@@ -169,6 +169,12 @@ impl KeyPress {
             _ => None,
         }
     }
+}
+
+/// When a key is pressed, counted from the first one.
+pub(crate) fn key_time() -> crate::Duration {
+    static FIRST: std::sync::OnceLock<crate::Instant> = std::sync::OnceLock::new();
+    FIRST.get_or_init(crate::Instant::now).elapsed()
 }
 
 impl Direction {

@@ -1,12 +1,16 @@
 use std::rc::Rc;
 
 use crate::pod::GenetElement;
-use crate::{GenetCtx, Key, NamedKey, View, el, on_click, on_key, request_focus};
+use crate::runner::ItemFocus;
+use crate::{
+    GenetCtx, Key, ListAxis, ListNavigation, NamedKey, View, el, on_click, on_key, request_focus,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RadioGroup {
     pub selected: usize,
     pub label: String,
+    /// The option that gets the focus when the app asks for it. Keys move it by themselves.
     pub focus_request: Option<usize>,
 }
 
@@ -76,26 +80,20 @@ pub fn radio_options(
     state: &RadioGroup,
     options: &[RadioOption],
 ) -> impl View<RadioGroup, (), GenetCtx, Element = GenetElement> + use<> {
-    let enabled: Rc<Vec<usize>> = Rc::new(
-        options
-            .iter()
-            .enumerate()
-            .filter_map(|(index, option)| (!option.disabled).then_some(index))
-            .collect(),
-    );
-    let active = if enabled.contains(&state.selected) {
-        Some(state.selected)
-    } else {
-        enabled.first().copied()
+    let usable: Rc<[bool]> = options.iter().map(|option| !option.disabled).collect();
+    let stop = match usable.get(state.selected) {
+        Some(true) => Some(state.selected),
+        _ => usable.iter().position(|usable| *usable),
     };
+    let navigation = ListNavigation::new(options.len())
+        .wrapping()
+        .with_axis(ListAxis::Both);
     let items: Vec<_> = options
         .iter()
         .enumerate()
         .map(|(index, option)| {
             let selected = index == state.selected;
             let disabled = option.disabled;
-            let tab_stop = active == Some(index);
-            let enabled = enabled.clone();
             let mut row = el::<_, RadioGroup, ()>(
                 "div",
                 (
@@ -108,7 +106,7 @@ pub fn radio_options(
             .attr("aria-label", option.label.clone())
             .attr("aria-checked", if selected { "true" } else { "false" })
             .attr("aria-disabled", if disabled { "true" } else { "false" })
-            .attr("tabindex", if tab_stop { "0" } else { "-1" })
+            .attr("tabindex", if stop == Some(index) { "0" } else { "-1" })
             .attr(
                 "class",
                 match (selected, disabled) {
@@ -127,29 +125,24 @@ pub fn radio_options(
                     s.focus_request = None;
                 }
             });
+            let usable = usable.clone();
             let keyboard = on_key(item, move |state: &mut RadioGroup, event| {
-                let Some(position) = enabled.iter().position(|candidate| *candidate == index)
-                else {
+                let next = if matches!(event.key, Key::Named(NamedKey::Space)) {
+                    (!disabled && !event.is_shortcut()).then_some(index)
+                } else {
+                    navigation.go(&event, Some(index), |index| usable[index])
+                };
+                let Some(next) = next.filter(|next| usable[*next]) else {
                     return;
                 };
-                let count = enabled.len();
-                let next = match event.key {
-                    Key::Named(NamedKey::ArrowLeft | NamedKey::ArrowUp) => {
-                        enabled[(position + count - 1) % count]
-                    },
-                    Key::Named(NamedKey::ArrowRight | NamedKey::ArrowDown) => {
-                        enabled[(position + 1) % count]
-                    },
-                    Key::Named(NamedKey::Home) => enabled[0],
-                    Key::Named(NamedKey::End) => enabled[count - 1],
-                    Key::Named(NamedKey::Space) => index,
-                    _ => return,
-                };
                 state.selected = next;
-                state.focus_request = Some(next);
+                state.focus_request = None;
+                event
+                    .prop
+                    .request_item_focus(ItemFocus::Selected("radio", next));
                 event.prevent_default();
             })
-            .focusable(tab_stop);
+            .focusable(!disabled);
             request_focus(keyboard, state.focus_request == Some(index) && !disabled)
         })
         .collect();

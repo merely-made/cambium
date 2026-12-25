@@ -62,7 +62,7 @@ fn lower_picker_event(app: &mut AppState, event: CommandEvent) -> Option<AppEven
             app.activated.push(path.clone());
             Some(AppEvent::Activated(path))
         },
-        CommandEvent::Dismiss => None,
+        CommandEvent::Toggle(_) | CommandEvent::Dismiss => None,
     }
 }
 

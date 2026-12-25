@@ -22,9 +22,6 @@ where
         new: Option<NodeId>,
         brought: bool,
     ) -> (Vec<Action>, bool) {
-        if old == new {
-            return (Vec::new(), false);
-        }
         let mut actions = Vec::new();
         let mut routed = false;
         for (node, event_type, phase) in [
@@ -40,9 +37,14 @@ where
             routed |= walk.invoked > 0;
             actions.extend(walk.actions);
         }
-        let (more, heard) = self.focus_moved(state, brought);
-        actions.extend(more);
-        (actions, routed || heard)
+        for (more, heard) in [
+            self.tell_focus_within(state),
+            self.focus_moved(state, brought),
+        ] {
+            actions.extend(more);
+            routed |= heard;
+        }
+        (actions, routed)
     }
 
     /// Moves the focus, and tells what it left and what has it now.
@@ -53,10 +55,12 @@ where
         brought: bool,
     ) -> (Vec<Action>, bool) {
         let old = std::mem::replace(&mut self.focus, next);
-        if old != next {
-            self.prepared_ime_commit = None;
-            self.ime_preedit = None;
+        if old == next {
+            return (Vec::new(), false);
         }
+        self.left_off = next.is_none().then_some(old).flatten().map(LeftOff::At);
+        self.prepared_ime_commit = None;
+        self.ime_preedit = None;
         self.route_focus_transition(state, old, next, brought)
     }
 
@@ -97,81 +101,7 @@ where
 
     pub(crate) fn take_focus_to_show(&mut self) -> Option<NodeId> {
         let shown = self.focus_to_show.take();
-        shown.filter(|node| self.focus == Some(*node))
-    }
-
-    pub(crate) fn focusables(&self) -> Vec<NodeId> {
-        self.focusables_in(self.modal_scope().unwrap_or(self.mount), None)
-    }
-
-    /// What Tab stops at in an element, and `focused` as well wherever it stands in there.
-    pub(super) fn focusables_in(&self, node: NodeId, focused: Option<NodeId>) -> Vec<NodeId> {
-        let dom = self.dom.borrow();
-        if !node_is_accessibility_admitted_in_dom(&dom, node) {
-            return Vec::new();
-        }
-        let mut focusables = Focusables {
-            dom: &dom,
-            ctx: &self.ctx,
-            focused,
-            found: Vec::new(),
-        };
-        focusables.collect(node, disabled::disabled_at(&dom, node).is_none());
-        focusables.found
-    }
-
-    pub(crate) fn focus_traverse(
-        &mut self,
-        logic: &mut impl FnMut(&State) -> V,
-        state: &mut State,
-        forward: bool,
-    ) {
-        let exit = if forward {
-            FocusExit::Forward
-        } else {
-            FocusExit::Backward
-        };
-        let scope = self.modal_scope();
-        let exits = self.focus_exits && scope.is_none();
-        // Tab goes on from a control that was turned off while it had the focus.
-        let focusables = self.focusables_in(scope.unwrap_or(self.mount), self.focus);
-        if focusables.is_empty() {
-            if exits {
-                self.focus_exit = Some(exit);
-            } else if scope.is_some() {
-                self.set_focus(logic, state, scope);
-            }
-            return;
-        }
-        let next = match self
-            .focus
-            .and_then(|f| focusables.iter().position(|&n| n == f))
-        {
-            Some(i) => {
-                let len = focusables.len();
-                let at_edge = if forward { i + 1 == len } else { i == 0 };
-                if exits && at_edge {
-                    self.focus_exit = Some(exit);
-                    self.set_focus(logic, state, None);
-                    return;
-                }
-                if forward {
-                    (i + 1) % len
-                } else {
-                    (i + len - 1) % len
-                }
-            },
-            None => {
-                if forward {
-                    0
-                } else {
-                    focusables.len() - 1
-                }
-            },
-        };
-        self.set_focus(logic, state, Some(focusables[next]));
-        // Also when there is only one, and the page was scrolled away from it.
-        self.focus_to_show = self.focus;
+        shown.filter(|node| self.focus == Some(*node) || self.active_item() == Some(*node))
     }
 
     fn topmost(&self) -> Option<Topmost> {
@@ -213,7 +143,7 @@ where
         event: KeyEvent,
     ) -> Vec<Action> {
         self.at_keys = true;
-        let actions = self.answer_key(logic, state, event);
+        let actions = self.showing_active_item(|tree| tree.answer_key(logic, state, event));
         self.at_keys = false;
         actions
     }
@@ -226,9 +156,10 @@ where
     ) -> Vec<Action> {
         self.last_default_prevented = false;
         self.last_outcome = DispatchOutcome::Unhandled;
-        event.prop.take_tab_focus();
+        event.prop.take_item_focus();
         event.prop.set_key_target(None);
         self.scrub_dead_interaction_handles();
+        self.pointer_moves_on(None);
         let focus_request_serial = self.focus_request_serial;
 
         let topmost = self
@@ -254,17 +185,6 @@ where
         if !matches!(&event.key, Key::Composition(CompositionEvent::Commit(_))) {
             self.prepared_ime_commit = None;
         }
-
-        let chain: Vec<NodeId> = {
-            let dom = self.dom.borrow();
-            let mut chain = Vec::new();
-            let mut current = Some(focus);
-            while let Some(node) = current {
-                chain.push(node);
-                current = dom.parent(node);
-            }
-            chain
-        };
 
         let walk = self.walk(state, focus, "keydown", true, Some(&event.prop), &|| {
             DynMessage::new(event.clone())
@@ -334,43 +254,11 @@ where
 
         if routed {
             self.rebuild(logic, state);
-            let request = event.prop.take_tab_focus();
+            let asked = event.prop.take_item_focus();
             if self.focus == Some(focus) && self.focus_request_serial == focus_request_serial {
-                let next = request.and_then(|(origin, group, index)| {
-                    let dom = self.dom.borrow();
-                    let owned = |node| {
-                        let mut current = Some(node);
-                        while let Some(node) = current {
-                            if !dom.is_live(node) {
-                                return false;
-                            }
-                            if node == self.root.node {
-                                return true;
-                            }
-                            current = dom.parent(node);
-                        }
-                        false
-                    };
-                    if origin != focus
-                        || !chain.contains(&origin)
-                        || !owned(origin)
-                        || !owned(group)
-                        || dom.parent(origin) != Some(group)
-                        || !self.ctx.has_key(origin)
-                        || attr(&dom, origin, "role") != Some("tab")
-                        || attr(&dom, group, "role") != Some("tablist")
-                    {
-                        return None;
-                    }
-                    let candidate = dom.dom_children(group).into_iter().nth(index)?;
-                    (owned(candidate)
-                        && self.ctx.is_focusable(candidate)
-                        && self.ctx.has_key(candidate)
-                        && attr(&dom, candidate, "role") == Some("tab")
-                        && attr(&dom, candidate, "aria-selected") == Some("true")
-                        && attr(&dom, candidate, "tabindex") == Some("0"))
-                    .then_some(candidate)
-                });
+                let next = asked
+                    .filter(|(from, _)| *from == focus)
+                    .and_then(|(from, asked)| self.item_asked_for(from, asked));
                 if let Some(next) = next {
                     actions.extend(self.set_focus(logic, state, Some(next)));
                 }

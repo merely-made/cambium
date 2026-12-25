@@ -4,7 +4,9 @@ use super::text_input::{TextFieldMode, TextInput};
 use super::{SINGLE_LINE_FIELD_STYLE, TextField};
 use crate::pod::GenetElement;
 use crate::styled_field::{FieldLook, field_children_with};
-use crate::{DISABLED_ATTRIBUTE, El, GenetCtx, View, el, part, parts, with_ids};
+use crate::{
+    DISABLED_ATTRIBUTE, El, FOCUS_FOR_ATTRIBUTE, GenetCtx, View, el, part, parts, with_ids,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FieldSpec {
@@ -118,6 +120,7 @@ pub fn form_field(
     };
     let field = spec
         .field(input)
+        .attr("id", part("field"))
         .attr("aria-labelledby", part("label"))
         .attr(
             "aria-describedby",
@@ -131,7 +134,8 @@ pub fn form_field(
     });
     let label = el::<_, TextInput, ()>("div", (spec.label.clone(), mark))
         .attr("class", "form-field-label")
-        .attr("id", part("label"));
+        .attr("id", part("label"))
+        .attr(FOCUS_FOR_ATTRIBUTE, part("field"));
     let hint = spec.hint.clone().map(note("hint"));
     let error = spec.error.clone().map(note("error"));
     let error = error.map(|error| error.attr("role", "alert"));

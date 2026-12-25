@@ -343,7 +343,7 @@ pub fn page(board: &Board) -> Child {
                 },
                 |board: &mut Board| &mut board.name,
             ),
-            (texts(), remove(board.tip), looks(), dialogs(board.asks)),
+            (texts(), remove(board.tip), dialogs(board.asks)),
             on_context_menu(
                 focusable(file),
                 |board: &mut Board, event: ContextMenuEvent| {
@@ -353,9 +353,12 @@ pub fn page(board: &Board) -> Child {
             ),
             gain(),
             el("ul", rows).attr("class", "list"),
-            el("p", board.heard())
-                .attr("id", "said")
-                .attr("role", "status"),
+            (
+                el("p", board.heard())
+                    .attr("id", "said")
+                    .attr("role", "status"),
+                looks(),
+            ),
         ),
     ))
 }

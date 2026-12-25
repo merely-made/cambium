@@ -1,4 +1,5 @@
 use super::*;
+use crate::tabs::{TAB_PANEL_PART, tab_bar_with_panel, tab_part};
 
 pub(crate) struct TabDecor<'a> {
     pub(crate) marks: &'a dyn Fn(TileId) -> Option<TabMark>,
@@ -143,12 +144,14 @@ where
     let close_event = on_event.clone();
     let bar_attrs = [(ATTR_STACK, encode_pane_path(path))];
     let is_current = current.is_some_and(|id| stack.tabs.iter().any(|tile| tile.id == id));
-    let bar = policy.visible(stack.tabs.len()).then(|| {
-        tab_bar_view(
+    let tabs_shown = policy.visible(stack.tabs.len());
+    let bar = tabs_shown.then(|| {
+        tab_bar_with_panel(
             TabBar::new(&items, stack.active)
                 .with_names(FRISKET_TAB_NAMES)
                 .with_current(is_current)
                 .with_attrs(&bar_attrs),
+            true,
             move |state: &mut State, index: usize| {
                 if let Some(id) = ids.get(index) {
                     activate_event(state, TileEvent::Activated(*id));
@@ -179,15 +182,18 @@ where
         .attr(ATTR_SLOT, kind.attr_value());
     if let Some(tile) = active_tile {
         content = content.attr(FRISKET_TILE_ATTR, tile.id.0.to_string());
+        if tabs_shown {
+            content = content
+                .attr("id", part(TAB_PANEL_PART))
+                .attr("role", "tabpanel")
+                .attr("aria-labelledby", part(tab_part(stack.active)));
+        }
     }
 
-    Box::new(
+    Box::new(with_ids(
         el::<_, State, AppAction>("div", (bar, content))
             .attr("class", "frisket-stack")
-            .attr(
-                "data-tabs-visible",
-                policy.visible(stack.tabs.len()).to_string(),
-            )
+            .attr("data-tabs-visible", tabs_shown.to_string())
             .attr("style", "display: flex; flex-direction: column;"),
-    )
+    ))
 }

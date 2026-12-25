@@ -78,7 +78,7 @@ pub fn page(page: &Page) -> Child {
                 ),
             ),
             lens(
-                |on: &mut bool| checkbox(*on).attr("aria-label", "Subscribe"),
+                |on: &mut bool| checkbox("Subscribe", *on),
                 |page: &mut Page| &mut page.subscribed,
             ),
             lens(

@@ -1,6 +1,10 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
+use genet_scripted_dom::NodeId;
+
+use crate::runner::ItemFocus;
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum EditProgress {
     #[default]
@@ -15,12 +19,8 @@ struct Flags {
     stop: bool,
     stop_immediate: bool,
     default_prevented: bool,
-    key_target: Option<(genet_scripted_dom::NodeId, genet_scripted_dom::NodeId)>,
-    tab_focus: Option<(
-        genet_scripted_dom::NodeId,
-        genet_scripted_dom::NodeId,
-        usize,
-    )>,
+    key_target: Option<NodeId>,
+    item_focus: Option<(NodeId, ItemFocus)>,
 }
 
 #[derive(Clone, Debug)]
@@ -35,34 +35,27 @@ impl Default for Propagation {
 }
 
 impl Propagation {
-    pub(crate) fn set_key_target(
-        &self,
-        target: Option<(genet_scripted_dom::NodeId, genet_scripted_dom::NodeId)>,
-    ) {
+    pub(crate) fn set_key_target(&self, target: Option<NodeId>) {
         let mut flags = self.flags.get();
         flags.key_target = target;
         self.flags.set(flags);
     }
 
-    pub(crate) fn request_tab_focus(&self, index: usize) {
+    /// Once this key is answered, the focus goes to an item of the list around the element whose
+    /// handler asks for it.
+    pub(crate) fn request_item_focus(&self, item: ItemFocus) {
         let mut flags = self.flags.get();
-        if let Some((origin, group)) = flags.key_target {
-            flags.tab_focus = Some((origin, group, index));
+        if let Some(from) = flags.key_target {
+            flags.item_focus = Some((from, item));
         }
         self.flags.set(flags);
     }
 
-    pub(crate) fn take_tab_focus(
-        &self,
-    ) -> Option<(
-        genet_scripted_dom::NodeId,
-        genet_scripted_dom::NodeId,
-        usize,
-    )> {
+    pub(crate) fn take_item_focus(&self) -> Option<(NodeId, ItemFocus)> {
         let mut flags = self.flags.get();
-        let request = flags.tab_focus.take();
+        let asked = flags.item_focus.take();
         self.flags.set(flags);
-        request
+        asked
     }
 
     pub(crate) fn edit(&self) -> EditProgress {

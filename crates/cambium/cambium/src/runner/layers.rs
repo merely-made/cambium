@@ -198,7 +198,7 @@ where
     fn entry(&self, node: NodeId, scope: FocusScope) -> Option<NodeId> {
         match scope.initial {
             InitialFocus::First => {
-                let first = self.focusables_in(node, None).first().copied();
+                let first = self.tab_stops_in(node).first().copied();
                 Some(first.unwrap_or(node))
             },
             InitialFocus::Container => Some(node),
@@ -235,6 +235,9 @@ where
             focus = returning
                 .find_map(|layer| self.way_back(&layer.opener))
                 .or(focus);
+        }
+        if focus.is_none() && had.is_some() {
+            focus = self.kept_in_list(around);
         }
 
         let mut opened: Vec<NodeId> = self

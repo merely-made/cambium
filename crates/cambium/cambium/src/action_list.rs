@@ -19,7 +19,7 @@ pub fn action_list(
     items: &[ActionItem],
 ) -> impl View<ActionListState, ActionListEvent, GenetCtx, Element = GenetElement> + use<> {
     map_action(command_palette(state, items), |_state, event| match event {
-        CommandEvent::Activate(path) => {
+        CommandEvent::Activate(path) | CommandEvent::Toggle(path) => {
             ActionListEvent::Activate(path.first().copied().unwrap_or(0))
         },
         CommandEvent::Dismiss => ActionListEvent::Dismiss,

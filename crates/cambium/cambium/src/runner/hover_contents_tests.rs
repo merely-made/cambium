@@ -193,6 +193,7 @@ fn a_pointer_that_only_passes_shows_nothing() {
     test.runner.set_hover_delays(HoverDelays {
         show: Duration::from_millis(20),
         hide: Duration::from_millis(5),
+        ..HoverDelays::default()
     });
     test.over("copy");
     assert_eq!(test.wakes[0].after, Duration::from_millis(20));

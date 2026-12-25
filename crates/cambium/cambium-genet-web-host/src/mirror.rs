@@ -1,6 +1,7 @@
 use accesskit::{Action, HasPopup, Live, Node, NodeId, Orientation, Role, Toggled};
-use cambium_rootstock::{A11yAction, SemanticProjection};
-use std::collections::HashMap;
+use cambium_rootstock::{A11yAction, SemanticProjection, WindowDom};
+use layout_dom_api::LayoutDom as _;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MirrorNode {
@@ -170,13 +171,29 @@ fn press_of(node: &Node) -> Option<A11yAction> {
     .find_map(|(offered, asked)| node.supports_action(offered).then_some(asked))
 }
 
-/// The first and the last of what can have the focus, in the order of the page.
-pub fn ends(nodes: &[MirrorNode]) -> Option<[u64; 2]> {
+/// The first and the last of what Tab stops at, in the order of the page.
+pub fn ends(nodes: &[MirrorNode], passed_over: &HashSet<u64>) -> Option<[u64; 2]> {
     let ends = nodes.iter().flat_map(|node| {
-        let own = node.focusable.then_some([node.id; 2]);
-        [own, ends(&node.children)]
+        let stops = node.focusable && !passed_over.contains(&node.id);
+        [
+            stops.then_some([node.id; 2]),
+            ends(&node.children, passed_over),
+        ]
     });
     ends.flatten().reduce(|[first, _], [_, last]| [first, last])
+}
+
+/// What can have the focus and is no stop for Tab, such as a tab that isn't open.
+pub fn passed_over(window: &WindowDom<'_>) -> HashSet<u64> {
+    let mut over = HashSet::new();
+    let mut stack = vec![window.document()];
+    while let Some(node) = stack.pop() {
+        if cambium::tab_passes_over(window.dom(), node) {
+            over.insert(window.opaque_id(node));
+        }
+        stack.extend(window.dom_children(node));
+    }
+    over
 }
 
 pub fn presses(nodes: &[MirrorNode]) -> HashMap<u64, A11yAction> {

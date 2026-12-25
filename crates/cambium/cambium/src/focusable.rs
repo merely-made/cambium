@@ -30,10 +30,39 @@ pub fn focusable_if<V>(child: V, enabled: bool) -> Focusable<V> {
     Focusable { child, enabled }
 }
 
+impl<V> Focusable<V> {
+    pub(crate) fn inner(&self) -> &V {
+        &self.child
+    }
+}
+
 impl<Seq, State, Action, F> Focusable<OnClick<El<Seq, State, Action>, State, Action, F>> {
     pub fn attr(mut self, name: impl Into<String>, value: impl Into<crate::AttrValue>) -> Self {
         self.child = self.child.attr(name, value);
         self
+    }
+
+    /// Takes the control out of use: a press does nothing, and Tab passes it over.
+    #[must_use]
+    pub fn disabled(self, disabled: bool) -> Self {
+        match disabled {
+            true => self
+                .attr("aria-disabled", "true")
+                .attr(crate::DISABLED_ATTRIBUTE, ""),
+            false => self,
+        }
+    }
+
+    /// For a button that stays down when it is pressed: whether it is down.
+    #[must_use]
+    pub fn pressed(self, pressed: impl Into<crate::Checked>) -> Self {
+        self.attr("aria-pressed", pressed.into().as_str())
+    }
+
+    /// For a control that shows and hides something: whether that shows.
+    #[must_use]
+    pub fn expanded(self, expanded: bool) -> Self {
+        self.attr("aria-expanded", if expanded { "true" } else { "false" })
     }
 }
 

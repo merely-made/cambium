@@ -1,163 +1,66 @@
 use super::*;
 
-pub(super) fn handle_key(
+pub(super) fn in_menu(
     state: &mut CommandState,
-    root: &[(usize, CommandItem)],
-    kind: CommandSurfaceKind,
-    key_event: &KeyEvent,
-) -> KeyOutput {
-    let root_positions = navigable_positions(root, kind);
-    let selected = nearest_enabled(state.selected, &root_positions);
-    let active_parent = state.submenu.and_then(|parent| {
-        root.iter()
-            .find(|(index, _)| *index == parent)
-            .map(|(_, item)| item)
+    items: &[CommandItem],
+    event: &KeyEvent,
+) -> Option<CommandEvent> {
+    let (key, at) = state.change_place(|place| {
+        place.fit(items);
+        (place.answer(items, event), place.at.clone())
     });
-    let child_items: Vec<(usize, CommandItem)> = active_parent
-        .map(|item| item.children.iter().cloned().enumerate().collect())
-        .unwrap_or_default();
-    let child_positions = navigable_positions(&child_items, kind);
-    let child_selected = nearest_enabled(state.submenu_selected, &child_positions);
-    let in_submenu = active_parent.is_some();
-
-    let mut output = KeyOutput {
-        prevent_default: true,
-        event: None,
-    };
-    match &key_event.key {
-        Key::Named(NamedKey::ArrowDown) => {
-            if in_submenu {
-                state.submenu_selected = next_enabled(child_selected, &child_positions, true);
-            } else {
-                state.selected = next_enabled(selected, &root_positions, true);
-            }
-        },
-        Key::Named(NamedKey::ArrowUp) => {
-            if in_submenu {
-                state.submenu_selected = next_enabled(child_selected, &child_positions, false);
-            } else {
-                state.selected = next_enabled(selected, &root_positions, false);
-            }
-        },
-        Key::Named(NamedKey::Home) => {
-            if in_submenu {
-                state.submenu_selected = child_positions.first().copied().unwrap_or(0);
-            } else {
-                state.selected = root_positions.first().copied().unwrap_or(0);
-            }
-        },
-        Key::Named(NamedKey::End) => {
-            if in_submenu {
-                state.submenu_selected = child_positions.last().copied().unwrap_or(0);
-            } else {
-                state.selected = root_positions.last().copied().unwrap_or(0);
-            }
-        },
-        Key::Named(NamedKey::ArrowRight)
-            if matches!(kind, CommandSurfaceKind::ContextMenu { .. }) && !in_submenu =>
-        {
-            if let Some(position) = selected
-                && let Some((index, item)) = root.get(position)
-                && !item.disabled
-                && !item.children.is_empty()
-            {
-                state.submenu = Some(*index);
-                state.submenu_selected = navigable_positions(
-                    &item
-                        .children
-                        .iter()
-                        .cloned()
-                        .enumerate()
-                        .collect::<Vec<_>>(),
-                    kind,
-                )
-                .first()
-                .copied()
-                .unwrap_or(0);
-            }
-        },
-        Key::Named(NamedKey::ArrowLeft)
-            if matches!(kind, CommandSurfaceKind::ContextMenu { .. }) && in_submenu =>
-        {
-            state.submenu = None;
-        },
-        Key::Named(NamedKey::Enter) => {
-            if in_submenu {
-                if let (Some(parent), Some(position)) = (state.submenu, child_selected)
-                    && let Some((child, item)) = child_items.get(position)
-                    && !item.disabled
-                {
-                    output.event = Some(CommandEvent::Activate(vec![parent, *child]));
-                }
-            } else if let Some(position) = selected
-                && let Some((index, item)) = root.get(position)
-                && !item.disabled
-            {
-                if matches!(kind, CommandSurfaceKind::ContextMenu { .. })
-                    && !item.children.is_empty()
-                {
-                    state.submenu = Some(*index);
-                    state.submenu_selected = 0;
-                } else {
-                    output.event = Some(CommandEvent::Activate(vec![*index]));
-                }
-            }
-        },
-        Key::Named(NamedKey::Space) if kind == CommandSurfaceKind::Palette => {
-            state.query.push(' ');
-            state.selected = 0;
-            state.submenu = None;
-        },
-        Key::Named(NamedKey::Space) => {
-            if in_submenu {
-                if let (Some(parent), Some(position)) = (state.submenu, child_selected)
-                    && let Some((child, item)) = child_items.get(position)
-                    && !item.disabled
-                {
-                    output.event = Some(CommandEvent::Activate(vec![parent, *child]));
-                }
-            } else if let Some(position) = selected
-                && let Some((index, item)) = root.get(position)
-                && !item.disabled
-            {
-                if matches!(kind, CommandSurfaceKind::ContextMenu { .. })
-                    && !item.children.is_empty()
-                {
-                    state.submenu = Some(*index);
-                    state.submenu_selected = 0;
-                } else {
-                    output.event = Some(CommandEvent::Activate(vec![*index]));
-                }
-            }
-        },
-        Key::Named(NamedKey::Escape) => {
-            if in_submenu {
-                state.submenu = None;
-            } else {
-                output.event = Some(CommandEvent::Dismiss);
-            }
-        },
-        Key::Named(NamedKey::Backspace) if kind == CommandSurfaceKind::Palette => {
-            state.query.pop();
-            state.selected = 0;
-            state.submenu = None;
-        },
-        Key::Character(text) if kind == CommandSurfaceKind::Palette => {
-            if !key_event.mods.ctrl && !key_event.mods.alt && !key_event.mods.meta {
-                state.query.push_str(text);
-                state.selected = 0;
-                state.submenu = None;
-            } else {
-                output.prevent_default = false;
-            }
-        },
-        Key::Named(NamedKey::Tab) if matches!(kind, CommandSurfaceKind::ContextMenu { .. }) => {
-            output.event = Some(CommandEvent::Dismiss);
-            output.prevent_default = false;
-        },
-        _ => {
-            output.prevent_default = false;
-        },
+    if !matches!(key, MenuKey::Other | MenuKey::Leave) {
+        event.prevent_default();
     }
-    output
+    match key {
+        MenuKey::Chosen { stays } => Some(state.choose(&at, stays)),
+        MenuKey::Close | MenuKey::Leave => Some(CommandEvent::Dismiss),
+        MenuKey::Other | MenuKey::Moved | MenuKey::Past { .. } => None,
+    }
+}
+
+pub(super) fn in_list(
+    state: &mut CommandState,
+    items: &[CommandItem],
+    kind: CommandSurfaceKind,
+    event: &KeyEvent,
+) -> Option<CommandEvent> {
+    let shown = shown(state, items, kind);
+    let here = highlighted(state, &shown);
+    let label = |position: usize| {
+        let (_, item) = shown[position];
+        (!item.disabled).then_some(item.label.as_str())
+    };
+    let picks = kind == CommandSurfaceKind::Picker;
+    let there = if picks && state.place.type_ahead.take(event) {
+        let found = state.place.type_ahead.find(here, shown.len(), label);
+        found.or(here)
+    } else {
+        ListNavigation::new(shown.len())
+            .with_page(10)
+            .wrapping()
+            .go(event, here, |position| label(position).is_some())
+    };
+    let chosen = here.map(|position| CommandEvent::Activate(vec![shown[position].0]));
+    let mut answer = None;
+    match &event.key {
+        _ if there.is_some() => state.selected = there.unwrap_or_default(),
+        _ if event.is_shortcut() => return None,
+        Key::Named(NamedKey::Enter) => answer = chosen,
+        Key::Named(NamedKey::Space) if picks => answer = chosen,
+        Key::Named(NamedKey::Escape) => answer = Some(CommandEvent::Dismiss),
+        Key::Named(NamedKey::Space) => search(state, |query| query.push(' ')),
+        Key::Named(NamedKey::Backspace) if !picks => search(state, |query| {
+            query.pop();
+        }),
+        Key::Character(text) if !picks => search(state, |query| query.push_str(text)),
+        _ => return None,
+    }
+    event.prevent_default();
+    answer
+}
+
+fn search(state: &mut CommandState, change: impl FnOnce(&mut String)) {
+    change(&mut state.query);
+    state.selected = 0;
 }

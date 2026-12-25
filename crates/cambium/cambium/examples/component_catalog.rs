@@ -19,26 +19,33 @@ use cambium::{
 };
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
+use sprigging::{
+    ColorF, GraphGlyph, GraphGlyphNode, Knob, LeafRegistry, Meter, RenderedLeaves, Size, Swatch,
+};
 use surface_api::settings::{
     SettingControl, SettingMovement, SettingMutability, SettingOption, SettingScope,
     SettingSecurity, SettingSpec, SettingValue,
-};
-use sprigging::{
-    ColorF, GraphGlyph, GraphGlyphNode, Knob, LeafRegistry, Meter, RenderedLeaves, Size, Swatch,
 };
 use workbench::{
     ContentSource, DocumentRef, TabStack, Tile, TileBranch, TileEvent, TileId, TileTree,
 };
 
+#[path = "support/choices.rs"]
+mod choices;
+#[path = "support/menus.rs"]
+mod menus;
 #[path = "support/form_fields.rs"]
 mod form_fields;
 
 fn theme() -> String {
-    format!(
-        "{}\n{}",
+    [
         cambium::CONTROLS_CSS,
-        include_str!("component_catalog.css")
-    )
+        cambium::SHELL_CSS,
+        cambium::COMMAND_MENU_BAR_CSS,
+        cambium::FRISKET_CSS,
+        include_str!("component_catalog.css"),
+    ]
+    .join("\n")
 }
 
 const SWATCH_KEY: u64 = 101;
@@ -121,6 +128,8 @@ struct CatalogState {
     text: TextInput,
     multiline: TextInput,
     styled: TextInput,
+    choices: choices::Choices,
+    menus: menus::Menus,
     forms: form_fields::Forms,
     settings_saves: usize,
     settings_last: String,
@@ -191,6 +200,8 @@ impl Default for CatalogState {
             text: TextInput::new("turnstone"),
             multiline: TextInput::new("First line\nSecond line"),
             styled: TextInput::new("let answer = 42;"),
+            choices: choices::Choices::default(),
+            menus: menus::Menus::default(),
             forms: form_fields::Forms::default(),
             settings_saves: 0,
             settings_last: "none".into(),
@@ -490,7 +501,7 @@ fn catalog_pane_tree() -> TileTree {
 
 fn command_result(event: CommandEvent) -> String {
     match event {
-        CommandEvent::Activate(path) => format!(
+        CommandEvent::Activate(path) | CommandEvent::Toggle(path) => format!(
             "activate:{}",
             path.iter()
                 .map(usize::to_string)
@@ -657,7 +668,9 @@ fn catalog(state: &CatalogState) -> CatalogView {
             el(
                 "div",
                 lens(
-                    |value: &mut bool| checkbox(*value).attr("id", "catalog-checkbox"),
+                    |value: &mut bool| {
+                        checkbox("Wrap lines", *value).attr("id", "catalog-checkbox")
+                    },
                     |state: &mut CatalogState| &mut state.checked,
                 ),
             )
@@ -665,7 +678,9 @@ fn catalog(state: &CatalogState) -> CatalogView {
             el(
                 "div",
                 lens(
-                    |value: &mut bool| toggle(*value).attr("id", "catalog-switch"),
+                    |value: &mut bool| {
+                        toggle("Follow the caret", *value).attr("id", "catalog-switch")
+                    },
                     |state: &mut CatalogState| &mut state.toggled,
                 ),
             )
@@ -1086,6 +1101,9 @@ fn catalog(state: &CatalogState) -> CatalogView {
     )
     .attr("id", "editors-section")
     .attr("class", "catalog-section");
+    let more_choices = lens(choices::view, |state: &mut CatalogState| &mut state.choices);
+    let menus = lens(menus::view, |state: &mut CatalogState| &mut state.menus);
+
     let form_fields = lens(form_fields::view, |state: &mut CatalogState| {
         &mut state.forms
     });
@@ -1413,7 +1431,7 @@ fn catalog(state: &CatalogState) -> CatalogView {
                 reorder_section,
                 disclosure_section,
                 editors,
-                form_fields,
+                (more_choices, form_fields, menus),
                 navigation,
                 counter_section,
                 data,
@@ -1894,6 +1912,8 @@ fn assert_initial_surface(dom: &ScriptedDom, root: NodeId, width: CatalogWidth) 
     .expect("styled textbox");
     assert_attr(dom, styled, "aria-label", "Styled editor");
     find_class(dom, styled_root, "syntax-keyword");
+    choices::assert_semantics(dom, root);
+    menus::assert_semantics(dom, root);
     form_fields::assert_semantics(dom, root);
 
     let action_root = find_id(dom, root, "catalog-action-list");
@@ -2212,10 +2232,14 @@ fn run_interactions(runner: &mut CatalogRunner) {
     .expect("select");
     runner.set_focus(Some(select));
     runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::End)));
-    assert_eq!(runner.state().select.selected, 2);
     assert!(runner.state().select.open);
+    assert_eq!(runner.state().select.highlighted(), Some(2));
     runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Escape)));
     assert!(!runner.state().select.open);
+    assert_eq!(runner.state().select.selected, 1, "Escape changes nothing");
+    runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::End)));
+    runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Enter)));
+    assert_eq!(runner.state().select.selected, 2);
 
     let slider_root = find_id(&runner.dom().borrow(), root, "catalog-slider");
     let slider = find_where(&runner.dom().borrow(), slider_root, &|dom, node| {
@@ -2249,6 +2273,8 @@ fn run_interactions(runner: &mut CatalogRunner) {
     runner.set_focus(Some(text));
     runner.dispatch_key(KeyEvent::new(Key::Character("!".into())));
     assert_eq!(runner.state().text.text(), "turnstone!");
+    choices::run_interactions(runner, |runner| &runner.state().choices);
+    menus::run_interactions(runner, |runner| &runner.state().menus);
     form_fields::run_interactions(runner, |runner| &runner.state().forms);
 
     let actions_root = find_id(&runner.dom().borrow(), root, "catalog-action-list");
@@ -2748,15 +2774,11 @@ mod tests {
     fn committed_receipts_match_the_live_catalog() {
         assert_eq!(
             super::receipt_html(super::CatalogWidth::Narrow),
-            include_str!(
-                "../tests/fixtures/component_catalog_narrow.html"
-            )
+            include_str!("../tests/fixtures/component_catalog_narrow.html")
         );
         assert_eq!(
             super::receipt_html(super::CatalogWidth::Regular),
-            include_str!(
-                "../tests/fixtures/component_catalog_regular.html"
-            )
+            include_str!("../tests/fixtures/component_catalog_regular.html")
         );
     }
 }

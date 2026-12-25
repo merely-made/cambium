@@ -53,6 +53,22 @@
     margin: 0.75rem 0;
 }
 
+.catalog-stack {
+    display: grid;
+    justify-items: start;
+}
+
+/* Holds the open list. */
+#catalog-choice-font {
+    min-height: 15rem;
+}
+
+/* Holds an open menu. */
+.catalog-menu-stage {
+    min-height: 15rem;
+    position: relative;
+}
+
 .catalog-pane-shell {
     overflow: hidden;
     padding: 0;

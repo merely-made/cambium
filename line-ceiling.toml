@@ -4,6 +4,10 @@ ceiling = 600
 path = "support/patches/"
 reason = "Imported upstream crates with local integration patches; retain upstream source layout (moved from Mere with the resident, P3 slice 4)."
 
+[[exclude]]
+path = "crates/cambium/cambium/tests/fixtures/"
+reason = "Pages that the component_catalog example writes and compares itself with; their length follows the catalog and its style sheet."
+
 [[exception]]
 path = "ports/pelt/desktop/appearance.rs"
 reason = "Pelt's application-owned appearance setting. Existing source-size debt; a responsibility split must preserve AppearanceTheme, AppearanceSettingsProvider, ThemeCatalog and existing module visibility."

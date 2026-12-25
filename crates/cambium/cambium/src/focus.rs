@@ -3,6 +3,7 @@ use core::marker::PhantomData;
 use genet_scripted_dom::NodeId;
 use meristem::{MessageCtx, MessageResult, Mut, View, ViewId, ViewMarker, ViewPathTracker};
 
+use crate::operation::{OnOperation, Operation, OperationKind, on_operation};
 use crate::pod::GenetElement;
 use crate::{ElementView, GenetCtx, OptionalAction};
 
@@ -23,6 +24,32 @@ impl FocusEvent {
     pub const fn new(phase: FocusPhase) -> Self {
         Self { phase }
     }
+}
+
+/// Whether the focus is on an element or in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FocusWithin {
+    pub within: bool,
+}
+
+impl Operation for FocusWithin {
+    const KIND: OperationKind = OperationKind::FocusWithin;
+}
+
+/// Tells an element when the focus comes into it, and when it goes out again. It hears nothing
+/// while the focus moves about in there.
+pub fn on_focus_within<V, State, Action, OA, F>(
+    child: V,
+    handler: F,
+) -> OnOperation<V, State, Action, FocusWithin, F>
+where
+    State: 'static,
+    Action: 'static,
+    V: ElementView<State, Action>,
+    OA: OptionalAction<Action>,
+    F: Fn(&mut State, FocusWithin) -> OA + 'static,
+{
+    on_operation(child, handler)
 }
 
 pub struct OnFocus<V, State, Action, F> {

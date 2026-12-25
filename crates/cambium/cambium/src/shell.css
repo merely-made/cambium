@@ -85,13 +85,15 @@
 .checkbox .control-mark, .toggle .control-mark { display:block; box-sizing:border-box; border-radius:inherit; background:currentColor; }
 .checkbox .control-mark { width:8px; height:8px; margin:2px; border-radius:1px; visibility:hidden; }
 .checkbox.checked .control-mark { visibility:visible; }
+.checkbox.mixed .control-mark { height:2px; margin:5px 2px; visibility:visible; }
 .toggle .control-mark { width:8px; height:8px; margin:2px; border-radius:4px; }
 .toggle.checked .control-mark { margin-left:16px; }
 .toggle.checked { background:var(--cambium-toggle-checked-background); }
 .radio { display:flex; align-items:center; gap:var(--cambium-radio-gap); cursor:pointer; }
 .radio-indicator { position:relative; box-sizing:border-box; display:block; flex:0 0 auto; width:14px; height:14px; border:2px solid currentColor; border-radius:50%; }
 .radio.selected .radio-indicator::after { content:""; position:absolute; top:2px; left:2px; width:6px; height:6px; border-radius:50%; background:currentColor; }
-.checkbox.disabled, .toggle.disabled, .radio.disabled { opacity:0.5; cursor:default; }
+.checkbox[aria-disabled=true], .toggle[aria-disabled=true], .radio.disabled, .check-label.disabled .check-text { opacity:0.5; cursor:default; }
+.check-label { display:inline-flex; align-items:center; box-sizing:border-box; min-height:var(--cambium-check-label-min-height); cursor:pointer; }
 .status-note { margin:2px 0 4px; }
 
 .range-scrubber { position:relative; max-width:100%; width:240px; }
@@ -145,10 +147,11 @@
 .cambium-document-rail .tab-close { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; min-width:22px; min-height:var(--cambium-document-rail-tab-close-min-height); margin-left:5px; }
 
 .cambium-document-rail .frisket-tabbar[role=tablist] { height:26px; padding:0; background:transparent; }
-.cambium-document-rail .frisket-tab[role=tab] { flex-grow:0; flex-basis:auto; max-width:220px; height:26px; padding:var(--cambium-document-rail-frisket-tab-padding); font-size:var(--cambium-document-rail-frisket-tab-font-size); color:var(--cambium-document-rail-frisket-tab-text); background:transparent; }
-.cambium-document-rail .frisket-tab.active[aria-selected=true] { color:var(--cambium-document-rail-frisket-tab-active-text); background:var(--cambium-document-rail-frisket-tab-active-background); border-bottom:1px solid var(--cambium-document-rail-frisket-tab-active-border-bottom); }
+.cambium-document-rail .frisket-tab.tab { flex-grow:0; flex-basis:auto; max-width:220px; height:26px; padding:var(--cambium-document-rail-frisket-tab-padding); font-size:var(--cambium-document-rail-frisket-tab-font-size); color:var(--cambium-document-rail-frisket-tab-text); background:transparent; }
+.cambium-document-rail .frisket-tab.active.selected { color:var(--cambium-document-rail-frisket-tab-active-text); background:var(--cambium-document-rail-frisket-tab-active-background); border-bottom:1px solid var(--cambium-document-rail-frisket-tab-active-border-bottom); }
 
 .cambium-document-rail .tab { display:flex; flex:0 1 auto; min-width:0; max-width:220px; overflow:hidden; }
+.cambium-document-rail .tab-main { display:flex; align-items:center; flex:1 1 auto; min-width:0; gap:inherit; }
 .cambium-document-rail .reading-tab-label, .cambium-document-rail .frisket-label { flex:1 1 auto; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 
 .cambium-focus-card { box-sizing:border-box; min-width:0; padding:var(--cambium-focus-card-padding); color:var(--cambium-focus-card-text); background:var(--cambium-focus-card-background); border:1px solid var(--cambium-focus-card-border); border-radius:var(--cambium-focus-card-radius); font-size:var(--cambium-focus-card-font-size); line-height:1.45; }

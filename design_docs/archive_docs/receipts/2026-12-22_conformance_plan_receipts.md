@@ -195,3 +195,34 @@ CF4 on 2eab57ce with Genet a24a99b, Windows, debug build:
   that Turnstone itself records, with the `rust-ipns` patch Turnstone has too. As recorded it
   stops in `command_packs` and `mere-ipfs-reader`, neither of which is Cambium's.
 - Not run: a dialog or a hint with a screen reader, which takes a person; touch.
+
+## 2026-12-24
+
+6bd44d7c, which is CF4, on Linux (Fedora 45, x86_64, without a display):
+
+- `cargo test --workspace`: 2,023 passed, 3 failed, 32 ignored, in 134 programs. The three are the
+  ones that fail on Windows.
+
+The first part of CF5 on 62510b17 with Genet 3cfa357 and Netrender b3f5f96, Windows, debug build:
+
+- The test programs of `cargo test --workspace`, one after another: 2,093 passed, 3 failed, 32
+  ignored, in 115 programs. The three are the ones named above. Rootstock's tests that draw ran one
+  at a time, since several at once have hung in NVIDIA's driver.
+- The same on e4e5fbb7, four commits later: 2,094 passed, the same 3 failed, 32 ignored.
+- The component catalog, `--example component_catalog --all-features`: 2 passed, with its pages
+  written again.
+- Chromium 151 headless, `examples/actions_page` through `run.mjs`: 100 of 100 checks with WebGPU,
+  with the portable renderer and with WebGL2.
+- Windows UI Automation from a separate process: 32 of 32.
+- `cargo check --all-targets` of `cambium`, `cambium-rootstock`, `mandrake`, `cambium-a11y` and
+  `cambium-desktop` from Windows for `x86_64-unknown-linux-gnu` and `aarch64-apple-darwin`: no
+  errors, with the stand-in for the C compiler.
+- `cargo check --all-targets` of the app workspaces with these controls and their few lines of
+  changes, 15 of 16 so far, no errors: Turnstone 9b43cf99 and its web workspace, Knot bb11690f and
+  `knot-document`, Woodshed c3bf02c1 with Hocket, Redshank and Ringdown, Cleromancy 0c577dbc, and
+  Isocosm 56966f69 with `cosmograph-host`, `eponym`, `mesocosm`, `shared/isomere` and
+  `shared/isometer`. Graphshell's `host` is the sixteenth. Turnstone, Redshank and Cleromancy were
+  resolved with every family repository at its newest. Two needed a line under `[patch.crates-io]`:
+  `rust-ipns` in Turnstone's web workspace and `gopher-protocol` in Cleromancy.
+- Not run: these controls with a screen reader, which takes a person; an open menu or list under a
+  finger.

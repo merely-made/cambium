@@ -489,6 +489,12 @@ where
             .unwrap_or_default()
     }
 
+    pub fn tab_stops(&self, id: ProjectionId) -> Vec<NodeId> {
+        self.projection(id)
+            .map(|p| p.tree.tab_stops())
+            .unwrap_or_default()
+    }
+
     pub fn dom(&self, id: ProjectionId) -> Option<DomHandle> {
         self.projection(id).map(|p| p.tree.dom())
     }

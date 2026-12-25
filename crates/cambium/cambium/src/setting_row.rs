@@ -1,11 +1,11 @@
-use surface_api::settings::{SettingControl, SettingOption, SettingSpec, SettingValue};
 use meristem::{MessageResult, View, lens, map_message_result};
+use surface_api::settings::{SettingControl, SettingOption, SettingSpec, SettingValue};
 
 use crate::component::{ComponentView, component};
 use crate::setting_row_typed::{UNSET_HINT, is_typed, read_typed, typed_text};
 use crate::{
-    Action, GenetCtx, GenetElement, OptionalAction, PointerClick, RadioGroup, Slider, TextInput,
-    button, el, radio_group, slider, text_field_typed, toggle,
+    Action, FieldSpec, GenetCtx, GenetElement, OptionalAction, PointerClick, RadioGroup, Slider,
+    TextInput, button, el, radio_group, slider, text_field_typed, text_field_with, toggle,
 };
 
 impl Action for SettingValue {}
@@ -162,24 +162,27 @@ fn row_body(props: &RowProps, draft: &SettingDraft) -> ComponentView<SettingDraf
                 },
             )
         },
-        SettingDraft::Toggle(_) => editor_row(
-            props,
-            lens(
-                |checked: &mut bool| toggle(*checked),
-                |draft: &mut SettingDraft| {
+        SettingDraft::Toggle(_) => {
+            let label = props.label.clone();
+            editor_row(
+                props,
+                lens(
+                    move |checked: &mut bool| toggle(label.clone(), *checked),
+                    |draft: &mut SettingDraft| {
+                        let SettingDraft::Toggle(checked) = draft else {
+                            unreachable!("toggle draft routes to a toggle");
+                        };
+                        checked
+                    },
+                ),
+                |draft| {
                     let SettingDraft::Toggle(checked) = draft else {
-                        unreachable!("toggle draft routes to a toggle");
+                        unreachable!("toggle draft routes to a toggle apply");
                     };
-                    checked
+                    SettingValue::Boolean(*checked)
                 },
-            ),
-            |draft| {
-                let SettingDraft::Toggle(checked) = draft else {
-                    unreachable!("toggle draft routes to a toggle apply");
-                };
-                SettingValue::Boolean(*checked)
-            },
-        ),
+            )
+        },
         SettingDraft::Choice(_) => {
             let options: Vec<SettingOption> = match &props.spec.control {
                 SettingControl::Choice { options } => options.clone(),
@@ -217,7 +220,7 @@ fn row_body(props: &RowProps, draft: &SettingDraft) -> ComponentView<SettingDraf
             )
         },
         SettingDraft::Typed(_) => {
-            let aria_label = props.label.clone();
+            let field = FieldSpec::new(props.label.clone()).with_placeholder(UNSET_HINT);
             let shown = props.spec.control.clone();
             let applied = props.spec.control.clone();
             let kept = props.spec.value.clone();
@@ -226,9 +229,7 @@ fn row_body(props: &RowProps, draft: &SettingDraft) -> ComponentView<SettingDraf
                 lens(
                     move |input: &mut TextInput| {
                         let invalid = read_typed(&shown, input.text()).is_none();
-                        text_field_typed(input)
-                            .attr("aria-label", aria_label.clone())
-                            .attr("placeholder", UNSET_HINT)
+                        text_field_with(input, &field)
                             .attr("aria-invalid", if invalid { "true" } else { "false" })
                     },
                     |draft: &mut SettingDraft| {

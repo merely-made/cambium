@@ -1,5 +1,6 @@
 use core::marker::PhantomData;
 use std::rc::Rc;
+use std::time::Duration;
 
 use genet_scripted_dom::NodeId;
 use layout_dom_api::LayoutDom;
@@ -67,6 +68,7 @@ pub struct KeyEvent {
     pub prop: crate::Propagation,
     edit: Option<Rc<TextCommand>>,
     clipboard: Option<SharedClipboard>,
+    time: Option<Duration>,
 }
 
 impl KeyEvent {
@@ -81,7 +83,32 @@ impl KeyEvent {
             prop: crate::Propagation::new(),
             edit: None,
             clipboard: None,
+            time: None,
         }
+    }
+
+    /// Whether Ctrl, Alt or Meta is held, so that the key belongs to a command.
+    pub fn is_shortcut(&self) -> bool {
+        self.mods.ctrl || self.mods.alt || self.mods.meta
+    }
+
+    /// Whether the key presses a button: Enter or Space, and no shortcut.
+    pub fn presses(&self) -> bool {
+        matches!(self.key, Key::Named(NamedKey::Enter | NamedKey::Space)) && !self.is_shortcut()
+    }
+
+    /// When the key was pressed, by the host's own clock. A control that waits for more letters
+    /// goes by this.
+    #[must_use]
+    pub fn with_time(self, time: Duration) -> Self {
+        Self {
+            time: Some(time),
+            ..self
+        }
+    }
+
+    pub fn time(&self) -> Option<Duration> {
+        self.time
     }
 
     /// The clipboard that copy, cut and paste use. The host brings it.
@@ -281,8 +308,7 @@ where
             match message.take_message::<KeyEvent>() {
                 Some(event) => {
                     let propagation = event.prop.clone();
-                    let group = element.dom.borrow().parent(view_state.node);
-                    propagation.set_key_target(group.map(|group| (view_state.node, group)));
+                    propagation.set_key_target(Some(view_state.node));
                     let action = (self.handler)(app_state, *event).action();
                     propagation.set_key_target(None);
                     match action {

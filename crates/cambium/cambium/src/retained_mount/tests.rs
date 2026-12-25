@@ -4,6 +4,8 @@ use genet_scripted_dom::ScriptedDom;
 use std::cell::RefCell;
 use workbench::{TileId, TileTree, Workspace};
 
+const SECOND_TAB: crate::runner::ItemFocus = crate::runner::ItemFocus::Selected("tab", 1);
+
 #[test]
 fn actual_owner_keeps_dom_and_state_after_destination_first_mount() {
     let dom = Rc::new(RefCell::new(ScriptedDom::new()));
@@ -282,7 +284,7 @@ fn tab_focus_request_cannot_escape_into_a_foreign_host_group() {
             on_key(
                 el::<_, (), ()>("div", "Owned tab").attr("role", "tab"),
                 |_: &mut (), event| {
-                    event.prop.request_tab_focus(1);
+                    event.prop.request_item_focus(SECOND_TAB);
                     event.prevent_default();
                 },
             )
@@ -398,11 +400,11 @@ fn reused_key_event_cannot_carry_a_tab_request_between_dispatches() {
     let tabs: Vec<_> = dom.borrow().dom_children(runner.root()).collect();
     runner.set_focus(Some(tabs[0]));
     let event = KeyEvent::new(Key::Named(NamedKey::ArrowRight));
-    event.prop.set_key_target(Some((tabs[0], runner.root())));
-    event.prop.request_tab_focus(1);
+    event.prop.set_key_target(Some(tabs[0]));
+    event.prop.request_item_focus(SECOND_TAB);
     runner.dispatch_key(event.clone());
     assert_eq!(runner.focus(), Some(tabs[0]));
-    assert!(event.prop.take_tab_focus().is_none());
+    assert!(event.prop.take_item_focus().is_none());
     runner.dispatch_key(event);
     assert_eq!(runner.focus(), Some(tabs[0]));
     drop(runner);
@@ -428,7 +430,7 @@ fn explicit_focus_request_outranks_deferred_stock_tab_motion() {
                         ),
                         |requested: &mut bool, event| {
                             *requested = true;
-                            event.prop.request_tab_focus(1);
+                            event.prop.request_item_focus(SECOND_TAB);
                             event.prevent_default();
                         },
                     ),
@@ -478,7 +480,7 @@ fn retired_target_cannot_satisfy_a_deferred_tab_request() {
                         el::<_, bool, ()>("div", "A").attr("role", "tab"),
                         |visible: &mut bool, event| {
                             *visible = false;
-                            event.prop.request_tab_focus(1);
+                            event.prop.request_item_focus(SECOND_TAB);
                             event.prevent_default();
                         },
                     ),

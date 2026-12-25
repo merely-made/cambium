@@ -1,9 +1,21 @@
-use meristem::AnyView;
-
+use crate::menu::{HoldsMenu, Menu, MenuKey, MenuLook, MenuPlace, MenuView, menu_rows, row_id};
 use crate::{
-    Action, ElementView, FocusScope, GenetCtx, GenetElement, Key, KeyEvent, NamedKey, PointerClick,
-    View, el, focus_scope, on_click, on_dismiss, on_key,
+    Action, ElementView, FocusScope, GenetCtx, GenetElement, Key, KeyEvent, ListNavigation,
+    NamedKey, PointerClick, View, el, focus_scope, on_click, on_dismiss, on_key,
 };
+
+/// What choosing an item of a menu does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CommandKind {
+    #[default]
+    Plain,
+    /// Switches something that is on or off now.
+    Check(bool),
+    /// Picks one of several things. Choices that follow each other belong together.
+    Choice(bool),
+    /// A line between items, which nobody can choose. Lists of commands leave it out.
+    Separator,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandItem {
@@ -13,6 +25,7 @@ pub struct CommandItem {
     pub disabled: bool,
     pub disabled_reason: Option<String>,
     pub children: Vec<CommandItem>,
+    pub kind: CommandKind,
 }
 
 impl From<&::hest::menu::Command> for CommandItem {
@@ -38,6 +51,44 @@ impl CommandItem {
             disabled: false,
             disabled_reason: None,
             children: Vec::new(),
+            kind: CommandKind::Plain,
+        }
+    }
+
+    pub fn check(label: impl Into<String>, on: bool) -> Self {
+        Self {
+            kind: CommandKind::Check(on),
+            ..Self::new(label)
+        }
+    }
+
+    pub fn choice(label: impl Into<String>, on: bool) -> Self {
+        Self {
+            kind: CommandKind::Choice(on),
+            ..Self::new(label)
+        }
+    }
+
+    pub fn separator() -> Self {
+        Self {
+            kind: CommandKind::Separator,
+            ..Self::new("")
+        }
+    }
+
+    pub(crate) fn is_separator(&self) -> bool {
+        self.kind == CommandKind::Separator
+    }
+
+    /// Whether it opens a menu of its own.
+    pub(crate) fn opens(&self) -> bool {
+        !self.disabled && self.children.iter().any(|item| !item.is_separator())
+    }
+
+    pub(crate) fn checked(&self) -> Option<bool> {
+        match self.kind {
+            CommandKind::Check(on) | CommandKind::Choice(on) => Some(on),
+            CommandKind::Plain | CommandKind::Separator => None,
         }
     }
 
@@ -79,6 +130,8 @@ pub struct CommandState {
     pub submenu_selected: usize,
     pub label: String,
     pub id: String,
+    /// Holds what the fields above cannot say: menus further in, and what is being typed.
+    place: MenuPlace,
 }
 
 impl Default for CommandState {
@@ -90,6 +143,7 @@ impl Default for CommandState {
             submenu_selected: 0,
             label: "Actions".into(),
             id: "cambium-action-list".into(),
+            place: MenuPlace::default(),
         }
     }
 }
@@ -104,6 +158,52 @@ impl CommandState {
         self.id = id.into();
         self
     }
+
+    /// Where the highlight is in a menu. An app may have put it elsewhere since.
+    fn place(&self) -> MenuPlace {
+        let mut at = vec![self.submenu.unwrap_or(self.selected)];
+        at.extend(self.submenu.map(|_| self.submenu_selected));
+        if self.place.at.get(..2).unwrap_or(&self.place.at) == at {
+            self.place.clone()
+        } else {
+            MenuPlace::at(at)
+        }
+    }
+}
+
+impl HoldsMenu for CommandState {
+    const LOOK: MenuLook = MenuLook {
+        item: "command-item",
+        label: "command-label",
+        reason: "command-disabled-reason",
+        shortcut: "command-shortcut",
+        arrow: "command-submenu-mark",
+        separator: "command-separator",
+        // No app loads the sheet that these are in, so they bring along where they lie.
+        branch: ("command-branch", Some("position: relative;")),
+        submenu: (
+            "command-submenu",
+            Some("position: absolute; left: 100%; top: 0; z-index: 1;"),
+        ),
+    };
+
+    fn change_place<R>(&mut self, change: impl FnOnce(&mut MenuPlace) -> R) -> R {
+        let mut place = self.place();
+        let answer = change(&mut place);
+        self.selected = place.at.first().copied().unwrap_or(0);
+        self.submenu = (place.at.len() > 1).then_some(self.selected);
+        self.submenu_selected = place.at.get(1).copied().unwrap_or(0);
+        self.place = place;
+        answer
+    }
+
+    fn choose(&mut self, path: &[usize], stays: bool) -> CommandEvent {
+        if stays {
+            CommandEvent::Toggle(path.to_vec())
+        } else {
+            CommandEvent::Activate(path.to_vec())
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,13 +215,14 @@ pub enum CommandSurfaceKind {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CommandEvent {
+    /// The item at this path was chosen, and the menu is done with.
     Activate(Vec<usize>),
+    /// Switch the check item at this path, or pick this choice. The menu stays open.
+    Toggle(Vec<usize>),
     Dismiss,
 }
 
 impl Action for CommandEvent {}
-
-type CommandView = Box<dyn AnyView<CommandState, CommandEvent, GenetCtx, GenetElement>>;
 
 pub fn command_surface(
     state: &CommandState,
@@ -130,135 +231,65 @@ pub fn command_surface(
 ) -> impl View<CommandState, CommandEvent, GenetCtx, Element = GenetElement>
 + ElementView<CommandState, CommandEvent>
 + use<> {
-    let query = state.query.to_lowercase();
-    let root: Vec<(usize, CommandItem)> = items
-        .iter()
-        .enumerate()
-        .filter(|(_, item)| {
-            kind != CommandSurfaceKind::Palette || item.label.to_lowercase().contains(&query)
-        })
-        .map(|(index, item)| (index, item.clone()))
-        .collect();
-    let root_positions = navigable_positions(&root, kind);
-    let selected = nearest_enabled(state.selected, &root_positions);
-    let open_position = state
-        .submenu
-        .and_then(|parent| root.iter().position(|(index, _)| *index == parent));
-    let open_submenu = state.submenu.zip(open_position);
-
-    let mut rows: Vec<CommandView> = Vec::new();
-    for (position, (original_index, item)) in root.iter().enumerate() {
-        let parent = *original_index;
-        let is_selected = open_submenu.is_none() && Some(position) == selected;
-        let is_open = open_submenu.is_some_and(|(index, _)| index == parent);
-        rows.push(command_row(
-            state,
-            item,
-            vec![parent],
-            position,
-            is_selected,
-            is_open,
-            kind,
-        ));
-
-        if is_open {
-            let child_items: Vec<(usize, CommandItem)> =
-                item.children.iter().cloned().enumerate().collect();
-            let child_positions = navigable_positions(&child_items, kind);
-            let child_selected = nearest_enabled(state.submenu_selected, &child_positions);
-            let child_rows: Vec<CommandView> = child_items
-                .iter()
-                .enumerate()
-                .map(|(child_position, (child_index, child))| {
-                    command_row(
-                        state,
-                        child,
-                        vec![parent, *child_index],
-                        child_position,
-                        Some(child_position) == child_selected,
-                        false,
-                        kind,
-                    )
-                })
-                .collect();
-            rows.push(Box::new(
-                el::<_, CommandState, CommandEvent>("div", child_rows)
-                    .attr("class", "command-submenu")
-                    .attr("role", "menu")
-                    .attr("aria-label", item.label.clone())
-                    .attr(
-                        "style",
-                        format!(
-                            "position: absolute; left: 100%; top: {}px;",
-                            position as f32 * 32.0
-                        ),
-                    ),
-            ));
-        }
-    }
-
-    let active_id = active_id(state, &root, selected, open_submenu, kind);
-    let list_id = if kind == CommandSurfaceKind::Palette {
-        format!("{}-options", state.id)
-    } else {
-        format!("{}-items", state.id)
+    let (rows, active) = match kind {
+        CommandSurfaceKind::ContextMenu { .. } => context_menu(state, items),
+        CommandSurfaceKind::Palette | CommandSurfaceKind::Picker => options(state, items, kind),
     };
-    let query_class = if kind == CommandSurfaceKind::Palette {
-        "command-query action-list-query"
+    let palette = kind == CommandSurfaceKind::Palette;
+    let (query_class, list_class, list_role, list_id) = if palette {
+        (
+            "command-query action-list-query",
+            "command-items action-list-options",
+            "listbox",
+            format!("{}-options", state.id),
+        )
     } else {
-        "command-query"
+        (
+            "command-query",
+            "command-items",
+            "presentation",
+            format!("{}-items", state.id),
+        )
     };
-    let query_text = (!state.query.is_empty()).then(|| {
+    let query = (!state.query.is_empty()).then(|| {
         el::<_, CommandState, CommandEvent>("div", format!("{}: {}", state.label, state.query))
             .attr("class", query_class)
             .attr("aria-hidden", "true")
     });
-    let list_role = if kind == CommandSurfaceKind::Palette {
-        "listbox"
-    } else {
-        "presentation"
-    };
-    let list_class = if kind == CommandSurfaceKind::Palette {
-        "command-items action-list-options"
-    } else {
-        "command-items"
-    };
     let list = el::<_, CommandState, CommandEvent>("div", rows)
         .attr("id", list_id.clone())
         .attr("class", list_class)
         .attr("role", list_role);
-    let mut root_view = el::<_, CommandState, CommandEvent>("div", (query_text, list))
+    let mut root = el::<_, CommandState, CommandEvent>("div", (query, list))
         .attr("id", state.id.clone())
         .attr("class", kind.root_class())
         .attr("role", kind.root_role())
         .attr("aria-label", state.label.clone())
-        .attr("aria-activedescendant", active_id)
+        .attr("aria-activedescendant", active)
         .attr("tabindex", "0");
-    if kind == CommandSurfaceKind::Palette {
-        root_view = root_view
+    if palette {
+        root = root
             .attr("aria-autocomplete", "list")
             .attr("aria-expanded", "true")
             .attr("aria-controls", list_id);
     }
     if let CommandSurfaceKind::ContextMenu { x, y } = kind {
-        root_view = root_view.attr(
+        root = root.attr(
             "style",
             format!("position: absolute; left: {x}px; top: {y}px;"),
         );
     }
-
-    let root_for_key = root.clone();
-    let root_view = on_key(root_view, move |state: &mut CommandState, event| {
-        let output = handle_key(state, &root_for_key, kind, &event);
-        if output.prevent_default {
-            event.prevent_default();
-        }
-        output.event
+    let items = items.to_vec();
+    let root = on_key(root, move |state: &mut CommandState, event| match kind {
+        CommandSurfaceKind::ContextMenu { .. } => keyboard::in_menu(state, &items, &event),
+        CommandSurfaceKind::Palette | CommandSurfaceKind::Picker => {
+            keyboard::in_list(state, &items, kind, &event)
+        },
     });
     // A picker is a part of what it stands in. The others open over it.
     let opens = kind != CommandSurfaceKind::Picker;
     on_dismiss(
-        focus_scope(root_view, opens.then(FocusScope::returning)),
+        focus_scope(root, opens.then(FocusScope::returning)),
         |_: &mut CommandState, _| CommandEvent::Dismiss,
     )
     .enabled(opens)
@@ -309,192 +340,140 @@ impl CommandSurfaceKind {
             Self::ContextMenu { .. } => "command-surface command-menu",
         }
     }
-
-    fn item_role(self) -> &'static str {
-        match self {
-            Self::Palette | Self::Picker => "option",
-            Self::ContextMenu { .. } => "menuitem",
-        }
-    }
 }
 
-fn command_row(
+/// The rows of a context menu, and the id of the highlighted one.
+fn context_menu(
     state: &CommandState,
-    item: &CommandItem,
-    path: Vec<usize>,
-    position: usize,
-    selected: bool,
-    submenu_open: bool,
+    items: &[CommandItem],
+) -> (Vec<MenuView<CommandState>>, String) {
+    let mut place = state.place();
+    place.fit(items);
+    let id = format!("{}-item", state.id);
+    let menu = Menu {
+        id: &id,
+        items,
+        place: &place,
+        beside: true,
+    };
+    let active = if place.at.is_empty() {
+        String::new()
+    } else {
+        row_id(&id, &place.at)
+    };
+    (menu_rows(&menu, &[]), active)
+}
+
+/// The commands that a palette or a picker shows, each with its place among all of them.
+fn shown<'a>(
+    state: &CommandState,
+    items: &'a [CommandItem],
     kind: CommandSurfaceKind,
-) -> CommandView {
-    let row_id = item_dom_id(state, &path, kind);
-    let shortcut = item.shortcut.as_ref().map(|shortcut| {
-        el::<_, CommandState, CommandEvent>("span", shortcut.clone())
-            .attr("class", "command-shortcut")
-            .attr("aria-hidden", "true")
+) -> Vec<(usize, &'a CommandItem)> {
+    let query = state.query.to_lowercase();
+    let found = |item: &CommandItem| {
+        kind != CommandSurfaceKind::Palette || item.label.to_lowercase().contains(&query)
+    };
+    items
+        .iter()
+        .enumerate()
+        .filter(|(_, item)| !item.is_separator() && found(item))
+        .collect()
+}
+
+/// The highlighted command: the selected one, or the nearest after it that can be used, or the
+/// first.
+fn highlighted(state: &CommandState, shown: &[(usize, &CommandItem)]) -> Option<usize> {
+    let usable = |position: &usize| shown.get(*position).is_some_and(|(_, item)| !item.disabled);
+    (state.selected..shown.len())
+        .find(usable)
+        .or_else(|| (0..shown.len()).find(usable))
+}
+
+/// The rows of a palette or a picker, and the id of the highlighted one.
+fn options(
+    state: &CommandState,
+    items: &[CommandItem],
+    kind: CommandSurfaceKind,
+) -> (Vec<MenuView<CommandState>>, String) {
+    let shown = shown(state, items, kind);
+    let highlighted = highlighted(state, &shown);
+    let id = match kind {
+        CommandSurfaceKind::Palette => format!("{}-option", state.id),
+        _ => format!("{}-item", state.id),
+    };
+    let rows = shown.iter().enumerate().map(|(position, (index, item))| {
+        option(
+            row_id(&id, &[*index]),
+            *index,
+            item,
+            Some(position) == highlighted,
+            kind,
+        )
     });
-    let reason = item.disabled_reason.as_ref().map(|reason| {
-        el::<_, CommandState, CommandEvent>("span", reason.clone())
-            .attr("class", "command-disabled-reason")
+    let active = highlighted.map_or(String::new(), |position| row_id(&id, &[shown[position].0]));
+    (rows.collect(), active)
+}
+
+fn option(
+    id: String,
+    index: usize,
+    item: &CommandItem,
+    highlighted: bool,
+    kind: CommandSurfaceKind,
+) -> MenuView<CommandState> {
+    let unsaid = |class: &'static str, text: &str| {
+        el::<_, CommandState, CommandEvent>("span", text.to_owned())
+            .attr("class", class)
             .attr("aria-hidden", "true")
-    });
-    let submenu_mark = (!item.children.is_empty()).then(|| {
-        el::<_, CommandState, CommandEvent>("span", "›")
-            .attr("class", "command-submenu-mark")
-            .attr("aria-hidden", "true")
-    });
+    };
+    let mut class = String::from("command-item");
+    if kind == CommandSurfaceKind::Palette {
+        class.push_str(" action-item");
+    }
+    if highlighted {
+        class.push_str(" selected");
+    }
+    let bool = |on: bool| if on { "true" } else { "false" };
+    let look = CommandState::LOOK;
     let mut row = el::<_, CommandState, CommandEvent>(
         "div",
         (
             el::<_, CommandState, CommandEvent>("span", item.label.clone())
-                .attr("class", "command-label"),
-            reason,
-            shortcut,
-            submenu_mark,
+                .attr("class", look.label),
+            item.disabled_reason
+                .as_deref()
+                .map(|reason| unsaid(look.reason, reason)),
+            item.shortcut
+                .as_deref()
+                .map(|shortcut| unsaid(look.shortcut, shortcut)),
+            (!item.children.is_empty()).then(|| unsaid(look.arrow, "›")),
         ),
     )
-    .attr("id", row_id)
+    .attr("id", id)
     .attr("data-key", item.id.clone())
-    .attr(
-        "class",
-        if selected && kind == CommandSurfaceKind::Palette {
-            "command-item action-item selected"
-        } else if kind == CommandSurfaceKind::Palette {
-            "command-item action-item"
-        } else if selected {
-            "command-item selected"
-        } else {
-            "command-item"
-        },
-    )
-    .attr("role", kind.item_role())
-    .attr(
-        "aria-disabled",
-        if item.disabled { "true" } else { "false" },
-    );
-    if matches!(
-        kind,
-        CommandSurfaceKind::Palette | CommandSurfaceKind::Picker
-    ) {
-        row = row.attr("aria-selected", if selected { "true" } else { "false" });
+    .attr("class", class)
+    .attr("role", "option")
+    .attr("aria-disabled", bool(item.disabled))
+    .attr("aria-selected", bool(highlighted));
+    if let Some(on) = item.checked() {
+        row = row.attr("aria-checked", bool(on));
     }
     if let Some(reason) = &item.disabled_reason {
         row = row.attr("aria-description", reason.clone());
     }
-    if !item.children.is_empty() && matches!(kind, CommandSurfaceKind::ContextMenu { .. }) {
-        row = row
-            .attr("aria-haspopup", "menu")
-            .attr("aria-expanded", if submenu_open { "true" } else { "false" });
-    }
-
     let disabled = item.disabled;
-    let has_children = !item.children.is_empty();
     Box::new(on_click(
         row,
-        move |state: &mut CommandState, _: PointerClick| {
-            if disabled {
-                None
-            } else if has_children && matches!(kind, CommandSurfaceKind::ContextMenu { .. }) {
-                state.selected = position;
-                state.submenu = path.first().copied();
-                state.submenu_selected = 0;
-                None
-            } else {
-                Some(CommandEvent::Activate(path.clone()))
-            }
+        move |_: &mut CommandState, _: PointerClick| {
+            (!disabled).then(|| CommandEvent::Activate(vec![index]))
         },
     ))
 }
 
-#[derive(Default)]
-struct KeyOutput {
-    prevent_default: bool,
-    event: Option<CommandEvent>,
-}
-
-fn navigable_positions(items: &[(usize, CommandItem)], kind: CommandSurfaceKind) -> Vec<usize> {
-    items
-        .iter()
-        .enumerate()
-        .filter_map(|(position, (_, item))| {
-            (matches!(kind, CommandSurfaceKind::ContextMenu { .. }) || !item.disabled)
-                .then_some(position)
-        })
-        .collect()
-}
-
-fn nearest_enabled(selected: usize, enabled: &[usize]) -> Option<usize> {
-    enabled
-        .iter()
-        .copied()
-        .find(|&position| position >= selected)
-        .or_else(|| enabled.first().copied())
-}
-
-fn next_enabled(current: Option<usize>, enabled: &[usize], forward: bool) -> usize {
-    let Some(current) = current else {
-        return enabled.first().copied().unwrap_or(0);
-    };
-    let index = enabled
-        .iter()
-        .position(|&position| position == current)
-        .unwrap_or(0);
-    if forward {
-        enabled
-            .get(index + 1)
-            .or_else(|| enabled.first())
-            .copied()
-            .unwrap_or(0)
-    } else {
-        index
-            .checked_sub(1)
-            .and_then(|previous| enabled.get(previous))
-            .or_else(|| enabled.last())
-            .copied()
-            .unwrap_or(0)
-    }
-}
-
-fn active_id(
-    state: &CommandState,
-    root: &[(usize, CommandItem)],
-    selected: Option<usize>,
-    open_submenu: Option<(usize, usize)>,
-    kind: CommandSurfaceKind,
-) -> String {
-    if let Some((parent, position)) = open_submenu {
-        let item = &root[position].1;
-        let children: Vec<_> = item.children.iter().cloned().enumerate().collect();
-        let positions = navigable_positions(&children, kind);
-        return nearest_enabled(state.submenu_selected, &positions)
-            .and_then(|child_position| children.get(child_position))
-            .map(|(child, _)| item_dom_id(state, &[parent, *child], kind))
-            .unwrap_or_default();
-    }
-    selected
-        .and_then(|position| root.get(position))
-        .map(|(index, _)| item_dom_id(state, &[*index], kind))
-        .unwrap_or_default()
-}
-
-fn item_dom_id(state: &CommandState, path: &[usize], kind: CommandSurfaceKind) -> String {
-    let path = path
-        .iter()
-        .map(usize::to_string)
-        .collect::<Vec<_>>()
-        .join("-");
-    if kind == CommandSurfaceKind::Palette {
-        format!("{}-option-{path}", state.id)
-    } else {
-        format!("{}-item-{path}", state.id)
-    }
-}
+#[path = "command_surface/keyboard.rs"]
+mod keyboard;
 
 #[cfg(test)]
 #[path = "command_surface/tests.rs"]
 mod tests;
-
-#[path = "command_surface/keyboard.rs"]
-mod keyboard;
-
-use keyboard::handle_key;

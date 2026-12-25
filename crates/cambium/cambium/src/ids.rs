@@ -38,6 +38,13 @@ pub fn parts<N: Into<Cow<'static, str>>>(names: impl IntoIterator<Item = N>) -> 
 }
 
 impl AttrValue {
+    pub(crate) fn text(&self) -> Option<&str> {
+        match &self.0 {
+            Value::Text(text) => Some(text),
+            Value::Parts(_) => None,
+        }
+    }
+
     pub(crate) fn text_mut(&mut self) -> Option<&mut String> {
         match &mut self.0 {
             Value::Text(text) => Some(text),

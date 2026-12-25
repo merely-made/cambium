@@ -5,11 +5,11 @@ use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LocalName, Namespace, NodeKind};
 
 use crate::{
-    AnyView, DomHandle, GenetAppRunner, GenetCtx, GenetElement, Key, KeyEvent, Modifiers, NamedKey,
-    PointerClick, PointerEvent, PointerPhase, RadioGroup, RadioOption, SelectState, Slider,
-    TextInput, View, WheelEvent, button, checkbox, checkbox_disabled, el, focusable, lens,
+    AnyView, Checked, DomHandle, GenetAppRunner, GenetCtx, GenetElement, Key, KeyEvent, Modifiers,
+    NamedKey, PointerClick, PointerEvent, PointerPhase, RadioGroup, RadioOption, SelectState,
+    Slider, TextInput, View, WheelEvent, button, checkbox, checkbox_with, el, focusable, lens,
     on_click, on_pointer, on_wheel, overlay_at, overlay_rect, radio_group, radio_options, select,
-    slider, text_field,
+    slider, text_field, toggle_with,
 };
 
 fn text_child(dom: &ScriptedDom, node: NodeId) -> Option<String> {

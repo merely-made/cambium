@@ -5,7 +5,7 @@ use web_sys::HtmlElement;
 
 const NAME: &str = "tabindex";
 
-/// The first and the last thing that can have the focus, or the mirror itself.
+/// The first and the last thing that Tab stops at in the app, or the mirror itself.
 #[derive(Default)]
 pub(super) struct Stops(Vec<HtmlElement>);
 

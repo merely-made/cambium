@@ -71,7 +71,7 @@ fn everything_in_the_catalog_can_be_drawn() {
             .split_once("<style>")
             .and_then(|(_, rest)| rest.split_once("</style>"))
             .expect("a sheet, then the markup");
-        let mut page = Page::new(format!("{sheet}{SHELL_CSS}"), RadioGroup::new(0), empty);
+        let mut page = Page::new(sheet.to_owned(), RadioGroup::new(0), empty);
         let root = page.runner().root();
         page.runner()
             .dom()

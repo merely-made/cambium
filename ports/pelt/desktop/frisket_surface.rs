@@ -949,8 +949,7 @@ impl FrisketSurface {
         let tab = nodes_with_attr(dom, "data-tabid")
             .into_iter()
             .find(|node| attr(dom, *node, "data-tabid").as_deref() == Some(id.as_str()))?;
-        dom.dom_children(tab)
-            .find(|node| attr(dom, *node, "class").as_deref() == Some("frisket-label"))
+        dom.first_with_class(tab, "frisket-label")
             .and_then(|node| self.document.fragment_rect(node))
             .map(workspace_rect)
     }
@@ -1804,7 +1803,7 @@ mod tests {
             surface
                 .chrome_computed_style("frisket-label", "font-weight")
                 .as_deref(),
-            Some("bold")
+            Some("700")
         );
         assert_eq!(
             surface

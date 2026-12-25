@@ -86,6 +86,9 @@ where
     focus_exits: bool,
     focus_exit: Option<FocusExit>,
     focus_to_show: Option<NodeId>,
+    /// The focused element and all that holds it, as last told.
+    focus_within: Vec<NodeId>,
+    left_off: Option<LeftOff>,
     file_request: Option<crate::FileRequest>,
     layers: Vec<layers::OpenLayer>,
     marked_modal: Vec<NodeId>,
@@ -332,29 +335,6 @@ where
     tree: RunnerTree<State, V, Action>,
 }
 
-/// Collects what Tab stops at from a node down, and `focused` as well wherever it stands.
-struct Focusables<'a> {
-    dom: &'a ScriptedDom,
-    ctx: &'a GenetCtx,
-    focused: Option<NodeId>,
-    found: Vec<NodeId>,
-}
-
-impl Focusables<'_> {
-    fn collect(&mut self, node: NodeId, enabled: bool) {
-        if hides(self.dom, node) || is_aria_hidden(self.dom, node) {
-            return;
-        }
-        let enabled = enabled && attr(self.dom, node, DISABLED_ATTRIBUTE).is_none();
-        if self.focused == Some(node) || (enabled && self.ctx.is_focusable(node)) {
-            self.found.push(node);
-        }
-        for child in self.dom.dom_children(node) {
-            self.collect(child, enabled);
-        }
-    }
-}
-
 pub const BLOCKING_ATTRIBUTES: [&str; 3] = ["hidden", "inert", "data-cambium-parked"];
 
 pub fn blocks(attribute: &str, value: &str) -> bool {
@@ -423,11 +403,18 @@ pub use app_runner::PreparationPurpose;
 mod disabled;
 pub use disabled::DISABLED_ATTRIBUTE;
 
+#[path = "runner/focus_within.rs"]
+mod focus_within;
+
 #[path = "runner/hover_contents.rs"]
 mod hover_contents;
 
 #[path = "runner/keyboard.rs"]
 mod keyboard;
+
+#[path = "runner/labels.rs"]
+mod labels;
+pub use labels::FOCUS_FOR_ATTRIBUTE;
 
 #[path = "runner/layers.rs"]
 mod layers;
@@ -439,6 +426,12 @@ mod operation;
 
 #[path = "runner/pointer.rs"]
 mod pointer;
+
+#[path = "runner/tab_order.rs"]
+mod tab_order;
+pub(crate) use tab_order::ItemFocus;
+use tab_order::LeftOff;
+pub use tab_order::tab_passes_over;
 
 #[path = "runner/lifecycle.rs"]
 mod lifecycle;

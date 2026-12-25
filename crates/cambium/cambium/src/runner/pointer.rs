@@ -45,11 +45,29 @@ where
             return self.focus;
         }
         let mut heard = self.heard_from(hit).into_iter();
-        heard.find(|node| self.ctx.is_focusable(*node))
+        heard.find_map(|node| self.focus_by_press(node))
     }
 
-    /// A press that the host answers itself, as one on a control that paints itself. Moves the
-    /// focus there if it can go there, and says whether anything heard of it.
+    /// Moves the focus to what a press here focuses, and puts away the tips that go with the
+    /// pressed thing. Says whether anything heard of it.
+    fn press(
+        &mut self,
+        state: &mut State,
+        target: NodeId,
+        otherwise: Option<NodeId>,
+    ) -> (Vec<Action>, bool) {
+        let focus = self.focus_target(target).or(otherwise);
+        let (mut actions, heard) = self.move_focus(state, focus, false);
+        if self.focus.is_none() {
+            self.left_off = Some(LeftOff::At(target));
+        }
+        let (more, put_away) = self.pressed(state, target);
+        actions.extend(more);
+        (actions, heard || put_away)
+    }
+
+    /// A press that the host answers itself, as one on a control that paints itself. The focus
+    /// stays where it is if nothing here can have it.
     pub(crate) fn note_press(
         &mut self,
         logic: &mut impl FnMut(&State) -> V,
@@ -57,13 +75,9 @@ where
         target: NodeId,
     ) -> (Vec<Action>, bool) {
         self.scrub_dead_interaction_handles();
-        let focus = self.focus_target(target).or(self.focus);
-        let moved = focus != self.focus;
-        let (mut actions, mut heard) = self.move_focus(state, focus, false);
-        let (more, put_away) = self.pressed(state, target);
-        actions.extend(more);
-        heard |= put_away;
-        if moved || heard {
+        let had = self.focus;
+        let (actions, heard) = self.press(state, target, had);
+        if heard || self.focus != had {
             self.rebuild(logic, state);
         }
         (actions, heard)
@@ -76,7 +90,7 @@ where
         target: NodeId,
         event: PointerClick,
     ) -> Vec<Action> {
-        self.click(logic, state, target, event, false)
+        self.showing_active_item(|tree| tree.click(logic, state, target, event, false))
     }
 
     pub(super) fn click(
@@ -94,19 +108,15 @@ where
             self.last_default_prevented = false;
             return Vec::new();
         }
+        let target = self.click_is_for(target);
 
-        let focus = match self.focus_target(target) {
-            None if keep_focus => self.focus,
+        let (mut actions, routed) = if keep_focus {
+            let focus = self.focus_target(target).or(self.focus);
+            self.move_focus(state, focus, true)
+        } else {
             // The focus does not leave an open dialog.
-            None => self.modal_scope(),
-            found => found,
+            self.press(state, target, self.modal_scope())
         };
-        let (mut actions, mut routed) = self.move_focus(state, focus, keep_focus);
-        if !keep_focus {
-            let (more, heard) = self.pressed(state, target);
-            actions.extend(more);
-            routed |= heard;
-        }
 
         let walk = self.walk(state, target, "click", true, Some(&event.prop), &|| {
             DynMessage::new(event.clone())
@@ -257,6 +267,7 @@ where
         } else {
             self.hover_target(target)
         };
+        self.pointer_moves_on(hovered.filter(|_| event.phase != crate::HoverPhase::Leave));
         match hovered {
             Some(node) => self.route_hover(logic, state, node, event),
             None => {

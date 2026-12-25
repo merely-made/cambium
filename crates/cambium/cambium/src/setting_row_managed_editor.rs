@@ -1,16 +1,21 @@
-use surface_api::settings::SettingControl;
 use meristem::{AnyView, MessageCtx, MessageResult, Mut, View, ViewMarker};
+use surface_api::settings::SettingControl;
 
 use super::{ManagedControl, ManagedLocal, SettingRowEvent, control_value};
 use crate::component::ComponentView;
-use crate::{GenetCtx, GenetElement, lens, radio_group, slider, text_field_typed, toggle};
+use crate::setting_row_typed::UNSET_HINT;
+use crate::{
+    FieldSpec, GenetCtx, GenetElement, lens, radio_group, slider, text_field_with, toggle,
+};
 
 type Child = Box<dyn AnyView<ManagedLocal, (), GenetCtx, GenetElement>>;
 
 pub(super) fn editor(local: &ManagedLocal) -> ComponentView<ManagedLocal, SettingRowEvent> {
+    let label = local.observed_spec.label.clone();
+    let field = FieldSpec::new(label.clone());
     let child: Child = match &local.control {
         ManagedControl::Text(_) => Box::new(lens(
-            |input: &mut crate::TextInput| text_field_typed(input),
+            move |input: &mut crate::TextInput| text_field_with(input, &field),
             |local: &mut ManagedLocal| match &mut local.control {
                 ManagedControl::Text(input) => input,
                 _ => unreachable!("text control retained its typed editor"),
@@ -24,7 +29,7 @@ pub(super) fn editor(local: &ManagedLocal) -> ComponentView<ManagedLocal, Settin
             },
         )),
         ManagedControl::Toggle(_) => Box::new(lens(
-            |checked: &mut bool| toggle(*checked),
+            move |checked: &mut bool| toggle(label.clone(), *checked),
             |local: &mut ManagedLocal| match &mut local.control {
                 ManagedControl::Toggle(checked) => checked,
                 _ => unreachable!("toggle control retained its typed editor"),
@@ -46,8 +51,8 @@ pub(super) fn editor(local: &ManagedLocal) -> ComponentView<ManagedLocal, Settin
             ))
         },
         ManagedControl::Typed(_) => Box::new(lens(
-            |input: &mut crate::TextInput| {
-                text_field_typed(input).attr("placeholder", crate::setting_row_typed::UNSET_HINT)
+            move |input: &mut crate::TextInput| {
+                text_field_with(input, &field.clone().with_placeholder(UNSET_HINT))
             },
             |local: &mut ManagedLocal| match &mut local.control {
                 ManagedControl::Typed(input) => input,

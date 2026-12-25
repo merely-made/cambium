@@ -5,10 +5,11 @@ use workbench::{
 };
 
 use crate::pod::GenetElement;
+use crate::tabs::{TAB_PANEL_PART, tab_bar_with_panel, tab_part};
 use crate::{
     FRISKET_TILE_ATTR, GenetCtx, PaneView, Slot, SlotKind, TabAccentColors, TabBar, TabBarNames,
-    TabItem, TabMark, View, el, frisket_presented_with, frisket_with_marks, slot_kind,
-    tab_bar_view,
+    TabItem, TabMark, View, el, frisket_presented_with, frisket_with_marks, part, slot_kind,
+    with_ids,
 };
 
 const ATTR_SLOT: &str = "data-slot";
@@ -144,10 +145,11 @@ where
     let items = [item];
     let activate = on_event.clone();
     let close = on_event.clone();
-    let bar = tab_bar_view(
+    let bar = tab_bar_with_panel(
         TabBar::new(&items, 0)
             .with_names(FLOAT_TAB_NAMES)
             .with_current(current == Some(id)),
+        true,
         move |state: &mut State, _index: usize| {
             activate(state, WorkspaceEvent::Tile(TileEvent::Activated(id)))
         },
@@ -169,16 +171,19 @@ where
     let content = el::<_, State, AppAction>("div", child)
         .attr("class", "frisket-content")
         .attr(FRISKET_TILE_ATTR, id.0.to_string())
-        .attr(ATTR_SLOT, slot_attr(kind));
+        .attr(ATTR_SLOT, slot_attr(kind))
+        .attr("id", part(TAB_PANEL_PART))
+        .attr("role", "tabpanel")
+        .attr("aria-labelledby", part(tab_part(0)));
 
-    Box::new(
+    Box::new(with_ids(
         el::<_, State, AppAction>("div", (bar, content))
             .attr("class", "workspace-float")
             .attr("style", float_style(float))
             .attr(FRISKET_TILE_ATTR, id.0.to_string())
             .attr("role", "group")
             .attr("aria-label", tile.title.clone()),
-    )
+    ))
 }
 
 fn slot_attr(kind: SlotKind) -> &'static str {

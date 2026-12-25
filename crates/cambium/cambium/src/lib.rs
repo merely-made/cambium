@@ -56,6 +56,7 @@ mod hover_content;
 mod ids;
 mod key;
 mod keyed;
+mod list_navigation;
 mod menu;
 mod multi;
 mod opened_link;
@@ -117,8 +118,8 @@ pub use atlas::{
 pub use opened_link::{LinkMemberAction, LinkMemberTarget, OpenedLinkEvent, opened_link_swatch};
 pub use command_menu_bar::{COMMAND_MENU_BAR_CSS, CommandMenuBarState, command_menu_bar, command_menu_bar_with_icons};
 pub use command_surface::{
-    CommandEvent, CommandItem, CommandState, CommandSurfaceKind, command_menu, command_palette,
-    command_picker, command_surface,
+    CommandEvent, CommandItem, CommandKind, CommandState, CommandSurfaceKind, command_menu,
+    command_palette, command_picker, command_surface,
 };
 pub use component::{COMPONENT_PROBE_ATTR, Component, ComponentView, component};
 pub use context::GenetCtx;
@@ -148,7 +149,6 @@ pub use grid::{
 pub use hest::catalogue;
 pub use hest::menu::{Command, CommandChoices, CommandSet, MenuSession};
 pub use hest::{EffectClass, Invocation, Outcome};
-pub use menu::{MENU_CLASS, MENU_ROW_ACTIVE_CLASS, MENU_ROW_CLASS, menu};
 pub use setting_row::setting_row;
 pub use setting_row_managed::{SettingRowEvent, setting_row_managed};
 pub use setting_row_session::{
@@ -156,18 +156,20 @@ pub use setting_row_session::{
     SettingRowSession, SettingRowSnapshot,
 };
 pub use controls::{
-    CaretAffinity, CaretMove, CaretPosition, CaretSelection, CheckElement, Checkbox,
-    ClipboardCommand, Composition, FieldElement, FieldSpec, MASK, SECRET_ATTRIBUTE,
-    SINGLE_LINE_FIELD_STYLE, SharedClipboard, TextCommand, TextField, TextFieldMode, TextInput, button, button_with,
-    checkbox, checkbox_disabled, checkbox_typed, clipboard_command_from_key, field_element,
+    CaretAffinity, CaretMove, CaretPosition, CaretSelection, CheckControl, CheckElement, Checkbox,
+    Checked, ClipboardCommand, Composition, FieldElement, FieldSpec, MASK, SECRET_ATTRIBUTE,
+    SINGLE_LINE_FIELD_STYLE, SharedClipboard, TextCommand, TextField, TextFieldMode, TextInput,
+    button, button_with, checkbox, checkbox_with, clipboard_command_from_key, field_element,
     form_field, text_command_from_key, text_field, text_field_typed, text_field_with, textarea,
-    textarea_typed, toggle, word_ranges,
+    textarea_typed, toggle, toggle_with, word_ranges,
 };
 pub use backstep::{Clipboard, ClipboardError, MemoryClipboard, NoClipboard};
 pub use element::{El, Element, ElementView, el};
 pub use event::{OnClick, OnClickState, PointerClick, clickable, on_click};
 pub use events::{CAMBIUM_OWNER, NativeOwner};
-pub use focus::{FocusEvent, FocusPhase, OnFocus, OnFocusState, on_focus};
+pub use focus::{
+    FocusEvent, FocusPhase, FocusWithin, OnFocus, OnFocusState, on_focus, on_focus_within,
+};
 pub use focus_request::{FocusRequest, FocusRequestState, request_focus};
 pub use focus_scope::{
     BESIDE_MODAL_ATTRIBUTE, FocusScope, FocusScoped, FocusScopedState, InitialFocus,
@@ -186,10 +188,13 @@ pub use highlight::{
     syntax_css_with,
 };
 pub use hover::{HoverEvent, HoverPhase, OnHover, OnHoverState, on_hover};
-pub use hover_content::{HoverContent, HoverDelays, Wake, on_hover_content};
+pub use hover_content::{
+    HoverContent, HoverDelays, PointerRest, Wake, on_hover_content, on_pointer_rest,
+};
 pub use ids::{AttrValue, WithIds, WithIdsState, part, parts, with_ids};
 pub use key::{CompositionEvent, Key, KeyEvent, Modifiers, NamedKey, OnKey, OnKeyState, on_key};
 pub use keyed::Keyed;
+pub use list_navigation::{ListAxis, ListNavigation, TypeAhead};
 pub use multi::{GenetMultiRunner, Projection as RunnerProjection, ProjectionId};
 pub use operation::{
     ContextMenuEvent, ExpandEvent, LeafSignal, OnOperation, OnOperationState, Operation,
@@ -217,10 +222,10 @@ pub use retained_composition::{
 };
 pub use retained_mount::{RetainedMount, RetainedMountView};
 pub use runner::{
-    BLOCKING_ATTRIBUTES, DISABLED_ATTRIBUTE, DispatchOutcome, FocusExit, GenetAppRunner,
-    PreparationPurpose, Unavailable, blocks, stays_beside,
+    BLOCKING_ATTRIBUTES, DISABLED_ATTRIBUTE, DispatchOutcome, FOCUS_FOR_ATTRIBUTE, FocusExit,
+    GenetAppRunner, PreparationPurpose, Unavailable, blocks, stays_beside, tab_passes_over,
 };
-pub use select::{SelectState, select};
+pub use select::{SelectOption, SelectState, select, select_options};
 pub use selection_bar::{
     Orientation, SelectionBarConfig, SelectionBarKind, SelectionItem, SelectionState,
     TabActivation, filter_chips, segmented_control, selection_bar, tab_bar,

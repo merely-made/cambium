@@ -14,12 +14,14 @@ export async function checkLeaving({ check, click, evaluate, key, settle }) {
     evaluate(`[...document.querySelectorAll('[data-cambium-mirror] ${selector}')].map(${called})`);
 
   const controls = await named("[tabindex]");
-  const [first, last] = [controls[0], controls.at(-1)];
+  // The app ends in two radio buttons, and Tab stops at the one that is checked.
+  const [first, last] = [controls[0], "Map"];
+  check("the app ends in a group", ["Map", "List"], controls.slice(-2));
   await evaluate("document.querySelector('[data-cambium-mirror] [tabindex]').focus()");
   for (let at = 0; at < controls.length + 5 && (await holds()) !== "After"; at++) await tab(false);
   check("Tab goes through the app and on to what comes after it", "After", await holds());
   await tab(true);
-  check("from there it comes back in at the last control", last, await holds());
+  check("from there it comes back in at the last place where it stops", last, await holds());
 
   await go("before");
   await tab(false);

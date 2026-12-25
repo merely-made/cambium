@@ -96,6 +96,7 @@ pub const SHELL: ControlSheet = ControlSheet {
         Length "read-toolbar-result-font-size" [] => "var(--tabard-font-label-size, 12px)";
         Length "read-toolbar-result-padding" [] => "0 var(--tabard-space-2, 4px)";
         Color "toggle-checked-background" [] => "rgba(128, 128, 128, 0.35)";
+        Length "check-label-min-height" [] => "var(--tabard-control-2, 28px)";
         Length "radio-gap" [] => "var(--tabard-space-4, 8px)";
         Color "range-scrubber-track-background" [] => "var(--tabard-color-border-strong, currentColor)";
         Color "range-scrubber-thumb-background" [] => "var(--tabard-color-primary, currentColor)";
