@@ -424,7 +424,8 @@ custom-leaf { display:inline-block; }
     --shape-on-fill: var(--cambium-shaped-button-on-fill, var(--tabard-color-on-primary, #ffffff));
     --shape-tint: var(--cambium-shaped-button-tint, var(--tabard-color-surface-2, #80808026));
     --shape-disabled: var(--cambium-shaped-button-disabled, var(--tabard-color-text-disabled, #808080));
-    --shape-focus: var(--cambium-shaped-button-focus, var(--tabard-color-focus, currentColor));
+    --shape-focus: var(--cambium-shaped-button-focus, var(--cambium-focus-ring-color, var(--tabard-color-focus, #3568b8)));
+    --shape-focus-width: var(--cambium-shaped-button-focus-width, var(--cambium-focus-ring-width, 2px));
     --shape-motion: var(--tabard-motion-1, 120ms);
     --shape-slow-motion: var(--tabard-motion-2, 240ms);
     position: relative;
@@ -525,7 +526,7 @@ custom-leaf { display:inline-block; }
     --tabs-tab-left: var(--cambium-shaped-tabs-tab-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-start, 0.297)));
     --tabs-tab-right: var(--cambium-shaped-tabs-tab-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-end, 0.191)));
     --shape-focus: var(--cambium-shaped-tabs-focus, var(--cambium-focus-ring-color, var(--tabard-color-focus, #3568b8)));
-    --tabs-focus-width: var(--cambium-shaped-tabs-focus-width, var(--cambium-focus-ring-width, 2px));
+    --shape-focus-width: var(--cambium-shaped-tabs-focus-width, var(--cambium-focus-ring-width, 2px));
     --shape-motion: var(--tabard-motion-1, 120ms);
     --shape-slow-motion: var(--tabard-motion-2, 240ms);
     position: relative;

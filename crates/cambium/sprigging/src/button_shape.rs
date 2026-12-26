@@ -157,6 +157,8 @@ pub struct ButtonPaint {
     pub towards: Option<(ButtonForm, f32)>,
     /// How wide the label is, in px. Straight lines go by it.
     pub word: f32,
+    /// How wide the focus ring is, in px. More than fits in `ButtonShapeLeaf::MARGIN` isn't drawn.
+    pub focus_width: f32,
     pub colors: ButtonColors,
     pub state: ButtonState,
 }
@@ -252,6 +254,17 @@ fn open(points: &[P], at: P) -> PathData {
     traced(points, at).build()
 }
 
+/// Between the contour and the focus ring, in px.
+const RING_GAP: f32 = 3.0;
+/// A wider ring would leave the margin.
+const MOST_RING_WIDTH: f32 = 4.0;
+
+/// The middle of the focus ring, and its width. None without a width.
+fn ring(contour: &[P], width: f32) -> Option<(Vec<P>, f32)> {
+    let width = width.clamp(0.0, MOST_RING_WIDTH);
+    (width > 0.0).then(|| (offset(contour, RING_GAP + width / 2.0), width))
+}
+
 /// How far inside the contour an inner line runs, in px.
 const INSET: f32 = 2.5;
 
@@ -276,10 +289,10 @@ fn draw(cx: &mut PaintCx<'_>, origin: P, [width, h]: P, paint: &ButtonPaint) {
     if let Some((form, part)) = &paint.towards {
         outline = outline.towards(&own(form), *part);
     }
-    if state.shows_focus {
-        const GAP: f32 = 4.0;
-        let ring = closed(&offset(&outline.all(), GAP), at);
-        cx.stroke_path(ring, round_stroke(colors.focus, 2.0));
+    if state.shows_focus
+        && let Some((ring, width)) = ring(&outline.all(), paint.focus_width)
+    {
+        cx.stroke_path(closed(&ring, at), round_stroke(colors.focus, width));
     }
     let long = (paint.word + 6.0 - 2.0 * squeeze).max(0.0);
     let place = Place { at, w, h, long };

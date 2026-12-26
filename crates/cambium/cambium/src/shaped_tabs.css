@@ -10,7 +10,7 @@
     --tabs-tab-left: var(--cambium-shaped-tabs-tab-start);
     --tabs-tab-right: var(--cambium-shaped-tabs-tab-end);
     --shape-focus: var(--cambium-shaped-tabs-focus);
-    --tabs-focus-width: var(--cambium-shaped-tabs-focus-width);
+    --shape-focus-width: var(--cambium-shaped-tabs-focus-width);
     --shape-motion: var(--tabard-motion-1, 120ms);
     --shape-slow-motion: var(--tabard-motion-2, 240ms);
     position: relative;

@@ -141,6 +141,13 @@ impl Properties<'_> {
             .unwrap_or(ColorF::new(0.5, 0.5, 0.5, 1.0))
     }
 
+    /// How wide the focus ring is, in px.
+    fn focus_width(&self) -> f32 {
+        self.text("shape-focus-width")
+            .and_then(|width| width.trim().strip_suffix("px")?.trim().parse().ok())
+            .unwrap_or(2.0)
+    }
+
     /// The theme's focus colour, made to stand out on what is painted behind the button.
     fn focus(&self, dom: &WindowDom<'_>) -> ColorF {
         let color = self.color("shape-focus");
@@ -293,6 +300,7 @@ impl ButtonShapes {
                 form,
                 towards,
                 word,
+                focus_width: read.focus_width(),
                 colors: ButtonColors {
                     accent: read.color("shape-accent"),
                     fill: read.color("shape-fill-color"),

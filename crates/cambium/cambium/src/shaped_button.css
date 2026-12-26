@@ -6,6 +6,7 @@
     --shape-tint: var(--cambium-shaped-button-tint);
     --shape-disabled: var(--cambium-shaped-button-disabled);
     --shape-focus: var(--cambium-shaped-button-focus);
+    --shape-focus-width: var(--cambium-shaped-button-focus-width);
     --shape-motion: var(--tabard-motion-1, 120ms);
     --shape-slow-motion: var(--tabard-motion-2, 240ms);
     position: relative;

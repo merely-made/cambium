@@ -126,3 +126,25 @@ fn a_key_shows_one_ring_and_a_press_shows_none() {
         }
     }
 }
+
+/// All rings have one setting. The one that buttons had before still works, and wins.
+#[test]
+fn the_ring_has_the_colour_and_the_width_that_all_rings_have() {
+    let ring = |more: &str| {
+        let mut page = Page::new(
+            format!("{SHAPED_BUTTON_CSS}\nmain {{ background:#ffffff; }} {more}"),
+            App::default(),
+            page as fn(&App) -> Child,
+        );
+        page.layout_at(500.0, 200.0);
+        let shown = shown(&mut page, 0);
+        let color = shown.colors.focus;
+        ([color.r, color.g, color.b], shown.focus_width)
+    };
+    let shared = ":root { --cambium-focus-ring-color:#0000ff; --cambium-focus-ring-width:3px; }";
+    assert_eq!(ring(shared), ([0.0, 0.0, 1.0], 3.0));
+    let old = format!("{shared} :root {{ --cambium-shaped-button-focus:#800000; }}");
+    let ([red, green, blue], width) = ring(&old);
+    assert!(red > 0.5 && green == 0.0 && blue == 0.0);
+    assert_eq!(width, 3.0);
+}

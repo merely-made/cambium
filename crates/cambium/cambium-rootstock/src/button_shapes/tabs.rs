@@ -395,10 +395,7 @@ impl Shown {
             ],
             raised,
             touched,
-            focus_width: read
-                .text("tabs-focus-width")
-                .and_then(|width| width.trim().strip_suffix("px")?.trim().parse().ok())
-                .unwrap_or(2.0),
+            focus_width: read.focus_width(),
             focus: focused.and_then(|tab| if is_raised { raised } else { Some(tab.span) }),
             colors: TabsColors {
                 line,

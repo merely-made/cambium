@@ -21,6 +21,7 @@ fn paint() -> ButtonPaint {
         },
         towards: None,
         word: 50.0,
+        focus_width: 2.0,
         colors: ButtonColors {
             accent: grey(0.1),
             fill: grey(0.2),
@@ -209,6 +210,21 @@ fn a_line_around_a_contour_keeps_its_distance() {
                 "{name}: {low} to {high}"
             );
         }
+    }
+}
+
+#[test]
+fn a_ring_of_any_width_keeps_its_gap_and_stays_in_the_margin() {
+    for name in CONTOURS {
+        let contour = sides(Contour::from_name(name).unwrap(), 90.0, 28.0, 0.55).all();
+        for asked in [1.0, 2.0, 4.0, 9.0] {
+            let (line, width) = ring(&contour, asked).unwrap();
+            let (top, _) = span(&line, 1);
+            let gap = -top - width / 2.0;
+            assert!((gap - RING_GAP).abs() < 0.5, "{name}, {asked}: {gap}");
+            assert!(gap + width < ButtonShapeLeaf::MARGIN, "{name}, {asked}");
+        }
+        assert_eq!(ring(&contour, 0.0), None);
     }
 }
 
