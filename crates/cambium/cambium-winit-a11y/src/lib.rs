@@ -75,6 +75,16 @@ impl Accessibility for A11yHost {
         true
     }
 
+    fn set_window_focus(&mut self, focused: bool) {
+        self.bridge.update_window_focus(focused);
+    }
+
+    fn window_moved(&mut self) {
+        if let Some(window) = self.window.as_ref() {
+            self.bridge.update_window_bounds(window.as_ref());
+        }
+    }
+
     fn sync_composed(
         &mut self,
         owner: &cambium_rootstock::A11yOwner,

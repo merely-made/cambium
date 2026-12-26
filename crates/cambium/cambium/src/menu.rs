@@ -1,6 +1,6 @@
 //! What the context menu and the menu bar have in common: the way through a menu and the menus
 //! that open from it.
-use crate::{CommandItem, Key, KeyEvent, ListNavigation, NamedKey, TypeAhead};
+use crate::{CommandItem, KeyEvent, ListNavigation, NamedKey, TypeAhead};
 
 /// The items of a menu, or of the one that opens from an item in it. The path names the item to
 /// go through in each menu.
@@ -130,7 +130,7 @@ impl MenuPlace {
             self.go([before.as_slice(), &[there]].concat(), false);
             return MenuKey::Moved;
         }
-        let Key::Named(key) = event.key else {
+        let Some(key) = event.reading_key() else {
             return MenuKey::Other;
         };
         let item = here.and_then(|here| menu.get(here));

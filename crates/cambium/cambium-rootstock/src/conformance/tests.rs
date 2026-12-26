@@ -3,7 +3,7 @@ use std::sync::Arc;
 use cambium::{
     AnyView, BUTTON_SHOWS_ATTRIBUTE, ButtonKind, El, Focusable, GenetCtx, GenetElement, OnClick,
     PointerClick, SHAPED_BUTTON_CSS, ShapedButton, TextInput, button, button_group, el, focusable,
-    shaped_button, text_field_typed,
+    on_wheel, shaped_button, text_field_typed,
 };
 
 use super::*;
@@ -28,7 +28,7 @@ const SHEET: &str = "main { display:block; background:#fff; color:#000; height:4
     .inside:focus-visible { outline:2px solid currentColor; outline-offset:-2px; } \
     .picture { background:linear-gradient(#fff, #eee); } \
     .mark { position:absolute; width:14px; height:14px; border:2px solid #333; } \
-    .light { border-color:#ddd; } .grip > div { position:absolute; left:0; top:0; } \
+    .barred { box-shadow:inset 3px 0 0 #036; } .light { border-color:#ddd; } .heavy { font-weight:bold; } .grip > div { position:absolute; left:0; top:0; } \
     .grip { position:relative; } .most { width:90px; } .part { width:30px; } \
     .before::before { content:\"\"; position:absolute; width:14px; height:14px; \
     border:2px solid #333; } .twig { margin-left:17px; width:283px; } \
@@ -283,6 +283,58 @@ fn a_target_has_what_the_ones_in_it_leave() {
 }
 
 #[test]
+fn a_state_shows_by_more_than_its_colour() {
+    fn pages(selected: &str) -> Built {
+        let tab = |words: &str, class: Option<&str>| {
+            let class = class.map(|class| format!("page {class}"));
+            el::<_, TextInput, ()>("div", words.to_owned())
+                .attr("role", "tab")
+                .attr("aria-selected", class.is_some().to_string())
+                .attr("class", class.unwrap_or_else(|| "page".into()))
+        };
+        let tabs = (
+            tab("One", None),
+            tab("Two and more", Some(selected)),
+            tab("Three", None),
+        );
+        page(el("div", tabs).attr("role", "tablist"))
+    }
+    // A branch of a tree shows it in its own row, over its twigs.
+    fn rivers(selected: &str) -> Built {
+        let row = |words: &str, class: &str| {
+            el::<_, TextInput, ()>("div", words.to_owned()).attr("class", class.to_owned())
+        };
+        let branch = |words: &str, class: Option<&str>| {
+            let twigs = ["Rhine", "Rhone", "Oder"].into_iter();
+            let twigs = twigs.map(|name| row(name, "").attr("role", "treeitem"));
+            let twigs: Vec<_> = twigs.collect();
+            let parts = (row(words, class.unwrap_or("")), twigs);
+            let branch = el::<_, TextInput, ()>("div", parts).attr("role", "treeitem");
+            let branch = branch.attr("aria-selected", class.is_some().to_string());
+            branch.attr("aria-label", words.to_owned()).attr("class", "branch")
+        };
+        let branches = (branch("Rivers", Some(selected)), branch("Canals", None));
+        page(el("div", branches).attr("role", "tree").attr("class", "branch"))
+    }
+    let cases: [(Make, usize); 9] = [
+        (|_| pages(""), 1),
+        (|_| pages("shut"), 1),
+        (|_| pages("dark"), 0),
+        (|_| pages("box"), 0),
+        (|_| pages("heavy"), 0),
+        // A frame around it as wide as its words, and one that nearly nobody sees.
+        (|_| pages("part box"), 0),
+        (|_| pages("box light"), 1),
+        (|_| rivers("shut"), 1),
+        (|_| rivers("barred"), 0),
+    ];
+    for (at, (make, expected)) in cases.into_iter().enumerate() {
+        let found = found_by(Rule::StateVisible, make);
+        assert_eq!(found.len(), expected, "{at}: {found:?}");
+    }
+}
+
+#[test]
 fn a_branch_has_the_row_that_its_twigs_leave() {
     fn branch(twigs: usize, class: &str) -> Built {
         let twig = |_| press("Edit").attr("class", "twig");
@@ -343,6 +395,68 @@ fn what_is_out_of_view_is_looked_at_and_the_window_stays_where_it_is() {
     assert_eq!(found, wanted, "{report}");
     let layout = host.s.layout.as_ref().expect("laid out");
     assert_eq!(layout.viewport_scroll(), (0.0, 0.0));
+}
+
+#[test]
+fn what_no_scrolling_shows_is_found() {
+    /// A button in a wide row, which lies in boxes that each do something else with what is too wide.
+    fn row(left: u32, boxes: &[&str]) -> Built {
+        let far = press("Far").attr("style", format!("margin-left:{left}px"));
+        let row = el::<_, TextInput, ()>("div", far).attr("style", "width:800px;height:40px");
+        let within = |inner: Built, style: &&str| -> Built {
+            let style = format!("height:60px;{style}");
+            Box::new(el::<_, TextInput, ()>("div", inner).attr("style", style))
+        };
+        page(boxes.iter().fold(Box::new(row) as Built, within))
+    }
+    fn wheeled(inner: Built) -> Built {
+        Box::new(on_wheel(inner, |_: &mut TextInput, _| ()))
+    }
+    fn tall(style: &str) -> Built {
+        let space = el::<_, TextInput, ()>("div", ()).attr("style", style.to_owned());
+        page((press("Near"), space))
+    }
+    let cut = "has 50 px of its width out of view, wherever it is scrolled to";
+    let wide = "is 60 px too wide, so the window scrolls sideways as well as down";
+    let cases: [(Make, &[(&str, &str)]); 12] = [
+        (|_| row(250, &["width:300px;overflow:hidden"]), &[("Far", cut)]),
+        // The app moves what is in there, but not the box itself.
+        (|_| wheeled(row(250, &["width:300px;overflow:hidden"])), &[]),
+        (
+            |_| {
+                let row = wheeled(row(0, &["width:100px;margin-left:250px;overflow:hidden"]));
+                let cut = el::<_, TextInput, ()>("div", row);
+                page(cut.attr("style", "width:300px;height:60px;overflow:hidden"))
+            },
+            &[("Far", cut)],
+        ),
+        (|_| row(250, &["width:300px;overflow:auto"]), &[]),
+        // The inner box scrolls all of it into the part of itself that the outer one shows.
+        (|_| row(250, &["width:400px;overflow:auto", "width:300px;overflow:hidden"]), &[]),
+        (|_| row(650, &["width:400px;overflow:auto", "width:300px;overflow:hidden"]), &[("Far", cut)]),
+        (|_| row(0, &["width:300px;margin-left:-50px"]), &[("Far", cut)]),
+        // The window itself scrolls. It may do that in one direction.
+        (|_| row(250, &["width:300px"]), &[]),
+        (|_| tall("height:900px"), &[]),
+        (|_| tall("height:900px;width:700px"), &[("", wide)]),
+        (
+            |_| {
+                let space = el::<_, TextInput, ()>("div", ()).attr("style", "height:900px");
+                let far = press("Far").attr("style", "margin-left:600px;width:100px");
+                page((space, far))
+            },
+            &[("Far", wide)],
+        ),
+        // What is larger than its place is seen bit by bit.
+        (|_| page(press("All").attr("style", "height:900px")), &[]),
+    ];
+    for (at, (make, wanted)) in cases.into_iter().enumerate() {
+        let found = report(make, &[]).findings.into_iter();
+        let found = found.filter(|found| found.rule == Rule::Reflow);
+        let found: Vec<_> = found.map(|found| (found.name, found.measured)).collect();
+        let found: Vec<_> = found.iter().map(|(name, said)| (&**name, &**said)).collect();
+        assert_eq!(found, wanted, "{at}");
+    }
 }
 
 /// The mark of a tall slider may be at the end that the window cuts off.

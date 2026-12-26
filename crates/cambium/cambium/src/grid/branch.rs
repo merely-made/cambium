@@ -37,16 +37,13 @@ pub(super) enum Leads {
 }
 
 impl Branch {
-    /// `opens` is for the arrow that points into the row, and `is_first` for the first column.
-    pub(super) fn leads(self, key: NamedKey, opens: bool, is_first: bool) -> Option<Leads> {
+    /// `is_first` is for a cell of the first column.
+    pub(super) fn leads(self, key: NamedKey, is_first: bool) -> Option<Leads> {
         match (key, self.expanded) {
-            (NamedKey::Enter, Some(_)) => Some(Leads::Fold),
-            (NamedKey::ArrowLeft | NamedKey::ArrowRight, Some(open)) if open != opens => {
-                Some(Leads::Fold)
-            },
-            (NamedKey::ArrowLeft | NamedKey::ArrowRight, _) if !opens && is_first => {
-                self.parent.map(Leads::To)
-            },
+            (NamedKey::Enter, Some(_))
+            | (NamedKey::ArrowRight, Some(false))
+            | (NamedKey::ArrowLeft, Some(true)) => Some(Leads::Fold),
+            (NamedKey::ArrowLeft, _) if is_first => self.parent.map(Leads::To),
             _ => None,
         }
     }
@@ -86,7 +83,7 @@ impl Branch {
         Box::new(
             el::<_, State, Action>("div", (mark, content))
                 .attr("class", "grid-branch")
-                .attr("style", format!("padding-left: {}px;", self.level * INDENT)),
+                .attr("style", format!("padding-inline-start: {}px;", self.level * INDENT)),
         )
     }
 }

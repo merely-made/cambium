@@ -189,10 +189,12 @@ where
             .s
             .scrollbar_drag
             .map(|drag| (drag.target, drag.axis));
-        layout.append_scrollbars_with_state(&view, &mut list, cursor, dragging, &|t| {
-            let alpha = fade.alpha(t, now);
+        let alpha = |target| {
+            let alpha = fade.alpha(target, now);
             if calm { alpha.ceil() } else { alpha }
-        });
+        };
+        let covers = |container| covers::covers(runner, (&dom_ref, &view), layout, container);
+        layout.append_scrollbars_with_state(&view, &mut list, cursor, dragging, &alpha, &covers);
         Some(list)
     }
 
@@ -533,6 +535,10 @@ where
 
 #[path = "frame/aside.rs"]
 mod aside;
+pub(crate) use aside::Placed;
+
+#[path = "frame/covers.rs"]
+pub(crate) mod covers;
 
 #[path = "frame/layout.rs"]
 mod layout;

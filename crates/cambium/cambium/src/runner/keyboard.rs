@@ -194,6 +194,7 @@ where
 
         let in_cell = self.in_cell(focus, &event.key);
         event.prop.set_in_cell(in_cell);
+        self.say_direction(focus, &event.prop);
         let asker = match in_cell {
             Some((cell, InCell::Sole { .. })) => cell,
             _ => focus,

@@ -120,11 +120,16 @@ impl<Id: Clone + Ord> TreeState<Id> {
             return None;
         }
         let at = shown.place(self.active()?)?;
+        let on = match event.reading_key() {
+            Some(NamedKey::ArrowRight) => Some(true),
+            Some(NamedKey::ArrowLeft) => Some(false),
+            _ => None,
+        };
         let to = match &event.key {
-            Key::Named(way @ (NamedKey::ArrowLeft | NamedKey::ArrowRight))
-                if !event.is_shortcut() =>
+            _ if let Some(on) = on
+                && !event.is_shortcut() =>
             {
-                self.across(shown, at, *way == NamedKey::ArrowRight)
+                self.across(shown, at, on)
             },
             Key::Character(star) if star == "*" && !event.is_shortcut() => {
                 let beside = shown.iter().filter(|item| item.parent == shown[at].parent);
@@ -148,13 +153,12 @@ impl<Id: Clone + Ord> TreeState<Id> {
         None
     }
 
-    /// Right opens an item and then goes into it. Left closes it, or goes to the one that holds
-    /// it.
-    fn across(&mut self, shown: &[Shown<Id>], at: usize, right: bool) -> usize {
+    /// On opens an item and then goes into it. Back closes it, or goes to the one that holds it.
+    fn across(&mut self, shown: &[Shown<Id>], at: usize, on: bool) -> usize {
         let item = &shown[at];
-        match (item.open, right) {
+        match (item.open, on) {
             (Some(true), true) => return at + 1,
-            (Some(open), _) if open != right => self.set_expanded(&item.id, right),
+            (Some(open), _) if open != on => self.set_expanded(&item.id, on),
             (_, false) => return item.parent.unwrap_or(at),
             _ => {},
         }

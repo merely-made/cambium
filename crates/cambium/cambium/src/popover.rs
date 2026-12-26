@@ -2,7 +2,7 @@ use meristem::AnyView;
 
 use crate::{
     BESIDE_MODAL_ATTRIBUTE, FocusScope, GenetCtx, GenetElement, OverlayDismiss, PointerClick,
-    Tooltip, el, focus_scope, on_click, on_dismiss, part, request_focus, tooltip, with_ids,
+    Tooltip, el, focus_scope, on_click, on_dismiss, part, pop_up, request_focus, tooltip, with_ids,
 };
 
 pub type PopoverView<State, Action> = Box<dyn AnyView<State, Action, GenetCtx, GenetElement>>;
@@ -11,10 +11,10 @@ pub const POPOVER_CSS: &str = "\
     .popover-anchor { position: relative; display: flex; } \
     .popover-dismiss { position: fixed; left: 0px; top: 0px; right: 0px; bottom: 0px; z-index: 50; } \
     .popover { position: absolute; z-index: 51; } \
-    .popover[data-placement=below-start] { left: 0px; top: 100%; } \
-    .popover[data-placement=below-end] { right: 0px; top: 100%; } \
-    .popover[data-placement=above-start] { left: 0px; bottom: 100%; } \
-    .popover[data-placement=above-end] { right: 0px; bottom: 100%; }";
+    .popover[data-placement=below-start] { inset-inline-start: 0px; top: 100%; } \
+    .popover[data-placement=below-end] { inset-inline-end: 0px; top: 100%; } \
+    .popover[data-placement=above-start] { inset-inline-start: 0px; bottom: 100%; } \
+    .popover[data-placement=above-end] { inset-inline-end: 0px; bottom: 100%; }";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PopoverPlacement {
@@ -189,10 +189,10 @@ where
                     outside(app, PopoverEvent::Dismiss(OverlayDismiss::OutsideClick));
                 },
             ),
-            on_dismiss(
+            pop_up(on_dismiss(
                 focus_scope(panel, FocusScope::modal()),
                 move |app: &mut State, reason| on_change(app, PopoverEvent::Dismiss(reason)),
-            ),
+            )),
         )
     });
     // What says that it is open can also be asked to close.

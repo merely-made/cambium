@@ -8,6 +8,8 @@ pub use sprigging::LeafRegistry;
 mod native_receiving_control;
 #[cfg(test)]
 mod projection_tests;
+#[cfg(test)]
+mod test_graphics;
 
 mod a11y_publication;
 mod work_attribution;
@@ -290,6 +292,12 @@ pub trait Accessibility {
     fn moving_interval(&self) -> std::time::Duration {
         std::time::Duration::ZERO
     }
+
+    /// Whether the keyboard is with this window. An adapter that isn't told passes no focus on.
+    fn set_window_focus(&mut self, _focused: bool) {}
+
+    /// The window has another place or size on the screen.
+    fn window_moved(&mut self) {}
 
     fn sync_composed(
         &mut self,

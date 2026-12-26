@@ -2,7 +2,9 @@ use crate::ids::AttrValue;
 use crate::pod::GenetElement;
 use crate::{GenetChildrenSplice, GenetCtx, attr_qual, html_qual};
 use layout_dom_api::LayoutDomMut;
-use meristem::{AppendVec, MessageCtx, MessageResult, Mut, View, ViewMarker, ViewSequence};
+use meristem::{
+    AnyView, AppendVec, MessageCtx, MessageResult, Mut, View, ViewMarker, ViewSequence,
+};
 
 pub use crate::pod::GenetElement as Element;
 
@@ -219,5 +221,11 @@ where
     State: 'static,
     Action: 'static,
     Seq: ViewSequence<State, Action, GenetCtx, GenetElement>,
+{
+}
+
+/// A handler moves along when the view in the box becomes one of another kind.
+impl<State: 'static, Action: 'static> ElementView<State, Action>
+    for Box<dyn AnyView<State, Action, GenetCtx, GenetElement>>
 {
 }

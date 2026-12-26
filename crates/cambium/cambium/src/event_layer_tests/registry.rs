@@ -183,3 +183,35 @@ fn cambium_listeners_register_and_unregister_in_the_events_registry() {
     );
     assert!(!events.borrow().has_type("click"));
 }
+
+#[test]
+fn the_handlers_of_a_boxed_view_go_along_to_its_new_element() {
+    use crate::test_page::{Page, PageView};
+    use crate::{NamedKey, WheelEvent, on_wheel};
+    fn page(turns: &usize) -> PageView<usize> {
+        let words = el::<_, usize, ()>("p", turns.to_string());
+        let inner: PageView<usize> = match turns % 2 {
+            0 => Box::new(words),
+            _ => Box::new(on_click(words, |_: &mut usize, _| ())),
+        };
+        let wheeled = on_wheel(inner, |turns: &mut usize, _| *turns += 1);
+        Box::new(on_key(wheeled, |turns: &mut usize, _| *turns += 2))
+    }
+    let mut page = Page::new(0, page);
+    let mut nodes = Vec::new();
+    for (key, turns) in [(false, 1), (true, 3), (false, 4), (true, 6), (false, 7)] {
+        let node = page.runner.root();
+        nodes.push(node);
+        if key {
+            page.runner.set_focus(Some(node));
+            page.runner
+                .dispatch_key(KeyEvent::new(Key::Named(NamedKey::Enter)));
+        } else {
+            let wheel = WheelEvent::new((0.0, 1.0), (0.0, 0.0), (1.0, 1.0));
+            page.runner.dispatch_wheel(node, wheel);
+        }
+        assert_eq!(*page.state(), turns);
+    }
+    nodes.dedup();
+    assert_eq!(nodes.len(), 3, "it was another element in between");
+}

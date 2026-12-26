@@ -256,7 +256,7 @@ where
     pub last_hover: Option<u64>,
     pub last_focus: Option<u64>,
     pub(crate) last_pressed: Option<NodeId>,
-    pub(crate) placed_layers: std::collections::HashMap<NodeId, (i32, i32, i32)>,
+    pub(crate) placed_layers: std::collections::HashMap<NodeId, crate::frame::Placed>,
     pub(crate) last_focus_shows: bool,
     /// The keyboard is with another window, or with something else on the page.
     pub(crate) away: bool,

@@ -1,7 +1,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use genet_scripted_dom::{NodeId, ScriptedDom};
-use layout_dom_api::LayoutDom;
+use layout_dom_api::{LayoutDom, LayoutDomMut};
 
 use super::*;
 use crate::{
@@ -22,6 +22,15 @@ fn mounted(slider: Slider) -> (Runner, NodeId) {
     (runner, track)
 }
 
+/// The slider in a part of the window that reads from right to left.
+fn mounted_from_the_right(slider: Slider) -> (Runner, NodeId) {
+    let (runner, track) = mounted(slider);
+    let dom = runner.dom();
+    dom.borrow_mut()
+        .set_attribute(track, crate::attr_qual("dir"), "rtl");
+    (runner, track)
+}
+
 fn says(runner: &Runner, node: NodeId, name: &str) -> Option<String> {
     let dom = runner.dom();
     let dom = dom.borrow();
@@ -39,8 +48,6 @@ fn keys_do_what_the_slider_pattern_says() {
     let volume = Slider::between(0.0, 11.0, 5.0).with_steps(1.0, 3.0);
     let zoom = Slider::between(0.5, 3.0, 1.0).with_steps(0.1, 0.5);
     let upright = volume.clone().with_orientation(Orientation::Vertical);
-    let mut mirrored = volume.clone();
-    mirrored.right_to_left = true;
     for (slider, keys, value) in [
         (&volume, &[ArrowRight, ArrowUp][..], 7.0),
         (&volume, &[ArrowLeft, ArrowDown, ArrowDown], 2.0),
@@ -50,8 +57,6 @@ fn keys_do_what_the_slider_pattern_says() {
         (&volume, &[Home], 0.0),
         (&zoom, &[ArrowUp, ArrowUp, ArrowUp], 1.3),
         (&upright, &[ArrowUp, ArrowRight, ArrowDown], 6.0),
-        (&mirrored, &[ArrowRight], 4.0),
-        (&mirrored, &[ArrowUp], 6.0),
     ] {
         let (mut runner, track) = mounted(slider.clone());
         runner.set_focus(Some(track));
@@ -61,6 +66,12 @@ fn keys_do_what_the_slider_pattern_says() {
             assert!(event.prop.default_prevented(), "{key:?} is the slider's");
         }
         assert_eq!(runner.state().value, value, "{keys:?}");
+    }
+    for (key, value) in [(ArrowRight, 4.0), (ArrowLeft, 6.0), (ArrowUp, 6.0)] {
+        let (mut runner, track) = mounted_from_the_right(volume.clone());
+        runner.set_focus(Some(track));
+        runner.dispatch_key(KeyEvent::new(Key::Named(key)));
+        assert_eq!(runner.state().value, value, "{key:?}, from the right");
     }
 }
 
@@ -108,17 +119,26 @@ fn it_says_what_the_slider_pattern_asks_for() {
 #[test]
 fn a_drag_sets_the_value_along_the_track() {
     let across = Slider::new(0.5);
-    let mut mirrored = across.clone();
-    mirrored.right_to_left = true;
     let upright = across.clone().with_orientation(Orientation::Vertical);
     let snapping = across.clone().with_steps(0.25, 0.5).snapping();
-    for (slider, place, values) in [
-        (across, "left: 80%;", [0.3, 0.8]),
-        (mirrored, "right: 20%;", [0.7, 0.2]),
-        (upright, "bottom: 10%;", [0.8, 0.1]),
-        (snapping, "left: 75%;", [0.25, 0.75]),
+    for ((mut runner, track), place, values) in [
+        (
+            mounted(across.clone()),
+            "inset-inline-start: 80%;",
+            [0.3, 0.8],
+        ),
+        (
+            mounted_from_the_right(across),
+            "inset-inline-start: 20%;",
+            [0.7, 0.2],
+        ),
+        (mounted(upright), "bottom: 10%;", [0.8, 0.1]),
+        (
+            mounted(snapping),
+            "inset-inline-start: 75%;",
+            [0.25, 0.75],
+        ),
     ] {
-        let (mut runner, track) = mounted(slider);
         runner.dispatch_pointer_down(track, pointer(PointerPhase::Down, 30.0, 2.0));
         assert_eq!(runner.state().value, values[0]);
         runner.dispatch_pointer_move(pointer(PointerPhase::Move, 80.0, 9.0));

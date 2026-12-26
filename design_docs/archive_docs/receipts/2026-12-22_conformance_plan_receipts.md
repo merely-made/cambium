@@ -355,3 +355,33 @@ debug build:
 - `cargo check --all-targets` against it on the newest mains: Isocosm, Mesocosm, Eponym, the
   Cosmograph host, isomere, isometer, Graphshell's host, `knot-document`, Ringdown and Turnstone's web
   workspace. No errors.
+
+CF13, the rest of CF7 and CF8, Pelt's keys, and lists and menus that stay in view, on the commit
+that adds this section, with Genet c8be5a2e318 and Netrender 5296b447, Windows, debug build unless
+it says otherwise:
+
+- The catalog in its 24 themes at 1180 px, and at compact and roomy density, 320 px, with text at
+  200% and from right to left at 420 and 1180 px: no faults. The rule for states had found two in
+  nine themes, a pressed button of a toolbar and a selected cell of a grid. The rule for what no
+  scrolling shows had found sliders, selects, settings, tabs and a table that kept their width in a
+  narrow window. From right to left eight cells and headers of the task table's last columns stay
+  excused until Genet scrolls there.
+- The catalog operated from a process of its own: 18 of 18 through UI Automation on Windows, 22 of
+  22 in Chromium through its accessibility tree, with each of the three renderers, 20 of 20 through
+  AT-SPI on Fedora 45 in a private headless session, with the desktop's dark look, contrast, motion
+  and text size, and 16 of 16 through the accessibility API of macOS 26.5.1. There 2 of the 16 need
+  the keyboard, so they fail when another program's window takes it.
+- 42 catalogs opened as apps on macOS, three at a time: none says that it has the keyboard while its
+  app isn't in front. Several did before.
+- The tests of the window host that paint, 20 times over: all pass, and none stands still. With a
+  device for each test 2 of 10 runs had stood still in NVIDIA's driver, and with one shared device 3
+  of 20 had failed in Genet's readback, which c8be5a2e318 corrects.
+- The test programs of `cargo test --workspace`, one after another, on Windows: 2,514 passed, 34
+  ignored, in 127 programs, and 1 failed that failed before
+  (`release_production_preview_semantics_follow_native_bindings_and_geometry`, Tabard's workshop).
+- `cargo test --workspace` on Fedora 45: 2,511 passed, 34 ignored, and the same 1 failed.
+- `cargo check --all-targets` from Windows for `x86_64-unknown-linux-gnu` and
+  `aarch64-apple-darwin`, with Pelt and Tabard's workshop: no errors, with the stand-in for the C
+  compiler.
+- The actions page in Chromium: 126 of 126 with WebGPU, with the portable renderer and with WebGL.
+  The actions program on Windows through UI Automation: 32 of 32.

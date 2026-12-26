@@ -5,7 +5,7 @@ use crate::pod::GenetElement;
 use crate::{
     DISABLED_ATTRIBUTE, FOCUS_FOR_ATTRIBUTE, FocusEvent, FocusPhase, GenetCtx, Key, KeyEvent,
     ListNavigation, NamedKey, PointerClick, TypeAhead, View, el, on_click, on_focus, on_key, part,
-    with_ids,
+    pop_up, with_ids,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -143,13 +143,14 @@ pub fn select_options(
             .map(|(index, option)| option_row(state, option, index))
             .collect();
         // Pressing in the list leaves the focus to the box, or the box would close it.
-        el::<_, SelectState, ()>("div", rows)
+        let list = el::<_, SelectState, ()>("div", rows)
             .attr("class", "select-list")
             .attr("role", "listbox")
             .attr("id", part("list"))
             .attr("aria-label", state.label.clone())
-            .attr("style", "position: absolute; top: 100%; left: 0;")
-            .attr(FOCUS_FOR_ATTRIBUTE, part("box"))
+            .attr("style", "position: absolute; top: 100%; inset-inline-start: 0;")
+            .attr(FOCUS_FOR_ATTRIBUTE, part("box"));
+        pop_up(list)
     });
 
     let options: Rc<[SelectOption]> = options.into();

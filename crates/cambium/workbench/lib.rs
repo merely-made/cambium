@@ -1,5 +1,7 @@
 mod float;
+mod moves;
 mod presentation;
+pub use moves::TileMove;
 pub use presentation::{
     CollapsedStack, DrawerGeometry, PresentationEvent, SplitPresentation, StackPresentation,
     WorkbenchPresentation,
@@ -103,7 +105,7 @@ pub enum DropTarget {
     Outside,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Edge {
     Left,

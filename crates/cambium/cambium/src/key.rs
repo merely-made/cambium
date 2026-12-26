@@ -98,6 +98,19 @@ impl KeyEvent {
         self.mods.ctrl || self.mods.alt || self.mods.meta
     }
 
+    /// The key for whoever reads along the lines: Right goes on and Left goes back. The two change
+    /// places in a part of the window that reads from right to left.
+    pub fn reading_key(&self) -> Option<NamedKey> {
+        let Key::Named(key) = self.key else {
+            return None;
+        };
+        Some(match key {
+            NamedKey::ArrowLeft if self.prop.reads_right_to_left() => NamedKey::ArrowRight,
+            NamedKey::ArrowRight if self.prop.reads_right_to_left() => NamedKey::ArrowLeft,
+            key => key,
+        })
+    }
+
     /// Whether the key presses a button: Enter or Space, and no shortcut.
     pub fn presses(&self) -> bool {
         matches!(self.key, Key::Named(NamedKey::Enter | NamedKey::Space)) && !self.is_shortcut()

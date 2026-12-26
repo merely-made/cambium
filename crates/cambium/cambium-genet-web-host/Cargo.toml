@@ -79,7 +79,10 @@ cambium-desktop = { version = ">=0.1.0", path = "../cambium-genet-winit-host" }
 netrender = { workspace = true, features = ["vello-cpu"] }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+cambium = { version = ">=0.7.0", path = "../cambium", features = ["locale"] }
 sprigging = { version = ">=0.4.0", path = "../sprigging" }
+surface-api.workspace = true
+workbench.workspace = true
 console_error_panic_hook = "0.1"
 tabard.workspace = true
 serde_json.workspace = true
@@ -96,6 +99,11 @@ crate-type = ["cdylib"]
 [[example]]
 name = "actions_page"
 path = "examples/actions_page/main.rs"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "catalog_page"
+path = "examples/catalog_page/main.rs"
 crate-type = ["cdylib"]
 
 [[example]]

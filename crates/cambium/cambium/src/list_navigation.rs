@@ -21,8 +21,6 @@ pub struct ListNavigation {
     /// From the last item on to the first, and back.
     pub wrap: bool,
     pub axis: ListAxis,
-    /// Left goes on and Right goes back.
-    pub right_to_left: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -40,7 +38,6 @@ impl ListNavigation {
             page: 0,
             wrap: false,
             axis: ListAxis::Vertical,
-            right_to_left: false,
         }
     }
 
@@ -65,9 +62,7 @@ impl ListNavigation {
         from: Option<usize>,
         usable: impl Fn(usize) -> bool,
     ) -> Option<usize> {
-        let Key::Named(key) = event.key else {
-            return None;
-        };
+        let key = event.reading_key()?;
         if event.is_shortcut() {
             return None;
         }
@@ -108,12 +103,8 @@ impl ListNavigation {
             NamedKey::End => Step::Last,
             NamedKey::ArrowDown if down => Step::One { on: true },
             NamedKey::ArrowUp if down => Step::One { on: false },
-            NamedKey::ArrowRight if across => Step::One {
-                on: !self.right_to_left,
-            },
-            NamedKey::ArrowLeft if across => Step::One {
-                on: self.right_to_left,
-            },
+            NamedKey::ArrowRight if across => Step::One { on: true },
+            NamedKey::ArrowLeft if across => Step::One { on: false },
             NamedKey::PageDown if self.page > 0 => Step::Page { on: true },
             NamedKey::PageUp if self.page > 0 => Step::Page { on: false },
             _ => return None,

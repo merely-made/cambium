@@ -193,7 +193,7 @@ fn scrubber(props: &RangeScrubber) -> ComponentView<Held, RangeScrubberEvent> {
             .attr("class", "range-scrubber-pin")
             .attr("role", "button")
             .attr("data-value", number(value))
-            .attr("style", format!("left: {}%;", track.percent(value)))
+            .attr("style", format!("inset-inline-start: {}%;", track.percent(value)))
             // The slider's keys reach the same values, so Tab stops there alone.
             .attr("tabindex", "-1")
             .attr(FOCUS_FOR_ATTRIBUTE, part("control"));

@@ -1,4 +1,5 @@
 use super::*;
+use crate::frame::covers::uncovered;
 
 pub(crate) const SCROLLBAR_THICKNESS: f32 = 8.0;
 pub(crate) const SCROLLBAR_INSET: f32 = 2.0;
@@ -299,10 +300,7 @@ fn is_single_line_text_control<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: Nod
 impl OwnedLayout {
     pub fn scrollbars<D: LayoutDom<NodeId = NodeId>>(&self, dom: &D) -> Vec<ScrollbarGeometry> {
         let mut out = Vec::new();
-        let doc_range = (
-            (self.content_extent.0 - self.viewport.0).max(0.0),
-            (self.content_extent.1 - self.viewport.1).max(0.0),
-        );
+        let doc_range = self.window_range();
         build_axis_bars(
             ScrollTarget::Document,
             (0.0, 0.0, self.viewport.0, self.viewport.1),
@@ -329,6 +327,25 @@ impl OwnedLayout {
         out
     }
 
+    /// Whether a box is in reach at a point, and nothing lies over it there. The bars of the window
+    /// are over everything.
+    fn in_reach_at<D: LayoutDom<NodeId = NodeId>>(
+        &self,
+        dom: &D,
+        (x, y): (f32, f32),
+    ) -> impl Fn(ScrollTarget) -> bool {
+        let hit = std::cell::LazyCell::new(move || self.hit_test(dom, x, y));
+        let holds = move |around: NodeId, node: NodeId| {
+            std::iter::successors(Some(node), |at| dom.parent(*at)).any(|at| at == around)
+        };
+        move |target| match target {
+            ScrollTarget::Document => true,
+            ScrollTarget::Element(container) => {
+                hit.is_none_or(|hit| holds(container, hit) || holds(hit, container))
+            },
+        }
+    }
+
     pub(crate) fn scrollbar_hit_at<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
@@ -336,8 +353,9 @@ impl OwnedLayout {
         y: f32,
     ) -> Option<ScrollbarHit> {
         let bars = self.scrollbars(dom);
+        let in_reach = self.in_reach_at(dom, (x, y));
         for bar in bars.into_iter().rev() {
-            if !point_in_rect(x, y, bar.hit_rect()) {
+            if !point_in_rect(x, y, bar.hit_rect()) || !in_reach(bar.target) {
                 continue;
             }
             let pos = bar.coordinate(x, y);
@@ -375,8 +393,12 @@ impl OwnedLayout {
         y: f32,
     ) -> Vec<ScrollTarget> {
         let mut targets = Vec::new();
+        let in_reach = self.in_reach_at(dom, (x, y));
         for bar in self.scrollbars(dom) {
-            if point_in_rect(x, y, bar.container_rect) && !targets.contains(&bar.target) {
+            if point_in_rect(x, y, bar.container_rect)
+                && !targets.contains(&bar.target)
+                && in_reach(bar.target)
+            {
                 targets.push(bar.target);
             }
         }
@@ -393,11 +415,10 @@ impl OwnedLayout {
         match target {
             ScrollTarget::Document => {
                 let before = self.viewport_scroll;
-                let max_x = (self.content_extent.0 - self.viewport.0).max(0.0);
-                let max_y = (self.content_extent.1 - self.viewport.1).max(0.0);
+                let range = self.window_range();
                 match axis {
-                    ScrollAxis::Horizontal => self.viewport_scroll.0 = value.clamp(0.0, max_x),
-                    ScrollAxis::Vertical => self.viewport_scroll.1 = value.clamp(0.0, max_y),
+                    ScrollAxis::Horizontal => self.viewport_scroll.0 = value.clamp(0.0, range.0),
+                    ScrollAxis::Vertical => self.viewport_scroll.1 = value.clamp(0.0, range.1),
                 }
                 self.viewport_scroll != before
             },
@@ -498,11 +519,15 @@ impl OwnedLayout {
         cursor: (f32, f32),
         dragging: Option<(ScrollTarget, ScrollAxis)>,
         alpha: &impl Fn(ScrollTarget) -> f32,
+        covers: &impl Fn(NodeId) -> Option<Vec<(f32, f32, f32, f32)>>,
     ) {
+        let in_reach = self.in_reach_at(dom, cursor);
         for bar in self.scrollbars(dom) {
             let is_dragging = dragging == Some((bar.target, bar.axis));
-            let track_hovered = point_in_rect(cursor.0, cursor.1, bar.hit_rect());
-            let container_hovered = point_in_rect(cursor.0, cursor.1, bar.container_rect);
+            let container_hovered =
+                point_in_rect(cursor.0, cursor.1, bar.container_rect) && in_reach(bar.target);
+            let track_hovered =
+                container_hovered && point_in_rect(cursor.0, cursor.1, bar.hit_rect());
             let fade_alpha = alpha(bar.target).clamp(0.0, 1.0);
             let hover_alpha = if is_dragging || track_hovered {
                 1.0
@@ -515,26 +540,28 @@ impl OwnedLayout {
             if effective <= 0.01 {
                 continue;
             }
+            let covers = match bar.target {
+                ScrollTarget::Document => Some(Vec::new()),
+                ScrollTarget::Element(container) => covers(container),
+            };
+            let Some(covers) = covers else {
+                continue;
+            };
+            let mut paint = |rect, color| {
+                for (x, y, width, height) in uncovered(rect, bar.axis, &covers) {
+                    let origin = LayoutPoint::new(x, y);
+                    let size = LayoutSize::new(width, height);
+                    list.push_overlay_rect(LayoutRect::from_origin_and_size(origin, size), color);
+                }
+            };
             let (mut thumb_color, mut track_color) =
                 scrollbar_colors(dom, &self.styles, bar.target);
             if is_dragging || track_hovered {
                 track_color.a *= effective;
-                list.push_overlay_rect(
-                    LayoutRect::from_origin_and_size(
-                        LayoutPoint::new(bar.track_rect.0, bar.track_rect.1),
-                        LayoutSize::new(bar.track_rect.2, bar.track_rect.3),
-                    ),
-                    track_color,
-                );
+                paint(bar.track_rect, track_color);
             }
             thumb_color.a *= effective;
-            list.push_overlay_rect(
-                LayoutRect::from_origin_and_size(
-                    LayoutPoint::new(bar.thumb_rect.0, bar.thumb_rect.1),
-                    LayoutSize::new(bar.thumb_rect.2, bar.thumb_rect.3),
-                ),
-                thumb_color,
-            );
+            paint(bar.thumb_rect, thumb_color);
         }
     }
 }

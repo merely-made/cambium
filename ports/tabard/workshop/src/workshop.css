@@ -17,9 +17,9 @@ button:focus-visible, .tabard-text-input:focus-visible, .slider-track:focus-visi
 button[aria-pressed="true"] { background: var(--workshop-button-pressed-background); color: var(--workshop-button-pressed-text); border-color: var(--workshop-button-pressed-border); }
 .primary-button { color: var(--workshop-primary-button-text); background: var(--workshop-primary-button-background); border-color: var(--workshop-primary-button-border); }
 .primary-button:hover { color: var(--workshop-primary-button-hover-text); background: var(--workshop-primary-button-hover-background); }
-.save-state { margin-right: 7px; font-size: var(--workshop-save-state-font-size); color: var(--workshop-save-state-text); }
+.save-state { margin-inline-end: 7px; font-size: var(--workshop-save-state-font-size); color: var(--workshop-save-state-text); }
 .workshop-body { display: flex; flex: 1; min-height: 0; }
-.theme-editor { width: 295px; flex-shrink: 0; padding: var(--workshop-theme-editor-padding); overflow-y: auto; border-right: 1px solid var(--workshop-theme-editor-border-right); background: var(--workshop-theme-editor-background); }
+.theme-editor { width: 295px; flex-shrink: 0; padding: var(--workshop-theme-editor-padding); overflow-y: auto; border-inline-end: 1px solid var(--workshop-theme-editor-border-end); background: var(--workshop-theme-editor-background); }
 .editor-intro { margin-bottom: 20px; }
 .muted { color: var(--workshop-note-text); font-size: var(--workshop-note-font-size); line-height: var(--workshop-note-line-height); margin-top: 5px; }
 .field-label { display: block; font-size: var(--workshop-field-label-font-size); color: var(--workshop-field-label-text); margin-bottom: 7px; }
@@ -28,12 +28,12 @@ button[aria-pressed="true"] { background: var(--workshop-button-pressed-backgrou
 .control-group { margin-top: 18px; }
 .control-group h3 { margin-bottom: 9px; }
 .seed-picker { display: flex; flex-wrap: wrap; gap: var(--workshop-seed-picker-gap); }
-.seed-button { flex-basis: 46%; flex-grow: 1; text-align: left; padding: var(--workshop-seed-button-padding); }
+.seed-button { flex-basis: 46%; flex-grow: 1; text-align: start; padding: var(--workshop-seed-button-padding); }
 .channel-control { margin-top: 15px; }
 .channel-label { display: flex; justify-content: space-between; color: var(--workshop-channel-label-text); font-size: var(--workshop-channel-label-font-size); margin-bottom: 7px; }
 .channel-value { color: var(--workshop-channel-value-text); }
 .slider-track { height: 16px; margin: 4px 0; background: var(--workshop-slider-track-background); border-radius: var(--workshop-slider-track-radius); border: 1px solid var(--workshop-slider-track-border); cursor: pointer; }
-.slider-thumb { position: absolute; width: 12px; height: 20px; margin-left: -6px; top: -3px; border-radius: var(--workshop-slider-thumb-radius); border: 2px solid var(--workshop-slider-thumb-border); background: var(--workshop-slider-thumb-background); }
+.slider-thumb { position: absolute; width: 12px; height: 20px; margin-inline-start: -6px; top: -3px; border-radius: var(--workshop-slider-thumb-radius); border: 2px solid var(--workshop-slider-thumb-border); background: var(--workshop-slider-thumb-background); }
 .seed-value { display: flex; align-items: center; gap: var(--workshop-seed-value-gap); padding: var(--workshop-seed-value-padding); border: 1px solid var(--workshop-seed-value-border); border-radius: var(--workshop-seed-value-radius); }
 .large-swatch { display: block; width: 32px; height: 28px; border: 1px solid var(--workshop-large-swatch-border); border-radius: var(--workshop-large-swatch-radius); }
 .hex-value { font-family: var(--workshop-hex-value-font); font-size: var(--workshop-hex-value-font-size); }
@@ -47,14 +47,14 @@ button[aria-pressed="true"] { background: var(--workshop-button-pressed-backgrou
 .confirmation button { margin-top: 8px; }
 .stylesheet-panel { margin-top: 24px; padding-top: var(--workshop-stylesheet-panel-padding-top); border-top: 1px solid var(--workshop-stylesheet-panel-border-top); }
 .application-canvas { margin: 14px 0; border: 1px solid var(--workshop-application-canvas-border); border-radius: var(--workshop-application-canvas-radius); overflow: hidden; }
-.stylesheet-panel > button, .stylesheet-actions button { margin: 8px 6px 8px 0; }
+.stylesheet-panel > button, .stylesheet-actions button { margin: 8px 0; margin-inline-end: 6px; }
 .tabard-stylesheet-input { display: block; width: 100%; height: 200px; padding: var(--workshop-stylesheet-input-padding); font-family: var(--workshop-stylesheet-input-font); font-size: var(--workshop-stylesheet-input-font-size); line-height: var(--workshop-stylesheet-input-line-height); color: var(--workshop-stylesheet-input-text); background: var(--workshop-stylesheet-input-background); border: 1px solid var(--workshop-stylesheet-input-border); border-radius: var(--workshop-stylesheet-input-radius); white-space: pre-wrap; }
 .tabard-stylesheet-input:focus-visible { outline: 2px solid var(--workshop-stylesheet-input-focus-outline); outline-offset: 2px; }
 .harmony-picker { display: flex; flex-wrap: wrap; gap: var(--workshop-harmony-picker-gap); }
 .harmony-picker button { font-size: var(--workshop-harmony-button-font-size); padding: var(--workshop-harmony-button-padding); }
 .control-note { color: var(--workshop-control-note-text); font-size: var(--workshop-control-note-font-size); line-height: var(--workshop-control-note-line-height); margin-top: 8px; }
 .library-list { display: flex; flex-direction: column; gap: var(--workshop-library-list-gap); }
-.library-theme { text-align: left; }
+.library-theme { text-align: start; }
 .library-actions { display: flex; flex-wrap: wrap; gap: var(--workshop-library-actions-gap); margin-top: 18px; }
 .library-actions button { font-size: var(--workshop-library-button-font-size); }
 .preview-area { flex: 1; min-width: 0; padding: var(--workshop-preview-area-padding); overflow-y: auto; }
@@ -96,7 +96,7 @@ button[aria-pressed="true"] { background: var(--workshop-button-pressed-backgrou
 @media (max-width: 720px) {
   .tabard-workshop > .cambium-title-bar { --titlebar-padding: var(--workshop-header-bar-narrow-padding); padding-top: var(--workshop-header-bar-narrow-padding-top); padding-bottom: var(--workshop-header-bar-narrow-padding-bottom); gap: var(--workshop-header-bar-narrow-gap); }
   .workshop-body { flex-direction: column; overflow-y: auto; }
-  .theme-editor { width: 100%; overflow-y: visible; border-right: none; border-bottom: 1px solid var(--workshop-theme-editor-narrow-border-bottom); }
+  .theme-editor { width: 100%; overflow-y: visible; border-inline-end: none; border-bottom: 1px solid var(--workshop-theme-editor-narrow-border-bottom); }
   .preview-area { overflow-y: visible; padding: var(--workshop-preview-area-narrow-padding); }
   .seed-button { flex-basis: 21%; }
   .specimen-card { width: 100%; }

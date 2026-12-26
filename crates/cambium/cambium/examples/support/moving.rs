@@ -27,7 +27,7 @@ impl Default for Moving {
 
 fn parts(of: &Split, names: [&'static str; 2], set: fn(&mut Moving, f32)) -> Row {
     let part = |name| el::<_, Moving, ()>("div", name).attr("class", "catalog-part");
-    Box::new(split(of, 320.0, 110.0, set, part(names[0]), part(names[1])))
+    Box::new(split(of, 200.0, 110.0, set, part(names[0]), part(names[1])))
 }
 
 pub fn view(

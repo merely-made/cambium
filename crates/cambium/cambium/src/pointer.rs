@@ -93,6 +93,11 @@ impl PointerEvent {
         self
     }
 
+    /// How far across the element the pointer is, from the side where its lines begin.
+    pub fn from_start(&self) -> f32 {
+        self.prop.from_start(self.local.0, self.size.0)
+    }
+
     pub fn capture_pointer(&self) {
         if self.phase == PointerPhase::Down {
             self.capture_requested.set(true);

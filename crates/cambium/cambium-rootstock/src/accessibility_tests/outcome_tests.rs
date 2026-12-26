@@ -28,6 +28,45 @@ impl Accessibility for Publisher {
     }
 }
 
+struct Told(Rc<RefCell<Vec<bool>>>);
+impl Accessibility for Told {
+    fn adapter_state(&self) -> Adapter {
+        Adapter::Installed
+    }
+
+    fn sync(
+        &mut self,
+        _: &crate::A11yOwner,
+        _: &WindowDom<'_>,
+        _: &OwnedLayout,
+        _: &sprigging::LeafRegistry<u64>,
+        _: &ProducerRegistry,
+        _: Option<u64>,
+        _: f64,
+    ) -> A11ySync {
+        A11ySync {
+            publication: Publication::default(),
+            requests: Vec::new(),
+        }
+    }
+
+    fn set_window_focus(&mut self, focused: bool) {
+        self.0.borrow_mut().push(focused);
+    }
+}
+
+#[test]
+fn the_adapter_hears_where_the_keyboard_is_and_that_from_the_first_time_on() {
+    let mut host = counter_host();
+    let told = Rc::new(RefCell::new(Vec::new()));
+    host.s.a11y = Some(Box::new(Told(told.clone())));
+    // The host takes a window for focused until it hears otherwise, so this is no news to it.
+    host.set_window_focus(true);
+    host.set_window_focus(false);
+    host.set_window_focus(true);
+    assert_eq!(*told.borrow(), [true, false, true]);
+}
+
 #[test]
 fn publication_observer_tracks_refusal_retry_skips_and_disposal_without_dispatch_claims() {
     let mut host = counter_host();

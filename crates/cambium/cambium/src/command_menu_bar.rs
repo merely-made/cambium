@@ -4,7 +4,8 @@ use crate::menu::{HoldsMenu, Menu, MenuKey, MenuLook, MenuPlace, menu_at, menu_r
 use crate::{
     CommandEvent, CommandItem, ElementView, FocusWithin, GenetCtx, GenetElement, HoverEvent,
     HoverPhase, Key, KeyEvent, ListAxis, ListNavigation, NamedKey, PointerClick, TypeAhead, View,
-    el, focusable, focusable_if, on_click, on_focus_within, on_hover, on_key, request_focus,
+    el, focusable, focusable_if, on_click, on_focus_within, on_hover, on_key, pop_up,
+    request_focus,
 };
 
 type BarView = Box<dyn AnyView<CommandMenuBarState, CommandEvent, GenetCtx, GenetElement>>;
@@ -360,7 +361,7 @@ fn menu_view(
         .attr("aria-label", around.unwrap_or_else(|| label.to_owned()))
         .attr("tabindex", "0")
         .attr("aria-activedescendant", row_id(&id, &state.place.at));
-    request_focus(focusable(view), state.focus_active)
+    pop_up(request_focus(focusable(view), state.focus_active))
 }
 
 enum Answer {

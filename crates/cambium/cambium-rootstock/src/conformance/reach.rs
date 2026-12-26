@@ -8,9 +8,12 @@ use uxtree::conformance::Target;
 use uxtree::envelope::TreeAddress;
 
 use super::Painted;
-use super::window::Window;
+use super::window::{ROUNDING, Window, is_plain};
 use crate::owned_layout::custom_leaf_key;
 use crate::{HostTree, LeafRegistry, NodeId, cover};
+
+/// How wide a window is that has to do without scrolling sideways, in px, by WCAG 1.4.10.
+const NARROWEST: f32 = 320.0;
 
 const ACTIONS: [Action; 10] = [
     Action::Click,
@@ -73,6 +76,60 @@ pub(super) fn unrouted<State>(
         }
     }
     unrouted
+}
+
+/// What can be used and no scrolling shows as a whole, with how much of its width and height stays
+/// out of view.
+pub(super) fn cut_off<State>(
+    window: &Window<'_>,
+    tree: &impl HostTree<State>,
+) -> HashMap<NodeId, [f64; 2]> {
+    let is_used = |said: &Node| is_target(said) || said.supports_action(Action::Focus);
+    let used = window
+        .published()
+        .filter(|(_, said)| is_used(said) && !said.is_disabled())
+        .filter(|(node, _)| !window.is_whole(*node));
+    let is_moved = |around| tree.wheel_target(around).is_some();
+    let lost = used.filter_map(|(node, _)| {
+        let lost = window.layout.out_of_reach(window.dom, node, is_moved)?;
+        let lost = lost.map(|side| if side > ROUNDING { side.into() } else { 0.0 });
+        (lost != [0.0; 2]).then_some((node, lost))
+    });
+    lost.collect()
+}
+
+/// The outermost of them. What lies in one is out of view for the same reason.
+pub(super) fn outermost<T: Copy>(
+    window: &Window<'_>,
+    lost: &HashMap<NodeId, T>,
+) -> Vec<(TreeAddress, T)> {
+    let outermost = window.published().filter_map(|(node, _)| {
+        let mut around = window.chain(node).skip(1);
+        let by = lost.get(&node)?;
+        (!around.any(|node| lost.contains_key(&node))).then(|| (window.address(node), *by))
+    });
+    outermost.collect()
+}
+
+/// What makes a window that scrolls down scroll sideways too, each with how far it reaches past
+/// the window's edge. A narrow window may.
+pub(super) fn too_wide(window: &Window<'_>) -> Vec<(TreeAddress, f64)> {
+    let layout = window.layout;
+    let (width, (sideways, down)) = (layout.viewport().0, layout.window_range());
+    if width < NARROWEST || sideways <= ROUNDING || down <= ROUNDING {
+        return Vec::new();
+    }
+    let edge = width - layout.viewport_scroll().0;
+    let past = window.published().filter_map(|(node, said)| {
+        let (x, _, width, _) = layout.uncut_rect(window.dom, node)?;
+        let by = x + width - edge;
+        (by > ROUNDING && !is_plain(said)).then_some((node, by.into()))
+    });
+    let found = outermost(window, &past.collect());
+    match found.is_empty() {
+        true => vec![(window.root, sideways.into())],
+        false => found,
+    }
 }
 
 /// What takes every press on a stop of the Tab key instead of it, if something does.
@@ -195,11 +252,16 @@ impl Targets {
         window.said(node).is_some_and(is_target) && !is_whole
     }
 
-    /// All of them. Each counts where it shows the most, and is only beside others elsewhere.
-    pub(super) fn found(self, window: &Window<'_>) -> Vec<(TreeAddress, Target)> {
+    /// All of them. Each counts where it shows the most, and is only beside others elsewhere. What
+    /// never shows as a whole has no size of its own.
+    pub(super) fn found(
+        self,
+        window: &Window<'_>,
+        cut_off: &HashMap<NodeId, [f64; 2]>,
+    ) -> Vec<(TreeAddress, Target)> {
         let found = self.found.into_iter().enumerate();
         let judged = found.map(|(at, (node, mut target))| {
-            target.is_exempt |= self.most[&node].at != at;
+            target.is_exempt |= self.most[&node].at != at || cut_off.contains_key(&node);
             (window.address(node), target)
         });
         judged.collect()

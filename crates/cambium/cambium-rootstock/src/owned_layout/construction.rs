@@ -49,7 +49,7 @@ impl OwnedLayout {
         let layout_with_text_us = elapsed_us(phase.elapsed());
         let phase = crate::Instant::now();
         let window_axes = styles.viewport_scroll_axes();
-        let content_extent = content_extent(dom, &styles, &fragments, window_axes);
+        let content_extent = content_extent(&styles, &fragments, window_axes);
         let content_extent_us = elapsed_us(phase.elapsed());
         Self {
             style_set,
@@ -209,7 +209,7 @@ impl OwnedLayout {
         self.content_extent_us = if measure_extent {
             let phase = crate::Instant::now();
             self.content_extent =
-                content_extent(dom, &self.styles, &self.fragments, self.window_axes);
+                content_extent(&self.styles, &self.fragments, self.window_axes);
             elapsed_us(phase.elapsed())
         } else {
             0

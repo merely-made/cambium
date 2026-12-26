@@ -39,7 +39,7 @@ use winit::platform::scancode::PhysicalKeyExtScancode;
 use winit::window::{Window, WindowId};
 use workbench::{
     ContentSource, DocumentRef, DropTarget, Edge, SettingsRef, SplitAxis, Tile, TileBranch,
-    TileEvent, TileId, TileTree, WorkbenchEffect,
+    TileEvent, TileId, TileMove, TileTree, WorkbenchEffect,
 };
 
 use crate::appearance::{
@@ -60,6 +60,7 @@ use tabard::theme::choice::{InMemoryThemeChoiceStore, ThemeChoiceStore};
 
 mod accessibility;
 mod appearance_native;
+mod chrome_keys;
 mod controls;
 mod preferences;
 mod raster;
@@ -872,9 +873,30 @@ struct ChromeAddressInput {
     replace_on_insert: bool,
 }
 
+/// A menu that is open in the window's own controls, for the pane in front.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-struct ChromeEngineMenu {
+struct ChromeMenu {
     tile: TileId,
+    holds: MenuOf,
+    /// It was opened on the tab, not with its button.
+    from_tab: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum MenuOf {
+    Engines,
+    Moves,
+}
+
+impl ChromeMenu {
+    /// What has the focus again once the menu is closed.
+    fn opener(self) -> FrisketA11yTarget {
+        match self.holds {
+            _ if self.from_tab => FrisketA11yTarget::Tab(self.tile),
+            MenuOf::Engines => FrisketA11yTarget::ChromeAction(ChromeAction::ToggleEngineMenu),
+            MenuOf::Moves => FrisketA11yTarget::ChromeAction(ChromeAction::TogglePaneMenu),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -995,7 +1017,8 @@ const PELT_TABARD_ROLES: &str = "\
 --pelt-chrome-diagnostic-address: var(--tabard-color-secondary); --pelt-chrome-diagnostic-note: var(--tabard-color-text-dim); \
 --pelt-chrome-tabbar: var(--tabard-color-surface-2); --pelt-chrome-tab-text: var(--tabard-color-text-dim); --pelt-chrome-tab-surface: var(--tabard-color-surface); \
 --pelt-chrome-tab-active-text: var(--tabard-color-on-primary); --pelt-chrome-tab-active-surface: var(--tabard-color-primary); --pelt-chrome-tab-close: var(--tabard-color-text); \
---pelt-chrome-content-surface: var(--tabard-color-bg); --pelt-chrome-divider: var(--tabard-color-surface-hover); }\n";
+--pelt-chrome-content-surface: var(--tabard-color-bg); --pelt-chrome-divider: var(--tabard-color-surface-hover); \
+--pelt-chrome-focus: var(--tabard-color-focus); }\n";
 
 fn capability_label(capability: inker::A11yCapability) -> &'static str {
     match capability {
@@ -1156,7 +1179,7 @@ struct WorkspaceApp {
     chrome_status: ChromeStatus,
     last_chrome_document: Option<ChromeDocument>,
     chrome_address: Option<ChromeAddressInput>,
-    chrome_engine_menu: Option<ChromeEngineMenu>,
+    chrome_menu: Option<ChromeMenu>,
     chrome_inspector_open: bool,
     appearance: AppearanceSettingsProvider<Box<dyn ThemeChoiceStore>>,
     chrome_appearance_open: bool,
@@ -1167,6 +1190,8 @@ struct WorkspaceApp {
     preferences_stale: Arc<AtomicBool>,
     preference_watch: Option<cambium_winit::preferences::Watch>,
     editor_requested: bool,
+    /// A pane that was sent out of the window from its menu.
+    tearout_requested: Option<TileId>,
     browser_redraw_owed: bool,
     editor: Option<crate::appearance_editor::EditorWindow>,
     editor_idle: cambium_rootstock::IdlePolicy,
@@ -1546,7 +1571,7 @@ impl WorkspaceApp {
             chrome_status: ChromeStatus::Ready,
             last_chrome_document: None,
             chrome_address: None,
-            chrome_engine_menu: None,
+            chrome_menu: None,
             chrome_inspector_open: false,
             appearance,
             chrome_appearance_open: false,
@@ -1557,6 +1582,7 @@ impl WorkspaceApp {
             preferences_stale: Default::default(),
             preference_watch: None,
             editor_requested: false,
+            tearout_requested: None,
             browser_redraw_owed: false,
             editor: None,
             editor_idle: cambium_rootstock::IdlePolicy::Wait,
@@ -1693,7 +1719,7 @@ impl WorkspaceApp {
     }
 
     fn refresh_chrome(&mut self) {
-        self.dismiss_chrome_engine_menu_if_focus_changed();
+        self.dismiss_chrome_menu_if_focus_changed();
         let chrome = self.config.chrome.then(|| self.chrome_model());
         self.frisket.set_chrome(chrome);
         // Pelt's own two palettes know no higher contrast, Tabard's do.
@@ -1763,6 +1789,7 @@ impl WorkspaceApp {
                 self.frisket.set_chrome_stylesheet(None);
             }
         }
+        self.settle_chrome_focus();
     }
 
     fn chrome_engine_choices() -> Vec<ChromeEngineChoice> {
@@ -1787,17 +1814,15 @@ impl WorkspaceApp {
         }
     }
 
-    fn dismiss_chrome_engine_menu_if_focus_changed(&mut self) {
-        if self
-            .chrome_engine_menu
-            .is_some_and(|menu| self.workspace.focused_tile() != Some(menu.tile))
-        {
-            self.chrome_engine_menu = None;
+    fn dismiss_chrome_menu_if_focus_changed(&mut self) {
+        let open = self.chrome_menu;
+        if open.is_some_and(|menu| self.workspace.focused_tile() != Some(menu.tile)) {
+            self.chrome_menu = None;
         }
     }
 
-    fn clear_chrome_engine_menu(&mut self) {
-        self.chrome_engine_menu = None;
+    fn clear_chrome_menu(&mut self) {
+        self.chrome_menu = None;
     }
 
     fn clear_chrome_appearance(&mut self) {
@@ -1851,6 +1876,7 @@ impl WorkspaceApp {
                 can_go_forward: false,
                 engine_label: "Auto".to_owned(),
                 engine_menu_open: false,
+                pane_menu: None,
                 engine_selected: None,
                 engine_choices: Self::chrome_engine_choices(),
                 inspector: None,
@@ -1966,9 +1992,12 @@ impl WorkspaceApp {
             can_go_back: controller.is_some_and(PeltController::can_go_back),
             can_go_forward: controller.is_some_and(PeltController::can_go_forward),
             engine_label,
-            engine_menu_open: self
-                .chrome_engine_menu
-                .is_some_and(|menu| menu.tile == tile),
+            engine_menu_open: self.shows_menu(tile, MenuOf::Engines),
+            pane_menu: self.shows_menu(tile, MenuOf::Moves).then(|| {
+                let ways = self.workspace.tree().moves(tile);
+                let ways = ways.into_iter().map(|(way, _)| way);
+                cambium::pane_move_items(ways, &cambium::PaneMoveWords::default(), false)
+            }),
             engine_selected,
             engine_choices: Self::chrome_engine_choices(),
             inspector: self
@@ -2070,20 +2099,26 @@ impl WorkspaceApp {
         true
     }
 
-    fn toggle_chrome_engine_menu(&mut self) -> bool {
+    fn shows_menu(&self, tile: TileId, holds: MenuOf) -> bool {
+        let open = self.chrome_menu;
+        open.is_some_and(|menu| menu.tile == tile && menu.holds == holds)
+    }
+
+    fn toggle_chrome_menu(&mut self, holds: MenuOf) -> bool {
         let Some(tile) = self.workspace.focused_tile() else {
             return false;
         };
-        if self.chrome_engine_menu == Some(ChromeEngineMenu { tile }) {
-            self.clear_chrome_engine_menu();
-        } else {
-            self.chrome_engine_menu = Some(ChromeEngineMenu { tile });
-        }
+        let menu = ChromeMenu {
+            tile,
+            holds,
+            from_tab: false,
+        };
+        self.chrome_menu = (!self.shows_menu(tile, holds)).then_some(menu);
         true
     }
 
     fn choose_chrome_engine(&mut self, choice: ChromeEngineChoice) -> bool {
-        let Some(menu) = self.chrome_engine_menu.take() else {
+        let Some(menu) = self.chrome_menu.take() else {
             return false;
         };
         if self.workspace.focused_tile() != Some(menu.tile) {
@@ -2238,21 +2273,14 @@ impl WorkspaceApp {
         }
         if !matches!(
             action,
-            ChromeAction::ToggleEngineMenu | ChromeAction::ChooseEngine(_)
+            ChromeAction::ToggleEngineMenu
+                | ChromeAction::ChooseEngine(_)
+                | ChromeAction::TogglePaneMenu
+                | ChromeAction::MovePane(_)
         ) {
-            self.clear_chrome_engine_menu();
+            self.clear_chrome_menu();
         }
-        if !matches!(
-            action,
-            ChromeAction::ToggleAppearance
-                | ChromeAction::ChooseTheme(_)
-                | ChromeAction::ChooseSavedTheme(_)
-                | ChromeAction::ChooseThemeMode(_)
-                | ChromeAction::SchemeBySystem
-                | ChromeAction::ChooseSetting { .. }
-                | ChromeAction::EditThemes
-        ) && !controls::is_controls_action(action)
-        {
+        if !chrome_keys::is_of_the_drawer(action) {
             self.clear_chrome_appearance();
         }
         match action {
@@ -2295,8 +2323,10 @@ impl WorkspaceApp {
                 self.begin_address_edit();
                 true
             },
-            ChromeAction::ToggleEngineMenu => self.toggle_chrome_engine_menu(),
+            ChromeAction::ToggleEngineMenu => self.toggle_chrome_menu(MenuOf::Engines),
             ChromeAction::ChooseEngine(choice) => self.choose_chrome_engine(choice),
+            ChromeAction::TogglePaneMenu => self.toggle_chrome_menu(MenuOf::Moves),
+            ChromeAction::MovePane(at) => self.move_pane(at),
             ChromeAction::ToggleInspector => self.toggle_chrome_inspector(),
             ChromeAction::ToggleAppearance => self.toggle_chrome_appearance(),
             ChromeAction::ChooseTheme(theme) => self.choose_chrome_theme(theme),
@@ -2320,6 +2350,10 @@ impl WorkspaceApp {
     }
 
     fn handle_chrome_key(&mut self, key: &Key, state: ElementState) -> bool {
+        self.walk_chrome(key, state) || self.type_in_chrome(key, state)
+    }
+
+    fn type_in_chrome(&mut self, key: &Key, state: ElementState) -> bool {
         if self.chrome_controls.has_focus() {
             return self.handle_controls_key(key, state);
         }
@@ -2352,7 +2386,7 @@ impl WorkspaceApp {
             return self.handle_controls_ime(ime);
         }
         if self.chrome_address.is_none() {
-            return false;
+            return self.accessibility.frisket_focus().is_some();
         }
         if let winit::event::Ime::Commit(text) = ime {
             self.append_chrome_address(text);
@@ -2637,6 +2671,9 @@ impl WorkspaceApp {
         let appearance_overlay = pane_frame
             .appearance_rect
             .map(|rect| fragment_placement(rect, (self.width, self.height), self.scale_factor));
+        let menu_overlay = pane_frame
+            .menu_rect
+            .map(|rect| fragment_placement(rect, (self.width, self.height), self.scale_factor));
         let capture_now = self.config.workspace_receipt.is_some()
             && self.receipt_complete
             && self.workspace_receipt_outcome.is_none()
@@ -2792,6 +2829,16 @@ impl WorkspaceApp {
                 self.width,
                 self.height,
                 appearance_overlay,
+            );
+        }
+        if let Some(menu_overlay) = menu_overlay {
+            host.renderer().compose_external_texture(
+                &frame_view,
+                &target,
+                host.format(),
+                self.width,
+                self.height,
+                menu_overlay,
             );
         }
         let captured = if let Some(source) = receipt_view.as_ref() {
@@ -3083,9 +3130,9 @@ impl WorkspaceApp {
             error,
             ..
         } = effect;
-        self.dismiss_chrome_engine_menu_if_focus_changed();
+        self.dismiss_chrome_menu_if_focus_changed();
         if navigated {
-            self.clear_chrome_engine_menu();
+            self.clear_chrome_menu();
             self.clear_chrome_appearance();
         }
         if let Some(error) = error {
@@ -3130,7 +3177,7 @@ impl WorkspaceApp {
         }
         if outcome.changed() {
             if self.workspace.focused_tile() != focused_before {
-                self.clear_chrome_engine_menu();
+                self.clear_chrome_menu();
                 self.clear_chrome_appearance();
             }
             self.frisket.set_tree(self.workspace.tree());
@@ -3615,7 +3662,7 @@ impl WorkspaceApp {
         redraw
     }
 
-    fn pointer_down(&mut self) -> bool {
+    fn press_under_pointer(&mut self) -> bool {
         let (x, y) = self.cursor;
         if let Some(direction) = self.csd_resize_edge()
             && let Some(window) = self.window.as_deref()
@@ -3627,13 +3674,13 @@ impl WorkspaceApp {
             Some(FrisketHit::ChromeAction(action)) => self.apply_chrome_action(action),
             Some(FrisketHit::Close(tile)) => {
                 self.clear_chrome_address();
-                self.clear_chrome_engine_menu();
+                self.clear_chrome_menu();
                 self.clear_chrome_appearance();
                 self.apply_tile_event(TileEvent::Closed(tile), None)
             },
             Some(FrisketHit::Divider { target, split_rect }) => {
                 self.clear_chrome_address();
-                self.clear_chrome_engine_menu();
+                self.clear_chrome_menu();
                 self.clear_chrome_appearance();
                 let Some(fractions) = self.workspace.tree().fractions_at(&target.path) else {
                     return false;
@@ -3661,10 +3708,10 @@ impl WorkspaceApp {
             Some(FrisketHit::Tab(tile)) => {
                 #[cfg(all(target_os = "macos", feature = "macos-present"))]
                 let chrome_changed = self.chrome_address.is_some()
-                    || self.chrome_engine_menu.is_some()
+                    || self.chrome_menu.is_some()
                     || self.chrome_appearance_open;
                 self.clear_chrome_address();
-                self.clear_chrome_engine_menu();
+                self.clear_chrome_menu();
                 self.clear_chrome_appearance();
                 self.gesture = Some(PointerGesture::Tab(TabDrag {
                     tile,
@@ -3679,7 +3726,7 @@ impl WorkspaceApp {
             },
             Some(FrisketHit::Content(_)) => {
                 self.clear_chrome_address();
-                self.clear_chrome_engine_menu();
+                self.clear_chrome_menu();
                 self.clear_chrome_appearance();
                 self.gesture = Some(PointerGesture::Content);
                 let effect = self.workspace.input(SessionInput::PointerButton {
@@ -3696,7 +3743,7 @@ impl WorkspaceApp {
             Some(FrisketHit::Chrome) => {
                 self.clear_chrome_address();
                 let changed =
-                    self.chrome_engine_menu.take().is_some() || self.chrome_appearance_open;
+                    self.chrome_menu.take().is_some() || self.chrome_appearance_open;
                 self.clear_chrome_appearance();
                 if let Some(window) = self.window.clone() {
                     if self
@@ -3989,6 +4036,7 @@ fn tearout_error_chrome(
         can_go_forward: false,
         engine_label: "Unavailable".to_owned(),
         engine_menu_open: false,
+        pane_menu: None,
         engine_selected: None,
         engine_choices: Vec::new(),
         inspector: None,
@@ -4253,13 +4301,10 @@ impl TearoutWindow {
             return false;
         };
         match (request.action, target) {
-            (Action::Focus, WorkspaceA11yActionTarget::Frisket(node)) => self
-                .frisket
-                .accessibility_target(node)
-                .is_some_and(|target| {
-                    self.accessibility
-                        .set_focus(WorkspaceA11yFocus::Frisket(target))
-                }),
+            (Action::Focus, WorkspaceA11yActionTarget::Frisket(node)) => {
+                let target = self.frisket.accessibility_target(node);
+                target.is_some_and(|target| self.move_focus(Some(target)))
+            },
             (Action::Click, WorkspaceA11yActionTarget::Frisket(node)) => {
                 match self.frisket.accessibility_target(node) {
                     Some(FrisketA11yTarget::Close(tile)) => {
@@ -4286,6 +4331,7 @@ impl TearoutWindow {
             (Action::Focus, WorkspaceA11yActionTarget::Document(target)) => self
                 .document_action_is_current(target, DocumentA11yAction::Focus)
                 .then(|| {
+                    self.move_focus(None);
                     self.accessibility
                         .set_focus(WorkspaceA11yFocus::Document(request.target_node))
                 })
@@ -4420,6 +4466,7 @@ impl TearoutWindow {
         }
         let (logical_width, logical_height) = self.logical_size();
         self.refresh_accessibility_content_regions();
+        self.frisket.show_focus(self.accessibility.frisket_focus());
         let pane = self.frisket.frame(logical_width, logical_height)?;
         self.workspace
             .set_content_rects(pane.content_rects.iter().copied());
@@ -4558,6 +4605,7 @@ impl TearoutWindow {
                     return TearoutEvent::Keep { redraw: false };
                 };
                 if state == ElementState::Pressed && button == MouseButton::Left {
+                    self.move_focus(None);
                     match self.frisket.hit(self.cursor.0, self.cursor.1) {
                         Some(FrisketHit::Tab(tile)) => {
                             let changed = self.workspace.apply(&TileEvent::Activated(tile));
@@ -4610,6 +4658,9 @@ impl TearoutWindow {
                         redraw: self.apply_effect(effect),
                     };
                 }
+                if let Some(answer) = self.walk_chrome(&event.logical_key, event.state) {
+                    return answer;
+                }
                 let surface = self
                     .workspace
                     .focused_tile()
@@ -4653,7 +4704,10 @@ impl TearoutWindow {
             WindowEvent::Focused(focused) => {
                 self.native_focus_observed |= focused;
                 self.accessibility.update_window_focus(focused);
-                let effect = self.workspace.input(SessionInput::Focus(focused));
+                let is_in_page = self.accessibility.frisket_focus().is_none();
+                let effect = self
+                    .workspace
+                    .input(SessionInput::Focus(focused && is_in_page));
                 TearoutEvent::Keep {
                     redraw: self.apply_effect(effect),
                 }
@@ -5231,6 +5285,12 @@ impl ApplicationHandler for WorkspaceApp {
     fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.catch_up_with_preferences();
         self.service_editor(event_loop);
+        if let Some(tile) = self.tearout_requested.take() {
+            let to = DropTarget::Outside;
+            if self.apply_tile_event(TileEvent::Dragged { tile, to }, Some(event_loop)) {
+                self.request_redraw();
+            }
+        }
         if self.browser_redraw_owed && !self.editor_owns_frame() {
             self.browser_redraw_owed = false;
             self.request_redraw();
@@ -5433,10 +5493,12 @@ impl ApplicationHandler for WorkspaceApp {
                 button: ButtonSource::Mouse(MouseButton::Right),
                 ..
             } => {
-                if matches!(
-                    self.frisket.hit(self.cursor.0, self.cursor.1),
-                    Some(FrisketHit::Chrome)
-                ) && let Some(window) = self.window.as_deref()
+                let hit = self.frisket.hit(self.cursor.0, self.cursor.1);
+                if let Some(FrisketHit::Tab(tile)) = hit {
+                    self.open_tab_menu(tile);
+                    self.request_redraw();
+                } else if hit == Some(FrisketHit::Chrome)
+                    && let Some(window) = self.window.as_deref()
                 {
                     window.show_window_menu(
                         winit::dpi::PhysicalPosition::new(
@@ -5479,6 +5541,9 @@ impl ApplicationHandler for WorkspaceApp {
                 }
             },
             WindowEvent::KeyboardInput { event, .. } => {
+                if event.repeat && self.presses_chrome(&event.logical_key) {
+                    return;
+                }
                 if self.handle_chrome_key(&event.logical_key, event.state) {
                     self.request_redraw();
                     return;
@@ -5522,6 +5587,16 @@ impl ApplicationHandler for WorkspaceApp {
                 {
                     self.request_redraw();
                 }
+                let is_plain =
+                    !self.modifiers.control && !self.modifiers.alt && !self.modifiers.meta;
+                if event.state == ElementState::Pressed
+                    && !handled
+                    && is_plain
+                    && event.logical_key == Key::Named(NamedKey::Tab)
+                    && self.enter_chrome()
+                {
+                    self.request_redraw();
+                }
             },
             WindowEvent::Ime(ime) => {
                 if self.handle_chrome_ime(&ime) {
@@ -5535,8 +5610,7 @@ impl ApplicationHandler for WorkspaceApp {
             },
             WindowEvent::Focused(focused) => {
                 self.accessibility.update_window_focus(focused);
-                let effect = self.workspace.input(SessionInput::Focus(focused));
-                self.apply_effect(effect);
+                self.tell_the_page(focused && self.accessibility.frisket_focus().is_none());
             },
             WindowEvent::RedrawRequested => {
                 self.render(event_loop);

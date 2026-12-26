@@ -76,8 +76,12 @@ rules! {
     FocusVisible "focus-visible" "WCAG 2.4.7",
     /// Text, edges and states stand out from what is behind them.
     Contrast "contrast" "WCAG 1.4.3 and 1.4.11",
+    /// A state shows to someone who can't tell colours apart.
+    StateVisible "state-visible" "WCAG 1.4.1",
     /// A target is 24 px wide and high, or has room around it.
     TargetSize "target-size" "WCAG 2.5.8",
+    /// All of a control can be scrolled to, and a window that scrolls down doesn't scroll sideways.
+    Reflow "reflow" "WCAG 1.4.10",
     /// Words say which language they are in.
     Language "language" "WCAG 3.1.1",
     /// A window has one banner, one main part and one footer.
@@ -120,6 +124,16 @@ pub struct Contrast {
     pub ratio: f64,
 }
 
+/// How far a control in a state is from looking like one beside it that isn't in it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StateLook {
+    /// In words, such as "selected".
+    pub state: &'static str,
+    /// The contrast between the two where they differ the most, from 1 to 21. What is drawn on only
+    /// one of them counts by how far it stands out.
+    pub ratio: f64,
+}
+
 /// Where the pointer can use something, in px of the window.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Target {
@@ -156,8 +170,16 @@ pub struct Facts {
     /// What looks the same with the focus and without.
     pub unmarked: Option<Vec<TreeAddress>>,
     pub contrasts: Option<Vec<(TreeAddress, Contrast)>>,
+    /// What is in a state and has one beside it to be told from.
+    pub states: Option<Vec<(TreeAddress, StateLook)>>,
     /// The same one can be there once for each view that it is in.
     pub targets: Option<Vec<(TreeAddress, Target)>>,
+    /// Controls that no scrolling brings into view, with how much of their width and height stays
+    /// out of it, in px.
+    pub cut_off: Option<Vec<(TreeAddress, [f64; 2])>>,
+    /// What makes a window that scrolls down scroll sideways too, each with how far it reaches past
+    /// the window's edge, in px.
+    pub too_wide: Vec<(TreeAddress, f64)>,
     /// Rules whose facts leave something out, such as the contrast of text over a picture.
     pub in_part: Vec<Rule>,
 }

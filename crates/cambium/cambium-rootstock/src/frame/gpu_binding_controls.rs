@@ -75,14 +75,7 @@ fn rejected_leaf_epoch_refuses_presentation_and_recovers_without_replacing_old_f
         .shared
         .leaves
         .insert(7, Box::new(BorderLeaf(bad.clone())));
-    state.surface = Some(Box::new(TestSurface(
-        genet_render_host::RenderCore::boot(netrender::NetrenderOptions {
-            enable_vello: true,
-            tile_cache_size: Some(32),
-            ..Default::default()
-        })
-        .expect("retained leaf test needs a headless adapter"),
-    )));
+    state.surface = Some(Box::new(TestSurface(crate::test_graphics::render_core(32))));
     state.window = Some(Box::new(TestWindow));
     state.runner = Some(Runner::new(
         Rc::new(RefCell::new(ScriptedDom::new())),

@@ -4,42 +4,12 @@ param(
     [string] $Out
 )
 
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-
-$Automation = [System.Windows.Automation.AutomationElement]
-$Scope = [System.Windows.Automation.TreeScope]
-$results = [System.Collections.Generic.List[object]]::new()
-
-function Test-Until([scriptblock] $Condition, [int] $Seconds = 5) {
-    $end = (Get-Date).AddSeconds($Seconds)
-    do {
-        if (& $Condition) { return $true }
-        Start-Sleep -Milliseconds 50
-    } while ((Get-Date) -lt $end)
-    $false
-}
-
-function Find-Named([string] $Name) {
-    $named = [System.Windows.Automation.PropertyCondition]::new($Automation::NameProperty, $Name)
-    $script:window.FindFirst($Scope::Descendants, $named)
-}
-
-function Get-Pattern([string] $Name, [string] $Pattern) {
-    $kind = "System.Windows.Automation.${Pattern}Pattern" -as [type]
-    (Find-Named $Name).GetCurrentPattern($kind::Pattern)
-}
+. (Join-Path $PSScriptRoot 'windows-automation.ps1')
 
 function Get-Said {
     $all = $script:window.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
     $names = @($all | ForEach-Object { $_.Current.Name })
     @($names | Where-Object { $_ -match '^\d+ [a-z]' })
-}
-
-function Add-Check([string] $Name, [scriptblock] $Condition) {
-    $passed = Test-Until $Condition
-    $results.Add([pscustomobject]@{ name = $Name; passed = $passed })
-    Write-Host ("{0} {1}" -f ($(if ($passed) { 'ok  ' } else { 'FAIL' })), $Name)
 }
 
 function Test-Heard([string] $Text) {
@@ -98,16 +68,7 @@ function Get-Everything {
     }
 }
 
-$process = Start-Process -FilePath $App -PassThru
-try {
-    $mine = [System.Windows.Automation.PropertyCondition]::new($Automation::ProcessIdProperty, $process.Id)
-    $script:window = $null
-    $found = Test-Until {
-        $script:window = $Automation::RootElement.FindFirst($Scope::Children, $mine)
-        $script:window -and (Find-Named 'Save')
-    } 60
-    if (-not $found) { throw 'the page did not reach UI Automation' }
-
+$checks = {
     (Get-Pattern 'Save' 'Invoke').Invoke()
     Add-Check 'Invoke reaches the click handler' { Test-Heard 'save clicked' }
 
@@ -212,14 +173,6 @@ try {
     Add-Check 'and does nothing' { -not (Test-Heard 'locked clicked') }
     Write-Host "     Invoke on it was refused: $refused"
     Add-Check 'an inert control is not there' { -not (Find-Named 'Behind') }
-} finally {
-    if (-not $process.HasExited) { $process.Kill() }
 }
 
-$failed = @($results | Where-Object { -not $_.passed }).Count
-Write-Host "$($results.Count - $failed) of $($results.Count) passed"
-if ($Out) {
-    [void](New-Item -ItemType Directory -Force -Path $Out)
-    $results | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Out 'windows-actions.json')
-}
-exit [int]($failed -gt 0)
+Invoke-Receipt $App 'Save' $checks $Out 'windows-actions.json'

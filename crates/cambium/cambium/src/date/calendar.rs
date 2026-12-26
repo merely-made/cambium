@@ -7,7 +7,7 @@ use meristem::ViewSequence;
 use super::{Date, DateFormat, Weekday};
 use crate::runner::ItemFocus;
 use crate::{
-    AnyView, El, FocusEvent, FocusPhase, GenetCtx, GenetElement, ItemEvent, Key, KeyEvent, Keyed,
+    AnyView, El, FocusEvent, FocusPhase, GenetCtx, GenetElement, ItemEvent, KeyEvent, Keyed,
     NamedKey, PointerClick, button, el, focusable, on_click, on_focus, on_key, part, request_focus,
     with_ids,
 };
@@ -95,9 +95,7 @@ impl Calendar {
 
     fn leads_to(&self, event: &KeyEvent) -> Option<Date> {
         let mods = event.mods;
-        let Key::Named(key) = event.key else {
-            return None;
-        };
+        let key = event.reading_key()?;
         if event.is_shortcut() {
             return None;
         }

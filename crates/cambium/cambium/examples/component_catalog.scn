@@ -57,6 +57,7 @@ expect listitem "People, position 1 of 3"
 # What opens and closes
 click button "Node details"
 expect button "Node details" [expanded]
+expect label "Controlled detail content"
 click button "Activity" in heading "Activity"
 expect region "Activity"
 expect no region "Identity"

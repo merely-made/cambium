@@ -17,6 +17,7 @@ pub(super) struct Window<'a> {
     pub(super) dom: &'a WindowDom<'a>,
     pub(super) layout: &'a OwnedLayout,
     tree: TreeId,
+    pub(super) root: TreeAddress,
     /// What is published of the document's own nodes.
     said: Rc<HashMap<NodeId, &'a Node>>,
     /// Everything in the window, in the order of the document.
@@ -40,10 +41,13 @@ impl<'a> Window<'a> {
             .collect();
         let targets = published.dom_targets.iter();
         let said = targets.filter_map(|(id, node)| Some((*node, *nodes.get(id)?)));
+        let tree = published.tree.tree_id;
+        let root = published.tree.tree.as_ref().map(|tree| tree.root);
         Self {
             dom,
             layout,
-            tree: published.tree.tree_id,
+            tree,
+            root: (tree, root.unwrap_or(A11yNodeId(0))),
             said: Rc::new(said.collect()),
             order: dom.members().map(|member| member.node()).collect(),
             part,
@@ -56,6 +60,7 @@ impl<'a> Window<'a> {
             dom: self.dom,
             layout,
             tree: self.tree,
+            root: self.root,
             said: self.said.clone(),
             order: self.order.clone(),
             part: self.part,

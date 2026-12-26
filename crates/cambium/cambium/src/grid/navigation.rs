@@ -1,6 +1,6 @@
 //! How keys go through the cells of a grid. Every grid keeps to these rules.
 use super::GridFocus;
-use crate::{Key, KeyEvent, NamedKey};
+use crate::{KeyEvent, NamedKey};
 
 /// The way through a grid of so many rows and columns, with its header above the first row.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -9,8 +9,6 @@ pub struct GridNavigation {
     pub columns: usize,
     /// How many rows Page Up and Page Down go. A grid goes as many as can be seen in it at once.
     pub page: usize,
-    /// Left goes on and Right goes back.
-    pub right_to_left: bool,
 }
 
 impl GridNavigation {
@@ -19,7 +17,6 @@ impl GridNavigation {
             rows,
             columns,
             page: 10,
-            right_to_left: false,
         }
     }
 
@@ -40,9 +37,7 @@ impl GridNavigation {
     /// Where a key leads from a cell. That is the cell itself at an edge, so that the key does
     /// nothing else either. `None` says that the key is no way through a grid.
     pub fn go(&self, event: &KeyEvent, from: GridFocus) -> Option<GridFocus> {
-        let Key::Named(key) = event.key else {
-            return None;
-        };
+        let key = event.reading_key()?;
         if event.mods.alt || event.mods.meta {
             return None;
         }
@@ -64,15 +59,8 @@ impl GridNavigation {
             (NamedKey::ArrowDown, _) => (down(1), col),
             (NamedKey::PageUp, _) => (row.map(|row| row.saturating_sub(page)), col),
             (NamedKey::PageDown, _) => (down(page), col),
-            (NamedKey::ArrowLeft | NamedKey::ArrowRight, _) => {
-                let on = matches!(key, NamedKey::ArrowRight) != self.right_to_left;
-                let col = if on {
-                    (col + 1).min(last_col)
-                } else {
-                    col.saturating_sub(1)
-                };
-                (row, col)
-            },
+            (NamedKey::ArrowLeft, _) => (row, col.saturating_sub(1)),
+            (NamedKey::ArrowRight, _) => (row, (col + 1).min(last_col)),
             _ => return None,
         };
         Some(GridFocus::at(row, col))

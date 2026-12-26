@@ -97,10 +97,8 @@ fn disclosure_content_acts_on_application_state_beside_the_widget_state() {
         Some("turns-panel")
     );
     assert_eq!(attr(&dom.borrow(), trigger, "aria-expanded"), Some("true"));
-    assert_eq!(
-        attr(&dom.borrow(), panel, "aria-labelledby"),
-        Some("turns-trigger")
-    );
+    // A name on it would be heard instead of its words, or not at all: it has no role.
+    assert_eq!(attr(&dom.borrow(), panel, "aria-labelledby"), None);
     runner.set_focus(Some(trigger));
     runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Space)));
     assert!(!runner.state().turns.expanded);

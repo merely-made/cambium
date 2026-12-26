@@ -82,14 +82,7 @@ impl Accessibility for Adapter {
 #[test]
 #[ignore = "actual GPU; serialized native accessibility submission-tail control"]
 fn pending_submission_does_not_reproject_the_prior_accessibility_tree() {
-    let core = Arc::new(
-        RenderCore::boot(netrender::NetrenderOptions {
-            enable_vello: true,
-            tile_cache_size: Some(16),
-            ..Default::default()
-        })
-        .expect("the control requires an actual headless adapter"),
-    );
+    let core = Arc::new(crate::test_graphics::render_core(16));
     let count = Rc::new(Cell::new(0));
     let mut state = HostState::<(), Logic, Child>::new();
     state.shared.render_core = Some(core.clone());

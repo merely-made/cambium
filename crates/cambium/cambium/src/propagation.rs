@@ -1,7 +1,8 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use genet_scripted_dom::NodeId;
+use genet_scripted_dom::{NodeId, ScriptedDom};
+use layout_dom_api::TextDirection;
 
 use crate::runner::{InCell, ItemFocus};
 
@@ -22,6 +23,7 @@ struct Flags {
     key_target: Option<NodeId>,
     in_cell: Option<(NodeId, InCell)>,
     clicked: Option<NodeId>,
+    right_to_left: bool,
     item_focus: Option<(NodeId, ItemFocus)>,
 }
 
@@ -54,6 +56,31 @@ impl Propagation {
         let mut flags = self.flags.get();
         flags.clicked = control;
         self.flags.set(flags);
+    }
+
+    /// Tells what hears the event at this node which way that part of the window reads.
+    pub(crate) fn say_direction(&self, dom: &ScriptedDom, node: NodeId) {
+        self.set_right_to_left(TextDirection::of(dom, node) == TextDirection::Rtl);
+    }
+
+    pub(crate) fn set_right_to_left(&self, right_to_left: bool) {
+        let mut flags = self.flags.get();
+        flags.right_to_left = right_to_left;
+        self.flags.set(flags);
+    }
+
+    /// Whether the element whose handler asks is in a part that reads from right to left.
+    pub fn reads_right_to_left(&self) -> bool {
+        self.flags.get().right_to_left
+    }
+
+    /// A place across a width, measured from the side where lines begin.
+    pub(crate) fn from_start(&self, x: f32, width: f32) -> f32 {
+        if self.reads_right_to_left() {
+            width - x
+        } else {
+            x
+        }
     }
 
     /// Whether a click is on a control inside this node, which hears of it.

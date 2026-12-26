@@ -8,8 +8,8 @@ use sprigging::{GridSpec, Placement};
 
 use crate::pod::GenetElement;
 use crate::{
-    AnyView, GenetCtx, Keyed, Modifiers, OptionalAction, Pick, arrangement::placed_with, el,
-    memoize,
+    AnyView, GenetCtx, Key, KeyEvent, Keyed, Modifiers, NamedKey, OptionalAction, Pick, WheelEvent,
+    arrangement::placed_with, el, memoize, on_key, on_wheel,
 };
 
 mod branch;
@@ -208,6 +208,52 @@ impl<'a> DataGrid<'a> {
             Box::new(memoize(row, MemoRow::view)) as GridView<State, Action>
         };
         self.frame(row, &tell)
+    }
+
+    /// Has the wheel scroll this grid's `view`, and in a table the keys too, for which it takes
+    /// the focus. `scrolled` gets how much of the rows lies above then. Past the first and the last
+    /// row both go on to what is around the grid.
+    pub fn with_scrolling<State: 'static, Action: 'static>(
+        self,
+        view: GridView<State, Action>,
+        scrolled: impl Fn(&mut State, f32) + 'static,
+    ) -> GridView<State, Action> {
+        let (scroll, most) = (self.scroll, self.spec.max_scroll(self.rows, self.height));
+        let row = self.spec.row_height;
+        let page = (self.height - row).max(row);
+        let go = Rc::new(move |state: &mut State, to: f32| {
+            let to = to.clamp(0.0, most);
+            let goes = to != scroll;
+            if goes {
+                scrolled(state, to);
+            }
+            goes
+        });
+        let by_key = Rc::clone(&go);
+        let view = on_wheel(view, move |state: &mut State, wheel: WheelEvent| {
+            if go(state, scroll + wheel.delta.1) {
+                wheel.prevent_default();
+            }
+        });
+        let has_cells = self.options.is_some_and(|options| options.focus.is_some());
+        if has_cells || most == 0.0 {
+            return Box::new(view);
+        }
+        Box::new(on_key(view, move |state: &mut State, event: KeyEvent| {
+            let to = match event.key {
+                _ if event.is_shortcut() || event.prop.default_prevented() => return,
+                Key::Named(NamedKey::ArrowDown) => scroll + row,
+                Key::Named(NamedKey::ArrowUp) => scroll - row,
+                Key::Named(NamedKey::PageDown) => scroll + page,
+                Key::Named(NamedKey::PageUp) => scroll - page,
+                Key::Named(NamedKey::Home) => 0.0,
+                Key::Named(NamedKey::End) => most,
+                _ => return,
+            };
+            if by_key(state, to) {
+                event.prevent_default();
+            }
+        }))
     }
 
     fn frame<State: 'static, Action: 'static>(

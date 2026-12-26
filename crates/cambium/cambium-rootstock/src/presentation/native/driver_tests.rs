@@ -81,14 +81,7 @@ impl Surface for Headless {
     }
 }
 fn core() -> Arc<genet_render_host::RenderCore> {
-    Arc::new(
-        genet_render_host::RenderCore::boot(netrender::NetrenderOptions {
-            enable_vello: true,
-            tile_cache_size: Some(8),
-            ..Default::default()
-        })
-        .expect("actual native adapter required"),
-    )
+    Arc::new(crate::test_graphics::render_core(8))
 }
 fn checked_image(core: &genet_render_host::RenderCore, color: [f32; 4]) -> NativePresentedImage {
     let mut scene = netrender::Scene::new(8, 6);

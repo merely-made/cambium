@@ -10,6 +10,25 @@ fn nearest(to_start: f32, to_end: f32) -> f32 {
     }
 }
 
+/// One axis of a box that cuts off what is outside of it, and how far it can scroll.
+struct Opening {
+    from: f32,
+    to: f32,
+    offset: f32,
+    range: f32,
+}
+
+impl Opening {
+    /// Moves an edge, which is somewhere between two places, to where scrolling can bring it. Says
+    /// by how much it stays before the opening, and after it.
+    fn show(&self, edge: &mut (f32, f32)) -> (f32, f32) {
+        let (first, last) = (edge.0 + self.offset - self.range, edge.1 + self.offset);
+        let inside = |place: f32| place.max(self.from).min(self.to);
+        *edge = (inside(first), inside(last));
+        ((self.from - last).max(0.0), (first - self.to).max(0.0))
+    }
+}
+
 impl OwnedLayout {
     pub fn element_scroll(&self) -> &HashMap<NodeId, (f32, f32)> {
         &self.element_scroll
@@ -157,6 +176,73 @@ impl OwnedLayout {
         self.scroll_into_view(dom, node, ScrollAlign::Nearest)
     }
 
+    /// How much of an element's width and height stays out of view, wherever everything is scrolled
+    /// to. `is_moved` says whether the app itself moves what a box cuts off, as a grid does with
+    /// its rows. Where a box scrolls by its style, that counts.
+    pub(crate) fn out_of_reach<D: LayoutDom<NodeId = NodeId>>(
+        &self,
+        dom: &D,
+        node: NodeId,
+        is_moved: impl Fn(NodeId) -> bool,
+    ) -> Option<[f32; 2]> {
+        let (x, y, width, height) = self.painted_rect(dom, node)?;
+        let size = [width, height];
+        let mut starts = [(x, x), (y, y)];
+        let mut ends = [(x + width, x + width), (y + height, y + height)];
+        let mut lost = [0.0; 2];
+        let mut look_through = |openings: [Opening; 2], is_moved: [bool; 2]| {
+            for (side, opening) in openings.into_iter().enumerate() {
+                let by = opening.show(&mut starts[side]).0 + opening.show(&mut ends[side]).1;
+                if by > 0.0 && is_moved[side] {
+                    starts[side] = (opening.from, opening.to);
+                    ends[side] = starts[side];
+                } else {
+                    lost[side] += by;
+                }
+            }
+        };
+        let mut ancestor = dom.parent(node);
+        while let Some(around) = ancestor {
+            if let Some((x, y, width, height)) = self.content_clip(dom, around) {
+                let offset = self.element_scroll.get(&around).copied().unwrap_or_default();
+                let range = element_scroll_range(dom, &self.styles, &self.fragments, around);
+                let axes = scroll_axes(&self.styles, around);
+                let opening = |scrolls: bool, from: f32, size: f32, offset: f32, range: f32| {
+                    let (offset, range) = if scrolls { (offset, range) } else { (0.0, 0.0) };
+                    Opening { from, to: from + size, offset, range }
+                };
+                let is_moved = is_moved(around);
+                look_through(
+                    [
+                        opening(axes.0, x, width, offset.0, range.0),
+                        opening(axes.1, y, height, offset.1, range.1),
+                    ],
+                    [!axes.0 && is_moved, !axes.1 && is_moved],
+                );
+            }
+            ancestor = dom.parent(around);
+        }
+        let (scroll, range) = (self.viewport_scroll, self.window_range());
+        let page = |to: f32, offset: f32, range: f32| Opening { from: 0.0, to, offset, range };
+        look_through(
+            [
+                page(self.viewport.0, scroll.0, range.0),
+                page(self.viewport.1, scroll.1, range.1),
+            ],
+            [false; 2],
+        );
+        Some([0, 1].map(|side| lost[side].min(size[side])))
+    }
+
+    /// How far the window scrolls sideways and down.
+    pub(crate) fn window_range(&self) -> (f32, f32) {
+        let range = |extent: f32, size: f32| (extent - size).max(0.0);
+        (
+            range(self.content_extent.0, self.viewport.0),
+            range(self.content_extent.1, self.viewport.1),
+        )
+    }
+
     pub(super) fn reveal_horizontal<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
@@ -200,7 +286,7 @@ impl OwnedLayout {
                 0.0,
                 self.viewport.0,
                 self.viewport_scroll.0,
-                (self.content_extent.0 - self.viewport.0).max(0.0),
+                self.window_range().0,
             ),
         };
         let to_left = left - area_left;
@@ -260,7 +346,7 @@ impl OwnedLayout {
                 0.0,
                 self.viewport.1,
                 self.viewport_scroll.1,
-                (self.content_extent.1 - self.viewport.1).max(0.0),
+                self.window_range().1,
             ),
         };
         let to_top = top - area_top;
@@ -305,14 +391,9 @@ impl OwnedLayout {
     }
 
     pub(super) fn clamp_viewport_scroll(&mut self) {
-        self.viewport_scroll.0 = self
-            .viewport_scroll
-            .0
-            .clamp(0.0, (self.content_extent.0 - self.viewport.0).max(0.0));
-        self.viewport_scroll.1 = self
-            .viewport_scroll
-            .1
-            .clamp(0.0, (self.content_extent.1 - self.viewport.1).max(0.0));
+        let range = self.window_range();
+        self.viewport_scroll.0 = self.viewport_scroll.0.clamp(0.0, range.0);
+        self.viewport_scroll.1 = self.viewport_scroll.1.clamp(0.0, range.1);
     }
 
     pub(super) fn clamp_element_scroll<D: LayoutDom<NodeId = NodeId>>(&mut self, dom: &D) {
@@ -350,79 +431,15 @@ impl OwnedLayout {
     }
 }
 
+/// How far a box can scroll along each axis.
 pub(super) fn element_scroll_range<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
     styles: &StylePlane<NodeId>,
     fragments: &LiveryLayout<NodeId>,
     node: NodeId,
 ) -> (f32, f32) {
-    let Some(container) = fragments.get(node) else {
-        return (0.0, 0.0);
-    };
-    let end = (
-        computed_px(styles, node, "padding-right")
-            + computed_px(styles, node, "border-right-width"),
-        computed_px(styles, node, "padding-bottom")
-            + computed_px(styles, node, "border-bottom-width"),
-    );
-    let mut extent = (
-        container.x + container.width,
-        container.y + container.height,
-    );
-    if let Some(lines) = fragments.inline_scroll_bounds(node) {
-        extent.0 = extent.0.max(lines.x + lines.width + end.0);
-        extent.1 = extent.1.max(lines.y + lines.height + end.1);
-    }
-    for child in dom.dom_children(node) {
-        extend_scroll_extent(
-            dom,
-            styles,
-            fragments,
-            child,
-            end,
-            (true, true),
-            &mut extent,
-        );
-    }
-    (
-        (extent.0 - container.x - container.width).max(0.0),
-        (extent.1 - container.y - container.height).max(0.0),
-    )
-}
-
-pub(super) fn extend_scroll_extent<D: LayoutDom<NodeId = NodeId>>(
-    dom: &D,
-    styles: &StylePlane<NodeId>,
-    fragments: &LiveryLayout<NodeId>,
-    node: NodeId,
-    end: (f32, f32),
-    axes: (bool, bool),
-    extent: &mut (f32, f32),
-) {
-    for fragment in fragments.fragments_for_node(node) {
-        if axes.0 {
-            extent.0 = extent.0.max(fragment.x + fragment.width + end.0);
-        }
-        if axes.1 {
-            extent.1 = extent.1.max(fragment.y + fragment.height + end.1);
-        }
-    }
-    let [x, y] = used_overflow(styles, node).map(|used| used == Overflow::Visible);
-    let axes = (axes.0 && x, axes.1 && y);
-    if !axes.0 && !axes.1 {
-        return;
-    }
-    if let Some(lines) = fragments.inline_scroll_bounds(node) {
-        if axes.0 {
-            extent.0 = extent.0.max(lines.x + lines.width + end.0);
-        }
-        if axes.1 {
-            extent.1 = extent.1.max(lines.y + lines.height + end.1);
-        }
-    }
-    for child in dom.dom_children(node) {
-        extend_scroll_extent(dom, styles, fragments, child, end, axes, extent);
-    }
+    genet_livery::scroll_metrics(dom, styles, fragments, node)
+        .map_or((0.0, 0.0), |metrics| metrics.max_offset())
 }
 
 #[cfg(test)]

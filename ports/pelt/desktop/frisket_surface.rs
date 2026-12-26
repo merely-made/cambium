@@ -4,9 +4,9 @@ use std::rc::Rc;
 
 use accesskit::{Action, NodeId as AccessNodeId, Role, TreeUpdate};
 use cambium::{
-    AnyView, DividerTarget, DomHandle, FRISKET_CSS, FRISKET_TILE_ATTR, GenetAppRunner, GenetCtx,
-    GenetElement, close_target, content_target, divider_target, el, frisket, stack_target,
-    tab_drop_index, tab_target,
+    AnyView, CommandItem, DividerTarget, DomHandle, FRISKET_CSS, FRISKET_TILE_ATTR, GenetAppRunner,
+    GenetCtx, GenetElement, close_target, content_target, divider_target, el, frisket,
+    stack_target, tab_drop_index, tab_target,
 };
 use genet_livery::{Device, LiveryDocument, StyleSet};
 use genet_render::{
@@ -15,22 +15,30 @@ use genet_render::{
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
 use pelt_core::WorkspaceRect;
-use workbench::{TileId, TilePath, TileTree};
+use workbench::{TileEvent, TileId, TilePath, TileTree};
 
 use crate::appearance::AppearanceTheme;
 
 mod controls;
+pub(crate) mod keys;
 
 type FrameView = Box<dyn AnyView<FrameState, (), GenetCtx, GenetElement>>;
 type FrameLogic = fn(&FrameState) -> FrameView;
+type FrameRunner = GenetAppRunner<FrameState, FrameLogic, FrameView, ()>;
 
 struct FrameState {
     tree: TileTree,
     chrome: Option<WorkspaceChrome>,
+    /// What the keys asked of the panes.
+    events: Vec<TileEvent>,
 }
 
 fn frame_view(state: &FrameState) -> FrameView {
-    let pane: FrameView = Box::new(frisket(&state.tree, |_state: &mut FrameState, _event| {}));
+    let pane: FrameView = Box::new(frisket(&state.tree, |state: &mut FrameState, event| {
+        // The focus goes to a tab once that is open.
+        state.tree.apply(&event);
+        state.events.push(event);
+    }));
     match state.chrome.as_ref() {
         Some(chrome) => chrome_view(chrome, pane),
         None => pane,
@@ -41,6 +49,9 @@ const ATTR_CHROME_ACTION: &str = "data-pelt-chrome";
 const ATTR_INSPECTOR: &str = "data-pelt-inspector";
 const ATTR_DIAGNOSTIC: &str = "data-pelt-diagnostic";
 const ATTR_APPEARANCE: &str = "data-pelt-appearance";
+const ATTR_MENU: &str = "data-pelt-menu";
+/// Begins the action of an item in the menu for the panes. Its place follows.
+const MOVE_PANE: &str = "pane-move-";
 
 fn chrome_button(action: &str, label: &str, accessible_label: &str, disabled: bool) -> FrameView {
     let class = if disabled {
@@ -79,6 +90,39 @@ fn chrome_toggle_button(
             .attr("aria-pressed", if pressed { "true" } else { "false" })
             .attr(ATTR_CHROME_ACTION, action),
     )
+}
+
+/// The button that takes the pane in front elsewhere, and its menu. A tab can be dragged as well.
+fn pane_mover(menu: Option<&[CommandItem]>) -> FrameView {
+    let of = if menu.is_some() {
+        "pelt-chrome-button pelt-chrome-toggle pelt-pane-mover pelt-chrome-toggle-open"
+    } else {
+        "pelt-chrome-button pelt-chrome-toggle pelt-pane-mover"
+    };
+    let open = if menu.is_some() { "true" } else { "false" };
+    let button = el::<_, FrameState, ()>("div", "Move")
+        .attr("class", of)
+        .attr("role", "button")
+        .attr("aria-label", "Move the focused pane")
+        .attr("aria-haspopup", "menu")
+        .attr("aria-expanded", open)
+        .attr(ATTR_CHROME_ACTION, "pane-menu");
+    let row = |(at, item): (usize, &CommandItem)| {
+        el::<_, FrameState, ()>("div", item.label.clone())
+            .attr("class", "pelt-menu-item")
+            .attr("role", "menuitem")
+            .attr("data-key", item.id.clone())
+            .attr(ATTR_CHROME_ACTION, format!("{MOVE_PANE}{at}"))
+    };
+    let menu = menu.map(|items| {
+        let rows: Vec<_> = items.iter().enumerate().map(row).collect();
+        el::<_, FrameState, ()>("div", rows)
+            .attr("class", "pelt-menu")
+            .attr("role", "menu")
+            .attr("aria-label", "Move the focused pane")
+            .attr(ATTR_MENU, "")
+    });
+    Box::new(el::<_, FrameState, ()>("div", (button, menu)).attr("class", "pelt-menu-holder"))
 }
 
 fn chrome_view(chrome: &WorkspaceChrome, pane: FrameView) -> FrameView {
@@ -138,6 +182,7 @@ fn chrome_view(chrome: &WorkspaceChrome, pane: FrameView) -> FrameView {
             )
             .attr(ATTR_CHROME_ACTION, "engine-menu"),
         ),
+        pane_mover(chrome.pane_menu.as_deref()),
         chrome_toggle_button(
             "inspect",
             "Inspect",
@@ -248,6 +293,8 @@ pub(crate) struct FrisketFrame {
     pub inspector_rect: Option<WorkspaceRect>,
     pub diagnostic_rect: Option<WorkspaceRect>,
     pub appearance_rect: Option<WorkspaceRect>,
+    /// A menu that lies over the panes.
+    pub menu_rect: Option<WorkspaceRect>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -269,6 +316,7 @@ pub(crate) enum FrisketA11yTarget {
     ChromeAction(ChromeAction),
     Close(TileId),
     Tab(TileId),
+    Divider(DividerTarget),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -293,6 +341,9 @@ pub(crate) enum ChromeAction {
     Address,
     ToggleEngineMenu,
     ChooseEngine(ChromeEngineChoice),
+    TogglePaneMenu,
+    /// One of the ways to take the pane elsewhere, by its place in the menu.
+    MovePane(usize),
     ToggleInspector,
     ToggleAppearance,
     ChooseTheme(AppearanceTheme),
@@ -488,22 +539,28 @@ fn appearance_view(appearance: &ChromeAppearance) -> FrameView {
                 .attr("class", "pelt-appearance-note"),
         ),
     ];
-    for (index, (name, selected)) in appearance.saved_themes.iter().enumerate() {
-        rows.push(Box::new(
-            el::<_, FrameState, ()>("div", name.clone())
-                .attr(
-                    "class",
-                    if *selected {
-                        "pelt-appearance-option pelt-appearance-option-selected pelt-saved-theme"
-                    } else {
-                        "pelt-appearance-option pelt-saved-theme"
-                    },
-                )
-                .attr("role", "radio")
-                .attr("aria-label", format!("Use theme {name}"))
-                .attr("aria-checked", if *selected { "true" } else { "false" })
-                .attr(ATTR_CHROME_ACTION, format!("appearance-saved-{index}")),
-        ));
+    let saved = appearance.saved_themes.iter().enumerate();
+    let saved: Vec<FrameView> = saved
+        .map(|(index, (name, selected))| {
+            Box::new(
+                el::<_, FrameState, ()>("div", name.clone())
+                    .attr(
+                        "class",
+                        if *selected {
+                            "pelt-appearance-option pelt-appearance-option-selected pelt-saved-theme"
+                        } else {
+                            "pelt-appearance-option pelt-saved-theme"
+                        },
+                    )
+                    .attr("role", "radio")
+                    .attr("aria-label", format!("Use theme {name}"))
+                    .attr("aria-checked", if *selected { "true" } else { "false" })
+                    .attr(ATTR_CHROME_ACTION, format!("appearance-saved-{index}")),
+            ) as FrameView
+        })
+        .collect();
+    if !saved.is_empty() {
+        rows.push(controls::radio_set("Saved themes", saved));
     }
     if !appearance.modes.is_empty() {
         rows.push(Box::new(
@@ -532,7 +589,10 @@ fn appearance_view(appearance: &ChromeAppearance) -> FrameView {
             })
             .collect::<Vec<_>>();
         rows.push(Box::new(
-            el::<_, FrameState, ()>("div", modes).attr("class", "pelt-appearance-modes"),
+            el::<_, FrameState, ()>("div", modes)
+                .attr("class", "pelt-appearance-modes")
+                .attr("role", "radiogroup")
+                .attr("aria-label", "Mode"),
         ));
     }
     for (index, setting) in appearance.settings.iter().enumerate() {
@@ -723,6 +783,8 @@ pub(crate) struct WorkspaceChrome {
     pub engine_menu_open: bool,
     pub engine_selected: Option<ChromeEngineChoice>,
     pub engine_choices: Vec<ChromeEngineChoice>,
+    /// The ways to take the pane in front elsewhere, while their menu is open.
+    pub pane_menu: Option<Vec<CommandItem>>,
     pub inspector: Option<ChromeInspector>,
     pub appearance: Option<ChromeAppearance>,
     pub diagnostic: Option<ChromeDocument>,
@@ -738,6 +800,10 @@ pub(crate) struct FrisketSurface {
     content_a11y: HashMap<TileId, FrisketContentA11y>,
     viewport: (u32, u32),
     document: LiveryDocument<ScriptedDom>,
+    focus: Option<FrisketA11yTarget>,
+    focus_moved: bool,
+    /// How far the drawer was scrolled in the document before this one.
+    kept_scroll: Option<f32>,
 }
 
 impl FrisketSurface {
@@ -750,6 +816,9 @@ impl FrisketSurface {
             content_a11y: HashMap::new(),
             viewport,
             document: document_for(tree, None, None, viewport.0, viewport.1),
+            focus: None,
+            focus_moved: false,
+            kept_scroll: None,
         }
     }
 
@@ -790,10 +859,11 @@ impl FrisketSurface {
             self.viewport = viewport;
             self.rebuild_document();
         }
-        let list = self
-            .document
-            .frame(viewport.0, viewport.1)
-            .map_err(|error| format!("could not lay out Frisket: {error}"))?;
+        let mut list = self.lay_out()?;
+        let is_scrolled = self.scroll_back();
+        if self.follow_focus() || is_scrolled {
+            list = self.lay_out()?;
+        }
         let content_rects = nodes_with_attr(self.document.dom(), FRISKET_TILE_ATTR)
             .into_iter()
             .filter_map(|node| {
@@ -814,6 +884,9 @@ impl FrisketSurface {
         let appearance_rect = nodes_with_attr(self.document.dom(), ATTR_APPEARANCE)
             .into_iter()
             .find_map(|node| self.document.fragment_rect(node).map(workspace_rect));
+        let menu_rect = nodes_with_attr(self.document.dom(), ATTR_MENU)
+            .into_iter()
+            .find_map(|node| self.document.fragment_rect(node).map(workspace_rect));
         Ok(FrisketFrame {
             scene: paint_list_render::translate_paint_list(&list)
                 .map_err(|error| format!("could not paint Frisket: {error}"))?,
@@ -821,7 +894,26 @@ impl FrisketSurface {
             inspector_rect,
             diagnostic_rect,
             appearance_rect,
+            menu_rect,
         })
+    }
+
+    /// Puts the drawer where it was before its document was built anew.
+    fn scroll_back(&mut self) -> bool {
+        let drawer = nodes_with_attr(self.document.dom(), ATTR_APPEARANCE);
+        let rect = drawer
+            .first()
+            .and_then(|drawer| self.document.fragment_rect(*drawer));
+        let (Some(by), Some([x, y, ..])) = (self.kept_scroll.take(), rect) else {
+            return false;
+        };
+        self.document.scroll_at(x + 2.0, y + 2.0, 0.0, by)
+    }
+
+    fn lay_out(&mut self) -> Result<genet_livery::LiveryPaintList, String> {
+        self.document
+            .frame(self.viewport.0, self.viewport.1)
+            .map_err(|error| format!("could not lay out Frisket: {error}"))
     }
 
     pub fn hit(&self, x: f32, y: f32) -> Option<FrisketHit> {
@@ -888,15 +980,12 @@ impl FrisketSurface {
             }
         }
 
-        if let Some(focused) = focus.and_then(|target| {
-            tree.nodes.iter().find_map(|(id, access)| {
-                (access.supports_action(Action::Focus)
-                    && nodes.get(id).is_some_and(|node| {
-                        self.accessibility_target(*node).as_ref() == Some(target)
-                    }))
-                .then_some(*id)
-            })
-        }) {
+        let focused = focus
+            .and_then(|target| keys::node_of(dom, target))
+            .map(|node| AccessNodeId(dom.opaque_id(node)));
+        if let Some(focused) = focused
+            && tree.nodes.iter().any(|(id, _)| *id == focused)
+        {
             tree.focus = focused;
         }
 
@@ -955,14 +1044,9 @@ impl FrisketSurface {
     }
 
     pub fn accessibility_target(&self, node: NodeId) -> Option<FrisketA11yTarget> {
-        let dom = self.document.dom();
-        if let Some(action) = chrome_action(dom, node) {
-            return Some(FrisketA11yTarget::ChromeAction(action));
-        }
-        if let Some(tile) = close_target(dom, node) {
-            return Some(FrisketA11yTarget::Close(tile));
-        }
-        tab_target(dom, node).map(FrisketA11yTarget::Tab)
+        keys::target_in(self.document.dom(), node)
+            .filter(|(_, enabled)| *enabled)
+            .map(|(target, _)| target)
     }
 
     pub fn scroll_appearance_at(&mut self, x: f32, y: f32, dx: f32, dy: f32) -> bool {
@@ -1037,6 +1121,12 @@ impl FrisketSurface {
     }
 
     fn rebuild_document(&mut self) {
+        let drawer = nodes_with_attr(self.document.dom(), ATTR_APPEARANCE);
+        let scrolled = drawer
+            .first()
+            .and_then(|drawer| self.document.element_scroll().get(drawer))
+            .map(|(_, down)| *down);
+        self.kept_scroll = scrolled.or(self.kept_scroll);
         self.document = document_for(
             &self.tree,
             self.chrome.as_ref(),
@@ -1047,6 +1137,17 @@ impl FrisketSurface {
     }
 }
 
+fn runner_for(tree: &TileTree, chrome: Option<&WorkspaceChrome>) -> (DomHandle, FrameRunner) {
+    let handle: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
+    let state = FrameState {
+        tree: chrome.map_or_else(|| tree.clone(), |_| compact_tab_tree(tree)),
+        chrome: chrome.cloned(),
+        events: Vec::new(),
+    };
+    let runner = GenetAppRunner::new(handle.clone(), frame_view as FrameLogic, state);
+    (handle, runner)
+}
+
 fn document_for(
     tree: &TileTree,
     chrome: Option<&WorkspaceChrome>,
@@ -1054,16 +1155,7 @@ fn document_for(
     width: u32,
     height: u32,
 ) -> LiveryDocument<ScriptedDom> {
-    let tree = chrome.map_or_else(|| tree.clone(), |_| compact_tab_tree(tree));
-    let handle: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
-    let runner = GenetAppRunner::new(
-        handle.clone(),
-        frame_view as FrameLogic,
-        FrameState {
-            tree,
-            chrome: chrome.cloned(),
-        },
-    );
+    let (handle, runner) = runner_for(tree, chrome);
     let html = handle.borrow().outer_html(runner.root());
     let dom = ScriptedDom::from_serialized_document(&html);
     let host_css = format!(
@@ -1120,15 +1212,19 @@ fn truncated(value: &str, max_chars: usize) -> String {
 }
 
 fn chrome_action(dom: &ScriptedDom, hit: NodeId) -> Option<ChromeAction> {
+    let (action, enabled) = chrome_control(dom, hit)?;
+    enabled.then_some(action)
+}
+
+/// What a press on `hit` asks for, and whether its control is enabled.
+fn chrome_control(dom: &ScriptedDom, hit: NodeId) -> Option<(ChromeAction, bool)> {
     let mut node = hit;
     loop {
         let action =
             attr(dom, node, ATTR_CHROME_ACTION).or_else(|| attr(dom, node, "data-window-action"));
         if let Some(action) = action.as_deref() {
-            if attr(dom, node, "aria-disabled").as_deref() == Some("true") {
-                return None;
-            }
-            return match action {
+            let enabled = attr(dom, node, "aria-disabled").as_deref() != Some("true");
+            let action = match action {
                 "back" => Some(ChromeAction::Back),
                 "forward" => Some(ChromeAction::Forward),
                 "reload" => Some(ChromeAction::Reload),
@@ -1140,6 +1236,11 @@ fn chrome_action(dom: &ScriptedDom, hit: NodeId) -> Option<ChromeAction> {
                 "engine-livery" => Some(ChromeAction::ChooseEngine(ChromeEngineChoice::Livery)),
                 "engine-reader" => Some(ChromeAction::ChooseEngine(ChromeEngineChoice::Reader)),
                 "engine-scripted" => Some(ChromeAction::ChooseEngine(ChromeEngineChoice::Scripted)),
+                "pane-menu" => Some(ChromeAction::TogglePaneMenu),
+                value if value.starts_with(MOVE_PANE) => value[MOVE_PANE.len()..]
+                    .parse()
+                    .ok()
+                    .map(ChromeAction::MovePane),
                 "inspect" => Some(ChromeAction::ToggleInspector),
                 "appearance" => Some(ChromeAction::ToggleAppearance),
                 "appearance-dark" => Some(ChromeAction::ChooseTheme(AppearanceTheme::Dark)),
@@ -1162,15 +1263,17 @@ fn chrome_action(dom: &ScriptedDom, hit: NodeId) -> Option<ChromeAction> {
                 "close" => Some(ChromeAction::CloseWindow),
                 _ => None,
             };
+            return action.map(|action| (action, enabled));
         }
         node = dom.parent(node)?;
     }
 }
 
+/// Whether this is in the drawer or in a menu, both of which lie over the panes.
 fn appearance_target(dom: &ScriptedDom, hit: NodeId) -> bool {
     let mut node = hit;
     loop {
-        if attr(dom, node, ATTR_APPEARANCE).is_some() {
+        if [ATTR_APPEARANCE, ATTR_MENU].iter().any(|name| attr(dom, node, name).is_some()) {
             return true;
         }
         let Some(parent) = dom.parent(node) else {
@@ -1211,7 +1314,7 @@ const PELT_CHROME_CSS: &str = "\
         --pelt-chrome-tab-active-text: #ffffff; --pelt-chrome-tab-active-surface: #4a4a55; --pelt-chrome-tab-close: #e7e9f0; \
         --pelt-chrome-tab-close-surface: #383946; --pelt-chrome-tab-close-border: #707487; \
         --pelt-chrome-tab-close-active-surface: #535768; --pelt-chrome-tab-close-active-border: #b7c2d9; \
-        --pelt-chrome-content-surface: #ffffff; --pelt-chrome-divider: #1a1a1f; \
+        --pelt-chrome-content-surface: #ffffff; --pelt-chrome-divider: #1a1a1f; --pelt-chrome-focus: #ffffff; \
         position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; background: var(--pelt-chrome-workspace); \
     } \
     .pelt-chrome { display: flex; flex-direction: column; flex-grow: 0; flex-shrink: 0; flex-basis: 40px; min-height: 40px; padding: 0 0 0 6px; background: var(--pelt-chrome-surface); border-bottom: 1px solid var(--pelt-chrome-border); } \
@@ -1225,6 +1328,10 @@ const PELT_CHROME_CSS: &str = "\
     .pelt-engine-open { color: var(--pelt-chrome-accent-text); background: var(--pelt-chrome-accent-surface); border-color: var(--pelt-chrome-accent-border); } \
     .pelt-engine-menu { position: absolute; top: 40px; left: 0px; right: 0px; z-index: 4; display: flex; flex-direction: row; min-height: 32px; padding: 4px 6px; background: var(--pelt-chrome-surface); border-bottom: 1px solid var(--pelt-chrome-border); } \
     .pelt-engine-option { display: block; flex-grow: 1; flex-shrink: 1; flex-basis: 0px; min-width: 0; height: 28px; padding: 5px 8px; overflow: hidden; white-space: nowrap; text-align: center; color: var(--pelt-chrome-context-text); background: var(--pelt-chrome-context-surface); border: 1px solid var(--pelt-chrome-context-border); } \
+    .pelt-menu-holder { position: relative; flex-grow: 0; flex-shrink: 0; } \
+    .pelt-menu { position: absolute; top: 34px; right: 0px; z-index: 5; width: 260px; padding: 4px 0; background: var(--pelt-chrome-surface); border: 1px solid var(--pelt-chrome-context-border); } \
+    .pelt-menu-item { display: block; height: 28px; padding: 5px 10px; overflow: hidden; white-space: nowrap; color: var(--pelt-chrome-control-text); font-size: 13px; } \
+    .pelt-workspace :focus-visible { outline: 2px solid var(--pelt-chrome-focus); outline-offset: -2px; } \
     .pelt-engine-option-selected { color: var(--pelt-chrome-selection-text); background: var(--pelt-chrome-selection-surface); border-color: var(--pelt-chrome-selection-border); } \
     .pelt-title { flex-grow: 1; flex-shrink: 1; flex-basis: 0px; min-width: 90px; margin-left: 12px; overflow: hidden; white-space: nowrap; color: var(--pelt-chrome-heading); font-size: 13px; } \
     .pelt-route { flex-grow: 0; flex-shrink: 2; flex-basis: auto; min-width: 0; max-width: 220px; margin-left: 8px; overflow: hidden; white-space: nowrap; color: var(--pelt-chrome-route); font-size: 12px; } \
@@ -1273,20 +1380,27 @@ const PELT_CHROME_CSS: &str = "\
     .pelt-workspace .frisket-tab.active .frisket-close { background: var(--pelt-chrome-tab-close-active-surface); border-color: var(--pelt-chrome-tab-close-active-border); } \
     .pelt-workspace .frisket-content { background: var(--pelt-chrome-content-surface); } \
     .pelt-workspace .frisket-divider { background: var(--pelt-chrome-divider); } \
+    @media (max-width: 960px) { \
+        .pelt-toolbar-with-captions .pelt-title, .pelt-toolbar-with-captions .pelt-route, .pelt-toolbar-with-captions .pelt-status { display: none; } \
+    } \
     @media (max-width: 800px) { \
         .pelt-title, .pelt-route, .pelt-status { display: none; } \
+        .pelt-toolbar-with-captions .pelt-address { min-width: 0; } \
+    } \
+    @media (max-width: 720px) { \
+        .pelt-pane-mover { display: none; } \
     } \
     @media (max-width: 640px) { \
         .window-caption-controls button { flex-basis: 32px; width: 32px; } \
         .pelt-engine { flex-basis: 70px; width: 70px; margin-left: 4px; padding: 5px 3px; font-size: 10px; } \
     } \
     @media (max-width: 520px) { \
-        .pelt-address { min-width: 140px; } \
+        .pelt-address { min-width: 120px; } \
         .pelt-toolbar-with-captions .pelt-address { min-width: 0; } \
         .frisket-tab { padding: 8px 1px; font-size: 12px; } \
         .frisket-close { flex-basis: 28px; width: 28px; margin-left: 2px; } \
     } \
-    @media (max-width: 440px) { \
+    @media (max-width: 480px) { \
         .pelt-chrome-toggle { display: none; } \
         .pelt-toolbar-with-captions .pelt-chrome-button { flex-basis: 24px; width: 24px; margin-right: 2px; } \
     }";
@@ -1310,7 +1424,7 @@ const PELT_LIGHT_THEME_CSS: &str = "\
         --pelt-chrome-tab-active-text: #202933; --pelt-chrome-tab-active-surface: #d9e8f5; --pelt-chrome-tab-close: #1f3448; \
         --pelt-chrome-tab-close-surface: #ffffff; --pelt-chrome-tab-close-border: #8aa7c1; \
         --pelt-chrome-tab-close-active-surface: #eef7ff; --pelt-chrome-tab-close-active-border: #5c93be; \
-        --pelt-chrome-content-surface: #ffffff; --pelt-chrome-divider: #cbd2da; \
+        --pelt-chrome-content-surface: #ffffff; --pelt-chrome-divider: #cbd2da; --pelt-chrome-focus: #0b4a7a; \
     }";
 
 fn attr(dom: &ScriptedDom, node: NodeId, name: &str) -> Option<String> {
@@ -1454,6 +1568,7 @@ mod tests {
             can_go_forward: false,
             engine_label: "Auto".to_owned(),
             engine_menu_open: true,
+            pane_menu: None,
             engine_selected: Some(ChromeEngineChoice::Automatic),
             engine_choices: vec![
                 ChromeEngineChoice::Automatic,
@@ -1566,6 +1681,7 @@ mod tests {
             can_go_forward: false,
             engine_label: "Auto".to_owned(),
             engine_menu_open: false,
+            pane_menu: None,
             engine_selected: Some(ChromeEngineChoice::Automatic),
             engine_choices: vec![ChromeEngineChoice::Automatic, ChromeEngineChoice::Livery],
             inspector: None,
@@ -1657,6 +1773,7 @@ mod tests {
             can_go_forward: false,
             engine_label: "Auto".into(),
             engine_menu_open: false,
+            pane_menu: None,
             engine_selected: Some(ChromeEngineChoice::Automatic),
             engine_choices: vec![ChromeEngineChoice::Automatic],
             inspector: None,
@@ -1769,6 +1886,7 @@ mod tests {
             can_go_forward: false,
             engine_label: "Auto".to_owned(),
             engine_menu_open: false,
+            pane_menu: None,
             engine_selected: Some(ChromeEngineChoice::Automatic),
             engine_choices: vec![ChromeEngineChoice::Automatic, ChromeEngineChoice::Livery],
             inspector: None,
@@ -1924,6 +2042,7 @@ mod tests {
             can_go_forward: false,
             engine_label: "Auto".to_owned(),
             engine_menu_open: false,
+            pane_menu: None,
             engine_selected: Some(ChromeEngineChoice::Automatic),
             engine_choices: vec![ChromeEngineChoice::Automatic, ChromeEngineChoice::Livery],
             inspector: None,
@@ -2022,6 +2141,7 @@ mod tests {
             can_go_forward: false,
             engine_label: "Auto".to_owned(),
             engine_menu_open: false,
+            pane_menu: None,
             engine_selected: Some(ChromeEngineChoice::Automatic),
             engine_choices: vec![ChromeEngineChoice::Automatic, ChromeEngineChoice::Livery],
             inspector: None,
@@ -2122,6 +2242,7 @@ mod tests {
             can_go_forward: false,
             engine_label: "Auto".to_owned(),
             engine_menu_open: true,
+            pane_menu: None,
             engine_selected: Some(ChromeEngineChoice::Automatic),
             engine_choices: vec![ChromeEngineChoice::Automatic, ChromeEngineChoice::Livery],
             inspector: None,
@@ -2263,6 +2384,7 @@ mod tests {
             can_go_forward: false,
             engine_label: "Auto".to_owned(),
             engine_menu_open: false,
+            pane_menu: None,
             engine_selected: Some(ChromeEngineChoice::Automatic),
             engine_choices: vec![ChromeEngineChoice::Automatic, ChromeEngineChoice::Livery],
             inspector: Some(ChromeInspector {
@@ -2357,6 +2479,7 @@ mod appearance_scroll_tests {
             can_go_forward: false,
             engine_label: "Auto".into(),
             engine_menu_open: false,
+            pane_menu: None,
             engine_selected: Some(ChromeEngineChoice::Automatic),
             engine_choices: vec![ChromeEngineChoice::Automatic],
             inspector: None,

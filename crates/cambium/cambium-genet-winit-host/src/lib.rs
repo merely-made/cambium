@@ -974,7 +974,7 @@ where
                 self.refresh_geometry();
                 self.request_close(CloseRequest::Native);
             },
-            WindowEvent::Moved(_) => self.refresh_geometry(),
+            WindowEvent::Moved(_) => self.moved(),
             WindowEvent::Occluded(false) => {
                 if !self.s.hidden {
                     self.note_resize();
@@ -984,12 +984,12 @@ where
                 if let Some(surface) = self.s.surface.as_mut() {
                     surface.resize(size.width.max(1), size.height.max(1));
                 }
-                self.refresh_geometry();
+                self.moved();
                 self.refresh_fit_zoom();
                 self.note_resize();
             },
             WindowEvent::ScaleFactorChanged { .. } => {
-                self.refresh_geometry();
+                self.moved();
                 self.refresh_fit_zoom();
                 self.note_resize();
             },
@@ -1094,6 +1094,10 @@ where
                 ..
             } => self.release_button(cambium::PointerButton::Secondary),
             WindowEvent::Focused(focused) => {
+                // winit mixes up the order when a window opens behind another app on macOS.
+                let window = self.native_window.as_ref();
+                let window = window.filter(|_| cfg!(target_os = "macos"));
+                let focused = window.map_or(focused, |window| window.has_focus());
                 if !focused {
                     self.cancel_pointer();
                 }

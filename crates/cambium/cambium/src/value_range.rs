@@ -1,7 +1,7 @@
 //! The values that a slider, a divider or a number field goes through, and how one is said.
 use std::cmp::Ordering;
 
-use crate::{Key, KeyEvent, NamedKey};
+use crate::{KeyEvent, NamedKey};
 
 /// The numbers between two bounds, in steps. A slider needs both bounds. A number field takes an
 /// endless one, such as `f64::INFINITY`, as well.
@@ -15,8 +15,6 @@ pub struct ValueRange {
     pub page: f64,
     /// Only whole steps from `min` count, and the bounds themselves.
     pub snaps: bool,
-    /// Left goes up and Right goes down.
-    pub right_to_left: bool,
 }
 
 impl ValueRange {
@@ -27,7 +25,6 @@ impl ValueRange {
             step: 1.0,
             page: 10.0,
             snaps: true,
-            right_to_left: false,
         }
     }
 
@@ -75,18 +72,12 @@ impl ValueRange {
 
     /// Where a key leads from a value. `None` says that the key does not change values.
     pub fn go(&self, event: &KeyEvent, from: f64) -> Option<f64> {
-        let Key::Named(key) = event.key else {
-            return None;
-        };
         if event.is_shortcut() {
             return None;
         }
-        let across = if self.right_to_left { -1.0 } else { 1.0 };
-        let by = match key {
-            NamedKey::ArrowUp => self.step,
-            NamedKey::ArrowDown => -self.step,
-            NamedKey::ArrowRight => self.step * across,
-            NamedKey::ArrowLeft => -self.step * across,
+        let by = match event.reading_key()? {
+            NamedKey::ArrowUp | NamedKey::ArrowRight => self.step,
+            NamedKey::ArrowDown | NamedKey::ArrowLeft => -self.step,
             NamedKey::PageUp => self.page,
             NamedKey::PageDown => -self.page,
             NamedKey::Home => return self.fit(self.min),

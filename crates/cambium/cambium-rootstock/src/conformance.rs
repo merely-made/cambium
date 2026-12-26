@@ -7,7 +7,7 @@ use layout_dom_api::LayoutDom as _;
 use paint_list_api::{ColorF, PaintCmd};
 use sprigging::RenderedLeaves;
 pub use uxtree::conformance::{
-    Contrast, Excused, Facts, Finding, Report, Rule, Seen, Target, Waiver, Written,
+    Contrast, Excused, Facts, Finding, Report, Rule, Seen, StateLook, Target, Waiver, Written,
 };
 pub use uxtree::envelope::TreeAddress;
 
@@ -20,6 +20,7 @@ mod focus;
 mod markup;
 mod reach;
 mod seen;
+mod states;
 #[cfg(test)]
 mod tests;
 mod window;
@@ -107,7 +108,10 @@ where
         let stops = runner.tab_stops();
         let (published, lost) = window.split(&stops);
         let mut still = self.still_layout(&window);
-        let (contrasts, targets) = self.look_around(&window, &painted, &mut still, runner)?;
+        let (contrasts, states, targets) =
+            self.look_around(&window, &painted, &mut still, runner)?;
+        let (states, states_in_part) = states.found(&window);
+        let cut_off = reach::cut_off(&window, runner);
         let mut facts = Facts {
             keys: markup::keys(&window),
             shown: Some(markup::shown(&window)),
@@ -115,9 +119,15 @@ where
             tab_stops: Some(published),
             lost_stops: lost,
             unrouted: Some(reach::unrouted(&window, runner, leaves)),
-            targets: Some(targets.found(&window)),
+            states: Some(states),
+            targets: Some(targets.found(&window, &cut_off)),
+            cut_off: Some(reach::outermost(&window, &cut_off)),
+            too_wide: reach::too_wide(&window),
             ..Facts::default()
         };
+        if states_in_part {
+            facts.in_part.push(Rule::StateVisible);
+        }
         if contrasts.in_part {
             facts.in_part.push(Rule::Contrast);
         }

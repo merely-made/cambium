@@ -31,7 +31,7 @@
 .tabard-workshop.instrument-workspace .workshop-footer { padding: var(--workshop-instrument-footer-padding); color: var(--workshop-instrument-footer-text); background: var(--workshop-instrument-footer-background); border-color: var(--workshop-instrument-footer-border); }
 .tabard-workshop.instrument-workspace .typography-controls button[aria-pressed=true] { background: var(--workshop-instrument-typography-pressed-background); color: var(--workshop-instrument-typography-pressed-text); }
 @media (max-width: 720px) {
-    .tabard-workshop.instrument-workspace .theme-editor { width: 100%; border-right: 0; border-bottom: 1px solid var(--workshop-instrument-theme-editor-narrow-border-bottom); }
+    .tabard-workshop.instrument-workspace .theme-editor { width: 100%; border-inline-end: 0; border-bottom: 1px solid var(--workshop-instrument-theme-editor-narrow-border-bottom); }
     .tabard-workshop.instrument-workspace .specimen-card { width: 100%; }
     .tabard-workshop.instrument-workspace .seed-button { flex-basis: 44%; }
 }

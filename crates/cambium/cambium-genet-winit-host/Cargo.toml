@@ -58,6 +58,10 @@ layout_dom_api = { workspace = true }
 objc2-app-kit = "0.3"
 raw-window-handle = "0.6"
 
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+
 [target.'cfg(target_os = "linux")'.dependencies]
 raw-window-handle = "0.6"
 x11rb = "0.14"

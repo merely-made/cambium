@@ -298,6 +298,9 @@ where
         if on.is_some_and(|node| self.muted.contains(&node)) {
             return InvokeResult::default();
         }
+        if let (Some(prop), Some(node)) = (self.prop, on) {
+            prop.say_direction(&self.dom.borrow(), node);
+        }
         if !self.route(token, (self.message)()) {
             return InvokeResult::default();
         }

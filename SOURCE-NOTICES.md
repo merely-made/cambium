@@ -23,6 +23,9 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-genet-web-host/examples/actions_page/pressing.mjs`
 - `crates/cambium/cambium-genet-web-host/examples/actions_page/run.mjs`
 - `crates/cambium/cambium-genet-web-host/examples/actions_page/saying.mjs`
+- `crates/cambium/cambium-genet-web-host/examples/browser.mjs`
+- `crates/cambium/cambium-genet-web-host/examples/catalog_page/main.rs`
+- `crates/cambium/cambium-genet-web-host/examples/catalog_page/run.mjs`
 - `crates/cambium/cambium-genet-web-host/examples/presentation_page/main.rs`
 - `crates/cambium/cambium-genet-web-host/examples/table_page/main.rs`
 - `crates/cambium/cambium-genet-web-host/src/a11y.rs`
@@ -59,6 +62,9 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-genet-winit-host/examples/assertion_diagram/paired_replay.rs`
 - `crates/cambium/cambium-genet-winit-host/examples/assertion_diagram/partition.rs`
 - `crates/cambium/cambium-genet-winit-host/examples/assertion_diagram/view.rs`
+- `crates/cambium/cambium-genet-winit-host/examples/catalog.rs`
+- `crates/cambium/cambium-genet-winit-host/examples/catalog/look.rs`
+- `crates/cambium/cambium-genet-winit-host/examples/catalog/macos.rs`
 - `crates/cambium/cambium-genet-winit-host/examples/smoke.rs`
 - `crates/cambium/cambium-genet-winit-host/examples/t4_receipt.rs`
 - `crates/cambium/cambium-genet-winit-host/examples/table.rs`
@@ -100,6 +106,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-genet-winit-host/tests/moving.rs`
 - `crates/cambium/cambium-genet-winit-host/tests/number_field.rs`
 - `crates/cambium/cambium-genet-winit-host/tests/operate.rs`
+- `crates/cambium/cambium-genet-winit-host/tests/pop_ups.rs`
 - `crates/cambium/cambium-genet-winit-host/tests/popover_layout.rs`
 - `crates/cambium/cambium-genet-winit-host/tests/portable_catalog.rs`
 - `crates/cambium/cambium-genet-winit-host/tests/preferences.rs`
@@ -158,6 +165,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/conformance/markup.rs`
 - `crates/cambium/cambium-rootstock/src/conformance/reach.rs`
 - `crates/cambium/cambium-rootstock/src/conformance/seen.rs`
+- `crates/cambium/cambium-rootstock/src/conformance/states.rs`
 - `crates/cambium/cambium-rootstock/src/conformance/tests.rs`
 - `crates/cambium/cambium-rootstock/src/conformance/window.rs`
 - `crates/cambium/cambium-rootstock/src/cover.rs`
@@ -169,6 +177,9 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/frame/accessibility/retained.rs`
 - `crates/cambium/cambium-rootstock/src/frame/accessibility/route.rs`
 - `crates/cambium/cambium-rootstock/src/frame/aside.rs`
+- `crates/cambium/cambium-rootstock/src/frame/aside/placing.rs`
+- `crates/cambium/cambium-rootstock/src/frame/covers.rs`
+- `crates/cambium/cambium-rootstock/src/frame/covers/tests.rs`
 - `crates/cambium/cambium-rootstock/src/frame/gpu_binding_controls.rs`
 - `crates/cambium/cambium-rootstock/src/frame/layout.rs`
 - `crates/cambium/cambium-rootstock/src/frame/layout/list_tests.rs`
@@ -240,6 +251,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/owned_layout/presented_input/dom/tests.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/presented_input/tests.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/producer.rs`
+- `crates/cambium/cambium-rootstock/src/owned_layout/room.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/scrolling.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/tests.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/text_geometry.rs`
@@ -312,6 +324,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/semantics/text/style.rs`
 - `crates/cambium/cambium-rootstock/src/spatial.rs`
 - `crates/cambium/cambium-rootstock/src/spatial_tests.rs`
+- `crates/cambium/cambium-rootstock/src/test_graphics.rs`
 - `crates/cambium/cambium-rootstock/src/tests.rs`
 - `crates/cambium/cambium-rootstock/src/tree.rs`
 - `crates/cambium/cambium-rootstock/src/wake.rs`
@@ -348,6 +361,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-winit/src/preferences/windows_tests.rs`
 - `crates/cambium/cambium/examples/component_catalog.rs`
 - `crates/cambium/cambium/examples/component_catalog.scn`
+- `crates/cambium/cambium/examples/support/basics.rs`
 - `crates/cambium/cambium/examples/support/choices.rs`
 - `crates/cambium/cambium/examples/support/entries.rs`
 - `crates/cambium/cambium/examples/support/form_fields.rs`
@@ -361,6 +375,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium/examples/support/preferences.rs`
 - `crates/cambium/cambium/examples/support/ranges.rs`
 - `crates/cambium/cambium/examples/support/shaped_buttons.rs`
+- `crates/cambium/cambium/examples/support/surfaces.rs`
 - `crates/cambium/cambium/examples/support/table_fixture.rs`
 - `crates/cambium/cambium/src/backdrop_scene.rs`
 - `crates/cambium/cambium/src/block_editor.rs`
@@ -438,8 +453,10 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium/src/operation.rs`
 - `crates/cambium/cambium/src/operation_tests.rs`
 - `crates/cambium/cambium/src/paged_list.rs`
+- `crates/cambium/cambium/src/pane_moves.rs`
 - `crates/cambium/cambium/src/password_field.rs`
 - `crates/cambium/cambium/src/persona_picker.rs`
+- `crates/cambium/cambium/src/pop_up.rs`
 - `crates/cambium/cambium/src/preferences.rs`
 - `crates/cambium/cambium/src/preferences/rows.rs`
 - `crates/cambium/cambium/src/progress.rs`
@@ -469,6 +486,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium/src/retained_composition/view.rs`
 - `crates/cambium/cambium/src/retained_mount.rs`
 - `crates/cambium/cambium/src/retained_mount/tests.rs`
+- `crates/cambium/cambium/src/right_to_left_tests.rs`
 - `crates/cambium/cambium/src/runner/aside.rs`
 - `crates/cambium/cambium/src/runner/cells.rs`
 - `crates/cambium/cambium/src/runner/cells_tests.rs`
@@ -565,6 +583,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/sprigging/src/tests.rs`
 - `crates/cambium/sprigging/src/tests/splice_tests.rs`
 - `crates/cambium/workbench/float.rs`
+- `crates/cambium/workbench/moves.rs`
 - `crates/forme/uxtree/src/envelope.rs`
 - `crates/forme/uxtree/src/envelope/tests.rs`
 - `crates/forme/uxtree/src/frozen.rs`
@@ -641,10 +660,14 @@ SPDX-License-Identifier: MPL-2.0
 - `ports/pelt/desktop/dx12_surface.rs`
 - `ports/pelt/desktop/frisket_surface.rs`
 - `ports/pelt/desktop/frisket_surface/controls.rs`
+- `ports/pelt/desktop/frisket_surface/keys.rs`
+- `ports/pelt/desktop/frisket_surface/keys/tests.rs`
 - `ports/pelt/desktop/scrying_receipt.rs`
 - `ports/pelt/desktop/workspace_viewer.rs`
 - `ports/pelt/desktop/workspace_viewer/accessibility.rs`
 - `ports/pelt/desktop/workspace_viewer/appearance_native.rs`
+- `ports/pelt/desktop/workspace_viewer/chrome_keys.rs`
+- `ports/pelt/desktop/workspace_viewer/chrome_keys/tests.rs`
 - `ports/pelt/desktop/workspace_viewer/controls.rs`
 - `ports/pelt/desktop/workspace_viewer/preferences.rs`
 - `ports/pelt/desktop/workspace_viewer/raster.rs`
@@ -955,6 +978,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/forme/uxtree/src/conformance/roles.rs`
 - `crates/forme/uxtree/src/conformance/said.rs`
 - `crates/forme/uxtree/src/conformance/tests.rs`
+- `crates/forme/uxtree/src/conformance/tests/whole.rs`
 - `crates/forme/uxtree/src/lint.rs`
 - `crates/forme/uxtree/src/lint/tests.rs`
 - `crates/system/tabard/src/paper.rs`

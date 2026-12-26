@@ -217,9 +217,8 @@ impl CellKeys {
     ) -> Option<Option<GridEvent>> {
         let here = |act| Some(Some(GridEvent { at, act }));
         let mods = event.mods;
-        if let (CellKind::Branch(branch), Key::Named(key)) = (kind, &event.key) {
-            let opens = (*key == NamedKey::ArrowRight) != self.ways.right_to_left;
-            let leads = branch.leads(*key, opens, at.col == 0);
+        if let (CellKind::Branch(branch), Some(key)) = (kind, event.reading_key()) {
+            let leads = branch.leads(key, at.col == 0);
             match leads.filter(|_| !event.is_shortcut() && !mods.shift) {
                 Some(Leads::Fold) => return here(GridAct::Fold),
                 Some(Leads::To(row)) => {
@@ -233,17 +232,17 @@ impl CellKeys {
             }
         }
         let is_body = matches!(kind, CellKind::Body | CellKind::Branch(_));
+        if let (CellKind::Heading { expanded }, Some(NamedKey::ArrowLeft | NamedKey::ArrowRight)) =
+            (kind, event.reading_key())
+            && !event.is_shortcut()
+        {
+            let opens = event.reading_key() == Some(NamedKey::ArrowRight);
+            let act = GridAct::Fold;
+            return Some((opens != expanded).then_some(GridEvent { at, act }));
+        }
         match (kind, &event.key) {
             (CellKind::Header, _) if event.presses() && self.sorts => here(GridAct::Sort(mods)),
             (CellKind::Heading { .. }, _) if event.presses() => here(GridAct::Fold),
-            (
-                CellKind::Heading { expanded },
-                Key::Named(way @ (NamedKey::ArrowLeft | NamedKey::ArrowRight)),
-            ) if !event.is_shortcut() => {
-                let opens = (*way == NamedKey::ArrowRight) != self.ways.right_to_left;
-                let act = GridAct::Fold;
-                Some((opens != expanded).then_some(GridEvent { at, act }))
-            },
             (_, Key::Named(NamedKey::Enter)) if is_body && event.presses() => here(GridAct::Open),
             (_, Key::Named(NamedKey::Space)) if is_body && !mods.alt && !mods.meta => {
                 let (part, how) = self.by_space(mods)?;

@@ -363,3 +363,54 @@ fn a_banded_grid_rebuilds_only_rows_that_changed() {
     texts_under(&dom.borrow(), root, &mut text);
     assert!(text.contains("r3c0!"), "the edit is drawn: {text}");
 }
+
+#[test]
+fn the_wheel_and_the_keys_scroll_a_table_and_go_on_past_its_ends() {
+    use NamedKey::{ArrowDown, ArrowUp, End, Home, PageDown, PageUp};
+    fn scrolls(state: &GridState) -> GridView<GridState, ()> {
+        let spec = spec();
+        let grid = DataGrid::new(&spec, state.rows, 300.0, state.scroll);
+        let words = |row, col| -> GridView<GridState, ()> {
+            Box::new(el::<_, GridState, ()>("span", format!("r{row}c{col}")))
+        };
+        let rows = grid.view(words, |_: &mut GridState, _| {});
+        grid.with_scrolling(rows, |state, scroll| state.scroll = scroll)
+    }
+    let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
+    let state = GridState {
+        scroll: 0.0,
+        descending: false,
+        rows: 20,
+    };
+    let mut runner = GenetAppRunner::<_, _, _, ()>::new(dom.clone(), scrolls, state);
+    let mut headers = Vec::new();
+    find_all(&dom.borrow(), runner.root(), "grid-header-cell", &mut headers);
+    // 480 px of rows, of which 300 are in sight.
+    for (turned, scroll, is_taken) in [
+        (-40.0, 0.0, false),
+        (100.0, 100.0, true),
+        (100.0, 180.0, true),
+        (100.0, 180.0, false),
+        (-30.0, 150.0, true),
+    ] {
+        let wheel = WheelEvent::new((0.0, turned), (0.0, 0.0), (300.0, 300.0));
+        runner.dispatch_wheel(headers[0], wheel);
+        let found = (runner.state().scroll, runner.default_prevented());
+        assert_eq!(found, (scroll, is_taken), "{turned}");
+    }
+    let table = runner.dom().borrow().dom_children(runner.root()).next();
+    runner.set_focus(table);
+    assert_eq!(runner.focus(), table, "Tab gets to it");
+    for (key, scroll, is_taken) in [
+        (ArrowUp, 126.0, true),
+        (Home, 0.0, true),
+        (PageUp, 0.0, false),
+        (ArrowDown, 24.0, true),
+        (PageDown, 180.0, true),
+        (End, 180.0, false),
+    ] {
+        runner.dispatch_key(KeyEvent::new(Key::Named(key)));
+        let found = (runner.state().scroll, runner.default_prevented());
+        assert_eq!(found, (scroll, is_taken), "{key:?}");
+    }
+}

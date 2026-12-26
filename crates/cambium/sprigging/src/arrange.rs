@@ -1,5 +1,6 @@
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Placement {
+    /// From the side where lines begin.
     pub x: f32,
     pub y: f32,
     pub z: i32,
@@ -17,7 +18,7 @@ impl Placement {
 
     pub fn style(&self) -> String {
         format!(
-            "position: absolute; left: {}px; top: {}px; z-index: {};",
+            "position: absolute; inset-inline-start: {}px; top: {}px; z-index: {};",
             self.x, self.y, self.z
         )
     }
@@ -94,6 +95,7 @@ mod tests {
     #[test]
     fn placement_style_realizes_position_and_z() {
         let s = Placement::new(12.0, 34.0).with_z(7).style();
-        assert!(s.contains("left: 12px") && s.contains("top: 34px") && s.contains("z-index: 7"));
+        assert!(s.contains("inset-inline-start: 12px"));
+        assert!(s.contains("top: 34px") && s.contains("z-index: 7"));
     }
 }
