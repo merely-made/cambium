@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use genet_host_api::resolve_href;
+use genet_host_api::{Asker, resolve_href};
 use inker::{
     A11yCapability, ContentReport, DocumentA11yActionRequest, DocumentA11yClickTarget,
     DocumentA11yNodeId, DocumentA11yProjection, DocumentSession, DocumentZoomState, SessionEffect,
@@ -718,8 +718,7 @@ impl<F: 'static> PeltController<F> {
                     return PeltHostEffect::default();
                 },
                 SessionNavigationCommand::Address(address) => {
-                    let target = resolve_href(self.address(), &address);
-                    return self.open(SessionSpawnRequest::new(target));
+                    return self.open(self.request_for(&address, Asker::person()));
                 },
                 SessionNavigationCommand::Reload | SessionNavigationCommand::Stop => {},
             }
@@ -1035,23 +1034,24 @@ impl<F: 'static> PeltController<F> {
         cause: PeltNavigationCause,
         host_effect: &mut PeltHostEffect,
     ) {
+        let asker = self.session.as_mut().take_asker().unwrap_or_default();
+        let request = self.request_for(&target, asker);
         if self.history_mode == PeltHistoryMode::Host {
-            let target = resolve_href(self.address(), &target);
             host_effect.handled = true;
-            host_effect.navigation = Some(PeltNavigationRequest {
-                request: SessionSpawnRequest::new(target)
-                    .with_viewport(self.viewport.0, self.viewport.1),
-                cause,
-            });
+            host_effect.navigation = Some(PeltNavigationRequest { request, cause });
             return;
         }
-        self.navigate_effect(target, host_effect);
+        self.load_request(request, HistoryCommit::Push, host_effect);
+    }
+
+    fn request_for(&self, target: &str, asker: Asker) -> SessionSpawnRequest {
+        SessionSpawnRequest::new(resolve_href(self.address(), target))
+            .with_viewport(self.viewport.0, self.viewport.1)
+            .with_asker(asker)
     }
 
     fn navigate_effect(&mut self, target: String, host_effect: &mut PeltHostEffect) {
-        let target = resolve_href(self.address(), &target);
-        let request =
-            SessionSpawnRequest::new(target).with_viewport(self.viewport.0, self.viewport.1);
+        let request = self.request_for(&target, Asker::person());
         self.load_request(request, HistoryCommit::Push, host_effect);
     }
 

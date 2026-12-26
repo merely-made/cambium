@@ -118,8 +118,8 @@ impl PeltClock for Clock {
         1.0
     }
 }
-const START: &str = "https://capture.test/start";
-const NEXT: &str = "https://capture.test/next";
+const START: &str = "gemini://capture.test/start";
+const NEXT: &str = "gemini://capture.test/next";
 fn page(request: FetchRequestId, body: &str) -> FetchOutcome {
     FetchOutcome {
         request,

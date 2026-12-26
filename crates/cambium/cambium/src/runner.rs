@@ -334,7 +334,8 @@ where
     Logic: FnMut(&State) -> V,
     V: View<State, Action, GenetCtx, Element = GenetElement>,
 {
-    state: State,
+    /// Boxed, because a runner is moved about while its window is set up, and an app's state can be large.
+    state: Box<State>,
     logic: Logic,
     tree: RunnerTree<State, V, Action>,
 }

@@ -1056,7 +1056,7 @@ impl genet_host_api::ResourceFetcher for ReceiptResourceFetcher {
         if let Some((requested_url, final_url, body_path)) = &self.redirect
             && requested_url == &request.url
         {
-            if !request.is_plain_get() {
+            if request.method != "GET" || request.body.is_some() {
                 return None;
             }
             self.record(&request.url);

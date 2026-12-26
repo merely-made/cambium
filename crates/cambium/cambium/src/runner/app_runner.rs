@@ -18,12 +18,14 @@ where
     Logic: FnMut(&State) -> V,
     V: View<State, Action, GenetCtx, Element = GenetElement>,
 {
-    pub fn new(dom: DomHandle, mut logic: Logic, mut state: State) -> Self {
+    pub fn new(dom: DomHandle, mut logic: Logic, state: State) -> Self {
+        let mut state = Box::new(state);
         let tree = RunnerTree::build(dom, &mut logic, &mut state);
         Self { state, logic, tree }
     }
 
-    pub fn new_at(dom: DomHandle, mount: NodeId, mut logic: Logic, mut state: State) -> Self {
+    pub fn new_at(dom: DomHandle, mount: NodeId, mut logic: Logic, state: State) -> Self {
+        let mut state = Box::new(state);
         assert!(dom.borrow().is_live(mount), "runner mount must be live");
         let tree = RunnerTree::build_at(dom, mount, &mut logic, &mut state);
         Self { state, logic, tree }
@@ -34,8 +36,9 @@ where
         mount: NodeId,
         events: Rc<RefCell<Registry>>,
         mut logic: Logic,
-        mut state: State,
+        state: State,
     ) -> Self {
+        let mut state = Box::new(state);
         assert!(dom.borrow().is_live(mount), "runner mount must be live");
         let ctx = GenetCtx::with_events(dom.clone(), events);
         let tree = RunnerTree::build_in(dom, mount, ctx, &mut logic, &mut state);

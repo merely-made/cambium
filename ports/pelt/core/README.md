@@ -61,7 +61,9 @@ history:
 
 - The controller holds only its current entry.
 - A link or GET form comes back as a `PeltNavigationRequest`, with its cause
-  and the modifiers held, and nothing loads.
+  and the modifiers held, and nothing loads. `request.asker` names the page that
+  the link or form is on. Hand it on to whatever fetches the target, and keep it
+  with the host's own history entry, so that going back asks in the same name.
 - Back and Forward on a document come back unhandled.
 - The host loads the entry it chose with `open`, which replaces the current
   entry, routes like any new load, and opens a held body directly even when
