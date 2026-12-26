@@ -45,6 +45,18 @@ impl GridSpec {
     pub fn max_scroll(&self, total_rows: usize, viewport_height: f32) -> f32 {
         (total_rows as f32 * self.row_height - viewport_height).max(0.0)
     }
+
+    /// Whether all of a row can be seen, but for a part of a pixel.
+    pub fn shows(&self, row: usize, viewport_height: f32, scroll: f32) -> bool {
+        (self.scroll_to_show(row, viewport_height, scroll) - scroll).abs() < 0.5
+    }
+
+    /// The scroll that shows a row and is nearest to the one there is.
+    pub fn scroll_to_show(&self, row: usize, viewport_height: f32, scroll: f32) -> f32 {
+        let top = row as f32 * self.row_height;
+        let lowest = top + self.row_height - viewport_height;
+        scroll.max(lowest).min(top)
+    }
 }
 
 #[cfg(test)]
@@ -81,5 +93,26 @@ mod tests {
         assert!(w.range().len() < 25);
         assert_eq!(s.max_scroll(10_000, 300.0), 239_700.0);
         assert_eq!(s.max_scroll(5, 300.0), 0.0, "everything fits: no scroll");
+    }
+
+    #[test]
+    fn a_row_out_of_sight_is_shown_with_the_least_scrolling() {
+        let s = spec();
+        for (row, scroll, shown) in [
+            (0, 0.0, 0.0),
+            (9, 0.0, 0.0),
+            (10, 0.0, 24.0),
+            (10, 24.0, 24.0),
+            (3, 100.0, 72.0),
+            (100, 0.0, 2184.0),
+        ] {
+            assert_eq!(s.scroll_to_show(row, 240.0, scroll), shown, "row {row}");
+            assert_eq!(s.shows(row, 240.0, scroll), shown == scroll, "row {row}");
+        }
+        assert_eq!(
+            s.scroll_to_show(4, 10.0, 0.0),
+            96.0,
+            "too low for a row: its top"
+        );
     }
 }

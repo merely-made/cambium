@@ -49,6 +49,7 @@ pub(super) fn unrouted<State>(
             Action::Click => {
                 tree.takes_click(node)
                     || is_field(said)
+                    || crate::frame::is_in_table(said.role()) && focusable.contains(&node)
                     || said.is_expanded().is_some() && takes(OperationKind::Expand)
             },
             Action::Focus => focusable.contains(&node),

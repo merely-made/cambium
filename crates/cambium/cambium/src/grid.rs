@@ -1,477 +1,345 @@
+//! Rows of one height under a header, of which only those in sight are drawn.
+//!
+//! With a place for the focus in its options this is a grid: one Tab stop, and keys that go from
+//! cell to cell. Without one it is a table to read, with a button in each header that sorts it.
 use std::rc::Rc;
 
 use sprigging::{GridSpec, Placement};
 
 use crate::pod::GenetElement;
 use crate::{
-    AnyView, GenetCtx, Key, KeyEvent, Keyed, Modifiers, NamedKey, PointerClick,
-    arrangement::placed_with, el, memoize, on_click, on_key, request_focus,
+    AnyView, GenetCtx, Keyed, Modifiers, OptionalAction, Pick, arrangement::placed_with, el,
+    memoize,
 };
 
+mod header;
 mod heading;
-use heading::heading_row;
-pub use heading::{GridBand, GridHeading, GridRowKey};
+mod keys;
+mod navigation;
+mod rows;
+mod selection;
+
+pub use heading::{GridBand, GridHeading};
+use keys::{CellKeys, Stop, Tell};
+pub use navigation::GridNavigation;
+use rows::{MemoRow, RowKey, RowSelected, RowShape};
+pub use selection::{GridPart, GridSelection};
 
 pub type GridView<State, Action> = Box<dyn AnyView<State, Action, GenetCtx, GenetElement>>;
 
+/// A cell of a grid. Without a row it is one of the header.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GridFocus {
     pub row: Option<usize>,
     pub col: usize,
+    /// The app wants the focus to go there. When a key leads there, it goes without that.
     pub requested: bool,
+}
+
+impl GridFocus {
+    pub const fn at(row: Option<usize>, col: usize) -> Self {
+        Self {
+            row,
+            col,
+            requested: false,
+        }
+    }
+}
+
+/// What someone did in a grid. Every event names the cell where they are now, so an app keeps
+/// that first, scrolls until it can be seen, and then looks at what they did there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GridEvent {
+    pub at: GridFocus,
+    pub act: GridAct,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GridAct {
+    /// Nothing more than going there.
+    Go,
+    /// Sorts by the column.
+    Sort(Modifiers),
+    /// Shows or hides the rows that lie under a heading.
+    Fold,
+    /// Opens what the cell is about, by Enter.
+    Open,
+    /// Selects the cell, or what it is a part of.
+    Select(GridPart, Pick),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GridOptions {
     pub sorted: Option<(usize, bool)>,
     pub sort_keys: Vec<(usize, bool)>,
+    /// The columns that the headings come from, outermost first. They make the grid a tree.
     pub group_keys: Vec<(usize, bool)>,
+    /// Where Tab stops in the grid.
     pub focus: Option<GridFocus>,
     pub label: Option<String>,
+    pub selection: GridSelection,
+    /// The column whose cells name their rows.
+    pub row_header: Option<usize>,
+    /// Pressing a header does nothing.
+    pub fixed_order: bool,
 }
 
+/// A cell that is only built anew when it is another one.
+pub trait GridCell<State, Action>: PartialEq + 'static {
+    fn view(&self) -> GridView<State, Action>;
+}
+
+/// Says which rows or cells are selected.
+#[derive(Clone, Copy)]
+enum Selected<'a> {
+    Nothing,
+    Rows(&'a dyn Fn(usize) -> bool),
+    Cells(&'a dyn Fn(usize, usize) -> bool),
+}
+
+#[derive(Clone, Copy)]
+pub struct DataGrid<'a> {
+    spec: &'a GridSpec,
+    rows: usize,
+    height: f32,
+    scroll: f32,
+    options: Option<&'a GridOptions>,
+    band: Option<&'a dyn Fn(usize) -> GridBand>,
+    class: Option<&'a dyn Fn(usize) -> Option<String>>,
+    selected: Selected<'a>,
+}
+
+impl<'a> DataGrid<'a> {
+    /// `height` is how much can be seen of the rows, and `scroll` how much of them lies above.
+    pub fn new(spec: &'a GridSpec, rows: usize, height: f32, scroll: f32) -> Self {
+        Self {
+            spec,
+            rows,
+            height,
+            scroll,
+            options: None,
+            band: None,
+            class: None,
+            selected: Selected::Nothing,
+        }
+    }
+
+    pub fn with_options(self, options: &'a GridOptions) -> Self {
+        Self {
+            options: Some(options),
+            ..self
+        }
+    }
+
+    /// Names the rows, so that each keeps its elements when their order changes, and tells
+    /// headings from other rows.
+    pub fn with_bands(self, band: &'a dyn Fn(usize) -> GridBand) -> Self {
+        Self {
+            band: Some(band),
+            ..self
+        }
+    }
+
+    pub fn with_row_class(self, class: &'a dyn Fn(usize) -> Option<String>) -> Self {
+        Self {
+            class: Some(class),
+            ..self
+        }
+    }
+
+    pub fn with_selected_rows(self, selected: &'a dyn Fn(usize) -> bool) -> Self {
+        Self {
+            selected: Selected::Rows(selected),
+            ..self
+        }
+    }
+
+    pub fn with_selected_cells(self, selected: &'a dyn Fn(usize, usize) -> bool) -> Self {
+        Self {
+            selected: Selected::Cells(selected),
+            ..self
+        }
+    }
+
+    pub fn view<State, Action, OA>(
+        self,
+        cell: impl Fn(usize, usize) -> GridView<State, Action>,
+        on_event: impl Fn(&mut State, GridEvent) -> OA + 'static,
+    ) -> GridView<State, Action>
+    where
+        State: 'static,
+        Action: 'static,
+        OA: OptionalAction<Action>,
+    {
+        let tell: Tell<State, Action> =
+            Rc::new(move |state: &mut State, event| on_event(state, event).action());
+        let columns = self.spec.columns.len();
+        let row = |shape: RowShape| {
+            rows::assemble(&shape, (0..columns).map(|col| cell(shape.row, col)), &tell)
+        };
+        self.frame(row, &tell)
+    }
+
+    /// As [`Self::view`], but a row is only built anew when it or one of its cells is another.
+    pub fn view_cells<State, Action, C>(
+        self,
+        cell: impl Fn(usize, usize) -> C,
+        on_event: fn(&mut State, GridEvent) -> Option<Action>,
+    ) -> GridView<State, Action>
+    where
+        State: 'static,
+        Action: 'static,
+        C: GridCell<State, Action>,
+    {
+        let tell: Tell<State, Action> = Rc::new(on_event);
+        let columns = self.spec.columns.len();
+        let row = |shape: RowShape| {
+            let cells = (0..columns).map(|col| cell(shape.row, col)).collect();
+            let row = MemoRow {
+                shape,
+                cells,
+                on_event,
+            };
+            Box::new(memoize(row, MemoRow::view)) as GridView<State, Action>
+        };
+        self.frame(row, &tell)
+    }
+
+    fn frame<State: 'static, Action: 'static>(
+        self,
+        row: impl Fn(RowShape) -> GridView<State, Action>,
+        tell: &Tell<State, Action>,
+    ) -> GridView<State, Action> {
+        let Self {
+            spec,
+            rows: count,
+            height,
+            scroll,
+            ..
+        } = self;
+        let plain = GridOptions::default();
+        let options = self.options.unwrap_or(&plain);
+        let width = spec.total_width();
+        let page = (height / spec.row_height.max(1.0)) as usize;
+        let keys = CellKeys {
+            ways: GridNavigation::new(count, spec.columns.len()).with_page(page),
+            selection: options.selection,
+            sorts: !options.fixed_order,
+        };
+        let stop = options.focus.map(|focus| {
+            let cell = keys.ways.nearest(focus);
+            let in_sight = cell.row.is_none_or(|row| spec.shows(row, height, scroll));
+            Stop { cell, in_sight }
+        });
+
+        // The row with the focus stays, however far it is scrolled away.
+        let drawn = spec.window(count, height, scroll).range();
+        let focused = stop.and_then(|stop| stop.cell.row);
+        let column = stop.map_or(0, |stop| stop.cell.col);
+        let above = focused.filter(|row| *row < drawn.start);
+        let below = focused.filter(|row| *row >= drawn.end);
+        let columns: Rc<[(f32, f32)]> = (0..spec.columns.len())
+            .map(|col| (spec.col_x(col), spec.columns[col].width))
+            .collect();
+        let rows: Keyed<RowKey, GridView<State, Action>> = above
+            .into_iter()
+            .chain(drawn)
+            .chain(below)
+            .map(|at| {
+                let extra = self.class.and_then(|class| class(at));
+                let stop = stop.map(|stop| Some(stop).filter(|stop| stop.cell.row == Some(at)));
+                let key = match self.band.map_or(GridBand::Row(at), |band| band(at)) {
+                    GridBand::Heading(heading) => {
+                        let key = RowKey::Heading(heading.key.clone());
+                        let keys = stop.map(|stop| (keys, stop));
+                        let place = (at, GridFocus::at(Some(at), column));
+                        return (key, heading::row(spec, place, heading, keys, extra, tell));
+                    },
+                    GridBand::Row(row) => RowKey::Row(row),
+                    GridBand::Id(id) => RowKey::Id(id),
+                };
+                let shape = RowShape {
+                    row: at,
+                    height: spec.row_height,
+                    width,
+                    columns: Rc::clone(&columns),
+                    extra,
+                    level: options.group_keys.len(),
+                    names: options.row_header,
+                    selected: match self.selected {
+                        Selected::Nothing => RowSelected::Unsaid,
+                        Selected::Rows(selected) => RowSelected::Row(selected(at)),
+                        Selected::Cells(selected) => {
+                            let cells = (0..spec.columns.len()).map(|col| selected(at, col));
+                            RowSelected::Cells(cells.collect())
+                        },
+                    },
+                    keys: stop.map(|stop| (keys, stop)),
+                };
+                (key, row(shape))
+            })
+            .collect();
+
+        let strip = placed_with(
+            Placement::new(0.0, -scroll),
+            format!("width: {width}px; height: 0px;"),
+            rows,
+        );
+        let body = el::<_, State, Action>("div", strip.attr("class", "grid-rows"))
+            .attr("class", "grid-body")
+            .attr(
+                "style",
+                format!(
+                    "position: relative; overflow-x: hidden; overflow-y: hidden; width: {width}px; height: {height}px;"
+                ),
+            );
+        let header = header::row(spec, options, stop.map(|stop| (keys, stop)), tell);
+        let role = match stop {
+            None => "table",
+            Some(_) if options.group_keys.is_empty() => "grid",
+            Some(_) => "treegrid",
+        };
+        let mut grid = el::<_, State, Action>("div", (header, body))
+            .attr("class", "grid")
+            .attr("role", role)
+            .attr("aria-rowcount", (count + 1).to_string())
+            .attr("aria-colcount", spec.columns.len().to_string())
+            .attr("style", format!("display: block; width: {width}px;"));
+        if options.selection.takes_several() && stop.is_some() {
+            grid = grid.attr("aria-multiselectable", "true");
+        }
+        if let Some(label) = &options.label {
+            grid = grid.attr("aria-label", label.clone());
+        }
+        Box::new(grid)
+    }
+}
+
+/// A table to read. Its headers sort it.
 pub fn data_grid<State, Action>(
     spec: &GridSpec,
     total_rows: usize,
     viewport_height: f32,
     scroll: f32,
     cell: impl Fn(usize, usize) -> GridView<State, Action>,
-    on_header_click: impl Fn(&mut State, usize) + Clone + 'static,
+    on_header_click: impl Fn(&mut State, usize) + 'static,
     row_class: impl Fn(usize) -> Option<String>,
 ) -> GridView<State, Action>
 where
     State: 'static,
     Action: 'static,
 {
-    data_grid_with(
-        spec,
-        total_rows,
-        viewport_height,
-        scroll,
-        cell,
-        on_header_click,
-        row_class,
-        &GridOptions::default(),
-        |_: &mut State, _: KeyEvent| {},
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn data_grid_with<State, Action>(
-    spec: &GridSpec,
-    total_rows: usize,
-    viewport_height: f32,
-    scroll: f32,
-    cell: impl Fn(usize, usize) -> GridView<State, Action>,
-    on_header_click: impl Fn(&mut State, usize) + Clone + 'static,
-    row_class: impl Fn(usize) -> Option<String>,
-    options: &GridOptions,
-    on_key_event: impl Fn(&mut State, KeyEvent) + 'static,
-) -> GridView<State, Action>
-where
-    State: 'static,
-    Action: 'static,
-{
-    data_grid_unmemoized(
-        spec,
-        total_rows,
-        viewport_height,
-        scroll,
-        cell,
-        GridBand::Row,
-        move |s: &mut State, col, _: Modifiers| on_header_click(s, col),
-        |_: &mut State, _| {},
-        row_class,
-        options,
-        on_key_event,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn data_grid_keyed<State, Action>(
-    spec: &GridSpec,
-    total_rows: usize,
-    viewport_height: f32,
-    scroll: f32,
-    cell: impl Fn(usize, usize) -> GridView<State, Action>,
-    row_key: impl Fn(usize) -> GridRowKey,
-    on_header_click: impl Fn(&mut State, usize) + Clone + 'static,
-    row_class: impl Fn(usize) -> Option<String>,
-    options: &GridOptions,
-    on_key_event: impl Fn(&mut State, KeyEvent) + 'static,
-) -> GridView<State, Action>
-where
-    State: 'static,
-    Action: 'static,
-{
-    data_grid_unmemoized(
-        spec,
-        total_rows,
-        viewport_height,
-        scroll,
-        cell,
-        |row| match row_key(row) {
-            GridRowKey::Row(index) => GridBand::Row(index),
-            GridRowKey::Id(id) | GridRowKey::Heading(id) => GridBand::Id(id),
-        },
-        move |s: &mut State, col, _: Modifiers| on_header_click(s, col),
-        |_: &mut State, _| {},
-        row_class,
-        options,
-        on_key_event,
-    )
-}
-
-pub trait GridCell<State, Action>: PartialEq + 'static {
-    fn view(&self) -> GridView<State, Action>;
-}
-
-#[allow(clippy::too_many_arguments)]
-pub fn data_grid_banded<State, Action, C>(
-    spec: &GridSpec,
-    total_rows: usize,
-    viewport_height: f32,
-    scroll: f32,
-    cell: impl Fn(usize, usize) -> C,
-    band: impl Fn(usize) -> GridBand,
-    on_header: impl Fn(&mut State, usize, Modifiers) + Clone + 'static,
-    on_heading: impl Fn(&mut State, usize) + Clone + 'static,
-    row_class: impl Fn(usize) -> Option<String>,
-    options: &GridOptions,
-    on_key_event: impl Fn(&mut State, KeyEvent) + 'static,
-) -> GridView<State, Action>
-where
-    State: 'static,
-    Action: 'static,
-    C: GridCell<State, Action>,
-{
-    let columns = spec.columns.len();
-    grid_frame(
-        spec,
-        total_rows,
-        viewport_height,
-        scroll,
-        |r, shape| {
-            let cells = (0..columns).map(|c| cell(r, c)).collect();
-            Box::new(memoize(
-                MemoRow { shape, cells },
-                memo_row::<State, Action, C>,
-            )) as GridView<State, Action>
-        },
-        band,
-        on_header,
-        on_heading,
-        row_class,
-        options,
-        on_key_event,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn data_grid_unmemoized<State, Action>(
-    spec: &GridSpec,
-    total_rows: usize,
-    viewport_height: f32,
-    scroll: f32,
-    cell: impl Fn(usize, usize) -> GridView<State, Action>,
-    band: impl Fn(usize) -> GridBand,
-    on_header: impl Fn(&mut State, usize, Modifiers) + Clone + 'static,
-    on_heading: impl Fn(&mut State, usize) + Clone + 'static,
-    row_class: impl Fn(usize) -> Option<String>,
-    options: &GridOptions,
-    on_key_event: impl Fn(&mut State, KeyEvent) + 'static,
-) -> GridView<State, Action>
-where
-    State: 'static,
-    Action: 'static,
-{
-    let columns = spec.columns.len();
-    grid_frame(
-        spec,
-        total_rows,
-        viewport_height,
-        scroll,
-        |r, shape| assemble_row(&shape, (0..columns).map(|c| cell(r, c))),
-        band,
-        on_header,
-        on_heading,
-        row_class,
-        options,
-        on_key_event,
-    )
-}
-
-#[derive(Clone, Debug, PartialEq)]
-struct RowShape {
-    row: usize,
-    row_height: f32,
-    width: f32,
-    columns: Rc<[(f32, f32)]>,
-    focus: Option<Option<(usize, bool)>>,
-    class: String,
-}
-
-#[derive(PartialEq)]
-struct MemoRow<C> {
-    shape: RowShape,
-    cells: Vec<C>,
-}
-
-fn memo_row<State: 'static, Action: 'static, C: GridCell<State, Action>>(
-    row: &MemoRow<C>,
-) -> GridView<State, Action> {
-    assemble_row(&row.shape, row.cells.iter().map(GridCell::view))
-}
-
-fn assemble_row<State: 'static, Action: 'static>(
-    shape: &RowShape,
-    cells: impl Iterator<Item = GridView<State, Action>>,
-) -> GridView<State, Action> {
-    let row_height = shape.row_height;
-    let cells: Vec<GridView<State, Action>> = cells
-        .zip(shape.columns.iter())
-        .enumerate()
-        .map(|(c, (content, &(x, col_width)))| {
-            let placed = placed_with(
-                Placement::new(x, 0.0),
-                format!("width: {col_width}px; height: {row_height}px;"),
-                content,
-            )
-            .attr("class", "grid-cell")
-            .attr("role", "gridcell")
-            .attr("aria-colindex", (c + 1).to_string());
-            match shape.focus {
-                Some(here) => {
-                    let (tab_stop, requested) = match here {
-                        Some((col, requested)) if col == c => (true, requested),
-                        _ => (false, false),
-                    };
-                    Box::new(request_focus(
-                        on_key(
-                            placed.attr("tabindex", if tab_stop { "0" } else { "-1" }),
-                            |_: &mut State, _: KeyEvent| {},
-                        )
-                        .focusable(tab_stop),
-                        requested,
-                    )) as GridView<State, Action>
-                },
-                None => Box::new(placed) as GridView<State, Action>,
+    DataGrid::new(spec, total_rows, viewport_height, scroll)
+        .with_row_class(&row_class)
+        .view(cell, move |state: &mut State, GridEvent { at, act }| {
+            if matches!(act, GridAct::Sort(_)) {
+                on_header_click(state, at.col);
             }
         })
-        .collect();
-    let r = shape.row;
-    Box::new(
-        placed_with(
-            Placement::new(0.0, r as f32 * row_height),
-            format!("width: {}px; height: {row_height}px;", shape.width),
-            cells,
-        )
-        .attr("class", shape.class.clone())
-        .attr("role", "row")
-        .attr("aria-rowindex", (r + 2).to_string())
-        .attr("data-row", r.to_string()),
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn grid_frame<State, Action>(
-    spec: &GridSpec,
-    total_rows: usize,
-    viewport_height: f32,
-    scroll: f32,
-    row: impl Fn(usize, RowShape) -> GridView<State, Action>,
-    band: impl Fn(usize) -> GridBand,
-    on_header: impl Fn(&mut State, usize, Modifiers) + Clone + 'static,
-    on_heading: impl Fn(&mut State, usize) + Clone + 'static,
-    row_class: impl Fn(usize) -> Option<String>,
-    options: &GridOptions,
-    on_key_event: impl Fn(&mut State, KeyEvent) + 'static,
-) -> GridView<State, Action>
-where
-    State: 'static,
-    Action: 'static,
-{
-    let width = spec.total_width();
-    let focus = options.focus;
-    let stop = |row: Option<usize>, col: usize| {
-        focus.map(|focus| {
-            let here = focus.row == row && focus.col == col;
-            (if here { "0" } else { "-1" }, here && focus.requested)
-        })
-    };
-
-    let header_cells: Vec<GridView<State, Action>> = spec
-        .columns
-        .iter()
-        .enumerate()
-        .map(|(c, col)| {
-            let click_handler = on_header.clone();
-            let key_handler = on_header.clone();
-            let sort = match options.sorted {
-                Some((sorted, true)) if sorted == c => "descending",
-                Some((sorted, false)) if sorted == c => "ascending",
-                _ => "none",
-            };
-            let key = options
-                .sort_keys
-                .iter()
-                .position(|(sorted, _)| *sorted == c)
-                .map(|at| (at, options.sort_keys[at].1));
-            let grouped = options
-                .group_keys
-                .iter()
-                .find(|(grouped, _)| *grouped == c)
-                .map(|(_, descending)| *descending);
-            let drawn = match (sort, grouped, key) {
-                (_, Some(true), _) | ("none", None, Some((_, true))) => "descending",
-                (_, Some(false), _) | ("none", None, Some((_, false))) => "ascending",
-                (sort, ..) => sort,
-            };
-            let priority = key
-                .filter(|_| grouped.is_none() && options.sort_keys.len() > 1)
-                .map(|(at, _)| (at + 1).to_string())
-                .unwrap_or_default();
-            let (tabindex, requested) = stop(None, c).unwrap_or(("0", false));
-            let tab_stop = tabindex == "0";
-            let indicator = el::<_, State, Action>("span", ())
-                .attr(
-                    "class",
-                    match drawn {
-                        "descending" => "grid-sort grid-sort-desc",
-                        "ascending" => "grid-sort grid-sort-asc",
-                        _ => "grid-sort",
-                    },
-                )
-                .attr("aria-hidden", "true");
-            let priority = el::<_, State, Action>("span", priority)
-                .attr("class", "grid-key-priority")
-                .attr("aria-hidden", "true");
-            let group_mark = el::<_, State, Action>("span", ())
-                .attr(
-                    "class",
-                    if grouped.is_some() {
-                        "grid-group grid-group-on"
-                    } else {
-                        "grid-group"
-                    },
-                )
-                .attr("aria-hidden", "true");
-            let header_cell = placed_with(
-                Placement::new(spec.col_x(c), 0.0),
-                format!("width: {}px; height: {}px;", col.width, spec.header_height),
-                (
-                    el::<_, State, Action>("span", col.title.clone())
-                        .attr("class", "grid-header-title"),
-                    indicator,
-                    priority,
-                    group_mark,
-                ),
-            )
-            .attr("class", "grid-header-cell")
-            .attr("role", "columnheader")
-            .attr("aria-colindex", (c + 1).to_string())
-            .attr("aria-sort", sort)
-            .attr("tabindex", tabindex);
-            Box::new(request_focus(
-                on_key(
-                    on_click(header_cell, move |s: &mut State, click: PointerClick| {
-                        click_handler(s, c, click.modifiers)
-                    }),
-                    move |s: &mut State, event| {
-                        if matches!(event.key, Key::Named(NamedKey::Enter | NamedKey::Space)) {
-                            key_handler(s, c, event.mods);
-                            event.prevent_default();
-                        }
-                    },
-                )
-                .focusable(tab_stop),
-                requested,
-            )) as GridView<State, Action>
-        })
-        .collect();
-    let header = el::<_, State, Action>("div", header_cells)
-        .attr("class", "grid-header")
-        .attr("role", "row")
-        .attr("aria-rowindex", "1")
-        .attr(
-            "style",
-            format!(
-                "position: relative; width: {width}px; height: {}px;",
-                spec.header_height
-            ),
-        );
-
-    let window = spec.window(total_rows, viewport_height, scroll);
-    let columns: Rc<[(f32, f32)]> = (0..spec.columns.len())
-        .map(|c| (spec.col_x(c), spec.columns[c].width))
-        .collect();
-    let rows: Keyed<GridRowKey, GridView<State, Action>> = window
-        .range()
-        .map(|r| {
-            let key = match band(r) {
-                GridBand::Heading(heading) => {
-                    let stop = focus.map(|focus| {
-                        let here = focus.row == Some(r);
-                        (here, here && focus.requested)
-                    });
-                    let key = GridRowKey::Heading(heading.key.clone());
-                    let extra = row_class(r);
-                    return (
-                        key,
-                        heading_row(spec, r, heading, stop, extra, on_heading.clone()),
-                    );
-                },
-                GridBand::Row(key) => GridRowKey::Row(key),
-                GridBand::Id(id) => GridRowKey::Id(id),
-            };
-            let zebra = if r % 2 == 0 {
-                "grid-row grid-row-even"
-            } else {
-                "grid-row grid-row-odd"
-            };
-            let class = match row_class(r) {
-                Some(extra) => format!("{zebra} {extra}"),
-                None => zebra.to_string(),
-            };
-            let shape = RowShape {
-                row: r,
-                row_height: spec.row_height,
-                width,
-                columns: Rc::clone(&columns),
-                focus: focus
-                    .map(|focus| (focus.row == Some(r)).then_some((focus.col, focus.requested))),
-                class,
-            };
-            (key, row(r, shape))
-        })
-        .collect();
-    let strip = placed_with(
-        Placement::new(0.0, -scroll),
-        format!("width: {width}px; height: 0px;"),
-        rows,
-    )
-    .attr("class", "grid-rows");
-    let body = el::<_, State, Action>("div", strip).attr("class", "grid-body").attr(
-        "style",
-        format!(
-            "position: relative; overflow-x: hidden; overflow-y: hidden; width: {width}px; height: {viewport_height}px;"
-        ),
-    );
-
-    let grid = el::<_, State, Action>("div", (header, body))
-        .attr("class", "grid")
-        .attr("role", "grid")
-        .attr("aria-rowcount", (total_rows + 1).to_string())
-        .attr("aria-colcount", spec.columns.len().to_string())
-        .attr("style", format!("display: block; width: {width}px;"));
-    let handler = move |s: &mut State, event: KeyEvent| on_key_event(s, event);
-    match &options.label {
-        Some(label) => {
-            Box::new(on_key(grid.attr("aria-label", label.clone()), handler).focusable(false))
-        },
-        None => Box::new(on_key(grid, handler).focusable(false)),
-    }
 }
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod pattern_tests;

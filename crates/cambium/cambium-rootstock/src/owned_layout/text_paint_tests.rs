@@ -73,14 +73,11 @@ fn fixture(overlay: bool) -> (ScriptedDom, OwnedLayout, NodeId, NodeId) {
 }
 
 fn focused(field: NodeId) -> Option<FocusedTextPaint> {
-    Some((
-        field,
-        VisualCaret {
-            byte: 10,
-            affinity: VisualAffinity::Downstream,
-        },
-        Some((6, 10)),
-    ))
+    let caret = VisualCaret {
+        byte: 10,
+        affinity: VisualAffinity::Downstream,
+    };
+    Some((field, Some(caret), Some((6, 10))))
 }
 
 fn emitted(dom: &ScriptedDom, layout: &mut OwnedLayout, field: NodeId) -> LiveryPaintList {
@@ -255,10 +252,10 @@ fn an_empty_field_still_paints_a_caret_inside_its_scope() {
         DeviceIntSize::new(300, 220),
         Some((
             field,
-            VisualCaret {
+            Some(VisualCaret {
                 byte: 0,
                 affinity: VisualAffinity::Downstream,
-            },
+            }),
             None,
         )),
         |_| None,

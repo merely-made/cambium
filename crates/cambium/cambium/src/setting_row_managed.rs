@@ -10,8 +10,7 @@ use crate::component::{ComponentView, component};
 use crate::setting_row_session::{SettingRowPhase, SettingRowSession, SettingRowSnapshot};
 use crate::setting_row_typed::{is_typed, read_typed, typed_text, visible_value};
 use crate::{
-    Action, GenetCtx, GenetElement, OptionalAction, PointerClick, RadioGroup, Slider, TextInput,
-    button, el,
+    Action, GenetCtx, GenetElement, OptionalAction, PointerClick, RadioGroup, TextInput, button, el,
 };
 
 #[derive(Clone, PartialEq)]
@@ -73,7 +72,7 @@ struct ManagedProps {
 
 enum ManagedControl {
     Text(TextInput),
-    Number(Slider),
+    Number(f64),
     Toggle(bool),
     Choice(RadioGroup),
     Typed(TextInput),
@@ -87,50 +86,16 @@ struct ManagedLocal {
     session: SettingRowSession,
 }
 
-fn number_range(min: Option<f64>, max: Option<f64>) -> (f64, f64) {
-    let min = min.unwrap_or(0.0);
-    let max = max
-        .filter(|value| value.is_finite() && *value > min)
-        .unwrap_or(min + 1.0);
-    (min, max)
-}
-
-fn number_fraction(value: f64, min: Option<f64>, max: Option<f64>) -> f32 {
-    let (low, high) = number_range(min, max);
-    ((value - low) / (high - low)).clamp(0.0, 1.0) as f32
-}
-
-fn number_value(fraction: f32, min: Option<f64>, max: Option<f64>) -> f64 {
-    let (low, high) = number_range(min, max);
-    low + f64::from(fraction.clamp(0.0, 1.0)) * (high - low)
-}
-
 fn control_for(spec: &SettingSpec, value: &SettingValue) -> ManagedControl {
     match (&spec.control, value) {
         (SettingControl::Text, SettingValue::Text(value)) => {
             ManagedControl::Text(TextInput::new(value.clone()))
         },
-        (SettingControl::Number { min, max, step }, SettingValue::Number(value)) => {
-            let (low, high) = number_range(*min, *max);
-            let step = step
-                .map(|step| (step / (high - low)) as f32)
-                .unwrap_or(0.01);
-            ManagedControl::Number(
-                Slider::new(number_fraction(*value, *min, *max))
-                    .with_label(spec.label.clone())
-                    .with_steps(step, (step * 5.0).max(0.1)),
-            )
+        (SettingControl::Number { .. }, SettingValue::Number(value)) => {
+            ManagedControl::Number(*value)
         },
-        (SettingControl::Number { min, max, step }, SettingValue::Integer(value)) => {
-            let (low, high) = number_range(*min, *max);
-            let step = step
-                .map(|step| (step / (high - low)) as f32)
-                .unwrap_or(0.01);
-            ManagedControl::Number(
-                Slider::new(number_fraction(*value as f64, *min, *max))
-                    .with_label(spec.label.clone())
-                    .with_steps(step, (step * 5.0).max(0.1)),
-            )
+        (SettingControl::Number { .. }, SettingValue::Integer(value)) => {
+            ManagedControl::Number(*value as f64)
         },
         (SettingControl::Toggle, SettingValue::Boolean(value)) => ManagedControl::Toggle(*value),
         (SettingControl::Choice { options }, SettingValue::Text(value)) => {
@@ -150,14 +115,9 @@ fn control_for(spec: &SettingSpec, value: &SettingValue) -> ManagedControl {
 fn control_value(spec: &SettingSpec, control: &ManagedControl) -> SettingValue {
     match control {
         ManagedControl::Text(input) => SettingValue::Text(input.text().to_owned()),
-        ManagedControl::Number(input) => match &spec.control {
-            SettingControl::Number { min, max, .. } => match spec.value {
-                SettingValue::Integer(_) => {
-                    SettingValue::Integer(number_value(input.value, *min, *max).round() as i64)
-                },
-                _ => SettingValue::Number(number_value(input.value, *min, *max)),
-            },
-            _ => spec.value.clone(),
+        ManagedControl::Number(value) => match spec.value {
+            SettingValue::Integer(_) => SettingValue::Integer(value.round() as i64),
+            _ => SettingValue::Number(*value),
         },
         ManagedControl::Toggle(value) => SettingValue::Boolean(*value),
         ManagedControl::Choice(choice) => match &spec.control {
@@ -375,9 +335,6 @@ where
         |prev: &ManagedProps, next: &ManagedProps, local: &mut ManagedLocal| {
             local.observed_spec = next.snapshot.observed_spec.clone();
             match &mut local.control {
-                ManagedControl::Number(slider) => {
-                    slider.label = next.snapshot.observed_spec.label.clone();
-                },
                 ManagedControl::Choice(group) => {
                     group.label = next.snapshot.observed_spec.label.clone();
                 },

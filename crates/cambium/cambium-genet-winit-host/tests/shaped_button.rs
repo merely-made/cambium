@@ -41,7 +41,8 @@ fn page(app: &App) -> Child {
         })
     };
     let row = el("div", KINDS.map(button).into_iter().collect::<Vec<_>>());
-    Box::new(el("main", row.attr("class", "row")).attr("lang", "en"))
+    let main = el("main", row.attr("class", "row")).attr("lang", "en");
+    Box::new(main.attr("class", "component-catalog"))
 }
 
 struct Setup {
@@ -585,18 +586,82 @@ fn the_focus_ring_stands_out_in_every_theme_on_every_ground() {
     }
 }
 
+/// The drawn ring is the only one, also in a sheet that gives everything an outline.
 #[test]
-fn the_ring_is_for_the_keyboard() {
+fn a_key_shows_one_ring_and_a_press_shows_none() {
+    let theme = Setup::default().theme();
+    let tokens = theme.css_custom_properties_for_mode(&Mode::Light).unwrap();
+    let catalog = include_str!("../../cambium/examples/component_catalog.css");
+    for sheet in [
+        SHAPED_BUTTON_CSS.to_owned(),
+        format!("{tokens}\n{SHAPED_BUTTON_CSS}"),
+        format!("{tokens}\n{SHAPED_BUTTON_CSS}\n{catalog}"),
+    ] {
+        let mut page = Page::new(sheet, App::default(), page as fn(&App) -> Child);
+        page.layout_at(500.0, 400.0);
+        let outline = |page: &Page, at| page.computed_value(button(page, at), "outline-style");
+        let (x, y) = middle(&page, 1);
+        page.click_at(x, y);
+        page.relayout();
+        assert_eq!(outline(&page, 1).as_deref(), Some("none"));
+        for at in 0..KINDS.len() {
+            assert!(!shown(&mut page, at).state.shows_focus, "after a press");
+        }
+        page.tab(true);
+        page.relayout();
+        for at in 0..KINDS.len() {
+            assert_eq!(shown(&mut page, at).state.shows_focus, at == 2);
+            assert_eq!(outline(&page, at).as_deref(), Some("none"));
+        }
+    }
+}
+
+/// What shows as pressed is what letting go would click.
+#[test]
+fn a_button_comes_out_when_the_pointer_leaves_it() {
     let mut page = Setup::default().open();
-    let (x, y) = middle(&page, 1);
-    page.click_at(x, y);
-    page.relayout();
-    assert!(
-        !shown(&mut page, 1).state.shows_focus,
-        "a press gives focus, and no ring"
-    );
-    page.tab(true);
-    page.relayout();
-    assert!(!shown(&mut page, 1).state.shows_focus);
-    assert!(shown(&mut page, 2).state.shows_focus);
+    let (x, y) = middle(&page, 0);
+    page.press_at(x, y);
+    page.set_press_clock(0.0);
+    page.set_press_clock(500.0);
+    assert_eq!(shown(&mut page, 0).state.press, 1.0);
+    assert!(page.state().presses.borrow().is_empty(), "not yet");
+
+    page.move_to(490.0, 190.0);
+    page.set_press_clock(600.0);
+    page.set_press_clock(1500.0);
+    assert_eq!(shown(&mut page, 0).state.press, 0.0);
+    page.move_to(x, y);
+    page.set_press_clock(1600.0);
+    page.set_press_clock(2500.0);
+    assert_eq!(shown(&mut page, 0).state.press, 1.0, "it is still held");
+
+    page.move_to(490.0, 190.0);
+    page.release_at(490.0, 190.0);
+    assert!(page.state().presses.borrow().is_empty());
+    page.press_at(x, y);
+    page.release_at(x, y);
+    assert_eq!(*page.state().presses.borrow(), ["Cancel"]);
+}
+
+#[test]
+fn a_press_does_not_move_for_a_system_that_asks_for_less_motion() {
+    use cambium_genet_winit_host::{Motion as SystemMotion, Preferences};
+    for (motion, at_once) in [(SystemMotion::Full, false), (SystemMotion::Reduced, true)] {
+        let mut page = Setup::default().open();
+        page.set_system_preferences(Preferences {
+            motion,
+            ..Preferences::default()
+        });
+        page.relayout();
+        let (x, y) = middle(&page, 0);
+        page.press_at(x, y);
+        page.set_press_clock(0.0);
+        page.set_press_clock(20.0);
+        assert_eq!(
+            shown(&mut page, 0).state.press == 1.0,
+            at_once,
+            "{motion:?}"
+        );
+    }
 }

@@ -2,7 +2,7 @@ use crate::library::validate_definition;
 use crate::theme::choice::ThemeChoice;
 use crate::theme::registry::{Mode, ThemeRegistry};
 use crate::theme::seed::default_mode_for_def;
-use crate::{ModeExportError, ModePalette, Theme};
+use crate::{ModeExportError, ModePalette, Motion, Theme};
 
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq)]
@@ -92,9 +92,51 @@ impl Theme {
     }
 }
 
+/// How a person wants apps to look, by the system's settings or by this app's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SystemLook {
+    pub high_contrast: bool,
+    /// `None` where the system has no opinion.
+    pub dark: Option<bool>,
+    pub reduced_motion: bool,
+}
+
+impl SystemLook {
+    /// What becomes of `mode`, which is the choice's own or its theme's.
+    fn mode(self, choice: &ThemeChoice, mode: Mode) -> Mode {
+        let mode = match self.dark {
+            Some(dark) if choice.scheme_by_system => mode.in_scheme(dark),
+            _ => mode,
+        };
+        if self.high_contrast {
+            mode.with_high_contrast()
+        } else {
+            mode
+        }
+    }
+
+    fn measures(self, choice: &ThemeChoice, theme: &Theme) -> crate::Measures {
+        let mut measures = choice.measures.over(theme.measures);
+        let is_the_themes = choice.measures.motion.is_none();
+        if self.reduced_motion && is_the_themes && measures.motion == Motion::Full {
+            measures.motion = Motion::Reduced;
+        }
+        measures
+    }
+}
+
+/// Resolves a choice for a system that asks for nothing.
 pub fn resolve_theme_choice(
     registry: &ThemeRegistry,
     choice: &ThemeChoice,
+) -> Result<ResolvedThemeChoice, ModeExportError> {
+    resolve_theme_choice_in(registry, choice, SystemLook::default())
+}
+
+pub fn resolve_theme_choice_in(
+    registry: &ThemeRegistry,
+    choice: &ThemeChoice,
+    system: SystemLook,
 ) -> Result<ResolvedThemeChoice, ModeExportError> {
     let resolution = registry.resolve_theme(Some(&choice.theme_id));
     let theme = registry
@@ -124,7 +166,8 @@ pub fn resolve_theme_choice(
         });
         mode = default;
     }
-    let measures = choice.measures.over(theme.measures);
+    let mode = system.mode(choice, mode);
+    let measures = system.measures(choice, &theme);
     let buttons = choice.buttons.over(theme.buttons);
     let presentation = theme.presentation_with(&mode, measures, buttons)?;
     Ok(ResolvedThemeChoice {
@@ -133,6 +176,7 @@ pub fn resolve_theme_choice(
             fonts: choice.fonts.clone(),
             measures: choice.measures,
             buttons: choice.buttons,
+            scheme_by_system: choice.scheme_by_system,
             ..ThemeChoice::new(theme.id.clone(), Some(mode))
         },
         theme,

@@ -23,45 +23,9 @@ where
     ) -> Vec<crate::PreparedPresentationObserver> {
         let observer = self.s.pending_presentation_observer.take();
         let logical_size = self.logical_size();
-        let ui_zoom = self.ui_zoom();
-        let commands = self.s.commands.clone();
-        let Some(runner) = self.s.runner.as_mut() else {
+        let news = self.no_news();
+        let Some(ctx) = AppCtx::over(&mut self.s, &self.wake, logical_size, news) else {
             return Vec::new();
-        };
-        let ctx = AppCtx {
-            runner,
-            layout: self.s.layout.as_ref(),
-            window: self.s.window.as_deref(),
-            logical_size,
-            ui_zoom,
-            zoom_changed: false,
-            leaves: &mut self.s.shared.leaves,
-            files: &mut self.s.files,
-            clipboard: &mut self.s.shared.clipboard,
-            producers: &mut self.s.shared.producers,
-            set_sheet: &mut self.s.pending_sheet,
-            set_ui_zoom: &mut self.s.pending_ui_zoom,
-            close: &mut self.s.close_requested,
-            wake: &self.wake,
-            capture: &mut self.s.pending_capture,
-            presentation_observer: &mut self.s.pending_presentation_observer,
-            capture_stamped: &mut self.s.pending_stamped_capture,
-            capture_paint: &mut self.s.pending_paint_capture,
-            pointer: &mut self.s.pending_pointer,
-            a11y: &mut self.s.pending_a11y,
-            checks: &mut self.s.pending_checks,
-            a11y_owner: &self.s.a11y_owner,
-            a11y_publication: crate::A11yPublicationSnapshot {
-                host: self.s.presentation_host,
-                sequence: self.s.a11y_publication_sequence,
-                publication: self.s.a11y_publication,
-            },
-            scroll: &mut self.s.pending_scroll,
-            window_commands: &commands,
-            render_core: self.s.shared.render_core.as_ref(),
-            geometry: self.s.geometry,
-            frame_profile: self.s.last_frame_profile,
-            presentation: self.s.last_redraw_presentation,
         };
         let mut prepared = Vec::new();
         if let Some(observation) = (self.hooks.prepare_presentation)(&ctx, frame) {
@@ -80,7 +44,8 @@ where
     }
 
     pub fn process_application_wake(&mut self) -> bool {
-        if !self.wake.take_pending() {
+        let looks_changed = self.catch_up_with_preferences();
+        if !self.wake.take_pending() && !looks_changed {
             return false;
         }
         self.s.native_dirty = true;

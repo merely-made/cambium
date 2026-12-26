@@ -1,5 +1,7 @@
 # Component catalog acceptance surface
 
+**Revised 2026-12-25:** rows for the controls of the conformance plan's CF5 and CF7, and the checker below.
+
 **Revised 2026-12-14:** commands run from the Cambium workspace root, the hosted-CI claim is replaced by the local-checks rule, and the
 components the catalog does not cover yet are listed.
 
@@ -19,7 +21,7 @@ The ordered expansion and promotion rules live in
 | Hover target | Enter, Move, and Leave routing through the retained message path |
 | Radio group | One selected item, accessible group name, arrow-key selection |
 | Select | Combobox state, End selection, Escape dismissal |
-| Slider | Accessible value and configurable PageUp step |
+| Slider | Accessible value and configurable PageUp step; with a unit, with names, upright, from the right, and out of use; the range scrubber with its pins |
 | Text fields | Single-line editing, multiline structure, styled runs |
 | Pane shell and settings form | Header/context, `setting_row` per provider spec (draft-local text/number/toggle/choice controls, per-row Apply carrying the edited `SettingValue`), empty/error/unavailable states, and a nested Frisket frame whose events leave the tree authoritative |
 | Command surfaces | One model rendered as palette, picker, and positioned context menu; pattern-specific roles, disabled reasons, shared navigation, and depth-one submenus |
@@ -30,16 +32,16 @@ The ordered expansion and promotion rules live in
 | Summary body | One labelled record body reused in card, compact-row, and accordion-panel contexts |
 | Overlay surface | Edge-aware placement, dialog semantics, outside-click dismissal, passive Escape routing |
 | Detail popover | Hover preview, click-pinned interactive detail, Escape dismissal, and trigger focus return |
-| Data grid | Grid/row/header/cell semantics, keyboard-sortable headers, and bounded DOM rows for a 10,000-row model |
+| Dividers and resize handle | The line between two parts, upright and level, and a corner; by drag, by two presses, by key and by a request for a value |
+| Tree and toolbars | A tree in which several items can be selected; a toolbar along a line and an upright one, each with one Tab stop |
+| Data grid | Grid/row/header/cell semantics, keyboard-sortable headers, and bounded DOM rows for a 10,000-row model; rows to select with controls in their cells, rows under headings, cells to select |
+| Preferences | What the system says, and the rows with which a person chooses otherwise for the catalog |
 | Graph-canvas swatch | Shared graph paint path, native node targets, click/hover routing, selected/focus state, expand action |
 | Component boundary | Counter with component-owned count: clicks mutate local state, a parent prop change reconciles without resetting it, a typed Report event lowers into catalog state, unmount drops the local state and remount reinitializes, caller-owned probe id on the root |
 | Sprigging leaves | Five catalog leaf elements, retained registry entries, paint commands, clean repaint gate |
 | Retained lifecycle | Self-replacing focused and pointer-captured controls retire stale handles before the next dispatch |
 
-The catalog also exercises the range scrubber (`RangeScrubber`), which has no
-row above.
-
-Not in the catalog on 2026-12-08, though present in `cambium/src`: the
+Not in the catalog on 2026-12-25, though present in `cambium/src`: the
 projection table, title bar, status bar, scope navigation, paged list,
 sectioned list and persona picker. By the addition rule below they are not
 catalog-complete.
@@ -73,6 +75,10 @@ not run.
 The example also writes the two HTML fixtures under
 `crates/cambium/cambium/tests/fixtures/` when run with
 `-- --write-receipts`, and its test compares them byte for byte.
+
+`cambium-desktop`'s `tests/catalog_conformance.rs` lays the catalog out at both
+widths and holds it against WCAG 2.2 and ARIA (CF8 of the conformance plan). A
+fault that has to stay is waived there, with its reason.
 
 ## Addition rule
 

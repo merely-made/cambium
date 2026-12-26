@@ -335,6 +335,10 @@ where
         cleanup_mirror.remove();
         drop((a11y, files, window));
     });
+    let notice = host.borrow().preference_notice();
+    let preference_watch = cambium_winit::preferences::watch(notice);
+    lifetime.on_dispose(move || drop(preference_watch));
+    host.borrow_mut().ask_for_preferences();
     let cleanup_bridge = bridge.clone();
     lifetime.on_dispose(move || drop(cleanup_bridge));
     bridge.attach(&host, &window, &lifetime);

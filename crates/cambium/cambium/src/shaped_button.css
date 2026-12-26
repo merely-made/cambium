@@ -27,6 +27,8 @@
     white-space: nowrap;
     cursor: pointer;
 }
+/* The ring is drawn around the shape. The class is doubled to win over an app's own `.app :focus-visible`. */
+.shaped-button.shaped-button:focus-visible { outline: none; }
 .shaped-button-ordinary {
     --shape-contour: var(--tabard-button-ordinary-contour, facets);
     --shape-edge: var(--tabard-button-ordinary-edge, ends);

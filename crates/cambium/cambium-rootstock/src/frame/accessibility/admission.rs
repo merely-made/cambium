@@ -14,18 +14,26 @@ pub(crate) struct Admission {
 
 pub(super) struct Target {
     pub node: crate::NodeId,
-    pub text: bool,
+    /// A press on it may do no more than bring the focus there.
+    pub takes_focus: bool,
     pub expanded: Option<bool>,
     pub value: Option<f64>,
     pub step: Option<f64>,
     pub range: (f64, f64),
 }
 
+/// Part of a table that can have the focus is offered for a press, whether or not it hears one.
+pub(crate) fn is_in_table(role: accesskit::Role) -> bool {
+    use accesskit::Role::*;
+    matches!(role, Row | Cell | GridCell | ColumnHeader | RowHeader)
+}
+
 impl Target {
     fn new(node: crate::NodeId, access: &accesskit::Node) -> Self {
         Self {
             node,
-            text: access.supports_action(Action::SetTextSelection),
+            takes_focus: access.supports_action(Action::SetTextSelection)
+                || is_in_table(access.role()),
             expanded: access.is_expanded(),
             value: access.numeric_value(),
             step: access.numeric_value_step(),

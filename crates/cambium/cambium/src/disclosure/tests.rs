@@ -4,7 +4,7 @@ use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
 
 use super::*;
-use crate::{AnyView, DomHandle, GenetAppRunner, KeyEvent, PointerClick, lens};
+use crate::{AnyView, DomHandle, GenetAppRunner, Key, KeyEvent, NamedKey, PointerClick, lens};
 
 fn attr<'a>(dom: &'a ScriptedDom, node: NodeId, name: &str) -> Option<&'a str> {
     dom.attribute(node, &Namespace::from(""), &LocalName::from(name))
@@ -188,115 +188,4 @@ fn accordion_composes_heading_buttons_over_the_disclosure_control() {
     .expect("second accordion trigger");
     runner.dispatch_click(second, PointerClick::at((4.0, 4.0)));
     assert_eq!(runner.state().expanded, ["two"]);
-}
-
-fn tree_items() -> Vec<TreeItem<&'static str>> {
-    vec![
-        TreeItem::new("root", "Root").with_children([
-            TreeItem::new("alpha", "Alpha"),
-            TreeItem::new("beta", "Beta"),
-        ]),
-        TreeItem::new("other", "Other"),
-    ]
-}
-
-struct TreeApp {
-    tree: TreeState<&'static str>,
-}
-
-type TreeAppView = Box<dyn AnyView<TreeApp, (), GenetCtx, GenetElement>>;
-
-fn tree_app_view(_: &TreeApp) -> TreeAppView {
-    Box::new(lens(
-        |tree: &mut TreeState<&'static str>| tree_view(tree, &tree_items()),
-        |app: &mut TreeApp| &mut app.tree,
-    ))
-}
-
-#[test]
-fn recursive_tree_uses_disclosure_and_standard_hierarchical_navigation() {
-    let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
-    let mut runner = GenetAppRunner::<_, _, _, ()>::new(
-        dom.clone(),
-        tree_app_view,
-        TreeApp {
-            tree: TreeState::new()
-                .with_id("test-tree")
-                .with_expanded(["root"])
-                .with_selected("root"),
-        },
-    );
-    let root_item = find_attr(&dom.borrow(), runner.root(), "id", "test-tree-item-root")
-        .expect("root tree item");
-    assert_eq!(attr(&dom.borrow(), runner.root(), "role"), Some("tree"));
-    assert_eq!(attr(&dom.borrow(), root_item, "role"), Some("treeitem"));
-    assert_eq!(
-        attr(&dom.borrow(), root_item, "data-disclosure-control"),
-        Some("true")
-    );
-    assert_eq!(
-        attr(&dom.borrow(), root_item, "aria-expanded"),
-        Some("true")
-    );
-    let alpha = find_attr(&dom.borrow(), runner.root(), "id", "test-tree-item-alpha")
-        .expect("alpha tree item");
-    runner.dispatch_click(alpha, PointerClick::at((4.0, 4.0)));
-    assert!(
-        runner.state().tree.is_expanded(&"root"),
-        "a child click does not bubble into the parent disclosure"
-    );
-    assert_eq!(runner.state().tree.selected(), Some(&"alpha"));
-    runner.update(|app| {
-        app.tree.active = Some("root");
-        app.tree.selected = Some("root");
-        app.tree.focus_active = true;
-    });
-    runner.set_focus(Some(root_item));
-
-    runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::ArrowRight)));
-    assert_eq!(runner.state().tree.active(), Some(&"alpha"));
-    assert_eq!(runner.focus(), Some(alpha));
-
-    runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::ArrowDown)));
-    assert_eq!(runner.state().tree.active(), Some(&"beta"));
-    runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::ArrowLeft)));
-    assert_eq!(runner.state().tree.active(), Some(&"root"));
-    runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::ArrowLeft)));
-    assert!(!runner.state().tree.is_expanded(&"root"));
-    assert_eq!(
-        attr(&dom.borrow(), root_item, "aria-expanded"),
-        Some("false")
-    );
-    let group = find_attr(
-        &dom.borrow(),
-        runner.root(),
-        "id",
-        "test-tree-item-root-group",
-    )
-    .expect("root child group");
-    assert_eq!(attr(&dom.borrow(), group, "hidden"), Some("true"));
-}
-
-#[test]
-fn explicit_tree_selection_stays_distinct_from_roving_focus() {
-    let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
-    let mut runner = GenetAppRunner::<_, _, _, ()>::new(
-        dom.clone(),
-        tree_app_view,
-        TreeApp {
-            tree: TreeState::new()
-                .with_id("test-tree")
-                .with_expanded(["root"])
-                .with_selected("root")
-                .with_selection_mode(TreeSelectionMode::Explicit),
-        },
-    );
-    let root_item = find_attr(&dom.borrow(), runner.root(), "id", "test-tree-item-root")
-        .expect("root tree item");
-    runner.set_focus(Some(root_item));
-    runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::ArrowRight)));
-    assert_eq!(runner.state().tree.active(), Some(&"alpha"));
-    assert_eq!(runner.state().tree.selected(), Some(&"root"));
-    runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Space)));
-    assert_eq!(runner.state().tree.selected(), Some(&"alpha"));
 }

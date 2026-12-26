@@ -202,16 +202,12 @@ pub fn ends(nodes: &[MirrorNode], passed_over: &HashSet<u64>) -> Option<[u64; 2]
 }
 
 /// What can have the focus and is no stop for Tab, such as a tab that isn't open.
-pub fn passed_over(window: &WindowDom<'_>) -> HashSet<u64> {
-    let mut over = HashSet::new();
-    let mut stack = vec![window.document()];
-    while let Some(node) = stack.pop() {
-        if cambium::tab_passes_over(window.dom(), node) {
-            over.insert(window.opaque_id(node));
-        }
-        stack.extend(window.dom_children(node));
-    }
-    over
+pub fn passed_over(window: &WindowDom<'_>, focus: Option<u64>) -> HashSet<u64> {
+    let focus = focus.map(genet_scripted_dom::NodeId::from_raw);
+    let over = cambium::passed_over_by_tab(window.dom(), window.document(), focus);
+    over.into_iter()
+        .map(|node| window.opaque_id(node))
+        .collect()
 }
 
 pub fn presses(nodes: &[MirrorNode]) -> HashMap<u64, A11yAction> {

@@ -18,6 +18,7 @@ where
     }
 
     pub(crate) fn settle_before_presentation(&mut self) {
+        self.core.catch_up_with_preferences();
         self.sync_app_frame_extents();
         self.run_window_commands();
         if self.core.take_a11y_wake() {

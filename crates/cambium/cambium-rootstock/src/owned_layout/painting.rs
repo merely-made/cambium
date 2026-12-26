@@ -9,8 +9,8 @@ pub(crate) enum Content {
 }
 
 impl OwnedLayout {
-    pub(crate) fn hovered(&self) -> Option<NodeId> {
-        self.hovered
+    pub(crate) fn interaction(&self) -> Interaction {
+        self.interaction
     }
 
     /// Paints the content of these elements, by opaque id, that far from where it is laid out.
@@ -154,7 +154,8 @@ impl OwnedLayout {
                     b: 0.98,
                     a: 1.0,
                 });
-            let caret = self.caret_rect_at(dom, node, caret).map(|mut rect| {
+            let caret = caret.and_then(|caret| self.caret_rect_at(dom, node, caret));
+            let caret = caret.map(|mut rect| {
                 rect.width = 2.0;
                 text_rect_command(rect, caret_color)
             });

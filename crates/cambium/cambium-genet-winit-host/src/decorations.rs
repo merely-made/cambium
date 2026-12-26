@@ -109,16 +109,34 @@ where
         app_region_of(layout, node)
     }
 
+    /// Whether a press here takes hold of the window. A control inside a drag region doesn't, or
+    /// it would never hear its click.
+    fn is_window_handle(&self, x: f32, y: f32) -> bool {
+        let (Some(node), Some(layout)) = (self.hit_at(x, y), self.layout()) else {
+            return false;
+        };
+        let Some(runner) = self.s.runner.as_ref() else {
+            return false;
+        };
+        let around = runner.click_target(node).and_then(|control| {
+            let dom = runner.dom();
+            let dom = dom.borrow();
+            dom.parent(control)
+        });
+        app_region_of(layout, node).is_drag()
+            && !around.is_some_and(|around| app_region_of(layout, around).is_drag())
+    }
+
     pub(crate) fn press_left(&mut self) {
         let (x, y) = self.cursor();
-        let region = self.app_region_at(x, y);
+        let handle = self.is_window_handle(x, y);
         let now = cambium_rootstock::Instant::now();
         let doubled = self.cadence.press((x, y), now);
         let presses = self.presses.press((x, y), now);
 
-        self.click_again(presses);
+        self.press_again(presses);
 
-        if !region.is_drag() {
+        if !handle {
             return;
         }
         if self
@@ -129,6 +147,8 @@ where
         {
             return;
         }
+        // The system has the pointer now, and whatever it does with it is no click.
+        self.call_off_click();
         if doubled {
             self.perform(WindowCommand::ToggleMaximize);
         } else {

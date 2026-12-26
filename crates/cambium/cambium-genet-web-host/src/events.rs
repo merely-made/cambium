@@ -14,6 +14,7 @@ use wasm_bindgen::prelude::Closure;
 use web_sys::HtmlCanvasElement;
 
 mod fields;
+mod focus;
 use fields::KeyGoes;
 
 pub(crate) type InputTarget<State, Logic, V> =
@@ -151,7 +152,7 @@ where
                 }
                 host.pointer_moved(x, y);
                 match e.button() {
-                    0 => host.click_again(presses.press((x, y), Instant::now())),
+                    0 => host.press_again(presses.press((x, y), Instant::now())),
                     1 => host.pointer_press(cambium::PointerButton::Auxiliary),
                     2 => {
                         host.secondary_press();
@@ -428,34 +429,7 @@ where
             }
         }
     );
-    let h = host.clone();
-    let m = mirror.clone();
-    let focus_lifetime = lifetime.clone();
-    let focus_listener =
-        Closure::<dyn Fn(web_sys::FocusEvent)>::new(move |e: web_sys::FocusEvent| {
-            if !focus_lifetime.admitted() {
-                return;
-            }
-            if m.moving.get() {
-                return;
-            }
-            if let Some(request) = m.request_of(e.target(), A11yAction::Focus) {
-                reader_act(&h, &m, request);
-            }
-        });
-    let callback = focus_listener.as_ref().clone();
-    lifetime.listen(root.as_ref(), "focusin", &callback, move || {
-        drop(focus_listener)
-    })?;
-
-    let m = mirror.clone();
-    listen!(
-        canvas,
-        "focus",
-        web_sys::FocusEvent,
-        move |_: web_sys::FocusEvent| m.take_focus()
-    );
-
+    focus::listen(canvas, mirror, host, lifetime)?;
     fields::listen(mirror, host, window, lifetime)?;
 
     // The mirror beside it is where Tab stops. A press still has to give it the focus.

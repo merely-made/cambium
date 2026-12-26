@@ -11,6 +11,7 @@ use scenograph::{ProjectionDefinition, ProjectionDraft, SortKey};
 use scenomise::projection::{CompileIssue, ProjectionCompiler};
 use scenomise::table::TableLayout;
 
+use crate::SelectedItems;
 use crate::grid::GridFocus;
 
 fn issue(field: impl Into<String>, message: impl Into<String>) -> CompileIssue {
@@ -55,6 +56,8 @@ pub struct ProjectionTable {
     wheel_carry: f32,
     pub viewport_height: f32,
     focus: GridFocus,
+    /// By their places in the dataset.
+    selected: SelectedItems<u32>,
     placed: Option<ProjectionDefinition>,
     pub notice: Option<String>,
 }
@@ -82,6 +85,7 @@ impl ProjectionTable {
             wheel_carry: 0.0,
             viewport_height: 480.0,
             focus: GridFocus::default(),
+            selected: SelectedItems::default(),
             placed: None,
             notice: None,
         };
@@ -281,6 +285,13 @@ impl ProjectionTable {
     }
 
     pub fn press_header(&mut self, col: usize, add: bool, now_ms: u64) {
+        if col < self.columns.len() {
+            self.focus_cell(None, col);
+            self.sort_by_column(col, add, now_ms);
+        }
+    }
+
+    fn sort_by_column(&mut self, col: usize, add: bool, now_ms: u64) {
         let Some(field) = self.columns.get(col).map(|c| c.field.clone()) else {
             return;
         };
@@ -290,7 +301,6 @@ impl ProjectionTable {
         } else {
             scenograph::sort::header_click(current, &field)
         };
-        self.focus_cell(None, col);
         self.apply_sort(keys, now_ms);
     }
 

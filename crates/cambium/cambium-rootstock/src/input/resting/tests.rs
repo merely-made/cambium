@@ -101,9 +101,6 @@ impl TestHost {
 
     fn frame(&mut self) {
         self.relayout(300.0, 200.0);
-        if self.focus_style_is_stale() {
-            self.hover();
-        }
     }
 
     fn find(&self, id: &str) -> Option<NodeId> {
@@ -169,7 +166,7 @@ const fn ms(ms: u64) -> Duration {
 fn what_lies_behind_a_dialog_hears_nothing() {
     let mut host = open();
     host.pointer_moved(10.0, 10.0);
-    host.click();
+    host.press();
     host.release();
     assert_eq!((host.app().saved, host.height("save")), (1, 24.0));
     host.pointer_moved(10.0, 70.0);
@@ -183,7 +180,7 @@ fn what_lies_behind_a_dialog_hears_nothing() {
         20.0,
         "it looks at rest, with the pointer still on it"
     );
-    host.click();
+    host.press();
     host.release();
     assert_eq!(host.app().saved, 1);
     let outcome = host.s.runner.as_ref().unwrap().outcome();
@@ -195,7 +192,7 @@ fn what_lies_behind_a_dialog_hears_nothing() {
     host.wheel(0.0, 30.0);
     assert_eq!((host.scrolled(), host.height("close")), (30.0, 24.0));
 
-    host.click();
+    host.press();
     host.release();
     host.frame();
     assert!(!host.app().asking);
@@ -316,6 +313,18 @@ fn a_tip_goes_when_the_pointer_leaves_the_window() {
     assert!(!host.app().tip);
     host.click();
     assert_eq!(host.app().saved, 0, "a press without a place hits nothing");
+}
+
+#[test]
+fn a_press_that_a_dialog_came_over_clicks_nothing() {
+    let mut host = open();
+    host.pointer_moved(10.0, 10.0);
+    host.press();
+    host.change(|app| app.asking = true);
+    host.release();
+    assert_eq!(host.app().saved, 0);
+    let outcome = host.s.runner.as_ref().unwrap().outcome();
+    assert_eq!(outcome, cambium::DispatchOutcome::Refused);
 }
 
 #[test]

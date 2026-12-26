@@ -59,6 +59,7 @@ where
             return false;
         }
         if let Some(runner) = self.s.runner.as_mut() {
+            runner.show_focus();
             runner.set_focus(Some(target));
         }
         self.hover();

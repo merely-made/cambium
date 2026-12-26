@@ -1,7 +1,8 @@
 use tabard::theme::choice::ThemeChoice;
 use tabard::theme::registry::{Harmony, Mode, THEME_ID_DEFAULT, ThemeRegistry};
 use tabard::{
-    ModeExportError, Theme, ThemeChoiceDiagnostic, ThemePresentation, resolve_theme_choice,
+    Measures, ModeExportError, Motion, SystemLook, Theme, ThemeChoiceDiagnostic, ThemePresentation,
+    resolve_theme_choice, resolve_theme_choice_in,
 };
 
 fn authored() -> Theme {
@@ -39,6 +40,85 @@ fn canonical_choice_uses_exact_shared_mode_math_and_does_not_activate_registry()
         );
         assert!(resolution.diagnostics.is_empty());
         assert_eq!(registry.active_theme(), active);
+    }
+}
+
+fn shown_in(system: SystemLook, choice: &ThemeChoice) -> (Mode, Motion) {
+    let mut registry = ThemeRegistry::default();
+    registry.add_user_theme(authored()).unwrap();
+    let shown = resolve_theme_choice_in(&registry, choice, system).unwrap();
+    assert_eq!(
+        shown.requested, *choice,
+        "the choice stays what the person made it"
+    );
+    assert_eq!(shown.theme.id, "theme:authored");
+    let mode = shown.resolved.theme_mode.unwrap();
+    let palette = shown.theme.palette_for_mode(&mode).ok();
+    let is_default = shown.measures == Measures::default();
+    match shown.presentation {
+        ThemePresentation::Derived(shown) if is_default => assert_eq!(Some(shown), palette),
+        _ => {},
+    }
+    (mode, shown.measures.motion)
+}
+
+#[test]
+fn a_system_that_wants_more_contrast_gets_the_mode_with_it() {
+    let contrast = SystemLook {
+        high_contrast: true,
+        ..SystemLook::default()
+    };
+    let custom = Mode::Custom("concert".into());
+    for (chosen, shown) in [
+        (Some(Mode::Light), Mode::HcLight),
+        (Some(Mode::Dark), Mode::HcDark),
+        (Some(Mode::HcLight), Mode::HcLight),
+        (None, Mode::HcDark),
+    ] {
+        let choice = ThemeChoice::new("theme:authored", chosen);
+        assert_eq!(shown_in(contrast, &choice).0, shown);
+    }
+    assert_eq!(custom.clone().with_high_contrast(), custom);
+}
+
+#[test]
+fn light_or_dark_is_the_systems_only_for_a_choice_that_leaves_it_there() {
+    let dark = |dark| SystemLook {
+        dark,
+        ..SystemLook::default()
+    };
+    let mut choice = ThemeChoice::new("theme:authored", Some(Mode::Light));
+    assert_eq!(shown_in(dark(Some(true)), &choice).0, Mode::Light);
+    choice.scheme_by_system = true;
+    assert_eq!(shown_in(dark(Some(true)), &choice).0, Mode::Dark);
+    assert_eq!(shown_in(dark(Some(false)), &choice).0, Mode::Light);
+    assert_eq!(
+        shown_in(dark(None), &choice).0,
+        Mode::Light,
+        "the system has no opinion"
+    );
+    choice.theme_mode = Some(Mode::HcLight);
+    assert_eq!(shown_in(dark(Some(true)), &choice).0, Mode::HcDark);
+    let custom = Mode::Custom("concert".into());
+    assert_eq!(custom.clone().in_scheme(false), custom);
+
+    let written = serde_json::to_string(&choice).unwrap();
+    assert!(written.contains(r#""scheme_by_system":true"#), "{written}");
+    assert_eq!(ThemeChoice::parse(&written), Some(choice));
+}
+
+#[test]
+fn a_system_that_wants_less_motion_gets_it_unless_the_choice_says_otherwise() {
+    let calm = SystemLook {
+        reduced_motion: true,
+        ..SystemLook::default()
+    };
+    let mut choice = ThemeChoice::new("theme:authored", Some(Mode::Dark));
+    assert_eq!(shown_in(SystemLook::default(), &choice).1, Motion::Full);
+    assert_eq!(shown_in(calm, &choice).1, Motion::Reduced);
+    for chosen in Motion::ALL {
+        choice.measures.motion = Some(chosen);
+        assert_eq!(shown_in(calm, &choice).1, chosen);
     }
 }
 

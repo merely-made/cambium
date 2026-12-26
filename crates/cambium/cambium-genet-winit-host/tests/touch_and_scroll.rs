@@ -3,7 +3,7 @@ use cambium::{
     clickable, el, map_state, on_pointer, text, text_field,
 };
 use cambium_genet_winit_host::{
-    Harness, Key, KeyPress, Modifiers, NamedKey, ScrollAxis, ScrollTarget,
+    Harness, Key, KeyPress, Modifiers, Motion, NamedKey, Preferences, ScrollAxis, ScrollTarget,
 };
 use taproot::Selector;
 
@@ -76,7 +76,12 @@ fn view(app: &App) -> Child {
 }
 
 fn harness() -> Harness<App, fn(&App) -> Child, Child> {
-    let mut h = Harness::new(CSS.to_owned(), App::default(), view as fn(&App) -> Child);
+    harness_with("")
+}
+
+fn harness_with(more: &str) -> Harness<App, fn(&App) -> Child, Child> {
+    let sheet = format!("{CSS}{more}");
+    let mut h = Harness::new(sheet, App::default(), view as fn(&App) -> Child);
     h.layout_at(400.0, 300.0);
     h
 }
@@ -145,12 +150,34 @@ fn touch_action_none_bypasses_pan_and_routes_direct_pointer_drag() {
 }
 
 #[test]
+fn a_finger_clicks_when_it_is_lifted_and_only_where_it_came_down() {
+    // Whether the page could scroll from there or not.
+    for style in ["", ".plain { touch-action: none; }"] {
+        let mut h = harness_with(style);
+        let button = node_by_class(&h, "plain");
+        let (x, y, _, _) = h.painted_rect(button).expect("button rect");
+        let (x, y) = (x + 20.0, y + 20.0);
+        h.touch_start(1, x, y, 0.0);
+        assert_eq!(h.state().button_clicks, 0, "{style}");
+        h.touch_end(1, x + 2.0, y, 40.0);
+        assert_eq!(h.state().button_clicks, 1, "{style}");
+        h.touch_start(2, x, y, 100.0);
+        h.touch_move(2, x + 60.0, y, 120.0);
+        h.touch_move(2, x, y, 140.0);
+        h.touch_end(2, x, y, 160.0);
+        assert_eq!(h.state().button_clicks, 1, "{style}");
+    }
+}
+
+#[test]
 fn touch_inertia_coasts_interrupts_on_touch_and_respects_reduced_motion() {
     let mut h = harness();
     h.touch_start(1, 80.0, 120.0, 0.0);
     h.touch_move(1, 80.0, 70.0, 16.0);
     h.touch_move(1, 80.0, 20.0, 32.0);
     h.touch_end(1, 80.0, 20.0, 40.0);
+    // The desktop says that the finger has left once it was lifted.
+    h.touch_cancel(1);
     let after_release = element_scroll_y(&h, "inner");
     assert!(h.step_touch_inertia(56.0));
     let after_coast = element_scroll_y(&h, "inner");
@@ -161,7 +188,10 @@ fn touch_inertia_coasts_interrupts_on_touch_and_respects_reduced_motion() {
     h.touch_end(2, 80.0, 60.0, 90.0);
 
     let mut reduced = harness();
-    reduced.set_reduced_motion(true);
+    reduced.set_system_preferences(Preferences {
+        motion: Motion::Reduced,
+        ..Preferences::default()
+    });
     reduced.touch_start(1, 80.0, 120.0, 0.0);
     reduced.touch_move(1, 80.0, 70.0, 16.0);
     reduced.touch_move(1, 80.0, 20.0, 32.0);

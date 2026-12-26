@@ -1,6 +1,6 @@
 # Standards conformance: controls, assistive technology, automation and diagnostics
 
-**Status:** 2026-12-25: CF1 to CF4, CF9, CF11 and CF12 are on main, and so are CF5 for menus, tabs, the select box, radio groups, selection bars, check boxes and labels, and CF8 without its pass over the catalog. The rest of CF5 is being built, and CF6, CF7, CF10 and CF13 are not. Mark has answered all five questions (Decisions).
+**Status:** 2026-12-25: CF1 to CF4, CF8, CF9, CF11 and CF12 are on main, and so are CF5 but for the command palette and links, which wait for CF6, and CF7's focus ring, pressed look and system preferences in Cambium. The apps don't use the preferences yet. CF6 is being built, CF10 and CF13 are not. Mark has answered all five questions (Decisions).
 
 **For:** everything in Cambium that a published accessibility or automation standard speaks to: what a control says and does, what assistive technology can do to it, how a script finds and operates it, and how the result is checked. Mark, 2026-12-22: "i authorize a max, ultra opus 5.6 thread to work on standards conformance. implementing ui staples, performance, really anything's good automation, diagnostics, accessibility, all sound reasonable to me. plans on hand?"
 
@@ -318,7 +318,7 @@ A host asks `run_wakes` when it has to come back, and `IdlePolicy::WakeAfter` ca
 
 ### CF5. Existing controls, brought to their pattern
 
-**Where:** in `cambium/src`: `list_navigation.rs`, `key.rs`, `runner/{labels,tab_order,focus_within}.rs`, `focus.rs`, `focusable.rs`, `select.rs`, `radio.rs`, `selection_bar.rs`, `tabs.rs`, `controls/toggle.rs`, `menu.rs`, `command_surface.rs`, `command_menu_bar.rs` and `hover_content.rs`; Rootstock's `input_types.rs`; the web host's `mirror.rs`; the catalog's `examples/support/{choices,menus}.rs`.
+**Where:** in `cambium/src`: `value_range.rs`, `value_track.rs`, `slider.rs`, `range_scrubber.rs`, `carry.rs`, `divider.rs`, `split.rs`, `frisket/dividers.rs`, `resize_handle.rs`, `reorderable_list.rs`, `grid/`, `selected_items.rs`, `tree/`, `toolbar.rs`, `runner/{cells,toolbar}.rs`, and before them `list_navigation.rs`, `key.rs`, `runner/{labels,tab_order,focus_within}.rs`, `focus.rs`, `focusable.rs`, `select.rs`, `radio.rs`, `selection_bar.rs`, `tabs.rs`, `controls/toggle.rs`, `menu.rs`, `command_surface.rs`, `command_menu_bar.rs` and `hover_content.rs`; Rootstock's `input_types.rs`; the web host's `mirror.rs`; the catalog's `examples/support/{choices,menus,ranges,moving,grids,outlines}.rs`.
 
 **What lists share**, so each rule is written and tested once:
 
@@ -327,6 +327,9 @@ A host asks `run_wakes` when it has to come back, and `IdlePolicy::WakeAfter` ca
 - `with_ids` (CF3) gives a control's parts ids of their own, so two copies on a page never share an `aria-controls` target.
 - The item that `aria-activedescendant` names is scrolled into view when a key or a click has moved it.
 - `on_focus_within(child, |state, FocusWithin { within }| ..)` hears when the focus comes into an element or leaves it.
+- `ValueRange { min, max, step, page, snaps, right_to_left }` says where a key leads from a value and fits what a request asks for. `ValueText` says a value as a number, a percentage, with a unit or by name.
+- `Pick::{Only, Toggle, Through}` and `SelectedItems<Id>` hold what is selected, by names that items keep when their order changes. Ctrl and Shift mean the same in every list.
+- What can be dragged can also be moved with two presses: one takes it up, the next puts it down (WCAG 2.5.7). Escape puts it back.
 
 **What Tab stops at.** An element with a `tabindex` below 0 can be focused by a press, a key handler or a request, and Tab passes it over, as in HTML. That gives each list one stop: the selected item, or the first that can be used. When an item with the focus goes away, the focus moves to its list's stop. When something else goes, or a press lands on nothing, Tab goes on from that place. `focusables()` still lists everything that can have the focus; `tab_stops()` lists where Tab stops.
 
@@ -341,19 +344,21 @@ A host asks `run_wakes` when it has to come back, and `IdlePolicy::WakeAfter` ca
 | Setting rows | Each control carries its setting's name, and the hint for an unset value is a placeholder instead of text |
 | `command_menu`, `command_menu_bar` | One set of rules for both. Type-ahead, submenus of any depth, check and choice items, separators. Space switches such an item and the menu stays open (`CommandEvent::Toggle`), Enter also closes. Left and Right at the edge of a menu go on to the next title. The pointer highlights, and opens a submenu once it has rested on it for `HoverDelays::menu` (300 ms), so that a neighbour's stays open while the pointer crosses over to it. Shortcuts are published under ARIA's names. An app opens the bar's menu by setting `open` |
 | `menu()` | Removed. `command_menu` covers it, and nobody called it |
+| `slider`, `range_scrubber` | One set of rules for both, whoever holds the value. A drag previews and its release commits; Escape or a cancel goes back to the value before it. Steps and page steps, value text, upright, from the right, disabled. The pins of a scrubber are buttons beside it that go to their values |
+| `split`, workspace panes | The line between two panes is a `separator` that takes the focus. Its value is the first pane's share, and it names and controls that pane. Arrow keys along its way move it, further with Shift, Home and End go to its ends, and Enter folds the pane and unfolds it again. The lines between workspace panes can be dragged now |
+| `resize_handle` | Moves with the pointer, the arrow keys, Home and End. Width and height are values of their own for assistive technology |
+| `reorderable_list` | Enter or Space takes an item up, the arrow keys move it and Enter or Space puts it down. Alt with an arrow key moves it at once |
+| `grid`, projection table | `DataGrid` with one handler for everything: `GridEvent { at, act }`, where `act` is `Go`, `Sort`, `Fold`, `Open` or `Select`. One Tab stop; arrow keys, Home, End, Ctrl+Home, Ctrl+End and pages go through it. Rows or cells can be selected, with Ctrl+A for all. Enter goes into a cell that holds a control and Escape comes out; a cell that consists of one button or link lets that have the focus. The row with the focus stays while the others are scrolled away. Without a place for the focus it is a table to read, with a button in each header that sorts |
+| Tree | A module of its own. Type-ahead, `*` opens what lies beside an item, one or several items selected, or the one with the focus. It tells the app what was pressed and what was entered |
+| `toolbar` | One Tab stop for everything in it that is only ever pressed, with the arrow keys from one to the next, along a line or upright. A text field, slider or list in it keeps a stop of its own. The reading toolbar is one |
+| `sectioned_list` | Its headings have a level, and a row tells the app the same by key as by press |
 
 Still to come:
 
 | Control | What changes |
 | --- | --- |
 | `command_palette` | A real text field with input method, paste and selection support, built on the combo box in CF6. It already leaves out separators and goes by pages |
-| `slider` | A range with step and page step, value text, vertical orientation, disabled |
-| `range_scrubber` | Pins become controls beside the slider; a cancelled drag restores the earlier value |
-| `reorderable_list`, `split`, `resize_handle` | A single-pointer way to move without dragging; splitters take Enter to collapse and restore, Home and End, and publish value and controlled pane |
-| `grid`, projection table | Selection on rows and cells; Page Up, Page Down, Ctrl+Home, Ctrl+End; Enter goes into a cell's control and Escape comes out |
-| Tree and disclosure | Type-ahead, `*` to open siblings, level and position |
-| Links | Enter only; an element without a role stops taking Space |
-| Scope trail, paged and sectioned lists, reading toolbar | Not yet compared with their patterns |
+| Links | A `link` control that takes Enter only (CF6) |
 
 Left as they are, and open to a change:
 
@@ -396,20 +401,39 @@ A field can also name its purpose, from the list in WCAG 1.3.5 (name, email, one
 
 ### CF7. System settings, contrast, size and direction
 
+**Where:** `cambium/src/preferences.rs` and `preferences/rows.rs`, `cambium-winit/src/preferences/`, `cambium-rootstock/src/host/preferences.rs`, `cambium/src/runner/focus_cue.rs`, `cambium-rootstock/src/owned_layout/interaction.rs`, Tabard's `appearance.rs`, the catalog's `examples/support/preferences.rs`.
+
 ```rust
-pub struct SystemPreferences {
+pub struct Preferences {
     pub motion: Motion,               // Full, Reduced
     pub contrast: Contrast,           // Normal, More, Forced
     pub scheme: Option<Scheme>,       // Light, Dark
     pub text_scale: f32,
 }
 
-pub enum PreferenceChoice<T> { System, Fixed(T) }
+pub struct PreferenceChoices {        // what an app has fixed; None leaves it to the system
+    pub motion: Option<Motion>,
+    pub contrast: Option<Contrast>,
+    pub scheme: Option<Scheme>,
+    pub text_scale: Option<f32>,
+}
 ```
 
-- Each host reads what its platform publishes and reports changes while running. Rootstock resolves it against the app's choice.
-- Motion drives Tabard's `motion` measure, which no sheet reads today, and the scrollbar fade. Contrast picks Tabard's high-contrast themes. Text scale multiplies `Typography`.
-- What has the focus after a key shows a ring, drawn from one token in every control's sheet. For that Genet matches `:focus-visible` and paints `outline` and `outline-offset`, which also brings out the rules that Turnstone, Woodshed, Graphshell, Isocosm and Cleromancy already have.
+As built, in Cambium:
+
+- `cambium_winit::preferences` reads the system and watches it: the registry and system parameters on Windows, `NSWorkspace` on macOS (which has no text size to read), the desktop portal on Linux, media queries and the browser's font size on a page. A host asks its window, so a window in a test can say anything.
+- `PreferenceChoices` holds for every window of the app. An app gets the outcome in `AppCtx::preferences` and what the system says in `AppCtx::system_preferences`, sets its choices through `AppCtx::set_preferences`, and hears of a change through `AppCtx::preferences_changed`.
+- A sheet sees them as `prefers-reduced-motion`, `prefers-contrast`, `forced-colors` and `prefers-color-scheme`. Text size multiplies the window's scale, so everything grows with it. An app whose design is made to fit its window keeps its own size unless it chooses one.
+- `PreferenceChoices::setting` gives a settings page its row for each preference. The first choice is "As in the system" and says what that is.
+- Tabard's `resolve_theme_choice_in` takes a `SystemLook`: more contrast brings the high-contrast theme of the same mode. Light or dark follows the system only where an app says so (`ThemeChoice::scheme_by_system`), since D3 is not about that.
+- What has the focus shows it after a key or a request and not after a press, and a text field always does. Sheets ask with `:focus-visible`, and with `:active` for what is held down. When the keyboard leaves the window, or the page's part, the ring and the caret go with it. An app that lays its own trees out passes the same through `OwnedLayout::interact(dom, Interaction)`.
+- The default border of fields, lists and panels is `#788396` instead of `#8b96a8`, so it stands out at 3 to 1. A selected tree row has a bar beside it as well as another background.
+
+Still to come:
+
+- Each app keeps its choices, shows the rows and resolves its theme with the system's look: Knot, Woodshed with Hocket, Cleromancy, Turnstone and Pelt.
+- Motion drives Tabard's `motion` measure, which no sheet reads today, and the scrollbar fade.
+- The ring is drawn from one token in every control's sheet. Until then Genet's own ring shows where a sheet has none.
 - Genet draws a shadow without blur along the box's rounded corners, which is what the apps' own rings need.
 - A state that colour shows is shown a second way as well.
 - Contrast is measured on what was laid out: 4.5 to 1 for text, 3 to 1 for large text, control edges, states and the focus ring.
@@ -444,7 +468,8 @@ A finding names the rule, node, authored key, role, name and measured value. A w
 - The rules that need only the tree are in `uxtree::conformance`. What has to be measured in a window comes from Rootstock's `conformance`: contrast, the size of targets, what covers a control, and which offered action nothing takes. `Host::conformance` and the desktop harness's `conformance` give the report.
 - Contrast is worked out from the paint list, letter by letter and edge by edge, against what is painted below. A picture, a gradient or a filter leaves that open, and the report says how much was left out.
 - In a script `conforms` checks the window as it stands. `waive <rule> <control> because <reason>` before it excuses one fault, for the next check only, and a waiver that excuses nothing fails. The report is in the lane's receipt.
-- `focus-visible` stays unmeasured until CF7's focus state, and the report says so.
+- The component catalog passes at both widths. It is allowed one thing, with its reason: ARIA has no place for the buttons that close a tab.
+- The focus ring is not measured yet, whether it shows (2.4.7) and whether it stands out at 3 to 1 (1.4.11), and the report says so.
 
 **Done when:** each rule has a tree that passes and one that fails, the catalog test runs the checker over every state, and a Mandrake step runs it on a live window and writes the findings into the report.
 
@@ -567,11 +592,13 @@ D4 and D5 were asked on 2026-12-23 and 2026-12-24. He answered both on 2026-12-2
   field counts too: Genet's `page_changes()` counts only the page's own.
   Links: area accessibility · summary the conformance plan may make three small fixes, one each in Inker, Isocosm and Graphshell
 
+Inker's and Graphshell's fixes are on their mains. Isocosm's is not needed any more: another session removed that test on 2026-12-25, and Isocosm's scripts press and let go.
+
 ## Calls Mark has not made
 
 The project's coordinator, another Claude, settled these two on 2026-12-23. Neither is Mark's approval, and both are easy to change back.
 
-- **A click happens when the button is let go.** CF5 describes it. It goes in as one commit in Cambium that can be reverted alone. What runs on Cambium's own hosts will feel slightly different: Turnstone's Companion and its smaller hosts, Graphshell's panels, Isocosm with Mesocosm and Eponym, Cleromancy, Woodshed with Hocket, Redshank and Ringdown, and Knot. A control acts when the button comes up, and letting go elsewhere calls it off. Handlers run in another order: pointer down, pointer up, then click. Turnstone's desktop window handles the pointer itself and sends its clicks on the press, so it stays as it is until it is changed there.
+- **A click happens when the button is let go.** CF5 describes it. It is on main since 2026-12-25 as one commit that can be reverted alone. What runs on Cambium's own hosts will feel slightly different: Turnstone's Companion and its smaller hosts, Graphshell's panels, Isocosm with Mesocosm and Eponym, Cleromancy, Woodshed with Hocket, Redshank and Ringdown, and Knot. A control acts when the button comes up, and letting go elsewhere calls it off. Handlers run in another order: pointer down, pointer up, then click. Turnstone's desktop window handles the pointer itself and sends its clicks on the press, so it stays as it is until it is changed there.
 - **No colour picker for now.** It stays an open option for CF6. No published pattern covers one, and settings rows edit colour as text today (`control-tokens.md`, "Setting kinds for tokens").
 
 ## Findings
@@ -606,12 +633,12 @@ Found by building CF3, 2026-12-23:
 - A control's name stood twice in the page's mirror, once as its own text and once in its parts, so a browser's reader had "Map Map" to say. Turnstone's web scripts allow for a repeated name; they match a single one as well.
 - A browser's own handling of a letter carries autocorrection, text expansion and dead keys, so letters are left to it and come back as changes of the field.
 - `<label for>` names only what HTML can label, which a `div` with `role=textbox` is not. `form_field` uses `aria-labelledby`.
-- The default field border, `#8b96a8` on white, has a contrast of 2.99 to 1. WCAG 1.4.11 asks for 3 to 1. Moving the default look is its own decision (CF7).
+- The default field border, `#8b96a8` on white, has a contrast of 2.99 to 1. WCAG 1.4.11 asks for 3 to 1. It is `#788396` since CF7.
 
 Found by going through WCAG 2.2, 2026-12-23:
 
 - Genet's selectors know `:focus` and `:focus-within` and not `:focus-visible`, so every rule that uses it is dropped. Its painter has no `outline` and no `text-decoration`. Apps draw focus rings themselves, with borders or inset shadows.
-- `Host::click_again` runs the click handler and then the pointer handler, both on the press.
+- `Host::click_again` ran the click handler and then the pointer handler, both on the press. It is `press_again` now, and the click comes with the release.
 - Not named in this plan because they are met or are the app's to meet: 1.4.4, 2.1.1, 2.2.2, 3.2.2, 3.3.1, 3.3.2 and 3.3.8. Cambium's caret does not blink, and a password field takes a paste.
 
 Found by building CF4, 2026-12-23:
@@ -645,6 +672,11 @@ Found by the checker, 2026-12-24:
 
 - Genet offered the focus for a role alone, such as a menu item without `tabindex`, and a press on every slider. Nothing took either. It goes by HTML now, and Rootstock by what the views made focusable.
 
+Found by building the rest of CF5 and CF7, 2026-12-25:
+
+- After a drag the click still comes if the pointer is on what it pressed, as it is on a card that moves along. A pointer handler that has used the drag prevents the default when the button comes up.
+- On a Windows checkout that turns line ends around, the catalog's pages differed from the ones in the repository, because `.gitattributes` did not name the style sheets that go into them. It does now.
+
 Who outside Cambium uses what CF2 changed, by `git grep` and reading in Turnstone, Graphshell, Woodshed, Knot, Isocosm, Cleromancy, Genet, Mere and Eidetic:
 
 - Turnstone's canvas reader tests use `A11yAction::Click` by value. Nobody uses `A11yDispatch`. Turnstone matches `cambium::Key` exhaustively, so it gained no variant.
@@ -668,6 +700,7 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-25: the rest of CF5 landed on main, with CF7's focus ring, pressed look and system preferences, and the catalog's pass by the checker. A click comes when the button is let go, as a commit of its own.
 - 2026-12-25: a menu or popover near the edge of the window stays inside it. Knot's "Open" stuck out by 21 px, and the focus going into it scrolled the whole window sideways.
 - 2026-12-25: CF1, CF9 and most of CF8 landed on main, together with Genet's part and Inker's fix (D5). Scripts find controls by role and name, and the catalog is used that way from end to end. The checker's first pass over the catalog found some 50 faults; most are of controls that CF5 has yet to rework.
 - 2026-12-25: every renderer draws rounded and blurred shadows (D4), and Rootstock's own shapes for them are gone.

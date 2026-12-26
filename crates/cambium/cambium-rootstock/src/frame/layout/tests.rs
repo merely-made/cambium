@@ -155,7 +155,7 @@ fn a_press_leaves_the_page_where_it_is() {
     assert!(host.has("at4"));
     assert_eq!(host.scrolled(), 90.0);
 
-    host.click();
+    host.press();
     host.release();
     assert!(host.has("at9"), "the button passes the focus on");
     assert_eq!(host.scrolled(), 400.0, "and what an app asks for is shown");

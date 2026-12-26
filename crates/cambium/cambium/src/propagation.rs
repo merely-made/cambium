@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use genet_scripted_dom::NodeId;
 
-use crate::runner::ItemFocus;
+use crate::runner::{InCell, ItemFocus};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub(crate) enum EditProgress {
@@ -20,6 +20,8 @@ struct Flags {
     stop_immediate: bool,
     default_prevented: bool,
     key_target: Option<NodeId>,
+    in_cell: Option<(NodeId, InCell)>,
+    clicked: Option<NodeId>,
     item_focus: Option<(NodeId, ItemFocus)>,
 }
 
@@ -39,6 +41,37 @@ impl Propagation {
         let mut flags = self.flags.get();
         flags.key_target = target;
         self.flags.set(flags);
+    }
+
+    pub(crate) fn set_in_cell(&self, place: Option<(NodeId, InCell)>) {
+        let mut flags = self.flags.get();
+        flags.in_cell = place;
+        self.flags.set(flags);
+    }
+
+    /// The control that a click is on.
+    pub(crate) fn set_clicked(&self, control: Option<NodeId>) {
+        let mut flags = self.flags.get();
+        flags.clicked = control;
+        self.flags.set(flags);
+    }
+
+    /// Whether a click is on a control inside this node, which hears of it.
+    pub(crate) fn is_for_control_in(&self, node: NodeId) -> bool {
+        self.flags
+            .get()
+            .clicked
+            .is_some_and(|control| control != node)
+    }
+
+    /// Where the focus is in the cell whose handler asks.
+    pub(crate) fn in_cell(&self) -> InCell {
+        let flags = self.flags.get();
+        match flags.in_cell {
+            Some((cell, place)) if flags.key_target == Some(cell) => place,
+            Some(_) => InCell::Within,
+            None => InCell::Plain,
+        }
     }
 
     /// Once this key is answered, the focus goes to an item of the list around the element whose

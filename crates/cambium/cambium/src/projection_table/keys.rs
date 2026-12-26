@@ -1,47 +1,72 @@
-use crate::grid::GridFocus;
-use crate::{Key, NamedKey};
+use std::collections::HashSet;
+
+use scenograph::SelectionMode;
+
+use crate::grid::{GridAct, GridEvent, GridFocus, GridPart, GridSelection};
 
 use super::{ProjectionTable, bands::Band};
 
 impl ProjectionTable {
-    pub fn navigate(&mut self, key: &Key, control: bool) -> bool {
-        let Key::Named(named) = key else {
-            return false;
-        };
-        if matches!(named, NamedKey::Enter | NamedKey::Space) {
-            return self.focus.row.is_some_and(|row| self.toggle_band(row));
-        }
-        let last_row = self.bands.len().checked_sub(1);
-        let last_col = self.columns.len().saturating_sub(1);
-        let page = ((self.body_height() / self.row_height.max(1.0)).round() as usize).max(1);
-        let GridFocus { row, col, .. } = self.focus;
-        let (row, col) = match named {
-            NamedKey::ArrowLeft => (row, col.saturating_sub(1)),
-            NamedKey::ArrowRight => (row, (col + 1).min(last_col)),
-            NamedKey::ArrowUp => (row.and_then(|r| r.checked_sub(1)), col),
-            NamedKey::ArrowDown => match (row, last_row) {
-                (_, None) => (None, col),
-                (None, Some(_)) => (Some(0), col),
-                (Some(r), Some(last)) => (Some((r + 1).min(last)), col),
-            },
-            NamedKey::Home if control => (None, 0),
-            NamedKey::End if control => (last_row, last_col),
-            NamedKey::Home => (row, 0),
-            NamedKey::End => (row, last_col),
-            NamedKey::PageUp => (row.and_then(|r| r.checked_sub(page).or(Some(0))), col),
-            NamedKey::PageDown => match (row, last_row) {
-                (_, None) => (None, col),
-                (r, Some(last)) => (Some(r.map_or(page - 1, |r| r + page).min(last)), col),
-            },
-            _ => return false,
-        };
-        self.focus = GridFocus {
-            row,
-            col,
-            requested: true,
-        };
+    /// Does what someone did in the table's grid.
+    pub fn answer(&mut self, GridEvent { at, act }: GridEvent) {
+        self.focus = at;
         self.reveal_focus();
-        true
+        match (act, at.row) {
+            (GridAct::Sort(mods), _) => self.sort_by_column(at.col, mods.shift, 0),
+            (GridAct::Fold, Some(band)) => {
+                self.toggle_band(band);
+            },
+            (GridAct::Select(GridPart::All, _), _) => {
+                let rows = self.shown_rows().collect::<Vec<_>>();
+                self.selected.select_all(rows);
+            },
+            (GridAct::Select(_, how), Some(band)) => {
+                if let Some(Band::Row(rank)) = self.bands.get(band) {
+                    let row = self.rows[*rank as usize];
+                    let mut selected = std::mem::take(&mut self.selected);
+                    selected.select(how, row, self.shown_rows());
+                    self.selected = selected;
+                }
+            },
+            _ => {},
+        }
+    }
+
+    /// The rows that lie under no closed heading, in their order.
+    fn shown_rows(&self) -> impl Iterator<Item = u32> + '_ {
+        self.bands.iter().filter_map(|band| match band {
+            Band::Row(rank) => Some(self.rows[*rank as usize]),
+            Band::Heading(_) => None,
+        })
+    }
+
+    /// The names of the selected rows. The recipe says how many can be selected.
+    pub fn selected(&self) -> impl Iterator<Item = &str> {
+        let occurrences = &self.dataset.occurrences;
+        let rows = self.selected.ids();
+        rows.map(|row| occurrences[*row as usize].occurrence_id.as_str())
+    }
+
+    /// Selects the rows with these names and no others.
+    pub fn set_selected<'a>(&mut self, ids: impl IntoIterator<Item = &'a str>) {
+        let ids: HashSet<&str> = ids.into_iter().collect();
+        let rows = self.dataset.occurrences.iter().enumerate();
+        let rows = rows.filter(|(_, row)| ids.contains(row.occurrence_id.as_str()));
+        let rows: Vec<u32> = rows.map(|(at, _)| at as u32).collect();
+        self.selected.clear();
+        self.selected.select_all(rows);
+    }
+
+    pub(super) fn selection(&self) -> GridSelection {
+        match self.draft().interaction.selection {
+            SelectionMode::None => GridSelection::Nothing,
+            SelectionMode::Single => GridSelection::Row,
+            SelectionMode::Multiple => GridSelection::Rows,
+        }
+    }
+
+    pub(super) fn is_selected(&self, band: usize) -> bool {
+        matches!(self.bands.get(band), Some(Band::Row(rank)) if self.selected.has(&self.rows[*rank as usize]))
     }
 
     pub fn focus_cell(&mut self, row: Option<usize>, col: usize) {
@@ -54,15 +79,11 @@ impl ProjectionTable {
     }
 
     fn reveal_focus(&mut self) {
-        let Some(row) = self.focus.row else {
-            return;
-        };
-        let top = row as f32 * self.row_height;
-        let bottom = top + self.row_height;
-        if top < self.scroll {
-            self.scroll_to(top);
-        } else if bottom > self.scroll + self.body_height() {
-            self.scroll_to(bottom - self.body_height());
+        if let Some(row) = self.focus.row {
+            let shown = self
+                .spec()
+                .scroll_to_show(row, self.body_height(), self.scroll);
+            self.scroll_to(shown);
         }
     }
 

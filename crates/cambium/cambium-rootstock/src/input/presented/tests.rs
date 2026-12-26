@@ -122,7 +122,10 @@ fn native_spatial_input_waits_for_first_accepted_snapshot() {
     assert_eq!(host.s.runner.as_ref().unwrap().state().clicks, 1);
     assert_eq!(
         host.s.runner.as_ref().unwrap().state().pointers,
-        vec![(PointerPhase::Down, (10.0, 10.0))]
+        vec![
+            (PointerPhase::Down, (10.0, 10.0)),
+            (PointerPhase::Up, (10.0, 10.0))
+        ]
     );
 }
 
@@ -149,11 +152,11 @@ fn pending_layout_keeps_hit_hover_click_capture_and_wheel_in_displayed_coordinat
     assert_eq!(host.hit_at_cursor(), Some(target));
     assert_eq!(host.s.last_hover, Some(target.raw()));
     assert!(!host.input_layout_is_displayed());
-    host.click();
+    host.press();
     host.pointer_moved(50.0, 30.0);
     host.wheel(0.0, 20.0);
     let app = host.s.runner.as_ref().unwrap().state();
-    assert_eq!((app.clicks, app.background_clicks), (1, 0));
+    assert_eq!((app.clicks, app.background_clicks), (0, 0));
     assert!(app.hovers.iter().any(|(_, local)| *local == (10.0, 10.0)));
     assert_eq!(
         app.pointers.last(),
@@ -161,15 +164,17 @@ fn pending_layout_keeps_hit_hover_click_capture_and_wheel_in_displayed_coordinat
     );
     assert_eq!(app.wheels, vec![(30.0, 20.0)]);
     host.release();
+    let app = host.s.runner.as_ref().unwrap().state();
+    assert_eq!((app.clicks, app.background_clicks), (1, 0));
 
     host.s.displayed_input = Some(prepared);
     host.pointer_moved(30.0, 20.0);
-    host.click();
+    host.press();
     host.release();
     let app = host.s.runner.as_ref().unwrap().state();
     assert_eq!((app.clicks, app.background_clicks), (1, 1));
     host.pointer_moved(170.0, 20.0);
-    host.click();
+    host.press();
     host.release();
     let app = host.s.runner.as_ref().unwrap().state();
     assert_eq!((app.clicks, app.background_clicks), (2, 1));
@@ -301,7 +306,6 @@ fn legacy_input_uses_current_layout_without_an_accepted_snapshot() {
     host.s.cursor = (170.0, 20.0);
     host.click();
     assert_eq!(host.s.runner.as_ref().unwrap().state().clicks, 1);
-    host.release();
     let scroller = node(&host, "scroller");
     host.s.cursor = (230.0, 20.0);
     host.wheel(0.0, 20.0);

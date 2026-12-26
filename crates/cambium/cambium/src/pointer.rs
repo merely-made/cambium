@@ -2,13 +2,35 @@ use core::marker::PhantomData;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use genet_scripted_dom::NodeId;
+use genet_scripted_dom::{NodeId, ScriptedDom};
+use layout_dom_api::{LayoutDom, LocalName, Namespace};
 use meristem::{MessageCtx, MessageResult, Mut, View, ViewId, ViewMarker, ViewPathTracker};
 
 use crate::pod::GenetElement;
 use crate::{ElementView, GenetCtx, OptionalAction, Propagation};
 
 const ON_POINTER_ID: ViewId = ViewId::new(0x504F_494E);
+
+/// Marks an area that something inside it moves in, as a split is for the divider between its
+/// panes. What the pointer does to that thing is then also told in the coordinates of the area.
+pub const POINTER_AREA_ATTRIBUTE: &str = "data-cambium-pointer-area";
+
+/// Where the pointer is in the area around the element that hears of it, and how large that is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PointerArea {
+    pub local: (f32, f32),
+    pub size: (f32, f32),
+}
+
+/// The nearest element around this one that is marked as an area.
+pub fn pointer_area(dom: &ScriptedDom, node: NodeId) -> Option<NodeId> {
+    let marked = LocalName::from(POINTER_AREA_ATTRIBUTE);
+    let mut around = std::iter::successors(dom.parent(node), |node| dom.parent(*node));
+    around.find(|node| {
+        dom.attribute(*node, &Namespace::from(""), &marked)
+            .is_some()
+    })
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointerPhase {
@@ -34,6 +56,11 @@ pub struct PointerEvent {
     pub modifiers: crate::Modifiers,
     pub local: (f32, f32),
     pub size: (f32, f32),
+    /// The marked area around the element, or the window if there is none. Unlike `local` it stays
+    /// put while the element moves. A host that does not know it leaves it out.
+    pub area: Option<PointerArea>,
+    /// Whether the press came down on a control inside the element, which hears of it by itself.
+    pub on_control: bool,
     pub prop: Propagation,
     rebuild_deferred: Rc<Cell<bool>>,
     capture_requested: Rc<Cell<bool>>,
@@ -48,6 +75,8 @@ impl PointerEvent {
             modifiers: crate::Modifiers::default(),
             local,
             size,
+            area: None,
+            on_control: false,
             prop: Propagation::new(),
             rebuild_deferred: Rc::new(Cell::new(false)),
             capture_requested: Rc::new(Cell::new(false)),
@@ -56,6 +85,11 @@ impl PointerEvent {
 
     pub fn with_button(mut self, button: PointerButton) -> Self {
         self.button = button;
+        self
+    }
+
+    pub fn with_area(mut self, area: Option<PointerArea>) -> Self {
+        self.area = area;
         self
     }
 

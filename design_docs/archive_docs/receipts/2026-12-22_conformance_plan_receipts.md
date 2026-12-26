@@ -266,3 +266,39 @@ With Genet's five commits on 540cfd59ce1 instead, before its box alignment:
 - The component catalog: 2 passed, with its pages written again.
 - Chromium 151 headless, `examples/actions_page` through `run.mjs`: 111 of 111 checks with WebGPU,
   with the portable renderer and with WebGL2.
+
+a7a2c21b, which is that landing, on Linux (Fedora 45, x86_64, without a display):
+
+- `cargo test --workspace`: 2,126 passed, 10 failed, 32 ignored. Three are the same as on Windows.
+  Seven of `presentation::wgpu` ran over their five seconds while the machine was busy with other
+  work; one at a time, all 9 of that module pass. That makes 2,133.
+
+Click on release, 1e3632a9 on a7a2c21b, Windows, debug build:
+
+- The test programs of `cargo test --workspace`, one after another: 2,151 passed, the same 3 failed,
+  32 ignored.
+
+With the controls that were left of CF5, the focus ring, CF7 in Cambium and Tabard, and the rest of
+CF8 on top of it, Windows, debug build:
+
+- The test programs of `cargo test --workspace`, one after another: 2,267 passed, the same 3 failed,
+  32 ignored, in 121 programs. Among them are the component catalog with its pages, and the catalog
+  held against every rule of the checker.
+- Chromium 151 headless, `examples/actions_page` through `run.mjs`: 126 of 126 checks with WebGPU,
+  with the portable renderer and with WebGL2.
+- Windows UI Automation from a separate process: 32 of 32.
+- `cargo check --all-targets` from Windows for `x86_64-unknown-linux-gnu` and
+  `aarch64-apple-darwin`: no errors, with the stand-in for the C compiler.
+- `cargo clippy --all-targets` with Genet 66482c4b, Graphshell 25260bb7 and Scenograph df2013c6 of the
+  same evening: no errors.
+
+What builds on it, against this tree, Windows, debug build:
+
+- Turnstone on 0b48461f, with its roster on the new grid: 1,956 passed, one of them by itself after it
+  had run over its time limit on the busy machine; 17 ignored. Its Graphshell port: 299 passed. One
+  of them had counted on `click()` to leave the button held. One more fails with and without this:
+  `extension_queue_conflict_fixture_carries_the_ledgers_verdicts`, whose JSON is checked out with
+  Windows line ends.
+- `cargo check --all-targets`, no errors: Knot and its `knot-document`, Woodshed, Hocket, Redshank,
+  Ringdown, Cleromancy, Graphshell's `host`, Isocosm with its Cosmograph host, Mesocosm, Eponym,
+  `isomere`, `isometer`, Turnstone's `ports/graphshell/web`.

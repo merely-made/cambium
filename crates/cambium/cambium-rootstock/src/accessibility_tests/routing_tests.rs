@@ -3,6 +3,7 @@ use crate::{A11yAction as Do, A11yDispatch as D, A11yRejection as R};
 use accesskit::Action;
 use cambium::{ExpandEvent, StepEvent, ValueEvent, on_expand, on_step, on_value};
 
+mod cell_tests;
 mod cost_tests;
 mod menu_tests;
 mod scroll_tests;

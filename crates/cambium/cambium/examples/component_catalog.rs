@@ -7,20 +7,22 @@ use cambium::{
     DetailPopoverMode, DetailPopoverState, DimensionLine, DimensionLineTraversal, DisclosureState,
     DomHandle, GenetAppRunner, GenetCtx, GenetElement, GraphCanvasEdge, GraphCanvasNode,
     GraphCanvasSubgraph, GraphCanvasSwatch, GridColumn, GridSpec, GridView, HoverEvent, HoverPhase,
-    Key, KeyEvent, NamedKey, OverlayDismiss, OverlayRole, OverlaySurface, Placement, PointerClick,
-    PointerEvent, PointerPhase, RadioGroup, RangeScrubber, RangeScrubberEvent, RangeScrubberPin,
-    ReorderItem, ReorderMove, ReorderState, SelectState, SelectionItem, SelectionState, Slider,
-    StyleRange, SummaryBody, TabActivation, TextInput, TreeItem, TreeState, accordion_with, button,
-    button_with, checkbox, command_menu, command_palette, command_picker, component, custom_leaf,
-    data_grid, detail_popover, disclosure, el, filter_chips, frisket, graph_canvas_swatch,
-    graph_canvas_swatch_with_focus, lens, map_action, on_hover, on_pointer, overlay_surface,
-    radio_group, range_scrubber, reorderable_list, segmented_control, select, setting_row, slider,
-    styled_textarea, summary_body, tab_bar, text_field_typed, textarea_typed, toggle, tree_view,
+    Key, KeyEvent, LeafSignal, NamedKey, OverlayDismiss, OverlayRole, OverlaySurface, Placement,
+    PointerClick, PointerEvent, PointerPhase, RadioGroup, RangeScrubber, RangeScrubberEvent,
+    RangeScrubberPin, ReorderItem, ReorderMove, ReorderState, SelectState, SelectionItem,
+    SelectionState, Slider, StyleRange, SummaryBody, TabActivation, TextInput, TreeItem, TreeState,
+    accordion_with, button, button_with, checkbox, command_menu, command_palette, command_picker,
+    component, custom_leaf, data_grid, detail_popover, disclosure, el, filter_chips, focusable,
+    frisket, graph_canvas_swatch, graph_canvas_swatch_with_focus, lens, map_action, on_hover,
+    on_leaf, on_pointer, overlay_surface, radio_group, range_scrubber, reorderable_list,
+    segmented_control, select, setting_row, slider, styled_textarea, summary_body, tab_bar,
+    text_field_typed, textarea_typed, toggle, tree_view,
 };
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
 use sprigging::{
-    ColorF, GraphGlyph, GraphGlyphNode, Knob, LeafRegistry, Meter, RenderedLeaves, Size, Swatch,
+    ColorF, GraphGlyph, GraphGlyphNode, InteractionId, Knob, KnobValue, LeafAction, LeafPhase,
+    LeafRegistry, Meter, RenderedLeaves, Size, Swatch,
 };
 use surface_api::settings::{
     SettingControl, SettingMovement, SettingMutability, SettingOption, SettingScope,
@@ -32,10 +34,20 @@ use workbench::{
 
 #[path = "support/choices.rs"]
 mod choices;
-#[path = "support/menus.rs"]
-mod menus;
 #[path = "support/form_fields.rs"]
 mod form_fields;
+#[path = "support/grids.rs"]
+mod grids;
+#[path = "support/menus.rs"]
+mod menus;
+#[path = "support/moving.rs"]
+mod moving;
+#[path = "support/outlines.rs"]
+mod outlines;
+#[path = "support/preferences.rs"]
+mod preferences;
+#[path = "support/ranges.rs"]
+mod ranges;
 #[path = "support/shaped_buttons.rs"]
 mod shaped_buttons;
 
@@ -46,6 +58,8 @@ pub(crate) fn theme() -> String {
         cambium::SHAPED_BUTTON_CSS,
         cambium::COMMAND_MENU_BAR_CSS,
         cambium::FRISKET_CSS,
+        cambium::projection_table::PROJECTION_TABLE_CSS,
+        cambium::RESIZE_HANDLE_CSS,
         include_str!("component_catalog.css"),
     ]
     .join("\n")
@@ -132,9 +146,14 @@ pub(crate) struct CatalogState {
     multiline: TextInput,
     styled: TextInput,
     choices: choices::Choices,
+    grids: grids::Grids,
+    moving: moving::Moving,
+    outlines: outlines::Outlines,
+    ranges: ranges::Ranges,
     menus: menus::Menus,
     forms: form_fields::Forms,
     shaped: shaped_buttons::ShapedButtons,
+    pub(crate) looks: preferences::Looks,
     settings_saves: usize,
     settings_last: String,
     pane_events: Vec<TileEvent>,
@@ -205,9 +224,14 @@ impl Default for CatalogState {
             multiline: TextInput::new("First line\nSecond line"),
             styled: TextInput::new("let answer = 42;"),
             choices: choices::Choices::default(),
+            grids: grids::Grids::default(),
+            moving: moving::Moving::default(),
+            outlines: outlines::Outlines::default(),
+            ranges: ranges::Ranges::default(),
             menus: menus::Menus::default(),
             forms: form_fields::Forms::default(),
             shaped: shaped_buttons::ShapedButtons::default(),
+            looks: preferences::Looks::default(),
             settings_saves: 0,
             settings_last: "none".into(),
             pane_events: Vec::new(),
@@ -1010,9 +1034,12 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
         },
         |state: &mut CatalogState, id: &'static str| state.accordion.toggle(id),
     );
-    let tree = lens(
-        |tree: &mut TreeState<&'static str>| tree_view(tree, &catalog_tree_items()),
-        |state: &mut CatalogState| &mut state.tree,
+    let tree = map_action(
+        lens(
+            |tree: &mut TreeState<&'static str>| tree_view(tree, &catalog_tree_items()),
+            |state: &mut CatalogState| &mut state.tree,
+        ),
+        |_: &mut CatalogState, _| (),
     );
     let card_summary = catalog_summary("catalog-summary-card-body", "Field notes");
     let row_summary = catalog_summary("catalog-summary-row-body", "Field notes");
@@ -1107,6 +1134,15 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
     .attr("id", "editors-section")
     .attr("class", "catalog-section");
     let more_choices = lens(choices::view, |state: &mut CatalogState| &mut state.choices);
+    let preferences = lens(preferences::view, |state: &mut CatalogState| {
+        &mut state.looks
+    });
+    let ranges = lens(ranges::view, |state: &mut CatalogState| &mut state.ranges);
+    let grids = lens(grids::view, |state: &mut CatalogState| &mut state.grids);
+    let moving = lens(moving::view, |state: &mut CatalogState| &mut state.moving);
+    let outlines = lens(outlines::view, |state: &mut CatalogState| {
+        &mut state.outlines
+    });
     let menus = lens(menus::view, |state: &mut CatalogState| &mut state.menus);
 
     let shaped = lens(shaped_buttons::view, |state: &mut CatalogState| &mut state.shaped);
@@ -1259,13 +1295,12 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
             el("div", dense_tokens)
                 .attr("class", "catalog-state catalog-state-dense")
                 .attr("data-state", "dense"),
-            el::<_, CatalogState, ()>(
-                "button",
+            button(
                 "Open the related record with a label long enough to wrap across narrow cards",
+                |_: &mut CatalogState, _| {},
             )
             .attr("class", "catalog-state catalog-state-long-label")
-            .attr("data-state", "long-label")
-            .attr("type", "button"),
+            .attr("data-state", "long-label"),
         ),
     )
     .attr("id", "states-section")
@@ -1396,13 +1431,15 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
             el(
                 "div",
                 (
-                    on_pointer(
-                        custom_leaf::<CatalogState, ()>(KNOB_KEY, 48, 48)
-                            .attr("id", "catalog-knob")
-                            .attr("aria-label", "Gain"),
-                        |state: &mut CatalogState, event: PointerEvent| {
-                            if event.phase != PointerPhase::Up && event.size.0 > 0.0 {
-                                state.knob_value = (event.local.0 / event.size.0).clamp(0.0, 1.0);
+                    on_leaf(
+                        focusable(
+                            custom_leaf::<CatalogState, ()>(KNOB_KEY, 48, 48)
+                                .attr("id", "catalog-knob")
+                                .attr("aria-label", "Gain"),
+                        ),
+                        |state: &mut CatalogState, signal: LeafSignal| {
+                            if let Some(KnobValue(value)) = signal.get() {
+                                state.knob_value = *value;
                             }
                         },
                     ),
@@ -1432,12 +1469,21 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
                 )
                 .attr("class", "catalog-intro"),
                 controls,
-                settings_form,
+                (settings_form, preferences),
                 selection,
                 reorder_section,
                 disclosure_section,
                 editors,
-                (shaped, more_choices, form_fields, menus),
+                (
+                    shaped,
+                    more_choices,
+                    ranges,
+                    moving,
+                    grids,
+                    outlines,
+                    form_fields,
+                    menus,
+                ),
                 navigation,
                 counter_section,
                 data,
@@ -1445,6 +1491,7 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
                 leaves,
             ),
         )
+        .attr("lang", "en")
         .attr("class", state.width.class())
         .attr("data-specimen-width", state.width.name()),
     )
@@ -1454,7 +1501,7 @@ fn color(r: f32, g: f32, b: f32) -> ColorF {
     ColorF { r, g, b, a: 1.0 }
 }
 
-fn catalog_leaves(state: &CatalogState) -> LeafRegistry<u64> {
+pub(crate) fn catalog_leaves(state: &CatalogState) -> LeafRegistry<u64> {
     let mut registry = LeafRegistry::new();
     registry.insert(
         SWATCH_KEY,
@@ -1879,7 +1926,7 @@ fn assert_initial_surface(dom: &ScriptedDom, root: NodeId, width: CatalogWidth) 
         ))
         .is_some(),
         true,
-        "pins remain semantic DOM siblings",
+        "its pins are drawn beside it",
     );
     let empty = find_id(dom, root, "catalog-range-scrubber-empty");
     assert!(
@@ -1896,7 +1943,7 @@ fn assert_initial_surface(dom: &ScriptedDom, root: NodeId, width: CatalogWidth) 
     })
     .expect("disabled scrubber");
     assert_attr(dom, disabled_slider, "aria-disabled", "true");
-    assert_attr(dom, disabled_slider, "tabindex", "-1");
+    assert_eq!(attr(dom, disabled_slider, "tabindex"), None);
 
     let text_root = find_id(dom, root, "catalog-text");
     let text = find_where(dom, text_root, &|dom, node| {
@@ -1919,6 +1966,10 @@ fn assert_initial_surface(dom: &ScriptedDom, root: NodeId, width: CatalogWidth) 
     assert_attr(dom, styled, "aria-label", "Styled editor");
     find_class(dom, styled_root, "syntax-keyword");
     choices::assert_semantics(dom, root);
+    ranges::assert_semantics(dom, root);
+    grids::assert_semantics(dom, root);
+    moving::assert_semantics(dom, root);
+    outlines::assert_semantics(dom, root);
     menus::assert_semantics(dom, root);
     form_fields::assert_semantics(dom, root);
     shaped_buttons::assert_semantics(dom, root);
@@ -1951,12 +2002,14 @@ fn assert_initial_surface(dom: &ScriptedDom, root: NodeId, width: CatalogWidth) 
     let mut rows = Vec::new();
     let data_root = find_id(dom, root, "data-section");
     let grid = find_class(dom, data_root, "grid");
-    assert_attr(dom, grid, "role", "grid");
+    assert_attr(dom, grid, "role", "table");
     assert_attr(dom, grid, "aria-rowcount", "10001");
     assert_attr(dom, grid, "aria-colcount", "3");
     let header = find_class(dom, grid, "grid-header-cell");
     assert_attr(dom, header, "role", "columnheader");
-    assert_attr(dom, header, "tabindex", "0");
+    let sorts = find_class(dom, header, "grid-header-button");
+    assert_attr(dom, sorts, "role", "button");
+    assert_attr(dom, sorts, "tabindex", "0");
     collect_class(dom, data_root, "grid-row", &mut rows);
     assert!(!rows.is_empty());
     assert!(rows.len() <= 12, "the 10k-row grid must stay virtualized");
@@ -1965,7 +2018,7 @@ fn assert_initial_surface(dom: &ScriptedDom, root: NodeId, width: CatalogWidth) 
             .all(|row| attr(dom, *row, "role") == Some("row"))
     );
     let cell = find_class(dom, grid, "grid-cell");
-    assert_attr(dom, cell, "role", "gridcell");
+    assert_attr(dom, cell, "role", "cell");
 
     for state in [
         "disabled",
@@ -2281,6 +2334,11 @@ fn run_interactions(runner: &mut CatalogRunner) {
     runner.dispatch_key(KeyEvent::new(Key::Character("!".into())));
     assert_eq!(runner.state().text.text(), "turnstone!");
     choices::run_interactions(runner, |runner| &runner.state().choices);
+    preferences::run_interactions(runner, |runner| &runner.state().looks);
+    ranges::run_interactions(runner, |runner| &runner.state().ranges);
+    grids::run_interactions(runner, |runner| &runner.state().grids);
+    moving::run_interactions(runner, |runner| &runner.state().moving);
+    outlines::run_interactions(runner, |runner| &runner.state().outlines);
     menus::run_interactions(runner, |runner| &runner.state().menus);
     form_fields::run_interactions(runner, |runner| &runner.state().forms);
     shaped_buttons::run_interactions(runner, |runner| &runner.state().shaped);
@@ -2498,7 +2556,7 @@ fn run_interactions(runner: &mut CatalogRunner) {
     );
     assert_eq!(runner.focus(), Some(detail_trigger));
 
-    let header = find_class(&runner.dom().borrow(), root, "grid-header-cell");
+    let header = find_class(&runner.dom().borrow(), root, "grid-header-button");
     runner.set_focus(Some(header));
     runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Enter)));
     assert!(runner.state().grid_descending);
@@ -2539,20 +2597,15 @@ fn run_interactions(runner: &mut CatalogRunner) {
     assert!(runner.state().graph_swatch_expanded);
 
     let knob = find_id(&runner.dom().borrow(), root, "catalog-knob");
-    runner.dispatch_pointer_down(
+    runner.dispatch_operation(
         knob,
-        PointerEvent::new(PointerPhase::Down, (12.0, 24.0), (48.0, 48.0)),
+        LeafSignal {
+            key: KNOB_KEY,
+            interaction: InteractionId::fresh(),
+            phase: LeafPhase::Update,
+            action: Some(LeafAction::new(KnobValue(0.75))),
+        },
     );
-    runner.dispatch_pointer_move(PointerEvent::new(
-        PointerPhase::Move,
-        (36.0, 24.0),
-        (48.0, 48.0),
-    ));
-    runner.dispatch_pointer_up(PointerEvent::new(
-        PointerPhase::Up,
-        (36.0, 24.0),
-        (48.0, 48.0),
-    ));
     assert!((runner.state().knob_value - 0.75).abs() < f32::EPSILON);
     assert_eq!(
         node_text(

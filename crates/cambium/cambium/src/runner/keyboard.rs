@@ -54,13 +54,18 @@ where
         next: Option<NodeId>,
         brought: bool,
     ) -> (Vec<Action>, bool) {
+        let next = next.map(|node| self.focus_goes_to(node));
         let old = std::mem::replace(&mut self.focus, next);
         if old == next {
             return (Vec::new(), false);
         }
+        self.focus_is_new();
         self.left_off = next.is_none().then_some(old).flatten().map(LeftOff::At);
         self.prepared_ime_commit = None;
         self.ime_preedit = None;
+        if let Some(next) = next {
+            self.keep_as_stop(next);
+        }
         self.route_focus_transition(state, old, next, brought)
     }
 
@@ -92,8 +97,8 @@ where
         let next = node.filter(|&node| self.node_is_admitted(node));
         let old = self.focus;
         let (actions, _) = self.move_focus(state, next, true);
-        if old != next {
-            self.focus_to_show = next;
+        if self.focus != old {
+            self.focus_to_show = self.focus;
             self.rebuild(logic, state);
         }
         actions
@@ -143,6 +148,7 @@ where
         event: KeyEvent,
     ) -> Vec<Action> {
         self.at_keys = true;
+        self.note_key_for_focus(&event);
         let actions = self.showing_active_item(|tree| tree.answer_key(logic, state, event));
         self.at_keys = false;
         actions
@@ -186,6 +192,13 @@ where
             self.prepared_ime_commit = None;
         }
 
+        let in_cell = self.in_cell(focus, &event.key);
+        event.prop.set_in_cell(in_cell);
+        let asker = match in_cell {
+            Some((cell, InCell::Sole { .. })) => cell,
+            _ => focus,
+        };
+
         let walk = self.walk(state, focus, "keydown", true, Some(&event.prop), &|| {
             DynMessage::new(event.clone())
         });
@@ -224,6 +237,12 @@ where
             return actions;
         }
         if !event.prop.default_prevented() {
+            if let Some(next) = self.along_toolbar(focus, &event) {
+                actions.extend(self.set_focus(logic, state, Some(next)));
+                self.last_outcome = DispatchOutcome::Handled;
+                self.last_default_prevented = true;
+                return actions;
+            }
             let activates = {
                 let dom = self.dom.borrow();
                 semantic_activation_matches(&dom, focus, &event.key)
@@ -243,7 +262,7 @@ where
                 {
                     let reached = self.last_outcome;
                     let click = PointerClick::at((0.0, 0.0));
-                    actions.extend(self.click(logic, state, focus, click, true));
+                    actions.extend(self.click(logic, state, focus, click, ClickFrom::Request));
                     self.last_outcome = self.last_outcome.max(reached);
                     self.last_default_prevented = true;
                     return actions;
@@ -257,7 +276,9 @@ where
             let asked = event.prop.take_item_focus();
             if self.focus == Some(focus) && self.focus_request_serial == focus_request_serial {
                 let next = asked
-                    .filter(|(from, _)| *from == focus)
+                    .filter(|(from, asked)| {
+                        matches!(asked, ItemFocus::Own) || self.speaks_for(*from, asker)
+                    })
                     .and_then(|(from, asked)| self.item_asked_for(from, asked));
                 if let Some(next) = next {
                     actions.extend(self.set_focus(logic, state, Some(next)));

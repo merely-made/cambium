@@ -21,6 +21,8 @@ where
         viewport.s.runner = Some(runner);
         std::mem::swap(&mut self.s.shared, &mut viewport.s.shared);
         viewport.s.shared.held_elsewhere = self.s.leaf_keys.iter().copied().collect();
+        viewport.options.preferences = self.options.preferences;
+        viewport.set_system_preferences(self.s.system_preferences);
         let leased = Lease {
             owner: self,
             viewport,

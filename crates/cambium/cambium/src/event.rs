@@ -12,6 +12,8 @@ const ON_CLICK_ID: ViewId = ViewId::new(0x5546_2453);
 pub struct PointerClick {
     pub local: (f32, f32),
     pub modifiers: crate::Modifiers,
+    /// Whether it was meant for a control inside the element, which hears of it by itself.
+    pub on_control: bool,
     pub prop: crate::Propagation,
 }
 
@@ -20,6 +22,7 @@ impl PointerClick {
         Self {
             local,
             modifiers: crate::Modifiers::default(),
+            on_control: false,
             prop: crate::Propagation::new(),
         }
     }
@@ -193,9 +196,12 @@ where
         }
         if message.remaining_path().is_empty() {
             match message.take_message::<PointerClick>() {
-                Some(event) => match (self.handler)(app_state, *event).action() {
-                    Some(a) => MessageResult::Action(a),
-                    None => MessageResult::Nop,
+                Some(mut event) => {
+                    event.on_control = event.prop.is_for_control_in(view_state.node);
+                    match (self.handler)(app_state, *event).action() {
+                        Some(a) => MessageResult::Action(a),
+                        None => MessageResult::Nop,
+                    }
                 },
                 None => MessageResult::Stale,
             }

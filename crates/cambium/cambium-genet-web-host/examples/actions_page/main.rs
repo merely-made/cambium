@@ -8,7 +8,7 @@ use cambium_rootstock::{
 };
 use wasm_bindgen::prelude::*;
 
-use page::{Board, DIAL, Logic};
+use page::{Board, Logic};
 
 #[wasm_bindgen]
 pub async fn start(canvas_id: String, renderer: String) -> Result<(), JsValue> {
@@ -43,13 +43,7 @@ pub async fn start(canvas_id: String, renderer: String) -> Result<(), JsValue> {
         },
         HostHooks {
             prepare_presentation: Box::new(|_, _| None),
-            frame: Box::new(|ctx| {
-                let missing = !ctx.leaves.contains(&DIAL);
-                if missing {
-                    ctx.leaves.insert(DIAL, Box::new(page::dial()));
-                }
-                missing
-            }),
+            frame: Box::new(page::before_frame),
             after_dispatch: Box::new(|_ctx| {}),
             after_frame: Box::new(|_ctx| {}),
             after_wake: Box::new(|_ctx| {}),

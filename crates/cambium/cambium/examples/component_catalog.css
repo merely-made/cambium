@@ -152,7 +152,7 @@
 
 .catalog-button {
     background-color: var(--tabard-color-surface, #ffffff);
-    border: 1px solid var(--tabard-color-border-strong, #8b96a8);
+    border: 1px solid var(--tabard-color-border-strong, #788396);
     color: var(--tabard-color-text, #202733);
     padding: 0.5rem 0.75rem;
 }
@@ -162,7 +162,7 @@
 }
 
 .catalog-hover {
-    border: 1px dashed var(--tabard-color-border-strong, #8b96a8);
+    border: 1px dashed var(--tabard-color-border-strong, #788396);
     display: inline-block;
     margin-left: 0.75rem;
     padding: 0.5rem 0.75rem;
@@ -225,6 +225,74 @@
 
 .grid-row-selected {
     box-shadow: inset 3px 0 0 var(--tabard-color-primary, #3568b8);
+}
+
+.grid-cell[aria-selected="true"] {
+    background-color: var(--tabard-color-surface-hover, #e8eef8);
+}
+
+.catalog-cell {
+    align-items: center;
+    display: flex;
+    gap: 0.5rem;
+}
+
+.catalog-link {
+    color: var(--tabard-color-primary, #3568b8);
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.split-divider {
+    background-color: var(--tabard-color-border, #cdd3de);
+    cursor: col-resize;
+}
+
+.split-divider[aria-orientation="horizontal"] {
+    cursor: row-resize;
+}
+
+.split-divider:focus,
+.split-divider[data-cambium-held] {
+    background-color: var(--tabard-color-primary, #3568b8);
+}
+
+.catalog-part {
+    padding: 0.5rem;
+}
+
+.catalog-card {
+    border: 1px solid var(--tabard-color-border, #cdd3de);
+    box-sizing: border-box;
+    padding: 0.5rem;
+    position: relative;
+}
+
+.catalog-card .resize-handle {
+    border-bottom: 3px solid var(--tabard-color-text-dim, #5d6879);
+    border-right: 3px solid var(--tabard-color-text-dim, #5d6879);
+    box-sizing: border-box;
+    height: 1.5rem;
+    width: 1.5rem;
+}
+
+.catalog-toolbar {
+    --cambium-shell-control-pressed-background: var(--tabard-color-primary, #3568b8);
+    --cambium-shell-control-pressed-text: white;
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.catalog-toolbar [role="textbox"] {
+    width: 3rem;
+}
+
+.catalog-toolbar-upright {
+    align-items: stretch;
+    flex-direction: column;
+    width: 6rem;
 }
 
 .catalog-leaf-grid {
@@ -397,7 +465,3 @@
     font-size: 0.85rem;
 }
 
-/* The ring that is drawn around the shape is the button's focus mark. */
-.component-catalog .shaped-button:focus-visible {
-    outline: none;
-}

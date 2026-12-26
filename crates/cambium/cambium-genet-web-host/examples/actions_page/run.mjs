@@ -7,6 +7,8 @@ import { checkDialogs } from "./dialogs.mjs";
 import { checkFields } from "./fields.mjs";
 import { checkLeaving } from "./leaving.mjs";
 import { checkLooks } from "./looks.mjs";
+import { checkPreferences } from "./preferences.mjs";
+import { checkPressing } from "./pressing.mjs";
 import { checkSaying } from "./saying.mjs";
 
 const [dir, browser, out, ...extra] = process.argv.slice(2);
@@ -191,10 +193,12 @@ try {
   const notes = await evaluate("at('textbox', 'Notes').value");
   check("a field of several lines is mirrored whole", [true, true], [notes.startsWith("Cafe\u0301"), notes.endsWith("\n\nThe end")]);
   await checkFields({ check, click, evaluate, key, picture, send, settle });
+  await checkPressing({ check, evaluate, heard, mouse, send });
   await checkSaying({ check, click, evaluate, key, settle });
   await checkDialogs({ check, click, evaluate, heard, key, mouse, pause, picture, settle });
-  await checkLeaving({ check, click, evaluate, key, settle });
+  await checkLeaving({ check, click, colours, evaluate, key, settle });
   await checkLooks({ check, click, colours, evaluate, printed, settle, webgl: query === "?webgl" });
+  await checkPreferences({ check, evaluate, send, settle });
 
   const { nodes } = await send("Accessibility.getFullAXTree");
   const tree = nodes

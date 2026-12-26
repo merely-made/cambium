@@ -60,7 +60,9 @@ where
                 "p",
                 format!("{}–{} of {}", window.start + 1, window.end, window.total),
             )
-            .attr("class", "shell-paged-range"),
+            .attr("class", "shell-paged-range")
+            // Read out when the page changes, since the focus stays on the button.
+            .attr("role", "status"),
         ));
         for (label, enabled, target) in [
             (

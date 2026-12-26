@@ -4,7 +4,7 @@ use genet_scripted_dom::NodeId;
 use meristem::{MessageCtx, MessageResult, Mut, View, ViewId, ViewMarker, ViewPathTracker};
 
 use crate::pod::GenetElement;
-use crate::{ElementView, GenetCtx, OptionalAction, Propagation};
+use crate::{ElementView, GenetCtx, OptionalAction, PointerArea, Propagation};
 
 const ON_HOVER_ID: ViewId = ViewId::new(0x484F_5645);
 
@@ -20,6 +20,8 @@ pub struct HoverEvent {
     pub phase: HoverPhase,
     pub local: (f32, f32),
     pub size: (f32, f32),
+    /// As in [`crate::PointerEvent`].
+    pub area: Option<PointerArea>,
     pub prop: Propagation,
     rebuild_deferred: std::rc::Rc<std::cell::Cell<bool>>,
 }
@@ -30,9 +32,15 @@ impl HoverEvent {
             phase,
             local,
             size,
+            area: None,
             prop: Propagation::new(),
             rebuild_deferred: std::rc::Rc::new(std::cell::Cell::new(false)),
         }
+    }
+
+    pub fn with_area(mut self, area: Option<PointerArea>) -> Self {
+        self.area = area;
+        self
     }
 
     pub fn prevent_default(&self) {

@@ -392,7 +392,7 @@ fn the_grid_tree_is_current_after_a_scroll_and_a_sort() {
         probe.syncs.get() > before
     };
     assert!(frame(&mut host));
-    for role in ["Grid", "ColumnHeader", "Row", "GridCell", "Name"] {
+    for role in ["Table", "ColumnHeader", "Row", "Cell", "Name"] {
         assert!(probe.has(role), "{role}: {:?}", probe.texts);
     }
     assert!(probe.has("r0c0") && probe.has("r5c1"), "{:?}", probe.texts);
@@ -418,7 +418,7 @@ fn the_grid_tree_is_current_after_a_scroll_and_a_sort() {
         "{:?}",
         probe.texts
     );
-    assert!(probe.has("Row") && probe.has("GridCell") && probe.has("r989c0 r989c1"));
+    assert!(probe.has("Row") && probe.has("Cell") && probe.has("r989c0 r989c1"));
 }
 
 #[test]

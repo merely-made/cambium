@@ -20,5 +20,6 @@ pub const FRISKET: ControlSheet = ControlSheet {
         Color "frisket-close-text" [] => "var(--tabard-color-text-dim, #999999)";
         Color "frisket-content-background" [] => "var(--tabard-color-bg, #ffffff)";
         Color "frisket-divider-background" [] => "var(--tabard-color-border, #1a1a1f)";
+        Color "frisket-divider-active-background" [] => "var(--tabard-color-primary, #3568b8)";
     ],
 };

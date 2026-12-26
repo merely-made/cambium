@@ -38,12 +38,12 @@ mod x11_frame;
 
 pub use cambium_rootstock::{
     AppCtx, AppFrameInsets, AppHook, AppRegion, CaptureFn, CaptureFrame, CloseDisposition,
-    CloseRequest, CloseRequestHook, Direction, FocusedTextHook, FocusedTextSlot, Frame, FrameHook,
-    FrameProfile, HOST_WHEEL_LINE_PX, Host, HostFont, HostHooks, HostImage, HostOptions,
+    CloseRequest, CloseRequestHook, Contrast, Direction, FocusedTextHook, FocusedTextSlot, Frame,
+    FrameHook, FrameProfile, HOST_WHEEL_LINE_PX, Host, HostFont, HostHooks, HostImage, HostOptions,
     HostPointer, HostWake, HostWindow, IdlePolicy, Init, Key, KeyInterceptHook, KeyPress,
-    Modifiers, NamedKey, PaintCaptureFn, PreparedPresentationObserver, RelayoutCause,
-    RelayoutProfile, RelayoutWork, Runner, ScrollAlign, ScrollAxis, ScrollIntoView, ScrollTarget,
-    ScrollbarGeometry, Surface, VectorImage,
+    Modifiers, Motion, NamedKey, PaintCaptureFn, PreferenceChoices, Preferences,
+    PreparedPresentationObserver, RelayoutCause, RelayoutProfile, RelayoutWork, Runner, Scheme,
+    ScrollAlign, ScrollAxis, ScrollIntoView, ScrollTarget, ScrollbarGeometry, Surface, VectorImage,
     VectorImageSource, WheelUnit, WindowCommand, WindowCommands, WindowFrame, WindowGeometry,
     WindowTree, ZOOM_LADDER, fit_zoom, ladder_step, read_frame,
 };
@@ -204,6 +204,10 @@ impl HostWindow for WinitWindow {
     fn titlebar_insets(&self) -> cambium_rootstock::TitlebarInsets {
         crate::decorations::titlebar_insets(self.0.as_ref())
     }
+
+    fn system_preferences(&self) -> Option<Preferences> {
+        Some(cambium_winit::preferences::of_the_system())
+    }
 }
 pub struct WinitSurface {
     core: Arc<RenderCore>,
@@ -246,6 +250,7 @@ fn named_from_winit(named: &winit::keyboard::NamedKey) -> NamedKey {
         N::Delete => NamedKey::Delete,
         N::Home => NamedKey::Home,
         N::End => NamedKey::End,
+        N::F2 => NamedKey::F2,
         N::F10 => NamedKey::F10,
         N::ContextMenu => NamedKey::ContextMenu,
         N::Alt => NamedKey::Alt,
@@ -315,6 +320,7 @@ mod menu_entry_key_tests {
     #[test]
     fn winit_menu_entry_keys_reach_the_runner_through_host_press() {
         for (source, expected) in [
+            (winit::keyboard::NamedKey::F2, cambium::NamedKey::F2),
             (winit::keyboard::NamedKey::F10, cambium::NamedKey::F10),
             (winit::keyboard::NamedKey::Alt, cambium::NamedKey::Alt),
         ] {
@@ -344,6 +350,7 @@ where
     pub(crate) performed: Vec<WindowCommand>,
     pub(crate) core_boots: u32,
     pub(crate) paced: Option<std::rc::Rc<std::cell::Cell<bool>>>,
+    pub(crate) preference_watch: Option<cambium_winit::preferences::Watch>,
 }
 impl<State, Logic, V, T> std::ops::Deref for WinitHost<State, Logic, V, T>
 where
@@ -387,6 +394,7 @@ where
             performed: Vec::new(),
             core_boots: 0,
             paced: None,
+            preference_watch: None,
         }
     }
 
@@ -877,6 +885,9 @@ where
         self.s.shared.clipboard.get_or_insert_with(system_clipboard);
         self.native_window = Some(window.clone());
         self.s.window = Some(Box::new(WinitWindow(window)));
+        let notice = self.core.preference_notice();
+        self.preference_watch = Some(cambium_winit::preferences::watch(notice));
+        self.core.ask_for_preferences();
         self.restored_geometry = restored;
         self.refresh_geometry();
         self.refresh_fit_zoom();
@@ -1053,7 +1064,12 @@ where
                 button: winit::event::ButtonSource::Mouse(MouseButton::Right),
                 ..
             } => self.release_button(cambium::PointerButton::Secondary),
-            WindowEvent::Focused(false) => self.cancel_pointer(),
+            WindowEvent::Focused(focused) => {
+                if !focused {
+                    self.cancel_pointer();
+                }
+                self.set_window_focus(focused);
+            },
             WindowEvent::MouseWheel { delta, .. } => {
                 let (dx, dy) =
                     genet_winit_host::wheel_delta_from_winit_logical(delta, self.input_scale());

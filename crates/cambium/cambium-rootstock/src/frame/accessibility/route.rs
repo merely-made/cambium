@@ -113,6 +113,7 @@ where
         match self.s.shared.producers.act_checked(produced, child) {
             crate::ProducerActionDispatch::Dispatched => {
                 let tree = self.s.runner.as_mut().expect("admission requires a runner");
+                tree.show_focus();
                 tree.set_focus(Some(slot));
                 A11yDispatch::Handled
             },
@@ -131,7 +132,7 @@ where
         let before = tree.focus();
         tree.dispatch_activation(node, event);
         match tree.outcome() {
-            DispatchOutcome::Unhandled if target.text && tree.focus() == Some(node) => {
+            DispatchOutcome::Unhandled if target.takes_focus && tree.focus() == Some(node) => {
                 if before == Some(node) {
                     A11yDispatch::Unchanged
                 } else {
@@ -163,6 +164,7 @@ where
         if before == Some(node) {
             return A11yDispatch::Unchanged;
         }
+        tree.show_focus();
         tree.set_focus(Some(node));
         if tree.focus().is_some() && tree.focus() != before {
             A11yDispatch::Handled

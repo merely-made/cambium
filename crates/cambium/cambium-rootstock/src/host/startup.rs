@@ -73,8 +73,8 @@ where
             wake,
         };
         host.s.user_zoom = host.options.ui_zoom.clamp(MIN_ZOOM, MAX_ZOOM);
-        host.s.zoom_seen = host.ui_zoom();
-        host.s.reduced_motion = host.options.reduced_motion;
+        host.settle_preferences();
+        host.s.heard = [host.looks(); 4];
         host
     }
 
@@ -87,7 +87,8 @@ where
     }
 
     pub fn ui_zoom(&self) -> f32 {
-        (self.s.fit_factor * self.s.user_zoom).clamp(MIN_ZOOM, MAX_ZOOM)
+        let scale = self.s.fit_factor * self.s.user_zoom * self.s.preferences.text_scale;
+        scale.clamp(MIN_ZOOM, MAX_ZOOM)
     }
 
     pub fn user_zoom(&self) -> f32 {
@@ -157,7 +158,7 @@ where
             return false;
         }
         self.s.user_zoom = zoom;
-        self.note_zoom_change();
+        self.lay_out_anew();
         true
     }
 
@@ -178,22 +179,38 @@ where
             return false;
         }
         self.s.fit_factor = factor;
-        self.note_zoom_change();
+        self.lay_out_anew();
         true
     }
 
-    pub(super) fn note_zoom_change(&mut self) {
-        self.s.layout_size = (0.0, 0.0);
-        if let Some(window) = self.s.window.as_ref() {
-            window.request_redraw();
+    /// What is new to one of the app's hooks. `None` is `frame`.
+    pub(crate) fn news_for(&mut self, hook: Option<Hook>) -> News {
+        let now = self.looks();
+        let heard = &mut self.s.heard[hook.map_or(0, |hook| hook as usize + 1)];
+        let last = std::mem::replace(heard, now);
+        News {
+            looks: now,
+            zoom_changed: now.ui_zoom != last.ui_zoom,
+            preferences_changed: now.preferences != last.preferences
+                || now.system_preferences != last.system_preferences,
         }
     }
 
-    pub(crate) fn take_zoom_edge(&mut self) -> (f32, bool) {
-        let zoom = self.ui_zoom();
-        let changed = zoom != self.s.zoom_seen;
-        self.s.zoom_seen = zoom;
-        (zoom, changed)
+    /// For a hook that only answers a question.
+    pub(crate) fn no_news(&self) -> News {
+        News {
+            looks: self.looks(),
+            zoom_changed: false,
+            preferences_changed: false,
+        }
+    }
+
+    fn looks(&self) -> Looks {
+        Looks {
+            ui_zoom: self.ui_zoom(),
+            preferences: self.s.preferences,
+            system_preferences: self.s.system_preferences,
+        }
     }
 
     pub fn with_ctx(&mut self, which: Hook) {
@@ -211,49 +228,9 @@ where
                     .unwrap_or_else(|| self.logical_size()),
                 _ => self.logical_size(),
             };
-            let (ui_zoom, zoom_changed) = self.take_zoom_edge();
-            let geometry = self.s.geometry;
-            let frame_profile = self.s.last_frame_profile;
-            let commands = self.s.commands.clone();
-            let window = self.s.window.as_deref();
-            let layout = self.s.layout.as_ref();
-            let Some(runner) = self.s.runner.as_mut() else {
+            let news = self.news_for(Some(which));
+            let Some(mut ctx) = AppCtx::over(&mut self.s, &self.wake, logical_size, news) else {
                 return;
-            };
-            let mut ctx = AppCtx {
-                runner,
-                layout,
-                window,
-                logical_size,
-                ui_zoom,
-                zoom_changed,
-                leaves: &mut self.s.shared.leaves,
-                files: &mut self.s.files,
-                clipboard: &mut self.s.shared.clipboard,
-                producers: &mut self.s.shared.producers,
-                set_sheet: &mut self.s.pending_sheet,
-                set_ui_zoom: &mut self.s.pending_ui_zoom,
-                close: &mut self.s.close_requested,
-                wake: &self.wake,
-                capture: &mut self.s.pending_capture,
-                presentation_observer: &mut self.s.pending_presentation_observer,
-                capture_stamped: &mut self.s.pending_stamped_capture,
-                capture_paint: &mut self.s.pending_paint_capture,
-                pointer: &mut self.s.pending_pointer,
-                a11y: &mut self.s.pending_a11y,
-                checks: &mut self.s.pending_checks,
-                a11y_owner: &self.s.a11y_owner,
-                a11y_publication: crate::A11yPublicationSnapshot {
-                    host: self.s.presentation_host,
-                    sequence: self.s.a11y_publication_sequence,
-                    publication: self.s.a11y_publication,
-                },
-                scroll: &mut self.s.pending_scroll,
-                window_commands: &commands,
-                render_core: self.s.shared.render_core.as_ref(),
-                geometry,
-                frame_profile,
-                presentation: self.s.last_redraw_presentation,
             };
             match which {
                 Hook::AfterDispatch => (self.hooks.after_dispatch)(&mut ctx),
@@ -267,17 +244,23 @@ where
     pub(crate) fn swap_sheet(&mut self, sheet: String) {
         self.s.shared.sheet = sheet;
         self.s.shared.sheet_generation += 1;
-        self.s.layout = None;
-        self.s.layout_size = (0.0, 0.0);
+        self.lay_out_anew();
     }
 
-    pub(super) fn apply_pending(&mut self) {
+    pub(crate) fn apply_looks(&mut self) {
         if let Some(sheet) = self.s.pending_sheet.take() {
             self.swap_sheet(sheet);
         }
         if let Some(zoom) = self.s.pending_ui_zoom.take() {
             self.set_ui_zoom(zoom);
         }
+        if let Some(choices) = self.s.pending_preferences.take() {
+            self.set_preference_choices(choices);
+        }
+    }
+
+    pub(super) fn apply_pending(&mut self) {
+        self.apply_looks();
         if !self.s.pending_scroll.is_empty()
             && let Some(window) = self.s.window.as_ref()
         {
@@ -289,50 +272,10 @@ where
     pub fn decide_close(&mut self, request: CloseRequest) -> Option<CloseDisposition> {
         let disposition = {
             let logical_size = self.logical_size();
-            let (ui_zoom, zoom_changed) = self.take_zoom_edge();
-            let geometry = self.s.geometry;
-            let frame_profile = self.s.last_frame_profile;
-            let commands = self.s.commands.clone();
-            let window = self.s.window.as_deref();
-            let layout = self.s.layout.as_ref();
-            let Some(runner) = self.s.runner.as_mut() else {
+            let news = self.no_news();
+            let Some(mut ctx) = AppCtx::over(&mut self.s, &self.wake, logical_size, news) else {
                 self.s.close_requested = true;
                 return None;
-            };
-            let mut ctx = AppCtx {
-                runner,
-                layout,
-                window,
-                logical_size,
-                ui_zoom,
-                zoom_changed,
-                leaves: &mut self.s.shared.leaves,
-                files: &mut self.s.files,
-                clipboard: &mut self.s.shared.clipboard,
-                producers: &mut self.s.shared.producers,
-                set_sheet: &mut self.s.pending_sheet,
-                set_ui_zoom: &mut self.s.pending_ui_zoom,
-                close: &mut self.s.close_requested,
-                wake: &self.wake,
-                capture: &mut self.s.pending_capture,
-                presentation_observer: &mut self.s.pending_presentation_observer,
-                capture_stamped: &mut self.s.pending_stamped_capture,
-                capture_paint: &mut self.s.pending_paint_capture,
-                pointer: &mut self.s.pending_pointer,
-                a11y: &mut self.s.pending_a11y,
-                checks: &mut self.s.pending_checks,
-                a11y_owner: &self.s.a11y_owner,
-                a11y_publication: crate::A11yPublicationSnapshot {
-                    host: self.s.presentation_host,
-                    sequence: self.s.a11y_publication_sequence,
-                    publication: self.s.a11y_publication,
-                },
-                scroll: &mut self.s.pending_scroll,
-                window_commands: &commands,
-                render_core: self.s.shared.render_core.as_ref(),
-                geometry,
-                frame_profile,
-                presentation: self.s.last_redraw_presentation,
             };
             (self.hooks.close_request)(&mut ctx, request)
         };
@@ -354,7 +297,7 @@ where
                 },
                 HostPointer::Press(x, y) => {
                     self.place_pointer(x, y);
-                    self.click();
+                    self.press();
                 },
                 HostPointer::Release(x, y) => {
                     self.place_pointer(x, y);

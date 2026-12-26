@@ -1,12 +1,11 @@
 use meristem::{AnyView, MessageCtx, MessageResult, Mut, View, ViewMarker};
-use surface_api::settings::SettingControl;
+use surface_api::settings::{SettingControl, SettingValue};
 
 use super::{ManagedControl, ManagedLocal, SettingRowEvent, control_value};
 use crate::component::ComponentView;
+use crate::setting_row_number::{number_range, number_slider};
 use crate::setting_row_typed::UNSET_HINT;
-use crate::{
-    FieldSpec, GenetCtx, GenetElement, lens, radio_group, slider, text_field_with, toggle,
-};
+use crate::{FieldSpec, GenetCtx, GenetElement, lens, radio_group, text_field_with, toggle};
 
 type Child = Box<dyn AnyView<ManagedLocal, (), GenetCtx, GenetElement>>;
 
@@ -21,13 +20,17 @@ pub(super) fn editor(local: &ManagedLocal) -> ComponentView<ManagedLocal, Settin
                 _ => unreachable!("text control retained its typed editor"),
             },
         )),
-        ManagedControl::Number(_) => Box::new(lens(
-            |control: &mut crate::Slider| slider(control),
-            |local: &mut ManagedLocal| match &mut local.control {
-                ManagedControl::Number(control) => control,
-                _ => unreachable!("number control retained its typed editor"),
-            },
-        )),
+        ManagedControl::Number(_) => {
+            let whole = matches!(local.baseline.value, SettingValue::Integer(_));
+            let range = number_range(&local.baseline.control, whole);
+            Box::new(lens(
+                move |value: &mut f64| number_slider(range, *value, label.clone()),
+                |local: &mut ManagedLocal| match &mut local.control {
+                    ManagedControl::Number(value) => value,
+                    _ => unreachable!("number control retained its typed editor"),
+                },
+            ))
+        },
         ManagedControl::Toggle(_) => Box::new(lens(
             move |checked: &mut bool| toggle(label.clone(), *checked),
             |local: &mut ManagedLocal| match &mut local.control {

@@ -99,7 +99,7 @@ pub(in crate::input) fn app(host: &TestHost) -> &App {
 /// Presses in a field: the notes, the query and the hidden one stand below each other.
 pub(in crate::input) fn press_at(host: &mut TestHost, x: f32, y: f32, count: u8) {
     host.pointer_moved(x, y);
-    host.click_again(count);
+    host.press_again(count);
     host.release();
 }
 
@@ -226,7 +226,7 @@ fn a_drag_after_a_double_press_goes_by_words() {
     let mut host = focused("aa bb cc\ndd ee", 0);
     let chosen = |host: &TestHost| app(host).notes.selected_text().to_owned();
     host.pointer_moved(75.0, 15.0);
-    host.click_again(2);
+    host.press_again(2);
     host.pointer_moved(15.0, 35.0);
     assert_eq!(chosen(&host), "bb cc");
     host.pointer_moved(15.0, 15.0);
@@ -246,7 +246,7 @@ fn a_press_with_shift_grows_the_selection() {
     press_at(&mut host, 15.0, 55.0, 1);
     assert_eq!(chosen(&host), "a bb cc\n");
     // A drag that follows starts where the selection does.
-    host.click_again(1);
+    host.press_again(1);
     host.pointer_moved(75.0, 15.0);
     host.release();
     assert_eq!(chosen(&host), "a ");

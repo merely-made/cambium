@@ -6,7 +6,7 @@ mod retained;
 #[path = "accessibility/route.rs"]
 mod route;
 use crate::semantics::contributed::Contributed;
-pub(crate) use admission::Admission;
+pub(crate) use admission::{Admission, is_in_table};
 pub(crate) use retained::RetainedPublication;
 
 impl<State, Logic, V, T> Host<State, Logic, V, T>

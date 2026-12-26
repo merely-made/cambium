@@ -26,6 +26,7 @@ mod hidden_panel_tests;
 mod incremental_tests;
 mod input_planes;
 mod interaction;
+pub use interaction::Interaction;
 mod presented_input;
 mod producer;
 pub(crate) use presented_input::PresentedInput;
@@ -38,7 +39,7 @@ mod text_paint_tests;
 #[cfg(test)]
 mod window_overflow_tests;
 
-pub(crate) type FocusedTextPaint = (NodeId, VisualCaret, Option<(usize, usize)>);
+pub(crate) type FocusedTextPaint = (NodeId, Option<VisualCaret>, Option<(usize, usize)>);
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum ScrollTarget {
@@ -81,10 +82,8 @@ pub struct OwnedLayout {
     interaction_dependencies: interaction::Dependencies,
     device: Device,
     interactions: InteractionStates<NodeId>,
-    hovered: Option<NodeId>,
-    focused: Option<NodeId>,
-    marked_hovered: Vec<NodeId>,
-    marked_focused: Vec<NodeId>,
+    interaction: Interaction,
+    marked: interaction::Marked,
     style: IncrementalStyle<NodeId>,
     styles: Rc<StylePlane<NodeId>>,
     fragments: Rc<LiveryLayout<NodeId>>,

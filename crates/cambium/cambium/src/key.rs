@@ -56,7 +56,7 @@ macro_rules! named_keys {
 named_keys! {
     Backspace Enter Tab Escape Space
     ArrowLeft ArrowRight ArrowUp ArrowDown
-    Delete Home End F10 ContextMenu Alt PageUp PageDown Insert
+    Delete Home End F2 F10 ContextMenu Alt PageUp PageDown Insert
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

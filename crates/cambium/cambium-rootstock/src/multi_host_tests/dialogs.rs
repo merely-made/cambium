@@ -67,7 +67,7 @@ fn a_dialog_and_a_tip_keep_to_their_own_window() {
         multi
             .with_window(id, |host| {
                 host.pointer_moved(x + 2.0, y + 2.0);
-                host.click();
+                host.press();
                 host.release();
             })
             .unwrap();

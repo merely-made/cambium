@@ -97,6 +97,7 @@ where
         let gesture = self.s.leaf_gesture.as_ref();
         captured.is_some_and(|(id, _)| id == pointer)
             || gesture.is_some_and(|gesture| gesture.pointer() == pointer)
+            || self.holds_press(pointer)
     }
 
     pub(super) fn leaf_moved(&mut self) -> bool {

@@ -1,15 +1,12 @@
+use crate::divider::{Between, Divider, Share, divider};
 use crate::pod::GenetElement;
-use crate::{
-    GenetCtx, Key, NamedKey, PointerEvent, PointerPhase, View, el, focusable, on_key, on_pointer,
-};
+use crate::{GenetCtx, Orientation, POINTER_AREA_ATTRIBUTE, View, el, part, with_ids};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SplitAxis {
     Horizontal,
     Vertical,
 }
-
-const KEY_STEP: f32 = 0.02;
 
 const MIN_RATIO: f32 = 0.05;
 const MAX_RATIO: f32 = 0.95;
@@ -19,7 +16,12 @@ pub struct Split {
     pub axis: SplitAxis,
     pub ratio: f32,
     pub thickness: f32,
+    /// What the first pane is called.
     pub label: String,
+    /// How far an arrow key moves the divider.
+    pub step: f32,
+    /// How far it goes with Shift.
+    pub page_step: f32,
 }
 
 impl Split {
@@ -29,11 +31,18 @@ impl Split {
             ratio: ratio.clamp(MIN_RATIO, MAX_RATIO),
             thickness: 6.0,
             label: "Pane divider".into(),
+            step: 0.02,
+            page_step: 0.1,
         }
     }
 
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
         self.label = label.into();
+        self
+    }
+
+    pub fn with_steps(mut self, step: f32, page_step: f32) -> Self {
+        (self.step, self.page_step) = (step, page_step);
         self
     }
 
@@ -108,75 +117,41 @@ where
             r[0], r[1], r[2], r[3]
         )
     };
-    let axis = state.axis;
-    let orientation = match axis {
-        SplitAxis::Horizontal => "vertical",
-        SplitAxis::Vertical => "horizontal",
-    };
-    let divider_origin = (d[0], d[1]);
-    let current = state.clamped();
-    let for_drag = state.clone();
-    let drag_ratio = on_ratio.clone();
-    let key_ratio = on_ratio;
-    let divider = focusable(on_key(
-        on_pointer(
-            el::<_, State, Action>("div", ())
-                .attr("class", "split-divider")
-                .attr("role", "separator")
-                .attr("aria-orientation", orientation)
-                .attr("aria-label", state.label.clone())
-                .attr(
-                    "aria-valuenow",
-                    ((current * 100.0).round() as i32).to_string(),
-                )
-                .attr("tabindex", "0")
-                .attr("style", place(d)),
-            move |s: &mut State, e: PointerEvent| {
-                if matches!(e.phase, PointerPhase::Move | PointerPhase::Down) {
-                    let r = for_drag.ratio_at(
-                        w,
-                        h,
-                        divider_origin.0 + e.local.0,
-                        divider_origin.1 + e.local.1,
-                    );
-                    drag_ratio(s, r);
-                }
-            },
-        ),
-        move |s: &mut State, event| {
-            let (dec, inc) = match axis {
-                SplitAxis::Horizontal => (NamedKey::ArrowLeft, NamedKey::ArrowRight),
-                SplitAxis::Vertical => (NamedKey::ArrowUp, NamedKey::ArrowDown),
-            };
-            let next = match &event.key {
-                Key::Named(k) if *k == dec => Some(current - KEY_STEP),
-                Key::Named(k) if *k == inc => Some(current + KEY_STEP),
-                Key::Named(NamedKey::Home) => Some(MIN_RATIO),
-                Key::Named(NamedKey::End) => Some(MAX_RATIO),
-                _ => None,
-            };
-            if let Some(next) = next {
-                key_ratio(s, next.clamp(MIN_RATIO, MAX_RATIO));
-                event.prevent_default();
-            }
+    let model = Divider {
+        orientation: match state.axis {
+            SplitAxis::Horizontal => Orientation::Vertical,
+            SplitAxis::Vertical => Orientation::Horizontal,
         },
-    ));
-    el::<_, State, Action>(
-        "div",
-        (
-            el::<_, State, Action>("div", first)
-                .attr("class", "split-slot")
-                .attr("style", place(a)),
-            divider,
-            el::<_, State, Action>("div", second)
-                .attr("class", "split-slot")
-                .attr("style", place(b)),
+        share: state.clamped(),
+        least: MIN_RATIO,
+        steps: (state.step, state.page_step),
+        between: Between::ALONE,
+        label: state.label.clone(),
+        controls: part("first"),
+        class: "split-divider",
+        attrs: vec![("style", place(d))],
+    };
+    let line = divider(model, move |s: &mut State, Share(ratio)| on_ratio(s, ratio));
+    with_ids(
+        el::<_, State, Action>(
+            "div",
+            (
+                el::<_, State, Action>("div", first)
+                    .attr("id", part("first"))
+                    .attr("class", "split-slot")
+                    .attr("style", place(a)),
+                line,
+                el::<_, State, Action>("div", second)
+                    .attr("class", "split-slot")
+                    .attr("style", place(b)),
+            ),
+        )
+        .attr("class", "split")
+        .attr(POINTER_AREA_ATTRIBUTE, "")
+        .attr(
+            "style",
+            format!("position:relative;width:{w}px;height:{h}px;"),
         ),
-    )
-    .attr("class", "split")
-    .attr(
-        "style",
-        format!("position:relative;width:{w}px;height:{h}px;"),
     )
 }
 
@@ -212,12 +187,12 @@ mod tests {
     #[test]
     fn step_and_a_stale_ratio_clamp() {
         let mut s = Split::new(SplitAxis::Vertical, 0.94);
-        s.step(KEY_STEP);
+        s.step(0.02);
         assert_eq!(s.ratio, 0.95);
         s.ratio = 2.0;
         let (a, _) = s.slots(100.0, 106.0);
         assert_eq!(a[3], 95.0, "a stale ratio clamps at geometry time");
-        s.step(KEY_STEP);
+        s.step(0.02);
         assert_eq!(s.ratio, 0.95, "step clamps the stale value before moving");
     }
 }

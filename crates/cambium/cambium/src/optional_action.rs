@@ -36,6 +36,16 @@ impl<A, O: OptionalAction<A>> OptionalAction<A> for Maybe<O> {
     }
 }
 
+/// For a handler that passes on what another one answered.
+pub(crate) struct Given<A>(pub Option<A>);
+
+impl<A> sealed::Sealed for Given<A> {}
+impl<A> OptionalAction<A> for Given<A> {
+    fn action(self) -> Option<A> {
+        self.0
+    }
+}
+
 impl<A: Action> sealed::Sealed for Option<A> {}
 impl<A: Action> OptionalAction<A> for Option<A> {
     fn action(self) -> Self {

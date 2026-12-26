@@ -1,7 +1,7 @@
 use sprigging::{GridColumn, GridSpec};
 
-use crate::grid::{GridBand, GridCell, GridHeading, GridOptions, GridView, data_grid_banded};
-use crate::{KeyEvent, Modifiers, PointerClick, WheelEvent, el, on_click, on_wheel};
+use crate::grid::{DataGrid, GridBand, GridCell, GridEvent, GridHeading, GridOptions, GridView};
+use crate::{WheelEvent, el, on_wheel};
 
 use super::{CellContent, ProjectionTable, TableBandView};
 
@@ -13,21 +13,17 @@ pub const PROJECTION_TABLE_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/p
 struct TableCell {
     content: CellContent,
     width: f32,
-    band: usize,
-    col: usize,
 }
 
 impl<Action: 'static> GridCell<ProjectionTable, Action> for TableCell {
     fn view(&self) -> GridView<ProjectionTable, Action> {
-        cell_view(self.content.clone(), self.width, self.band, self.col)
+        cell_view(self.content.clone(), self.width)
     }
 }
 
 fn cell_view<Action: 'static>(
     content: CellContent,
     width: f32,
-    band: usize,
-    col: usize,
 ) -> GridView<ProjectionTable, Action> {
     let inner: GridView<ProjectionTable, Action> = match content {
         CellContent::Empty => Box::new(el("span", ()).attr("class", "cell-empty")),
@@ -68,10 +64,21 @@ fn cell_view<Action: 'static>(
                 .attr("aria-label", if on { "yes" } else { "no" }),
         ),
     };
-    Box::new(on_click(
-        el("div", inner).attr("class", "cell-content"),
-        move |table: &mut ProjectionTable, _: PointerClick| table.focus_cell(Some(band), col),
-    ))
+    Box::new(el("div", inner).attr("class", "cell-content"))
+}
+
+impl ProjectionTable {
+    pub(super) fn spec(&self) -> GridSpec {
+        let columns = self.columns().iter();
+        GridSpec {
+            columns: columns
+                .map(|column| GridColumn::new(column.name.clone(), column.width))
+                .collect(),
+            row_height: self.row_height(),
+            header_height: self.header_height(),
+            overscan: OVERSCAN,
+        }
+    }
 }
 
 fn name_of<'a>(table: &'a ProjectionTable, field: &'a str) -> &'a str {
@@ -138,41 +145,20 @@ fn status(table: &ProjectionTable) -> String {
 pub fn projection_table<Action: 'static>(
     table: &ProjectionTable,
 ) -> GridView<ProjectionTable, Action> {
-    let sorted = table.sorted();
-    let spec = GridSpec {
-        columns: table
-            .columns()
-            .iter()
-            .map(|column| GridColumn::new(column.name.clone(), column.width))
-            .collect(),
-        row_height: table.row_height(),
-        header_height: table.header_height(),
-        overscan: OVERSCAN,
-    };
-    let widths: Vec<f32> = table.columns().iter().map(|c| c.width).collect();
+    let spec = table.spec();
     let focused_row = table.focus().row;
     let options = GridOptions {
-        sorted,
+        sorted: table.sorted(),
         sort_keys: table.sort_columns(),
         group_keys: table.group_columns(),
         focus: Some(table.focus()),
         label: Some(table.caption().to_owned()),
+        selection: table.selection(),
+        ..GridOptions::default()
     };
-    let grid = data_grid_banded(
-        &spec,
-        table.band_count(),
-        table.body_height(),
-        table.scroll,
-        |band, col| {
-            let rank = table.band_row(band).unwrap_or(usize::MAX);
-            TableCell {
-                content: table.cell(rank, col),
-                width: widths[col],
-                band,
-                col,
-            }
-        },
-        |band| match table.band(band) {
+    let grid = DataGrid::new(&spec, table.band_count(), table.body_height(), table.scroll)
+        .with_options(&options)
+        .with_bands(&|band| match table.band(band) {
             Some(TableBandView::Heading(heading)) => GridBand::Heading(GridHeading {
                 key: heading.key,
                 label: heading.label,
@@ -184,20 +170,21 @@ pub fn projection_table<Action: 'static>(
                 GridBand::Id(table.row_id(rank).unwrap_or_default().to_owned())
             },
             None => GridBand::Row(band),
-        },
-        |table: &mut ProjectionTable, col, mods: Modifiers| table.press_header(col, mods.shift, 0),
-        |table: &mut ProjectionTable, band| {
-            table.focus_cell(Some(band), table.focus().col);
-            table.toggle_band(band);
-        },
-        move |band| (Some(band) == focused_row).then(|| "grid-row-focus".to_owned()),
-        &options,
-        |table: &mut ProjectionTable, event: KeyEvent| {
-            if table.navigate(&event.key, event.mods.ctrl) {
-                event.prevent_default();
-            }
-        },
-    );
+        })
+        .with_row_class(&|band| (Some(band) == focused_row).then(|| "grid-row-focus".to_owned()))
+        .with_selected_rows(&|band| table.is_selected(band))
+        .view_cells(
+            |band, col| TableCell {
+                content: table
+                    .band_row(band)
+                    .map_or(CellContent::Empty, |rank| table.cell(rank, col)),
+                width: spec.columns[col].width,
+            },
+            |table: &mut ProjectionTable, event: GridEvent| {
+                table.answer(event);
+                None
+            },
+        );
     Box::new(
         el(
             "div",

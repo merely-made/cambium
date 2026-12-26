@@ -139,41 +139,65 @@ where
         }
     }
 
+    /// Runs something in one window. The others follow if a handler heard it.
+    fn in_window(
+        &mut self,
+        id: ProjectionId,
+        run: impl FnOnce(
+            &mut RunnerTree<State, V, Action>,
+            &mut Logic,
+            &mut State,
+        ) -> (Vec<Action>, bool),
+    ) -> Vec<Action> {
+        let Some(Some(Projection { logic, tree })) = self.projections.get_mut(id.0) else {
+            return Vec::new();
+        };
+        let (actions, heard) = run(tree, logic, &mut self.state);
+        if heard {
+            self.rebuild_others(id);
+        }
+        actions
+    }
+
     pub fn dispatch_click(
         &mut self,
         id: ProjectionId,
         target: NodeId,
         event: PointerClick,
     ) -> Vec<Action> {
-        let actions = {
-            let Self {
-                state, projections, ..
-            } = self;
-            let Some(Some(projection)) = projections.get_mut(id.0) else {
-                return Vec::new();
-            };
-            projection
-                .tree
-                .dispatch_click(&mut projection.logic, state, target, event)
-        };
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (tree.dispatch_click(logic, state, target, event), true)
+        })
+    }
+
+    pub fn dispatch_press(&mut self, id: ProjectionId, target: NodeId) -> Vec<Action> {
+        self.in_window(id, |tree, logic, state| {
+            tree.dispatch_press(logic, state, target)
+        })
+    }
+
+    pub fn dispatch_click_after_press(
+        &mut self,
+        id: ProjectionId,
+        target: NodeId,
+        event: PointerClick,
+    ) -> Vec<Action> {
+        self.in_window(id, |tree, logic, state| {
+            (
+                tree.dispatch_click_after_press(logic, state, target, event),
+                true,
+            )
+        })
+    }
+
+    pub fn click_target(&self, id: ProjectionId, hit: NodeId) -> Option<NodeId> {
+        self.projection(id).and_then(|p| p.tree.click_target(hit))
     }
 
     pub fn dispatch_key(&mut self, id: ProjectionId, event: KeyEvent) -> Vec<Action> {
-        let actions = {
-            let Self {
-                state, projections, ..
-            } = self;
-            let Some(Some(projection)) = projections.get_mut(id.0) else {
-                return Vec::new();
-            };
-            projection
-                .tree
-                .dispatch_key(&mut projection.logic, state, event)
-        };
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (tree.dispatch_key(logic, state, event), true)
+        })
     }
 
     pub fn dispatch_pointer_down(
@@ -182,51 +206,24 @@ where
         target: NodeId,
         event: PointerEvent,
     ) -> Vec<Action> {
-        let actions = {
-            let Self {
-                state, projections, ..
-            } = self;
-            let Some(Some(projection)) = projections.get_mut(id.0) else {
-                return Vec::new();
-            };
-            projection
-                .tree
-                .dispatch_pointer_down(&mut projection.logic, state, target, event)
-        };
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (
+                tree.dispatch_pointer_down(logic, state, target, event),
+                true,
+            )
+        })
     }
 
     pub fn dispatch_pointer_move(&mut self, id: ProjectionId, event: PointerEvent) -> Vec<Action> {
-        let actions = {
-            let Self {
-                state, projections, ..
-            } = self;
-            let Some(Some(projection)) = projections.get_mut(id.0) else {
-                return Vec::new();
-            };
-            projection
-                .tree
-                .dispatch_pointer_move(&mut projection.logic, state, event)
-        };
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (tree.dispatch_pointer_move(logic, state, event), true)
+        })
     }
 
     pub fn dispatch_pointer_up(&mut self, id: ProjectionId, event: PointerEvent) -> Vec<Action> {
-        let actions = {
-            let Self {
-                state, projections, ..
-            } = self;
-            let Some(Some(projection)) = projections.get_mut(id.0) else {
-                return Vec::new();
-            };
-            projection
-                .tree
-                .dispatch_pointer_up(&mut projection.logic, state, event)
-        };
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (tree.dispatch_pointer_up(logic, state, event), true)
+        })
     }
 
     pub fn dispatch_wheel(
@@ -235,19 +232,9 @@ where
         target: NodeId,
         event: WheelEvent,
     ) -> Vec<Action> {
-        let actions = {
-            let Self {
-                state, projections, ..
-            } = self;
-            let Some(Some(projection)) = projections.get_mut(id.0) else {
-                return Vec::new();
-            };
-            projection
-                .tree
-                .dispatch_wheel(&mut projection.logic, state, target, event)
-        };
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (tree.dispatch_wheel(logic, state, target, event), true)
+        })
     }
 
     pub fn projection_ids(&self) -> impl Iterator<Item = ProjectionId> + '_ {
@@ -263,19 +250,9 @@ where
         target: NodeId,
         event: crate::ValueEvent,
     ) -> Vec<Action> {
-        let actions = {
-            let Self {
-                state, projections, ..
-            } = self;
-            let Some(Some(projection)) = projections.get_mut(id.0) else {
-                return Vec::new();
-            };
-            projection
-                .tree
-                .dispatch_value(&mut projection.logic, state, target, event)
-        };
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (tree.dispatch_value(logic, state, target, event), true)
+        })
     }
 
     pub fn take_file_request(&mut self, id: ProjectionId) -> Option<crate::FileRequest> {
@@ -291,19 +268,9 @@ where
         target: NodeId,
         event: crate::FileEvent,
     ) -> Vec<Action> {
-        let actions = {
-            let Self {
-                state, projections, ..
-            } = self;
-            let Some(Some(projection)) = projections.get_mut(id.0) else {
-                return Vec::new();
-            };
-            projection
-                .tree
-                .dispatch_file(&mut projection.logic, state, target, event)
-        };
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (tree.dispatch_file(logic, state, target, event), true)
+        })
     }
 
     pub fn dispatch_hover(
@@ -312,43 +279,21 @@ where
         target: NodeId,
         event: crate::HoverEvent,
     ) -> Vec<Action> {
-        let actions = {
-            let Self {
-                state, projections, ..
-            } = self;
-            let Some(Some(projection)) = projections.get_mut(id.0) else {
-                return Vec::new();
-            };
-            projection
-                .tree
-                .dispatch_hover(&mut projection.logic, state, target, event)
-        };
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (tree.dispatch_hover(logic, state, target, event), true)
+        })
     }
 
     pub fn note_press(&mut self, id: ProjectionId, target: NodeId) -> Vec<Action> {
-        let Some(Some(projection)) = self.projections.get_mut(id.0) else {
-            return Vec::new();
-        };
-        let Projection { logic, tree } = projection;
-        let (actions, heard) = tree.note_press(logic, &mut self.state, target);
-        if heard {
-            self.rebuild_others(id);
-        }
-        actions
+        self.in_window(id, |tree, logic, state| {
+            tree.note_press(logic, state, target)
+        })
     }
 
     pub fn pointer_over(&mut self, id: ProjectionId, hit: Option<NodeId>) -> Vec<Action> {
-        let Some(Some(projection)) = self.projections.get_mut(id.0) else {
-            return Vec::new();
-        };
-        let Projection { logic, tree } = projection;
-        let (actions, heard) = tree.pointer_over(logic, &mut self.state, hit);
-        if heard {
-            self.rebuild_others(id);
-        }
-        actions
+        self.in_window(id, |tree, logic, state| {
+            tree.pointer_over(logic, state, hit)
+        })
     }
 
     pub fn set_hover_delays(&mut self, id: ProjectionId, delays: crate::HoverDelays) {
@@ -370,15 +315,9 @@ where
     }
 
     pub fn dispatch_wake(&mut self, id: ProjectionId, wake: u64) -> Vec<Action> {
-        let Some(Some(projection)) = self.projections.get_mut(id.0) else {
-            return Vec::new();
-        };
-        let Projection { logic, tree } = projection;
-        let (actions, heard) = tree.dispatch_wake(logic, &mut self.state, wake);
-        if heard {
-            self.rebuild_others(id);
-        }
-        actions
+        self.in_window(id, |tree, logic, state| {
+            tree.dispatch_wake(logic, state, wake)
+        })
     }
 
     pub fn dispatch_activation(
@@ -387,18 +326,9 @@ where
         target: NodeId,
         event: crate::PointerClick,
     ) -> Vec<Action> {
-        let Self {
-            state, projections, ..
-        } = self;
-        let Some(Some(projection)) = projections.get_mut(id.0) else {
-            return Vec::new();
-        };
-        let actions =
-            projection
-                .tree
-                .dispatch_activation(&mut projection.logic, state, target, event);
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (tree.dispatch_activation(logic, state, target, event), true)
+        })
     }
 
     pub fn dispatch_operation<E: crate::Operation>(
@@ -407,17 +337,9 @@ where
         node: NodeId,
         event: E,
     ) -> Vec<Action> {
-        let Self {
-            state, projections, ..
-        } = self;
-        let Some(Some(projection)) = projections.get_mut(id.0) else {
-            return Vec::new();
-        };
-        let actions = projection
-            .tree
-            .dispatch_operation(&mut projection.logic, state, node, event);
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (tree.dispatch_operation(logic, state, node, event), true)
+        })
     }
 
     pub fn dispatch_edit(
@@ -426,17 +348,9 @@ where
         target: NodeId,
         edit: crate::TextCommand,
     ) -> Vec<Action> {
-        let Self {
-            state, projections, ..
-        } = self;
-        let Some(Some(projection)) = projections.get_mut(id.0) else {
-            return Vec::new();
-        };
-        let actions = projection
-            .tree
-            .dispatch_edit(&mut projection.logic, state, target, edit);
-        self.rebuild_others(id);
-        actions
+        self.in_window(id, |tree, logic, state| {
+            (tree.dispatch_edit(logic, state, target, edit), true)
+        })
     }
 
     pub fn outcome(&self, id: ProjectionId) -> crate::DispatchOutcome {
@@ -525,6 +439,18 @@ where
 
     pub fn focus(&self, id: ProjectionId) -> Option<NodeId> {
         self.projection(id).and_then(|p| p.tree.focus())
+    }
+
+    /// As for one tree, [`crate::GenetAppRunner::focus_shows`].
+    pub fn focus_shows(&self, id: ProjectionId) -> bool {
+        self.projection(id).is_some_and(|p| p.tree.focus_shows())
+    }
+
+    /// As for one tree, [`crate::GenetAppRunner::show_focus`].
+    pub fn show_focus(&mut self, id: ProjectionId) {
+        if let Some(Some(projection)) = self.projections.get_mut(id.0) {
+            projection.tree.show_focus();
+        }
     }
 
     pub fn set_focus(&mut self, id: ProjectionId, node: Option<NodeId>) {

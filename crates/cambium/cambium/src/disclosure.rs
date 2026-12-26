@@ -1,11 +1,9 @@
 use std::hash::Hash;
 
-use meristem::{AnyView, ViewSequence};
+use meristem::ViewSequence;
 
-use crate::{
-    El, GenetCtx, GenetElement, Key, Keyed, NamedKey, View, el, focusable_if, on_click, on_key,
-    request_focus,
-};
+use crate::tree::sanitize;
+use crate::{El, GenetCtx, GenetElement, Keyed, View, el, focusable, on_click};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DisclosureState {
@@ -51,17 +49,18 @@ where
 {
     let trigger_id = format!("{}-trigger", state.id);
     let panel_id = format!("{}-panel", state.id);
-    let control = el::<_, State, Action>("button", trigger)
+    let mut control = el::<_, State, Action>("button", trigger)
         .attr("id", trigger_id.clone())
         .attr("class", "disclosure-trigger")
         .attr("type", "button");
+    if state.disabled {
+        control = control.attr("disabled", "");
+    }
     let control = disclosure_control(
         control,
         Some(panel_id.clone()),
         state.expanded,
         state.disabled,
-        true,
-        false,
         on_toggle,
     );
     let mut panel = el::<_, State, Action>("div", content)
@@ -91,7 +90,7 @@ where
         .attr("class", "disclosure-trigger")
         .attr("type", "button")
         .attr("aria-expanded", if expanded { "true" } else { "false" });
-    disclosure_control(control, None, expanded, false, true, false, on_toggle)
+    disclosure_control(control, None, expanded, false, on_toggle)
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -189,9 +188,8 @@ where
                 control,
                 Some(panel_id.clone()),
                 expanded,
+                // The one panel that has to stay open can be reached all the same.
                 disabled,
-                true,
-                false,
                 move |state: &mut State| on_toggle(state, toggle_id.clone()),
             );
             let heading = el::<_, State, Action>("div", control)
@@ -221,201 +219,11 @@ where
         .attr("aria-label", state.label.clone())
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TreeItem<Id> {
-    pub id: Id,
-    pub dom_id: String,
-    pub label: String,
-    pub children: Vec<TreeItem<Id>>,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum TreeSelectionMode {
-    Explicit,
-    #[default]
-    FollowsFocus,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TreeState<Id> {
-    pub id: String,
-    pub label: String,
-    pub expanded: Vec<Id>,
-    pub selection_mode: TreeSelectionMode,
-    active: Option<Id>,
-    selected: Option<Id>,
-    focus_active: bool,
-}
-
-impl<Id> Default for TreeState<Id> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-#[derive(Clone)]
-struct VisibleNode<Id> {
-    id: Id,
-    label: String,
-    parent: Option<Id>,
-    has_children: bool,
-    expanded: bool,
-}
-
-type TreeNodeView<Id> = Box<dyn AnyView<TreeState<Id>, (), GenetCtx, GenetElement>>;
-
-pub fn tree_view<Id>(
-    state: &mut TreeState<Id>,
-    items: &[TreeItem<Id>],
-) -> impl View<TreeState<Id>, (), GenetCtx, Element = GenetElement> + use<Id>
-where
-    Id: Clone + Eq + Hash + 'static,
-{
-    state.reconcile(items);
-    let visible = visible_nodes(items, &state.expanded);
-    let nodes = tree_nodes(items, state, 1);
-    let root = el::<_, TreeState<Id>, ()>("ul", nodes)
-        .attr("id", state.id.clone())
-        .attr("class", "tree-view")
-        .attr("role", "tree")
-        .attr("aria-label", state.label.clone());
-
-    on_key(root, move |state: &mut TreeState<Id>, event| {
-        let Some(current) = state
-            .active
-            .as_ref()
-            .and_then(|active| visible.iter().position(|node| &node.id == active))
-        else {
-            return;
-        };
-        let node = &visible[current];
-        let destination = match &event.key {
-            Key::Named(NamedKey::ArrowDown) => Some((current + 1).min(visible.len() - 1)),
-            Key::Named(NamedKey::ArrowUp) => Some(current.saturating_sub(1)),
-            Key::Named(NamedKey::Home) => Some(0),
-            Key::Named(NamedKey::End) => Some(visible.len() - 1),
-            Key::Named(NamedKey::ArrowRight) if node.has_children && !node.expanded => {
-                state.toggle(node.id.clone());
-                None
-            },
-            Key::Named(NamedKey::ArrowRight) if node.has_children => visible
-                .get(current + 1)
-                .filter(|child| child.parent.as_ref() == Some(&node.id))
-                .map(|_| current + 1),
-            Key::Named(NamedKey::ArrowLeft) if node.has_children && node.expanded => {
-                state.toggle(node.id.clone());
-                None
-            },
-            Key::Named(NamedKey::ArrowLeft) => node
-                .parent
-                .as_ref()
-                .and_then(|parent| visible.iter().position(|candidate| &candidate.id == parent)),
-            Key::Named(NamedKey::Enter) if node.has_children => {
-                state.activate(node.id.clone());
-                state.toggle(node.id.clone());
-                None
-            },
-            Key::Named(NamedKey::Enter | NamedKey::Space) => {
-                state.activate(node.id.clone());
-                None
-            },
-            Key::Character(text) if !text.is_empty() => {
-                let query = text.to_lowercase();
-                (1..=visible.len())
-                    .map(|offset| (current + offset) % visible.len())
-                    .find(|index| visible[*index].label.to_lowercase().starts_with(&query))
-            },
-            _ => return,
-        };
-        if let Some(destination) = destination {
-            state.move_active(visible[destination].id.clone());
-        }
-        event.prevent_default();
-    })
-    .focusable(false)
-}
-
-fn tree_nodes<Id>(
-    items: &[TreeItem<Id>],
-    state: &TreeState<Id>,
-    level: usize,
-) -> Vec<TreeNodeView<Id>>
-where
-    Id: Clone + Eq + Hash + 'static,
-{
-    let set_size = items.len();
-    items
-        .iter()
-        .cloned()
-        .enumerate()
-        .map(|(position, item)| {
-            let has_children = !item.children.is_empty();
-            let expanded = has_children && state.is_expanded(&item.id);
-            let active = state.active.as_ref() == Some(&item.id);
-            let selected = state.selected.as_ref() == Some(&item.id);
-            let item_id = format!("{}-item-{}", state.id, sanitize(&item.dom_id));
-            let group_id = format!("{item_id}-group");
-            let children = tree_nodes(&item.children, state, level + 1);
-            let group = has_children.then(|| {
-                let mut group = el::<_, TreeState<Id>, ()>("ul", children)
-                    .attr("id", group_id.clone())
-                    .attr("class", "tree-group")
-                    .attr("role", "group");
-                if !expanded {
-                    group = group.attr("hidden", "true");
-                }
-                group
-            });
-            let control = el::<_, TreeState<Id>, ()>(
-                "li",
-                (
-                    el::<_, TreeState<Id>, ()>("span", item.label.clone())
-                        .attr("class", "tree-label"),
-                    group,
-                ),
-            )
-            .attr("id", item_id)
-            .attr(
-                "class",
-                if active {
-                    "tree-item active"
-                } else {
-                    "tree-item"
-                },
-            )
-            .attr("role", "treeitem")
-            .attr("tabindex", if active { "0" } else { "-1" })
-            .attr("aria-level", level.to_string())
-            .attr("aria-posinset", (position + 1).to_string())
-            .attr("aria-setsize", set_size.to_string())
-            .attr("aria-selected", if selected { "true" } else { "false" });
-            let toggle_id = item.id.clone();
-            let control = disclosure_control(
-                control,
-                has_children.then_some(group_id),
-                expanded,
-                false,
-                active,
-                state.focus_active && active,
-                move |state: &mut TreeState<Id>| {
-                    state.activate(toggle_id.clone());
-                    if has_children {
-                        state.toggle(toggle_id.clone());
-                    }
-                },
-            );
-            Box::new(control) as TreeNodeView<Id>
-        })
-        .collect()
-}
-
 fn disclosure_control<State, Action, Seq, Toggle>(
     mut control: El<Seq, State, Action>,
     panel_id: Option<String>,
     expanded: bool,
     disabled: bool,
-    is_focusable: bool,
-    focus_requested: bool,
     on_toggle: Toggle,
 ) -> impl View<State, Action, GenetCtx, Element = GenetElement> + use<State, Action, Seq, Toggle>
 where
@@ -433,70 +241,12 @@ where
     if disabled {
         control = control.attr("aria-disabled", "true");
     }
-    request_focus(
-        focusable_if(
-            on_click(control, move |state, event| {
-                event.stop_propagation();
-                if !disabled {
-                    on_toggle(state);
-                }
-            }),
-            is_focusable,
-        ),
-        focus_requested,
-    )
-}
-
-fn collect_all<Id: Clone>(items: &[TreeItem<Id>], out: &mut Vec<Id>) {
-    for item in items {
-        out.push(item.id.clone());
-        collect_all(&item.children, out);
-    }
-}
-
-fn visible_nodes<Id>(items: &[TreeItem<Id>], expanded: &[Id]) -> Vec<VisibleNode<Id>>
-where
-    Id: Clone + Eq,
-{
-    fn collect<Id>(
-        items: &[TreeItem<Id>],
-        expanded: &[Id],
-        parent: Option<&Id>,
-        out: &mut Vec<VisibleNode<Id>>,
-    ) where
-        Id: Clone + Eq,
-    {
-        for item in items {
-            let is_expanded = expanded.contains(&item.id);
-            out.push(VisibleNode {
-                id: item.id.clone(),
-                label: item.label.clone(),
-                parent: parent.cloned(),
-                has_children: !item.children.is_empty(),
-                expanded: is_expanded,
-            });
-            if is_expanded {
-                collect(&item.children, expanded, Some(&item.id), out);
-            }
+    focusable(on_click(control, move |state, event| {
+        event.stop_propagation();
+        if !disabled {
+            on_toggle(state);
         }
-    }
-
-    let mut out = Vec::new();
-    collect(items, expanded, None, &mut out);
-    out
-}
-
-fn sanitize(value: &str) -> String {
-    value
-        .chars()
-        .map(|character| {
-            if character.is_ascii_alphanumeric() || matches!(character, '-' | '_') {
-                character
-            } else {
-                '-'
-            }
-        })
-        .collect()
+    }))
 }
 
 #[cfg(test)]

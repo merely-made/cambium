@@ -1,7 +1,7 @@
 *.rs text eol=lf
 *.toml text eol=lf
 *.md text eol=lf
+*.css text eol=lf
 *.ttf binary
 crates/system/tabard/tests/fixtures/** text eol=lf
 crates/cambium/cambium/tests/fixtures/component_catalog_*.html text eol=lf
-crates/cambium/cambium/examples/component_catalog.css text eol=lf

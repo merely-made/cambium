@@ -145,6 +145,23 @@ impl Mode {
         }
     }
 
+    /// The mode in light or dark. A custom mode is only what its author wrote.
+    pub fn in_scheme(self, dark: bool) -> Self {
+        match self {
+            Mode::Custom(_) => self,
+            mode => Self::from_flags(dark, mode.high_contrast()),
+        }
+    }
+
+    /// The mode with more contrast, where there is one.
+    pub fn with_high_contrast(self) -> Self {
+        match self {
+            Mode::Light => Mode::HcLight,
+            Mode::Dark => Mode::HcDark,
+            other => other,
+        }
+    }
+
     pub fn as_key(&self) -> String {
         match self {
             Mode::Light => "light".to_string(),

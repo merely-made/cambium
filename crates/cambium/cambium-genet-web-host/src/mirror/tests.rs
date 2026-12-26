@@ -691,9 +691,35 @@ fn tab_does_not_come_in_at_a_tab_that_is_not_open() {
     );
     let one = element_with_id(&dom, root, "one").unwrap();
     assert_eq!(
-        passed_over(&WindowDom::document(&dom)),
+        passed_over(&WindowDom::document(&dom), None),
         HashSet::from([dom.opaque_id(one)])
     );
+}
+
+#[test]
+fn a_grid_is_one_stop_until_someone_goes_into_a_cell() {
+    let mut dom = ScriptedDom::new();
+    let root = dom.document();
+    dom.set_inner_html(
+        root,
+        r#"<div role="grid"><div role="row"><div id="here" role="gridcell" data-cambium-focusable tabindex="0">Amount <input id="amount" data-cambium-focusable><button id="more" data-cambium-focusable>More</button></div><div id="there" role="gridcell" data-cambium-focusable tabindex="-1"><button id="open" data-cambium-focusable>Open</button></div></div></div>"#,
+    );
+    let window = WindowDom::document(&dom);
+    let id = |name| dom.opaque_id(element_with_id(&dom, root, name).unwrap());
+    let over = |focus: Option<&'static str>| {
+        let mut over: Vec<_> = passed_over(&window, focus.map(id)).into_iter().collect();
+        over.sort_unstable();
+        over
+    };
+    let ids = |names: &[&'static str]| {
+        let mut ids: Vec<_> = names.iter().map(|name| id(name)).collect();
+        ids.sort_unstable();
+        ids
+    };
+    let closed = ids(&["amount", "more", "there", "open"]);
+    assert_eq!(over(None), closed);
+    assert_eq!(over(Some("here")), closed);
+    assert_eq!(over(Some("more")), ids(&["there", "open"]));
 }
 
 #[test]

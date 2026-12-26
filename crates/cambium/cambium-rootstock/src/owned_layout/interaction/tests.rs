@@ -25,6 +25,14 @@ fn fixture(sheet: &str) -> (ScriptedDom, OwnedLayout, NodeId, NodeId) {
     (dom, layout, a, b)
 }
 
+fn on(hovered: Option<NodeId>, focused: Option<NodeId>) -> Interaction {
+    Interaction {
+        hovered,
+        focused,
+        ..Default::default()
+    }
+}
+
 #[test]
 fn equal_hover_cascade_retains_geometry_text_generation_and_scroll() {
     let (dom, mut layout, a, b) = fixture(
@@ -42,7 +50,7 @@ fn equal_hover_cascade_retains_geometry_text_generation_and_scroll() {
     let generation = layout.generation;
     let rect = layout.painted_rect(&dom, a);
     for hovered in [Some(a), Some(b), None, Some(a)] {
-        assert!(!layout.set_interaction(&dom, hovered, None));
+        assert!(!layout.set_interaction(&dom, on(hovered, None)));
         assert_eq!(layout.generation, generation);
         assert_eq!(layout.painted_rect(&dom, a), rect);
         assert_eq!(layout.viewport_scroll(), (0.0, 40.0));
@@ -56,19 +64,19 @@ fn hover_geometry_changes_apply_and_revert_on_leave() {
     let (dom, mut layout, a, b) = fixture("div { height: 40px; } div:hover { height: 80px; }");
     let generation = layout.generation;
     let original_b = layout.painted_rect(&dom, b).unwrap();
-    assert!(layout.set_interaction(&dom, Some(a), None));
+    assert!(layout.set_interaction(&dom, on(Some(a), None)));
     assert_eq!(layout.generation, generation + 1);
     assert_eq!(layout.painted_rect(&dom, a).unwrap().3, 80.0);
     assert_eq!(layout.painted_rect(&dom, b).unwrap().1, original_b.1 + 40.0);
-    assert!(layout.set_interaction(&dom, None, None));
+    assert!(layout.set_interaction(&dom, on(None, None)));
     assert_eq!(layout.painted_rect(&dom, b), Some(original_b));
 }
 
 #[test]
 fn focus_changes_and_later_dom_rebuilds_keep_the_current_interaction() {
     let (mut dom, mut layout, a, b) = fixture("div { height: 40px; } div:focus { height: 90px; }");
-    assert!(!layout.set_interaction(&dom, Some(a), None));
-    assert!(layout.set_interaction(&dom, Some(a), Some(b)));
+    assert!(!layout.set_interaction(&dom, on(Some(a), None)));
+    assert!(layout.set_interaction(&dom, on(Some(a), Some(b))));
     assert_eq!(layout.painted_rect(&dom, b).unwrap().3, 90.0);
     dom.set_attribute(
         a,
@@ -79,9 +87,9 @@ fn focus_changes_and_later_dom_rebuilds_keep_the_current_interaction() {
     assert_eq!(layout.painted_rect(&dom, a).unwrap().3, 60.0);
     assert_eq!(layout.painted_rect(&dom, b).unwrap().3, 90.0);
     let generation = layout.generation;
-    assert!(!layout.set_interaction(&dom, None, Some(b)));
+    assert!(!layout.set_interaction(&dom, on(None, Some(b))));
     assert_eq!(layout.generation, generation);
-    assert!(layout.set_interaction(&dom, None, None));
+    assert!(layout.set_interaction(&dom, on(None, None)));
     assert_eq!(layout.painted_rect(&dom, b).unwrap().3, 40.0);
 }
 
@@ -89,9 +97,9 @@ fn focus_changes_and_later_dom_rebuilds_keep_the_current_interaction() {
 fn changed_color_is_not_mistaken_for_an_equal_cascade() {
     let (dom, mut layout, a, _) = fixture("div { color: black; } div:hover { color: red; }");
     let before = layout.styles.get(a).unwrap().clone();
-    assert!(layout.set_interaction(&dom, Some(a), None));
+    assert!(layout.set_interaction(&dom, on(Some(a), None)));
     assert_ne!(layout.styles.get(a).unwrap(), &before);
-    assert!(layout.set_interaction(&dom, None, None));
+    assert!(layout.set_interaction(&dom, on(None, None)));
     assert_eq!(layout.styles.get(a).unwrap(), &before);
 }
 
@@ -100,9 +108,9 @@ fn hover_can_reflow_text_in_a_different_element() {
     let (dom, mut layout, a, b) =
         fixture("div { width: 120px; font-size: 12px; } div:hover + div { font-size: 24px; }");
     let height = layout.painted_rect(&dom, b).unwrap().3;
-    assert!(layout.set_interaction(&dom, Some(a), None));
+    assert!(layout.set_interaction(&dom, on(Some(a), None)));
     assert!(layout.painted_rect(&dom, b).unwrap().3 > height);
-    assert!(layout.set_interaction(&dom, None, None));
+    assert!(layout.set_interaction(&dom, on(None, None)));
     assert_eq!(layout.painted_rect(&dom, b).unwrap().3, height);
 }
 
@@ -111,11 +119,11 @@ fn hover_without_dependent_rules_skips_cascade_even_when_focus_has_rules() {
     let (dom, mut layout, a, b) = fixture("div:focus { height: 90px; }");
     let generation = layout.generation;
     for hovered in [Some(a), Some(b), None] {
-        assert!(!layout.set_interaction(&dom, hovered, None));
+        assert!(!layout.set_interaction(&dom, on(hovered, None)));
         assert_eq!(layout.stage_timings(), (0, 0, 0));
         assert_eq!(layout.generation, generation);
     }
-    assert!(layout.set_interaction(&dom, None, Some(a)));
+    assert!(layout.set_interaction(&dom, on(None, Some(a))));
     assert_eq!(layout.painted_rect(&dom, a).unwrap().3, 90.0);
 }
 
@@ -123,7 +131,7 @@ fn hover_without_dependent_rules_skips_cascade_even_when_focus_has_rules() {
 fn a_focus_that_no_rule_asks_for_styles_nothing_again() {
     let (dom, mut layout, a, b) = fixture("div:focus-visible { height: 90px; }");
     for focused in [Some(a), Some(b), None] {
-        assert!(!layout.set_interaction(&dom, None, focused));
+        assert!(!layout.set_interaction(&dom, on(None, focused)));
         assert_eq!(layout.stage_timings(), (0, 0, 0));
     }
 }
@@ -133,7 +141,10 @@ fn escaped_commented_and_mixed_case_hover_rules_still_apply() {
     for selector in [r"div:\68 over", "div:/**/hover", "div:HoVeR"] {
         let sheet = format!("div {{ height: 40px; }} {selector} {{ height: 80px; }}");
         let (dom, mut layout, a, _) = fixture(&sheet);
-        assert!(layout.set_interaction(&dom, Some(a), None), "{selector}");
+        assert!(
+            layout.set_interaction(&dom, on(Some(a), None)),
+            "{selector}"
+        );
         assert_eq!(layout.painted_rect(&dom, a).unwrap().3, 80.0, "{selector}");
     }
 }
@@ -170,14 +181,14 @@ fn height(layout: &OwnedLayout, dom: &ScriptedDom, node: NodeId) -> f32 {
 fn a_hovered_child_counts_for_the_elements_around_it() {
     let (dom, mut layout, rows, labels) =
         rows(".row { height: 40px; } .row:hover { height: 80px; }");
-    assert!(layout.set_interaction(&dom, Some(labels[0]), None));
+    assert!(layout.set_interaction(&dom, on(Some(labels[0]), None)));
     assert_eq!(height(&layout, &dom, rows[0]), 80.0);
     assert_eq!(height(&layout, &dom, rows[1]), 40.0);
 
-    assert!(!layout.set_interaction(&dom, Some(rows[0]), None));
+    assert!(!layout.set_interaction(&dom, on(Some(rows[0]), None)));
     assert_eq!(layout.stage_timings(), (0, 0, 0));
 
-    assert!(layout.set_interaction(&dom, Some(labels[1]), None));
+    assert!(layout.set_interaction(&dom, on(Some(labels[1]), None)));
     assert_eq!(height(&layout, &dom, rows[0]), 40.0);
     assert_eq!(height(&layout, &dom, rows[1]), 80.0);
 }
@@ -186,13 +197,13 @@ fn a_hovered_child_counts_for_the_elements_around_it() {
 fn only_what_a_hover_rule_can_reach_is_styled_again() {
     let (dom, mut layout, rows, labels) =
         rows("div { height: 40px; } span:hover { color: red; } .row:focus { height: 90px; }");
-    assert!(!layout.set_interaction(&dom, Some(rows[0]), None));
+    assert!(!layout.set_interaction(&dom, on(Some(rows[0]), None)));
     assert_eq!(layout.stage_timings(), (0, 0, 0));
-    assert!(layout.set_interaction(&dom, Some(labels[0]), None));
+    assert!(layout.set_interaction(&dom, on(Some(labels[0]), None)));
     assert_eq!(layout.restyled_elements(), 1);
 
-    assert!(!layout.set_interaction(&dom, Some(labels[0]), Some(labels[1])));
-    assert!(layout.set_interaction(&dom, Some(labels[0]), Some(rows[1])));
+    assert!(!layout.set_interaction(&dom, on(Some(labels[0]), Some(labels[1]))));
+    assert!(layout.set_interaction(&dom, on(Some(labels[0]), Some(rows[1]))));
     assert_eq!(height(&layout, &dom, rows[1]), 90.0);
 }
 
@@ -200,7 +211,7 @@ fn only_what_a_hover_rule_can_reach_is_styled_again() {
 fn a_class_given_under_a_still_pointer_takes_its_hover_style() {
     let (mut dom, mut layout, rows, labels) =
         rows("div { height: 40px; } .open:hover { height: 80px; }");
-    assert!(!layout.set_interaction(&dom, Some(labels[0]), None));
+    assert!(!layout.set_interaction(&dom, on(Some(labels[0]), None)));
     dom.set_attribute(rows[0], name("class"), "row open");
     layout.rebuild_drained(&mut dom, 300.0, 100.0);
     assert_eq!(height(&layout, &dom, rows[0]), 80.0);
@@ -213,11 +224,11 @@ fn a_class_given_under_a_still_pointer_takes_its_hover_style() {
 fn a_hovered_element_that_leaves_the_document_is_let_go() {
     let (mut dom, mut layout, rows, labels) =
         rows(".row { height: 40px; } .row:hover { height: 80px; }");
-    assert!(layout.set_interaction(&dom, Some(labels[0]), None));
+    assert!(layout.set_interaction(&dom, on(Some(labels[0]), None)));
     dom.remove(rows[0]);
     layout.rebuild_drained(&mut dom, 300.0, 100.0);
     assert_eq!(height(&layout, &dom, rows[1]), 40.0);
-    assert!(layout.set_interaction(&dom, Some(rows[1]), None));
+    assert!(layout.set_interaction(&dom, on(Some(rows[1]), None)));
     assert_eq!(height(&layout, &dom, rows[1]), 80.0);
 }
 

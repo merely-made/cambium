@@ -13,11 +13,9 @@ use sprigging::{
     ColorF, Contour, LeafRegistry, standing_out,
 };
 
+use crate::meristem_bounds::RootView;
 use crate::owned_layout::parse_css_color;
-use crate::{NodeId, OwnedLayout, WindowDom};
-
-mod interaction;
-pub(crate) use interaction::Interaction;
+use crate::{Host, NodeId, OwnedLayout, WindowDom};
 
 /// However short a press is, it shows for this long.
 const LEAST_HOLD_MS: f64 = 80.0;
@@ -27,10 +25,6 @@ const LEAST_RING_CONTRAST: f32 = 3.05;
 
 #[derive(Default)]
 pub(crate) struct ButtonShapes {
-    /// What the pointer holds down. See `interaction`.
-    held: Option<NodeId>,
-    /// Whether the pointer was used last, so that the focus doesn't show.
-    pointed: bool,
     shown: HashMap<NodeId, Shown>,
     /// A test or a capture holds the time still here.
     pub(crate) clock_ms: Option<f64>,
@@ -185,11 +179,11 @@ impl ButtonShapes {
         layout: &mut OwnedLayout,
         leaves: &mut LeafRegistry<u64>,
         elements: impl Iterator<Item = NodeId>,
-        interaction: Interaction,
         reduced_motion: bool,
         now_ms: f64,
     ) -> bool {
         let now = self.clock_ms.unwrap_or(now_ms);
+        let interaction = layout.interaction();
         let mut before = std::mem::take(&mut self.shown);
         let mut moving = false;
         let mut offsets = HashMap::new();
@@ -212,7 +206,9 @@ impl ButtonShapes {
                 false => read.milliseconds("shape-motion"),
             };
             let disabled = is_disabled(dom, button);
-            let held = !disabled && is_within(dom, interaction.pressed, button);
+            let hovered = is_within(dom, interaction.hovered, button);
+            // Letting go anywhere else is not a click, so a button that the pointer has left comes out.
+            let held = !disabled && hovered && is_within(dom, interaction.pressed, button);
             press.follow(held, now, duration);
             moving |= press.is_moving(now, duration);
             let shows = attribute(dom, button, BUTTON_SHOWS_ATTRIBUTE).unwrap_or_default();
@@ -243,7 +239,7 @@ impl ButtonShapes {
                     press: depth,
                     // Reduced motion shortens the press to nothing, and no motion stops it.
                     still: read.milliseconds("shape-slow-motion") <= 0.0,
-                    hovered: shows("hover") || is_within(dom, interaction.hovered, button),
+                    hovered: shows("hover") || hovered,
                     selected: ["aria-pressed", "aria-selected"]
                         .iter()
                         .any(|name| matches!(attribute(dom, button, name), Some("true" | "mixed"))),
@@ -269,6 +265,19 @@ impl ButtonShapes {
         }
         layout.offset_content(offsets);
         moving
+    }
+}
+
+impl<State, Logic, V, T> Host<State, Logic, V, T>
+where
+    T: crate::HostTree<State>,
+    State: 'static,
+    Logic: FnMut(&State) -> V + 'static,
+    V: RootView<State>,
+{
+    /// Presses move by this time instead of the real one, for a test or a capture of one moment.
+    pub fn set_press_clock(&mut self, now_ms: f64) {
+        self.s.button_shapes.clock_ms = Some(now_ms);
     }
 }
 

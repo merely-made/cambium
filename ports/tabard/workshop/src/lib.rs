@@ -23,6 +23,16 @@ pub use surface::{
     workshop_view_with_captions,
 };
 
+/// What a host's preferences ask of a theme.
+pub fn system_look(preferences: cambium::preferences::Preferences) -> tabard::SystemLook {
+    use cambium::preferences::{Motion, Scheme};
+    tabard::SystemLook {
+        high_contrast: preferences.contrast.is_high(),
+        dark: preferences.scheme.map(|scheme| scheme == Scheme::Dark),
+        reduced_motion: preferences.motion == Motion::Reduced,
+    }
+}
+
 pub fn workshop_stylesheet() -> String {
     let registry = tabard::theme::registry::ThemeRegistry::default();
     let neutral = registry

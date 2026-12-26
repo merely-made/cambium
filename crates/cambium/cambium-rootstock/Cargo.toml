@@ -20,6 +20,7 @@ sceno.workspace = true
 cambium = { version = ">=0.7.0", path = "../cambium" }
 backstep = { workspace = true }
 genet-livery = { workspace = true }
+livery = { workspace = true }
 genet-render = { workspace = true }
 genet-text = { workspace = true }
 document-session-api = { workspace = true, features = ["accesskit"] }
@@ -45,6 +46,7 @@ netrender = { workspace = true, features = ["classic-vello"] }
 [dev-dependencies]
 genet-document-resources = { workspace = true }
 netrender = { workspace = true, features = ["vello-cpu"] }
+serde_json = { workspace = true }
 
 [lints]
 workspace = true

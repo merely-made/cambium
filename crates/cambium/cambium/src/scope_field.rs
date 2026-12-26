@@ -60,7 +60,7 @@ pub fn scope_field_controls<
             move |state,_|command(state,ScopeFieldCommand::Enter)),
     ))
     .attr("class","scope-field-controls")
-    .attr("role","toolbar")
+    .attr("role","group")
     .attr("aria-label",format!("Field navigation: {}",field.label))
     .attr("style",format!("position:absolute;left:{x}px;top:{y}px;max-width:{width}px;font-size:{}px;--scope-field-target:{}px;",13.0*field.scale,26.0*field.scale))))
 }

@@ -24,6 +24,10 @@ pub(crate) enum ItemFocus {
     Selected(&'static str, usize),
     /// The one that Tab stops at.
     Stop,
+    /// The element of the handler that asks, also from something in it.
+    Own,
+    /// The first control in that element.
+    Inside,
 }
 
 /// Where Tab goes on from while nothing has the focus.
@@ -50,9 +54,13 @@ struct Focusables<'a> {
     stops: bool,
     /// Counts in any case.
     focused: Option<NodeId>,
+    /// The grid's cell that someone has gone into.
+    opened: Option<NodeId>,
     left_off: Option<NodeId>,
     /// How many come before the place that was left off at.
     before: Option<usize>,
+    /// Controls in a toolbar that leave its stop to another one.
+    passed: Vec<NodeId>,
     found: Vec<NodeId>,
 }
 
@@ -65,9 +73,25 @@ impl Focusables<'_> {
             return;
         }
         let enabled = enabled && attr(self.dom, node, DISABLED_ATTRIBUTE).is_none();
-        let counts = enabled
-            && self.ctx.is_focusable(node)
-            && !(self.stops && tab_passes_over(self.dom, node));
+        if self.stops {
+            self.passed.extend(toolbar::passed_over(self.dom, node));
+        }
+        let passed = self.passed.contains(&node) || tab_passes_over(self.dom, node);
+        let counts = enabled && self.ctx.is_focusable(node) && !(self.stops && passed);
+        if self.stops
+            && let Some(stop) = cells::closed(self.dom, node, self.opened)
+        {
+            let is_inside = |left| layers::chain(self.dom, left).any(|around| around == node);
+            if self.left_off.is_some_and(is_inside) {
+                self.before = Some(self.found.len());
+            }
+            if self.focused == Some(node) {
+                self.found.push(node);
+            } else if counts || self.focused == Some(stop) {
+                self.found.push(stop);
+            }
+            return;
+        }
         if counts || self.focused == Some(node) {
             self.found.push(node);
         }
@@ -79,12 +103,36 @@ impl Focusables<'_> {
 
 /// Whether the element has a `tabindex` below 0, which keeps Tab from stopping at it. A press or a
 /// request still focuses it.
-pub fn tab_passes_over(dom: &ScriptedDom, node: NodeId) -> bool {
+pub(super) fn tab_passes_over(dom: &ScriptedDom, node: NodeId) -> bool {
     let index = attr(dom, node, "tabindex").and_then(|index| index.trim().parse::<i64>().ok());
     index.is_some_and(|index| index < 0)
 }
 
-fn is_composite(dom: &ScriptedDom, node: NodeId) -> bool {
+/// What can have the focus somewhere under a node, though Tab doesn't stop at it: a tab that isn't
+/// open, the buttons of a toolbar but one, or the controls in a grid's cell that nobody has gone
+/// into.
+pub fn passed_over_by_tab(dom: &ScriptedDom, under: NodeId, focus: Option<NodeId>) -> Vec<NodeId> {
+    let opened = focus.and_then(|focus| cells::opened(dom, focus));
+    let mut over = Vec::new();
+    let mut pending = vec![under];
+    while let Some(node) = pending.pop() {
+        let passed = tab_passes_over(dom, node);
+        over.extend(toolbar::passed_over(dom, node));
+        if let Some(stop) = cells::closed(dom, node, opened) {
+            let mut inside = cells::controls_in(dom, node);
+            inside.push(node);
+            over.extend(inside.into_iter().filter(|node| passed || *node != stop));
+            continue;
+        }
+        if passed {
+            over.push(node);
+        }
+        pending.extend(dom.dom_children(node));
+    }
+    over
+}
+
+pub(super) fn is_composite(dom: &ScriptedDom, node: NodeId) -> bool {
     attr(dom, node, "role").is_some_and(|role| COMPOSITES.contains(&role))
 }
 
@@ -122,8 +170,10 @@ where
             ctx: &self.ctx,
             stops: true,
             focused: None,
+            opened: self.focus.and_then(|focus| cells::opened(&dom, focus)),
             left_off: None,
             before: None,
+            passed: Vec::new(),
             found: Vec::new(),
         };
         start(&mut focusables);
@@ -231,28 +281,39 @@ where
         self.tab_stops_in(list).first().copied()
     }
 
-    /// The item that a key handler asked for, in the list around the handler's element.
+    /// Whether the handler of an element may move the focus on from what has it: from the element
+    /// itself, or from an item of the list that it is.
+    pub(super) fn speaks_for(&self, from: NodeId, focus: NodeId) -> bool {
+        let dom = self.dom.borrow();
+        let list = || layers::chain(&dom, focus).find(|node| is_composite(&dom, *node));
+        from == focus || list() == Some(from)
+    }
+
+    /// What a key handler asked for: most often an item of the list around the handler's element.
     pub(super) fn item_asked_for(&self, from: NodeId, asked: ItemFocus) -> Option<NodeId> {
         let dom = self.dom.borrow();
-        let mut around = layers::chain(&dom, from);
-        let list = around.find(|node| is_composite(&dom, *node))?;
-        // The list can also belong to what this tree is mounted in.
-        if list != self.root.node && !around.any(|node| node == self.root.node) {
-            return None;
-        }
+        let list = || {
+            let mut around = layers::chain(&dom, from);
+            let list = around.find(|node| is_composite(&dom, *node))?;
+            // The list can also belong to what this tree is mounted in.
+            let is_ours = list == self.root.node || around.any(|node| node == self.root.node);
+            is_ours.then_some(list)
+        };
         let item = match asked {
             ItemFocus::At(role, index) => {
-                let items = items(&dom, list, role);
+                let items = items(&dom, list()?, role);
                 items.get(index).or(items.last()).copied()
             },
             ItemFocus::Selected(role, index) => {
-                let item = items(&dom, list, role).get(index).copied();
+                let item = items(&dom, list()?, role).get(index).copied();
                 item.filter(|item| {
                     let mut says = ["aria-selected", "aria-checked"].iter();
                     says.any(|name| attr(&dom, *item, name) == Some("true"))
                 })
             },
-            ItemFocus::Stop => self.tab_stops_in(list).first().copied(),
+            ItemFocus::Stop => self.tab_stops_in(list()?).first().copied(),
+            ItemFocus::Own => Some(from),
+            ItemFocus::Inside => cells::controls_in(&dom, from).first().copied(),
         };
         item.filter(|item| self.ctx.is_focusable(*item))
     }

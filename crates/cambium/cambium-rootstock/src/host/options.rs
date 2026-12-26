@@ -29,7 +29,7 @@ pub struct HostOptions {
     pub size_env: Option<(String, String)>,
     pub netrender: Box<dyn Fn() -> NetrenderOptions>,
     pub spatial_focus: bool,
-    pub reduced_motion: bool,
+    pub preferences: PreferenceChoices,
     pub ui_zoom: f32,
     pub fit_design: Option<(f32, f32)>,
     pub vector_images: Option<VectorImageSource>,
@@ -94,7 +94,7 @@ impl Default for HostOptions {
                 ..Default::default()
             }),
             spatial_focus: true,
-            reduced_motion: false,
+            preferences: PreferenceChoices::default(),
             ui_zoom: 1.0,
             fit_design: None,
             vector_images: None,

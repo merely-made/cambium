@@ -115,9 +115,32 @@ where
         f(&mut self.state)
     }
 
+    /// A press and its click in one.
     pub fn dispatch_click(&mut self, target: NodeId, event: PointerClick) -> Vec<Action> {
         self.tree
             .dispatch_click(&mut self.logic, &mut self.state, target, event)
+    }
+
+    /// A press: the focus moves at once, and the click comes with the release, by
+    /// [`Self::dispatch_click_after_press`].
+    pub fn dispatch_press(&mut self, target: NodeId) -> Vec<Action> {
+        self.tree
+            .dispatch_press(&mut self.logic, &mut self.state, target)
+            .0
+    }
+
+    pub fn dispatch_click_after_press(
+        &mut self,
+        target: NodeId,
+        event: PointerClick,
+    ) -> Vec<Action> {
+        self.tree
+            .dispatch_click_after_press(&mut self.logic, &mut self.state, target, event)
+    }
+
+    /// The first that would hear a click here.
+    pub fn click_target(&self, hit: NodeId) -> Option<NodeId> {
+        self.tree.click_target(hit)
     }
 
     pub fn dispatch_value(&mut self, target: NodeId, event: ValueEvent) -> Vec<Action> {
@@ -214,6 +237,18 @@ where
         self.tree.set_focus(&mut self.logic, &mut self.state, node);
     }
 
+    /// Whether what has the focus shows it, as `:focus-visible` has it: after a key or a request,
+    /// and always where text is typed, but not after a press.
+    pub fn focus_shows(&self) -> bool {
+        self.tree.focus_shows()
+    }
+
+    /// Lets what has the focus show it, and what gets it next, until something is pressed. For a
+    /// host, before it moves the focus for something other than a key or a press.
+    pub fn show_focus(&mut self) {
+        self.tree.show_focus();
+    }
+
     pub fn focus_traverse(&mut self, forward: bool) {
         self.tree
             .focus_traverse(&mut self.logic, &mut self.state, forward);
@@ -289,7 +324,7 @@ where
         self.tree.hover_target(hit)
     }
 
-    /// A press on this element that the host answers itself. It moves the focus as a click does.
+    /// A press on this element that the host answers itself. The focus goes there if it can.
     pub fn note_press(&mut self, target: NodeId) -> Vec<Action> {
         self.tree
             .note_press(&mut self.logic, &mut self.state, target)
