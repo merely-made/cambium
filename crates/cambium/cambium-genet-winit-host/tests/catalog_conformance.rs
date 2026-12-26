@@ -40,9 +40,9 @@ fn always_focused() -> Waiver {
     )
 }
 
-/// A grid that is wider than its place scrolls to its last column, but not from right to left:
+/// A table that is wider than its place scrolls to its last column, but not from right to left:
 /// Genet doesn't count what lies past a left edge yet.
-fn cut_off() -> impl Iterator<Item = Waiver> {
+fn past_the_left_edge() -> impl Iterator<Item = Waiver> {
     let hours = [
         (6, "Paint the shed"),
         (1, "Order seeds"),
@@ -57,13 +57,41 @@ fn cut_off() -> impl Iterator<Item = Waiver> {
     });
     let headers = [(Role::ColumnHeader, "Hours"), (Role::Button, "Status")];
     let headers = headers.map(|(role, name)| (role, name.to_owned()));
-    cells.into_iter().chain(headers).map(|(role, name)| {
+    let columns = cells.into_iter().chain(headers);
+    let columns = columns.map(|(role, name)| (Rule::Reflow, role, name));
+    let words = (Rule::Words, Role::Cell, "syncing".to_owned());
+    columns.chain([words]).map(|(rule, role, name)| {
         let cut = Excused::Named(role, name);
-        Waiver::new(Rule::Reflow, cut, "Genet doesn't scroll to it")
+        Waiver::new(rule, cut, "Genet doesn't scroll to it")
+    })
+}
+
+/// The names of pane tabs that a narrow window cuts off, and the long ones of shaped tabs. Their
+/// sheets ask for dots at the end.
+fn without_dots(width: f32) -> impl Iterator<Item = Waiver> {
+    let cut = match width {
+        ..400.0 => 3,
+        ..500.0 => 2,
+        _ => 0,
+    };
+    let tabs = ["Settings", "Preview", "Activity"].into_iter();
+    let long = [
+        "Notes on the long way round",
+        "Sources that were hard to find",
+        "History of the whole undertaking",
+        "Links to everything else there is",
+    ];
+    tabs.take(cut).chain(long).map(|name| {
+        let tab = Excused::Named(Role::Tab, name.into());
+        Waiver::new(Rule::Words, tab, "Genet draws no dots yet")
     })
 }
 
 type Page = Harness<CatalogState, CatalogLogic, CatalogView>;
+
+/// What a reader may set by WCAG 1.4.12 without losing any words.
+const SPACED: &str = "* { line-height:1.5 !important; letter-spacing:0.12em !important; \
+    word-spacing:0.16em !important; } p { margin-bottom:2em !important; }";
 
 /// The catalog with a look of its own.
 struct Look {
@@ -95,17 +123,18 @@ fn page(look: &Look) -> Page {
     page
 }
 
-/// What the checker finds, under the name of the look.
+/// What the checker finds under the name of the look, and the waivers that it has no use for.
 fn faults(look: &Look) -> String {
     let name = &look.name;
     let mut waivers = close_buttons();
     waivers.push(always_focused());
-    if look.right_to_left {
-        waivers.extend(cut_off());
+    waivers.extend(without_dots(look.width));
+    if look.right_to_left && look.width < 500.0 {
+        waivers.extend(past_the_left_edge());
     }
     let report = page(look).conformance(&waivers);
     assert!(report.nodes > 300, "{name}: only {} nodes", report.nodes);
-    match report.findings.len() {
+    match report.findings.len() + report.unused.len() {
         0 => String::new(),
         count => format!("{name}, {count} faults:\n{report}"),
     }
@@ -182,6 +211,8 @@ fn the_catalog_conforms_in_every_size_and_from_right_to_left() {
         ("320 px", String::new(), 320.0, false),
         // Everything grows with the text, so the window has room for half as much.
         ("text at 200%", String::new(), 590.0, false),
+        ("spaced words", SPACED.into(), 1180.0, false),
+        ("spaced words, 320 px", SPACED.into(), 320.0, false),
         ("right to left", String::new(), 1180.0, true),
         ("right to left, narrow", String::new(), 420.0, true),
     ];

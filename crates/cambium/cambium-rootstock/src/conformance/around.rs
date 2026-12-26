@@ -6,6 +6,7 @@ use super::reach::Targets;
 use super::seen::Contrasts;
 use super::states::States;
 use super::window::{ROUNDING, Window};
+use super::words::Crossings;
 use crate::meristem_bounds::RootView;
 use crate::owned_layout::ScrollAlign;
 use crate::{Host, HostTree, OwnedLayout};
@@ -25,10 +26,12 @@ where
         painted: &Painted,
         layout: &mut OwnedLayout,
         tree: &T,
-    ) -> Option<(Contrasts, States, Targets)> {
+    ) -> Option<(Contrasts, States, Targets, Crossings)> {
         let mut contrasts = Contrasts::default();
         let mut states = States::of(window);
         let mut targets = Targets::of(window, tree);
+        let mut crossings = Crossings::default();
+        crossings.look(window, painted);
         contrasts.look(window, painted);
         states.look(window, painted);
         targets.look(window, 0);
@@ -60,11 +63,12 @@ where
             let drawn = self.drawn_buttons(window, layout);
             let painted = self.painted_with(layout, &drawn)?;
             let through = window.through(layout);
+            crossings.look(&through, &painted);
             contrasts.look(&through, &painted);
             states.look(&through, &painted);
             targets.look(&through, views);
             views += 1;
         }
-        Some((contrasts, states, targets))
+        Some((contrasts, states, targets, crossings))
     }
 }

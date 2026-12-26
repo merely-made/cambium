@@ -43,7 +43,7 @@
 .history-buttons { display:flex; flex-wrap:wrap; gap:var(--cambium-history-gap); }
 .history-detailed { border:1px solid var(--cambium-history-detailed-border); border-inline-start-width:4px; display:block; padding:var(--cambium-history-detailed-padding); }
 .history-records { border:1px solid var(--cambium-history-border); max-height:var(--cambium-history-height); overflow:auto; }
-.history-records table { border-collapse:collapse; width:100%; }
+.history-records table { border-collapse:collapse; min-width:max-content; width:100%; }
 .history-records th, .history-records td { padding:var(--cambium-history-cell-padding); text-align:start; white-space:nowrap; }
 .history-records td { border-top:1px solid var(--cambium-history-border); font-variant-numeric:tabular-nums; }
 .number-field { align-items:center; display:flex; gap:var(--cambium-number-field-gap); }
@@ -156,8 +156,8 @@
 .range-scrubber-track::after { background-color:var(--cambium-scrubber-thumb-background); border:1px solid var(--cambium-scrubber-thumb-border); content:""; height:1rem; inset-inline-start:var(--range-scrubber-thumb, 0%); position:absolute; top:-0.3rem; transform:translateX(-50%); width:0.5rem; }
 .range-scrubber-track:dir(rtl)::after { transform:translateX(50%); }
 .range-scrubber-pins { height:24px; position:relative; }
-.range-scrubber-pin { cursor:pointer; font-size:var(--cambium-scrubber-pin-font-size); line-height:24px; position:absolute; transform:translateX(-50%); white-space:nowrap; }
-.range-scrubber-pin:dir(rtl) { transform:translateX(50%); }
+.range-scrubber-pin { align-items:center; cursor:pointer; display:flex; font-size:var(--cambium-scrubber-pin-font-size); height:24px; justify-content:center; min-width:24px; position:absolute; transform:translateX(calc(var(--range-scrubber-pin, 0%) * -1)); white-space:nowrap; }
+.range-scrubber-pin:dir(rtl) { transform:translateX(var(--range-scrubber-pin, 0%)); }
 .range-scrubber-disabled-reason { color:var(--cambium-scrubber-disabled-reason-text); display:block; font-size:var(--cambium-scrubber-disabled-reason-font-size); }
 .range-scrubber:not(.disabled) .range-scrubber-disabled-reason { display:none; }
 .range-scrubber.disabled > :not(.range-scrubber-disabled-reason) { opacity:0.55; }

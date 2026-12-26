@@ -266,7 +266,7 @@ fn files(grids: &Grids) -> GridView<Grids, ()> {
 }
 
 fn sums(grids: &Grids) -> GridView<Grids, ()> {
-    let spec = spec(&[("May", 60.0), ("June", 60.0), ("July", 60.0)]);
+    let spec = spec(&[("May", 72.0), ("June", 72.0), ("July", 72.0)]);
     let options = GridOptions {
         focus: Some(grids.sums_at),
         label: Some("Rain".into()),

@@ -334,6 +334,12 @@ or `Lane::set_paint_capture(true)`. Each saved PNG receives a postcard-encoded
 `PaintEnvelope` beside it and a `paint_path` in its JSON capture record. Fonts
 are never elided. Missing paired output, serialization/write errors, or an
 existing sidecar fail the receipt; a prior resource packet is never overwritten.
+
+A script checks its window against WCAG 2.2 and ARIA with `conforms`, and fails on
+what that finds. With `MANDRAKE_SURVEY=1` the window is checked at each `capture`
+too. That fails nothing: the receipt lists what each picture's window has wrong, so
+an app's existing scripts tell how it stands. The rules are in the
+[conformance plan](../implementation_strategy/2026-12-22_conformance_plan.md).
 This opt-in serializes large resources and is excluded from timing acceptance.
 The consumer's scenario and capture provenance establish which real document
 was captured. Rasterizing a packet with external GPU references still needs

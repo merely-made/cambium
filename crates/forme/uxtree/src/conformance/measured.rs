@@ -2,7 +2,7 @@
 use std::collections::HashSet;
 
 use super::roles::shows_its_name;
-use super::{Check, Contrast, Rule, Seen, StateLook, Target};
+use super::{Check, Contrast, Rule, Seen, StateLook, Target, Unread};
 
 /// WCAG 2.5.8, in px.
 const LEAST_TARGET: f64 = 24.0;
@@ -65,6 +65,7 @@ impl Check<'_> {
         self.what_looks_alike();
         self.what_is_small();
         self.what_is_cut_off();
+        self.what_is_unread();
         match &self.facts.tab_stops {
             Some(stops) => {
                 let stops = stops.iter().filter_map(|stop| self.reading.place(*stop));
@@ -175,10 +176,7 @@ impl Check<'_> {
             return;
         };
         for (address, sides) in cut_off {
-            let sides = sides.iter().zip(["width", "height"]);
-            let lost = sides.filter(|(lost, _)| **lost > 0.0);
-            let lost = lost.map(|(lost, side)| format!("{lost:.0} px of its {side}"));
-            let lost = lost.collect::<Vec<_>>().join(" and ");
+            let lost = lost("its", *sides);
             let measured = format!("has {lost} out of view, wherever it is scrolled to");
             self.find_at(Rule::Reflow, *address, measured);
         }
@@ -186,6 +184,23 @@ impl Check<'_> {
             let measured =
                 format!("is {by:.0} px too wide, so the window scrolls sideways as well as down");
             self.find_at(Rule::Reflow, *address, measured);
+        }
+    }
+
+    fn what_is_unread(&mut self) {
+        let Some(unread) = &self.facts.unread else {
+            self.unchecked.push(Rule::Words);
+            return;
+        };
+        for (address, unread) in unread {
+            let measured = match unread {
+                Unread::Cut(sides) => {
+                    let lost = lost("its words'", *sides);
+                    format!("has {lost} cut off, and nothing says so")
+                },
+                Unread::Crossed(by) => format!("has the words {by:?} painted across its own"),
+            };
+            self.find_at(Rule::Words, *address, measured);
         }
     }
 
@@ -214,6 +229,14 @@ impl Check<'_> {
             self.find_at(Rule::TargetSize, *address, measured);
         }
     }
+}
+
+/// How much of the sides of something is missing.
+fn lost(whose: &str, sides: [f64; 2]) -> String {
+    let sides = sides.iter().zip(["width", "height"]);
+    let lost = sides.filter(|(lost, _)| **lost > 0.0);
+    let lost = lost.map(|(lost, side)| format!("{lost:.0} px of {whose} {side}"));
+    lost.collect::<Vec<_>>().join(" and ")
 }
 
 /// The words as someone would say them, between spaces.

@@ -4,6 +4,9 @@
 //! what is in it, such as a dialog that has opened. What it finds fails the script. A fault that
 //! has to stay is excused before that with `waive <rule> <control> because <reason>`, for the next
 //! `conforms` only. A waiver that excuses nothing fails too, so that none outlives its fault.
+//!
+//! With `MANDRAKE_SURVEY=1` the window is checked at every `capture` as well. What that finds only
+//! goes into the receipt, so any script of an app can tell how its windows stand.
 use cambium_rootstock::conformance::{
     ConformanceReceipt, Excused, Report, Rule, TreeAddress, Waiver,
 };
@@ -15,9 +18,17 @@ use crate::{Ctx, Product, probe::Probe};
 #[derive(Default)]
 pub(crate) struct Conformance {
     waivers: Vec<Waiver>,
-    /// The step that waits for its answer.
-    asked: Option<(String, ConformanceReceipt)>,
+    asked: Option<Asked>,
     pub(crate) checks: Vec<Checked>,
+    pub(crate) surveys: bool,
+}
+
+/// A step that waits for its answer.
+struct Asked {
+    step: String,
+    receipt: ConformanceReceipt,
+    /// Whether what it finds fails the script.
+    is_strict: bool,
 }
 
 /// One check, as the receipt has it.
@@ -28,13 +39,17 @@ pub(crate) struct Checked {
     findings: Vec<String>,
     waived: Vec<String>,
     unchecked: Vec<&'static str>,
+    /// What a strict check finds stands among the errors of the script.
+    #[serde(skip)]
+    is_strict: bool,
 }
 
 impl Checked {
-    fn of(step: String, report: &Report) -> Self {
+    fn of(step: String, is_strict: bool, report: &Report) -> Self {
         let waived = report.waived.iter();
         Self {
             step,
+            is_strict,
             nodes: report.nodes,
             findings: report.findings.iter().map(ToString::to_string).collect(),
             waived: waived
@@ -44,13 +59,14 @@ impl Checked {
         }
     }
 
-    pub(crate) fn line(&self) -> String {
+    pub(crate) fn lines(&self) -> Vec<String> {
         let Self {
             step,
             nodes,
             findings,
             waived,
             unchecked,
+            is_strict,
         } = self;
         let mut line = format!(
             "{step}: {nodes} nodes, {} faults, {} waived",
@@ -60,20 +76,37 @@ impl Checked {
         if !unchecked.is_empty() {
             line += &format!(", not all checked: {}", unchecked.join(" "));
         }
-        line
+        let mut lines = vec![line];
+        if !is_strict {
+            lines.extend(findings.iter().map(|finding| format!("{step}: {finding}")));
+        }
+        lines
     }
 }
 
 impl Conformance {
-    /// Takes in the answer to a `conforms`. False as long as there is none.
+    pub(crate) fn from_env() -> Self {
+        let surveys = std::env::var_os("MANDRAKE_SURVEY").is_some_and(|value| value == "1");
+        Self {
+            surveys,
+            ..Self::default()
+        }
+    }
+
+    /// Takes in the answer to a check. False as long as there is none.
     pub(crate) fn settle(&mut self, errors: &mut Vec<String>) -> bool {
-        let Some((_, receipt)) = &self.asked else {
+        let Some(asked) = self.asked.take() else {
             return true;
         };
-        let Some(report) = receipt.take() else {
+        let Some(report) = asked.receipt.take() else {
+            self.asked = Some(asked);
             return false;
         };
-        let step = self.asked.take().map(|(step, _)| step).unwrap_or_default();
+        let step = asked.step;
+        if !asked.is_strict {
+            self.checks.push(Checked::of(step, false, &report));
+            return true;
+        }
         if report.nodes == 0 {
             errors.push(format!("{step}: it has gone"));
         }
@@ -84,13 +117,28 @@ impl Conformance {
             let Waiver { rule, reason, .. } = waiver;
             format!("waive {}: it excuses nothing ({reason})", rule.token())
         }));
-        self.checks.push(Checked::of(step, &report));
+        self.checks.push(Checked::of(step, true, &report));
         true
     }
 
     fn ask<P: Product>(&mut self, ctx: &mut Ctx<'_, P>, step: &str, part: Option<TreeAddress>) {
         let waivers = std::mem::take(&mut self.waivers);
-        self.asked = Some((step.to_owned(), ctx.check_conformance(part, waivers)));
+        self.asked = Some(Asked {
+            step: step.to_owned(),
+            receipt: ctx.check_conformance(part, waivers),
+            is_strict: true,
+        });
+    }
+
+    /// Checks the window that a script takes a picture of, if that was asked for.
+    pub(crate) fn survey<P: Product>(&mut self, ctx: &mut Ctx<'_, P>, picture: &str) {
+        if self.surveys {
+            self.asked = Some(Asked {
+                step: format!("capture {picture}"),
+                receipt: ctx.check_conformance(None, Vec::new()),
+                is_strict: false,
+            });
+        }
     }
 }
 

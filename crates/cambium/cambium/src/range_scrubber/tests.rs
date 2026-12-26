@@ -132,6 +132,13 @@ fn a_pin_is_a_button_that_goes_to_its_value() {
     );
     let pins = with_class(&runner, "range-scrubber-pin");
     assert_eq!(pins.len(), 2, "a pin without a value is left out");
+    let styles = [
+        "inset-inline-start: 0%; --range-scrubber-pin: 0%;",
+        "inset-inline-end: 33.333333%; --range-scrubber-pin: -33.333333%;",
+    ];
+    for (pin, style) in pins.iter().zip(styles) {
+        assert_eq!(says(&runner, *pin, "style").as_deref(), Some(style));
+    }
     assert_eq!(says(&runner, pins[1], "role").as_deref(), Some("button"));
     let group = runner
         .dom()

@@ -77,6 +77,7 @@ fn fine() -> Facts {
         states: Some(Vec::new()),
         targets: Some(Vec::new()),
         cut_off: Some(Vec::new()),
+        unread: Some(Vec::new()),
         ..Facts::default()
     }
 }
@@ -454,6 +455,14 @@ fn what_the_host_found_is_reported_where_it_is() {
     case(
         &|facts| facts.too_wide = vec![(at(2), 40.0)],
         r#"reflow: Button "Save as" is 40 px too wide, so the window scrolls sideways as well as down (WCAG 1.4.10)"#,
+    );
+    case(
+        &|facts| facts.unread = Some(vec![(at(2), Unread::Cut([12.0, 0.0]))]),
+        r#"words: Button "Save as" has 12 px of its words' width cut off, and nothing says so (WCAG 1.4.4 and 1.4.12)"#,
+    );
+    case(
+        &|facts| facts.unread = Some(vec![(at(2), Unread::Crossed("Close".into()))]),
+        r#"words: Button "Save as" has the words "Close" painted across its own (WCAG 1.4.4 and 1.4.12)"#,
     );
     for (facts, wanted) in cases {
         let wanted: Vec<&str> = Some(wanted)

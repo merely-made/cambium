@@ -97,7 +97,11 @@ fn heights_follow_density_and_slopes_stay_on_the_panel() {
 /// Also beside the raised tab, whose slopes come over the next one's side.
 #[test]
 fn no_label_is_under_a_slope() {
-    for (what, setup) in setups() {
+    let small = setups().map(|(what, setup)| {
+        let width = 440.0;
+        (format!("{what} small"), Setup { width, ..setup })
+    });
+    for (what, setup) in setups().chain(small) {
         for direction in ["ltr", "rtl"] {
             for selected in 0..4 {
                 let mut page = setup.open(App {
@@ -166,6 +170,27 @@ fn long_names_get_shorter_before_the_strip_scrolls() {
     });
     let last = rect(&page, "tab", 13);
     assert!(last[0] > strip[0] + strip[2], "these don't fit");
+}
+
+/// Also with the spacing that a reader may set by WCAG 1.4.12.
+#[test]
+fn in_a_small_window_short_names_stay_whole() {
+    let cut = |names: &[&'static str]| {
+        let names = names.to_vec();
+        let app = App {
+            names,
+            ..App::default()
+        };
+        let spaced = "main { width:240px !important; } \
+            * { letter-spacing:0.12em !important; word-spacing:0.16em !important; }";
+        let mut page = ring::with_more(spaced, app);
+        page.layout_at(480.0, 200.0);
+        let report = page.conformance(&[]);
+        let words = report.findings.iter();
+        words.filter(|found| found.rule == Rule::Words).count()
+    };
+    assert_eq!(cut(&MANY[..11]), 0);
+    assert_eq!(cut(&LONG), LONG.len(), "the test can tell");
 }
 
 /// Nothing past the left edge can be scrolled to.

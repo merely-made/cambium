@@ -259,6 +259,21 @@ impl OwnedLayout {
         ))
     }
 
+    /// Whether a box cuts off all that it holds, and is meant to: its own style makes it so small,
+    /// as with what only a screen reader reads. A box that others leave no room for isn't.
+    pub(crate) fn is_shut<D: LayoutDom<NodeId = NodeId>>(&self, dom: &D, node: NodeId) -> bool {
+        let clip = self.content_clip(dom, node);
+        let is_meant = |side: &str| {
+            let size = self.computed_value(node, side);
+            let size = size.and_then(|size| size.strip_suffix("px")?.parse::<f32>().ok());
+            size.is_some_and(|size| size <= SHUT)
+        };
+        clip.is_some_and(|(_, _, width, height)| width.min(height) <= SHUT)
+            && ["width", "height", "max-width", "max-height"]
+                .into_iter()
+                .any(is_meant)
+    }
+
     fn horizontal_scroll_container<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
@@ -421,6 +436,9 @@ fn walk<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId, visit: &mut impl F
 }
 
 pub(crate) use cambium::{custom_leaf_key, is_custom_leaf as has_custom_leaf_tag};
+
+/// A box that leaves less than this of what it holds hides it, in px.
+const SHUT: f32 = 2.0;
 
 fn ancestor_scroll<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,

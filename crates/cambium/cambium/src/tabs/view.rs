@@ -11,6 +11,12 @@ use crate::{
     part, with_ids,
 };
 
+/// The class of a name in shaped tabs.
+pub(super) const SHAPED_LABEL: &str = "shaped-tab-label";
+/// Marks a shaped tab whose name has so few letters that cutting it off saves next to nothing.
+const SHORT_NAME_ATTRIBUTE: &str = "data-cambium-short-name";
+const SHORT_NAME: usize = 10;
+
 fn class_with(base: &str, extra: Option<&str>) -> String {
     match extra {
         Some(extra) => format!("{base} {extra}"),
@@ -175,9 +181,14 @@ impl<A, C> Tab<'_, A, C> {
                 activate(state, at);
             }
         };
+        let is_short = names.label == Some(SHAPED_LABEL) && label.chars().count() <= SHORT_NAME;
+        let short = is_short.then_some("");
         let controls_panel = owns_panel && self.selected && self.item.panel_id.is_none();
         let Some(close) = self.keys.close.clone() else {
             let mut tab = self.dress(self.mark(el::<_, State, Action>("div", content)));
+            if let Some(short) = short {
+                tab = tab.attr(SHORT_NAME_ATTRIBUTE, short);
+            }
             if let Some(id) = &self.item.id {
                 tab = tab.attr("id", id.clone());
             } else if owns_panel {
@@ -222,9 +233,12 @@ impl<A, C> Tab<'_, A, C> {
                 on_button.answer::<State, Out>(state, &event, true)
             }),
         );
-        let around = self
+        let mut around = self
             .dress(el::<_, State, Action>("div", children))
             .attr(FOCUS_FOR_ATTRIBUTE, self.id());
+        if let Some(short) = short {
+            around = around.attr(SHORT_NAME_ATTRIBUTE, short);
+        }
         Box::new(on_click(around, activate))
     }
 }

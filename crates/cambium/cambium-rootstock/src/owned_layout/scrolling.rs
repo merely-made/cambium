@@ -185,7 +185,18 @@ impl OwnedLayout {
         node: NodeId,
         is_moved: impl Fn(NodeId) -> bool,
     ) -> Option<[f32; 2]> {
-        let (x, y, width, height) = self.painted_rect(dom, node)?;
+        let rect = self.painted_rect(dom, node)?;
+        Some(self.lost_of(dom, dom.parent(node), rect, is_moved))
+    }
+
+    /// The same of a place in the window that lies in an element.
+    pub(crate) fn lost_of<D: LayoutDom<NodeId = NodeId>>(
+        &self,
+        dom: &D,
+        inside: Option<NodeId>,
+        (x, y, width, height): (f32, f32, f32, f32),
+        is_moved: impl Fn(NodeId) -> bool,
+    ) -> [f32; 2] {
         let size = [width, height];
         let mut starts = [(x, x), (y, y)];
         let mut ends = [(x + width, x + width), (y + height, y + height)];
@@ -201,7 +212,7 @@ impl OwnedLayout {
                 }
             }
         };
-        let mut ancestor = dom.parent(node);
+        let mut ancestor = inside;
         while let Some(around) = ancestor {
             if let Some((x, y, width, height)) = self.content_clip(dom, around) {
                 let offset = self.element_scroll.get(&around).copied().unwrap_or_default();
@@ -231,7 +242,37 @@ impl OwnedLayout {
             ],
             [false; 2],
         );
-        Some([0, 1].map(|side| lost[side].min(size[side])))
+        [0, 1].map(|side| lost[side].min(size[side]))
+    }
+
+    /// The middles of the letters that each text shows, from the first to the last across and
+    /// down in the window.
+    pub(crate) fn letter_middles<D: LayoutDom<NodeId = NodeId>>(
+        &self,
+        dom: &D,
+    ) -> HashMap<NodeId, [f32; 4]> {
+        let mut middles: HashMap<NodeId, [f32; 4]> = HashMap::new();
+        for letter in self.fragments.text_clusters() {
+            let shown = self.fragments.shown_text(letter.node);
+            let shown = shown.and_then(|text| text.get(letter.range.clone()));
+            if shown.is_none_or(|shown| shown.trim().is_empty()) {
+                continue;
+            }
+            let x = letter.rect.x + letter.rect.width / 2.0;
+            let y = letter.rect.y + letter.rect.height / 2.0;
+            let all = middles.entry(letter.node).or_insert([x, y, x, y]);
+            *all = [all[0].min(x), all[1].min(y), all[2].max(x), all[3].max(y)];
+        }
+        for (node, [left, top, right, bottom]) in &mut middles {
+            let (nested_x, nested_y) = ancestor_scroll(dom, *node, &self.element_scroll);
+            let (x, y) = (
+                self.viewport_scroll.0 + nested_x,
+                self.viewport_scroll.1 + nested_y,
+            );
+            (*left, *right) = (*left - x, *right - x);
+            (*top, *bottom) = (*top - y, *bottom - y);
+        }
+        middles
     }
 
     /// How far the window scrolls sideways and down.

@@ -167,7 +167,9 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/conformance/seen.rs`
 - `crates/cambium/cambium-rootstock/src/conformance/states.rs`
 - `crates/cambium/cambium-rootstock/src/conformance/tests.rs`
+- `crates/cambium/cambium-rootstock/src/conformance/tests/words.rs`
 - `crates/cambium/cambium-rootstock/src/conformance/window.rs`
+- `crates/cambium/cambium-rootstock/src/conformance/words.rs`
 - `crates/cambium/cambium-rootstock/src/cover.rs`
 - `crates/cambium/cambium-rootstock/src/document_projection.rs`
 - `crates/cambium/cambium-rootstock/src/files.rs`

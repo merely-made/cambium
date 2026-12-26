@@ -84,12 +84,16 @@
     white-space: nowrap;
     cursor: pointer;
 }
-/* In a small window the tabs give way further before the strip scrolls. */
+/* In a small window the tabs give way further before the strip scrolls. Short names stay whole. */
 @media (max-width: 480px) {
-    .shaped-tabs > .tablist > .tab { min-width: var(--cambium-shaped-tabs-narrow-min-width); }
+    .shaped-tabs > .tablist > .tab {
+        min-width: var(--cambium-shaped-tabs-narrow-min-width);
+        padding: 0 calc(var(--tabs-tab-right) - var(--cambium-shaped-tabs-narrow-give)) 0 calc(var(--tabs-tab-left) - var(--cambium-shaped-tabs-narrow-give));
+    }
+    .shaped-tabs > .tablist > .tab[data-cambium-short-name] { flex-shrink: 0; }
 }
 /* The engine doesn't scroll to what is past the left edge, so here all the tabs have to fit. */
-.shaped-tabs > .tablist > .tab:dir(rtl) { min-width: max(24px, calc(var(--tabs-tab-left) + var(--tabs-tab-right))); }
+.shaped-tabs > .tablist > .tab:dir(rtl) { flex-shrink: 1; min-width: max(24px, calc(var(--tabs-tab-left) + var(--tabs-tab-right))); }
 .shaped-tabs > .tablist > .tab:hover { color: var(--cambium-shaped-tabs-hover-text); }
 /* The host marks a tab until the raised part has come or gone. */
 .shaped-tabs > .tablist > .tab.selected:where(:not([data-cambium-tab-wears=ordinary])),

@@ -1,5 +1,8 @@
 use super::*;
 
+/// What the borders of a swatch take of the width of its place.
+const BORDERS: u32 = 2;
+
 pub fn graph_canvas_swatch_with_focus_and_drag_and_relations<
     State,
     AppAction,
@@ -273,52 +276,51 @@ where
         Vec::new()
     };
 
-    let root = el(
+    let (width, height) = (swatch.width, swatch.height);
+    // In a place exactly as wide as the drawing, the border takes a pixel of it on either side.
+    let layer = format!(
+        "position:absolute;left:calc(50% - {}px);top:0;width:{width}px;height:{height}px;",
+        f64::from(width) / 2.0
+    );
+    let drawing = el(
         "div",
         (
-            custom_leaf::<State, AppAction>(swatch.leaf_key, swatch.width, swatch.height)
+            custom_leaf::<State, AppAction>(swatch.leaf_key, width, height)
+                .attr("style", format!("display:block;{layer}"))
                 .attr("aria-hidden", "true"),
             el("div", labels)
                 .attr("class", "graph-canvas-swatch-labels")
-                .attr(
-                    "style",
-                    format!(
-                        "position:absolute;left:0;top:0;width:{}px;height:{}px;",
-                        swatch.width, swatch.height
-                    ),
-                ),
+                .attr("style", layer.clone()),
             el("div", relation_targets)
                 .attr("class", "graph-canvas-swatch-relation-targets")
-                .attr(
-                    "style",
-                    format!(
-                        "position:absolute;left:0;top:0;width:{}px;height:{}px;",
-                        swatch.width, swatch.height
-                    ),
-                ),
+                .attr("style", layer.clone()),
             el("div", targets)
                 .attr("class", "graph-canvas-swatch-targets")
-                .attr(
-                    "style",
-                    format!(
-                        "position:absolute;left:0;top:0;width:{}px;height:{}px;",
-                        swatch.width, swatch.height
-                    ),
-                ),
-            expand_buttons,
+                .attr("style", layer),
         ),
     )
-    .attr("class", "graph-canvas-swatch")
-    .attr("role", "group")
-    .attr("aria-label", swatch.label.clone())
-    // Where there is less room than the drawing takes, it scrolls, so that every node can be reached.
-    // Its border lies around the drawing, whatever box an app's sheet sizes by.
+    .attr("class", "graph-canvas-swatch-drawing")
     .attr(
         "style",
         format!(
-            "position:relative;display:block;box-sizing:content-box;overflow-x:auto;overflow-y:hidden;width:{}px;height:{}px;max-width:calc(100% - 2px);",
-            swatch.width, swatch.height
+            "position:relative;overflow:clip;min-width:{}px;height:{height}px;",
+            width.saturating_sub(BORDERS)
         ),
     );
+    // Where there is less room than that, the drawing scrolls, so that every node can be reached.
+    let view = el("div", drawing)
+        .attr("class", "graph-canvas-swatch-view")
+        .attr("style", "height:100%;overflow-x:auto;overflow-y:hidden;");
+    let root = el("div", (view, expand_buttons))
+        .attr("class", "graph-canvas-swatch")
+        .attr("role", "group")
+        .attr("aria-label", swatch.label.clone())
+        // Its border lies around the drawing, whatever box an app's sheet sizes by.
+        .attr(
+            "style",
+            format!(
+                "position:relative;display:block;box-sizing:content-box;overflow:hidden;width:{width}px;height:{height}px;max-width:calc(100% - {BORDERS}px);"
+            ),
+        );
     on_wheel(on_pointer(root, on_background_pointer), on_wheel_event)
 }

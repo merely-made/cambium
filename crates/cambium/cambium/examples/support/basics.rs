@@ -91,7 +91,7 @@ pub(super) fn controls(state: &CatalogState) -> CatalogView {
                         RangeScrubber::new(0.0, 8.0, 4.0)
                             .with_label("Dense pin range")
                             .with_pins((0..=8).map(|value| {
-                                RangeScrubberPin::new(value as f64, format!("Tick {value}"))
+                                RangeScrubberPin::new(value as f64, value.to_string())
                             })),
                         |_state: &mut CatalogState, _event| {},
                     ),

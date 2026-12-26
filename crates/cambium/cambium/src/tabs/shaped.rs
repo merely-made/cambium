@@ -1,7 +1,7 @@
 //! Tabs on a panel with a drawn edge, which climbs around the selected tab as one line. The strip
 //! is the same as any other. The host paints the edge behind it and the panel from the `--tabs-*`
 //! properties of `shaped_tabs.css`, and slides it along when another tab is selected.
-use super::view::{TAB_PANEL_PART, tab_bar_with_panel, tab_part};
+use super::view::{SHAPED_LABEL, TAB_PANEL_PART, tab_bar_with_panel, tab_part};
 use super::{TabBar, TabItem};
 use crate::ids::leaf_key;
 use crate::pod::GenetElement;
@@ -22,8 +22,8 @@ pub const TAB_WEARS_ATTRIBUTE: &str = "data-cambium-tab-wears";
 
 /// Tabs with the panel that shows what the selected one stands for.
 ///
-/// A theme sets the contour. Where the tabs don't fit they get narrower, down to a least width,
-/// and then the strip scrolls. The accent colours of a tab aren't used, since a tab has the
+/// A theme sets the contour. Where the tabs don't fit they get narrower, down to a least width, and
+/// then the strip scrolls. In a small window names of up to ten letters stay whole. The accent colours of a tab aren't used, since a tab has the
 /// colour of its panel.
 ///
 /// Vertical tabs have the ordinary look, beside the panel.
@@ -47,7 +47,7 @@ where
         false => bar.items.to_vec(),
     };
     let mut names = bar.names;
-    names.label = names.label.or(Some("shaped-tab-label"));
+    names.label = names.label.or(Some(SHAPED_LABEL));
     let selected = items.get(bar.selected).cloned();
     let at = bar.selected;
     let strip = tab_bar_with_panel(

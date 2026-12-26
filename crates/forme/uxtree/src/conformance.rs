@@ -82,6 +82,8 @@ rules! {
     TargetSize "target-size" "WCAG 2.5.8",
     /// All of a control can be scrolled to, and a window that scrolls down doesn't scroll sideways.
     Reflow "reflow" "WCAG 1.4.10",
+    /// Words can be read. Nothing cuts them off without saying so, and no others lie over them.
+    Words "words" "WCAG 1.4.4 and 1.4.12",
     /// Words say which language they are in.
     Language "language" "WCAG 3.1.1",
     /// A window has one banner, one main part and one footer.
@@ -151,6 +153,16 @@ pub struct Target {
     pub is_cut: bool,
 }
 
+/// What keeps words from being read.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Unread {
+    /// So much of their width and height is out of view wherever everything is scrolled to, in px,
+    /// and nothing says so.
+    Cut([f64; 2]),
+    /// These words are painted across them.
+    Crossed(String),
+}
+
 /// What a host knows of its window beyond the tree. What stays `None` it hasn't looked at.
 #[derive(Clone, Debug, Default)]
 pub struct Facts {
@@ -180,6 +192,7 @@ pub struct Facts {
     /// What makes a window that scrolls down scroll sideways too, each with how far it reaches past
     /// the window's edge, in px.
     pub too_wide: Vec<(TreeAddress, f64)>,
+    pub unread: Option<Vec<(TreeAddress, Unread)>>,
     /// Rules whose facts leave something out, such as the contrast of text over a picture.
     pub in_part: Vec<Rule>,
 }

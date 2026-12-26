@@ -38,10 +38,18 @@ impl Product for Page {
     }
 }
 
-/// Runs a script to its end and gives back what failed, and the receipt.
-fn run(script: &str) -> (Vec<String>, serde_json::Value) {
+fn lane(script: &str) -> Lane<Page> {
     let scenario = Scenario::parse(script).expect("a script");
-    let lane = Lane::new(Page, Some(scenario), None, None, Rc::new(Cell::new(0)));
+    Lane::new(Page, Some(scenario), None, None, Rc::new(Cell::new(0)))
+}
+
+/// Runs a script to its end and gives back what failed, and the receipt, which has its other form
+/// under `text`.
+fn run(script: &str) -> (Vec<String>, serde_json::Value) {
+    outcome(lane(script))
+}
+
+fn outcome(lane: Lane<Page>) -> (Vec<String>, serde_json::Value) {
     let lane = Rc::new(RefCell::new(lane));
     let mut state: HostState<(), fn(&()) -> View, View> = HostState::new();
     state.shared.sheet = Page.sheet().into();
@@ -59,7 +67,8 @@ fn run(script: &str) -> (Vec<String>, serde_json::Value) {
     }
     let lane = lane.borrow();
     assert!(lane.finished(), "the script came to its end");
-    let receipt = lane.receipt_value(true, &BTreeMap::new());
+    let mut receipt = lane.receipt_value(true, &BTreeMap::new());
+    receipt["text"] = lane.text_receipt(true).into();
     let failed = receipt["errors"].as_array().expect("errors").iter();
     let logged = receipt["scenario_log"].as_array().expect("a log").iter();
     let said = |line: &serde_json::Value| line.as_str().expect("a line").to_owned();
@@ -115,6 +124,49 @@ fn a_part_is_checked_alone() {
                 && failed[0].contains(why),
             "{line}: {failed:?}"
         );
+    }
+}
+
+/// Has every picture at once.
+struct AtOnce;
+
+impl crate::CaptureBackend for AtOnce {
+    fn arm(&mut self, _: &mut Option<cambium_rootstock::CaptureFn>) -> crate::Readback {
+        Box::new(|| {
+            Some(Ok(cambium_rootstock::Frame {
+                width: 2,
+                height: 1,
+                rgba: vec![0, 0, 0, 255, 255, 255, 255, 255],
+            }))
+        })
+    }
+    fn writes_files(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn a_survey_checks_the_window_at_each_picture_and_fails_nothing() {
+    for (surveys, wanted) in [
+        (true, vec!["capture start", "capture end"]),
+        (false, vec![]),
+    ] {
+        let mut lane = lane("capture start\ncapture end\n").with_capture_backend(AtOnce);
+        lane.conformance.surveys = surveys;
+        let (failed, receipt) = outcome(lane);
+        assert!(failed.is_empty(), "{failed:?}");
+        let text = receipt["text"].as_str().expect("a text");
+        let told = text.contains("\ncapture end: contrast: Button \"Later\"");
+        assert_eq!(told, surveys, "{text}");
+        let checks = receipt["conformance"].as_array().into_iter().flatten();
+        let steps: Vec<_> = checks
+            .inspect(|check| {
+                let found = check["findings"][0].as_str().expect("a fault");
+                assert!(found.starts_with("contrast: Button \"Later\""), "{found}");
+            })
+            .map(|check| check["step"].as_str().expect("a step"))
+            .collect();
+        assert_eq!(steps, wanted);
     }
 }
 
