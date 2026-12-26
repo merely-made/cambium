@@ -36,11 +36,14 @@ mod choices;
 mod menus;
 #[path = "support/form_fields.rs"]
 mod form_fields;
+#[path = "support/shaped_buttons.rs"]
+mod shaped_buttons;
 
 pub(crate) fn theme() -> String {
     [
         cambium::CONTROLS_CSS,
         cambium::SHELL_CSS,
+        cambium::SHAPED_BUTTON_CSS,
         cambium::COMMAND_MENU_BAR_CSS,
         cambium::FRISKET_CSS,
         include_str!("component_catalog.css"),
@@ -131,6 +134,7 @@ pub(crate) struct CatalogState {
     choices: choices::Choices,
     menus: menus::Menus,
     forms: form_fields::Forms,
+    shaped: shaped_buttons::ShapedButtons,
     settings_saves: usize,
     settings_last: String,
     pane_events: Vec<TileEvent>,
@@ -203,6 +207,7 @@ impl Default for CatalogState {
             choices: choices::Choices::default(),
             menus: menus::Menus::default(),
             forms: form_fields::Forms::default(),
+            shaped: shaped_buttons::ShapedButtons::default(),
             settings_saves: 0,
             settings_last: "none".into(),
             pane_events: Vec::new(),
@@ -1104,6 +1109,7 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
     let more_choices = lens(choices::view, |state: &mut CatalogState| &mut state.choices);
     let menus = lens(menus::view, |state: &mut CatalogState| &mut state.menus);
 
+    let shaped = lens(shaped_buttons::view, |state: &mut CatalogState| &mut state.shaped);
     let form_fields = lens(form_fields::view, |state: &mut CatalogState| {
         &mut state.forms
     });
@@ -1431,7 +1437,7 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
                 reorder_section,
                 disclosure_section,
                 editors,
-                (more_choices, form_fields, menus),
+                (shaped, more_choices, form_fields, menus),
                 navigation,
                 counter_section,
                 data,
@@ -1915,6 +1921,7 @@ fn assert_initial_surface(dom: &ScriptedDom, root: NodeId, width: CatalogWidth) 
     choices::assert_semantics(dom, root);
     menus::assert_semantics(dom, root);
     form_fields::assert_semantics(dom, root);
+    shaped_buttons::assert_semantics(dom, root);
 
     let action_root = find_id(dom, root, "catalog-action-list");
     let action_combobox = find_where(dom, action_root, &|dom, node| {
@@ -2276,6 +2283,7 @@ fn run_interactions(runner: &mut CatalogRunner) {
     choices::run_interactions(runner, |runner| &runner.state().choices);
     menus::run_interactions(runner, |runner| &runner.state().menus);
     form_fields::run_interactions(runner, |runner| &runner.state().forms);
+    shaped_buttons::run_interactions(runner, |runner| &runner.state().shaped);
 
     let actions_root = find_id(&runner.dom().borrow(), root, "catalog-action-list");
     let actions = find_where(&runner.dom().borrow(), actions_root, &|dom, node| {

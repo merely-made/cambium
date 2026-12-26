@@ -15,6 +15,7 @@ The ordered expansion and promotion rules live in
 | Family | Acceptance evidence |
 | --- | --- |
 | Button, checkbox, switch | Pointer activation, keyboard activation, state rebuild, ARIA state |
+| Shaped button | Ordinary, primary and toolbar kinds at rest, hovered, held, focused, selected and disabled; pointer activation; a disabled one does nothing. `cambium-desktop`'s `tests/shaped_button.rs` covers the look a theme sets, the press, the area that can be pressed and contrast |
 | Hover target | Enter, Move, and Leave routing through the retained message path |
 | Radio group | One selected item, accessible group name, arrow-key selection |
 | Select | Combobox state, End selection, Escape dismissal |

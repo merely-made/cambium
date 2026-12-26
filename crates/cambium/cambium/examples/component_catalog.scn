@@ -108,3 +108,9 @@ click columnheader "Name"
 expect gridcell "Node 9999"
 click button "Related person" in group "Related nodes"
 click button "Open graph"
+
+# Shaped buttons
+expect button "Selected" [pressed] in group "Primary buttons"
+expect button "Disabled" [disabled] in group "Toolbar buttons"
+click button "At rest" in group "Ordinary buttons"
+expect button "At rest" [focused] in group "Ordinary buttons"

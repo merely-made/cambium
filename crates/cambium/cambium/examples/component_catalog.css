@@ -384,3 +384,20 @@
 .graph-canvas-swatch { background-color:var(--tabard-color-bg, #f4f6fa); border:1px solid var(--tabard-color-border, #cdd3de); border-radius:var(--tabard-radius-4, 7px); }
 .graph-canvas-swatch-node { background-color:transparent; border:0; border-radius:999px; cursor:pointer; padding:0; }
 .graph-canvas-swatch-expand { background-color:var(--tabard-color-surface, #ffffff); border:1px solid var(--tabard-color-border, #cdd3de); border-radius:var(--tabard-radius-2, 4px); color:var(--tabard-color-text-dim, #5d6879); cursor:pointer; font-size:10px; padding:var(--tabard-space-1, 2px) var(--tabard-space-3, 5px); }
+
+.catalog-shaped-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 0.25rem 0;
+}
+
+.catalog-shaped-kind {
+    color: var(--tabard-color-text-dim, #5d6879);
+    font-size: 0.85rem;
+}
+
+/* The ring that is drawn around the shape is the button's focus mark. */
+.component-catalog .shaped-button:focus-visible {
+    outline: none;
+}
