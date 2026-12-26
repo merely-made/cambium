@@ -586,6 +586,20 @@ where
         }
         let (window, restored) = self.open_native_window(event_loop);
         self.render_core()?;
+        let runner = self.first_runner(&window)?;
+        self.install_window(window.clone(), restored)?;
+        self.s.runner = Some(runner);
+        self.first_frame(restored);
+        Ok(window)
+    }
+
+    /// Lets the app begin. In a debug build that takes several copies of its state on the stack, which
+    /// are gone when this returns and would otherwise lie under the first frame.
+    #[inline(never)]
+    fn first_runner(
+        &mut self,
+        window: &Arc<dyn Window>,
+    ) -> Result<Runner<State, Logic, V>, String> {
         let init = self
             .init
             .take()
@@ -601,14 +615,10 @@ where
             &self.s.commands.clone(),
             &self.wake,
         );
-        let dom = Rc::new(RefCell::new(ScriptedDom::new()));
-        let runner = Runner::new(dom, logic, state);
         self.s.shared.sheet = sheet;
         self.s.set_resources(fonts, images);
-        self.install_window(window.clone(), restored)?;
-        self.s.runner = Some(runner);
-        self.first_frame(restored);
-        Ok(window)
+        let dom = Rc::new(RefCell::new(ScriptedDom::new()));
+        Ok(Runner::new(dom, logic, state))
     }
 
     pub fn native_window(&self) -> Option<&Arc<dyn Window>> {
@@ -627,22 +637,41 @@ where
 {
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Wait);
-    let mut options = options;
+    let proxy = event_loop.create_proxy();
+    let wake = Arc::new(move || {
+        proxy.wake_up();
+    });
+    event_loop.run_app(boxed_host(options, init, hooks, wake))
+}
+
+/// The host of the one window. `run` stays on the stack as long as the app does, so the copies that a
+/// debug build makes of the host are left behind in here.
+#[inline(never)]
+fn boxed_host<State, Logic, V>(
+    mut options: HostOptions,
+    init: impl FnOnce(&dyn HostWindow, &WindowCommands, &HostWake) -> Init<State, Logic> + 'static,
+    hooks: HostHooks<State, Logic, V>,
+    wake: Arc<dyn Fn() + Send + Sync>,
+) -> Box<WinitHost<State, Logic, V>>
+where
+    State: 'static,
+    Logic: FnMut(&State) -> V + 'static,
+    V: RootView<State>,
+{
     if let Some(zoom) = env_ui_zoom() {
         options.ui_zoom = zoom;
     }
-    let s = HostState::new();
-    let pending = s.wake_pending.clone();
-    let proxy = event_loop.create_proxy();
-    let wake = HostWake::new(
-        pending,
-        Arc::new(move || {
-            proxy.wake_up();
-        }),
-    );
-    let host = WinitHost::new(Host::new(options, Some(Box::new(init)), hooks, s, wake));
-    event_loop.run_app(Box::new(host))
+    let state = HostState::new();
+    let wake = HostWake::new(state.wake_pending.clone(), wake);
+    Box::new(WinitHost::new(Host::new(
+        options,
+        Some(Box::new(init)),
+        hooks,
+        state,
+        wake,
+    )))
 }
+
 pub fn resize_edge(x: f32, y: f32, w: f32, h: f32) -> Option<winit::window::ResizeDirection> {
     use winit::window::ResizeDirection as R;
     const M: f32 = 8.0;

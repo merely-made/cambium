@@ -40,7 +40,7 @@ where
     Logic: FnMut(&State) -> V,
     V: View<State, Action, GenetCtx, Element = GenetElement>,
 {
-    state: State,
+    state: Box<State>,
     projections: Vec<Option<Projection<State, Logic, V, Action>>>,
 }
 
@@ -53,7 +53,7 @@ where
 {
     pub fn new(state: State) -> Self {
         Self {
-            state,
+            state: Box::new(state),
             projections: Vec::new(),
         }
     }

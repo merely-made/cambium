@@ -4,7 +4,7 @@ use std::rc::Rc;
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{DomMutation, LayoutDom, LayoutDomMut, NodeKind};
 
-use crate::{CompositionEvent, DomHandle, El, FocusPhase, el};
+use crate::{CompositionEvent, DomHandle, El, FocusPhase, GenetMultiRunner, el};
 
 use super::{GenetAppRunner, is_true_token};
 
@@ -20,6 +20,17 @@ fn text_child(dom: &ScriptedDom, node: NodeId) -> Option<String> {
     dom.dom_children(node)
         .find(|&c| dom.kind(c) == NodeKind::Text)
         .and_then(|c| dom.text(c).map(str::to_string))
+}
+
+/// A host moves its runner when it starts and when it lends it to a second view.
+#[test]
+fn a_large_state_makes_no_large_runner() {
+    type Runner<State> =
+        GenetAppRunner<State, fn(&State) -> El<String, State, ()>, El<String, State, ()>>;
+    type Windows<State> =
+        GenetMultiRunner<State, fn(&State) -> El<String, State, ()>, El<String, State, ()>>;
+    assert_eq!(size_of::<Runner<[u8; 65536]>>(), size_of::<Runner<u8>>());
+    assert_eq!(size_of::<Windows<[u8; 65536]>>(), size_of::<Windows<u8>>());
 }
 
 fn drain(dom: &DomHandle) -> Vec<DomMutation<NodeId>> {
