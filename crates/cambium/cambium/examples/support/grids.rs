@@ -92,7 +92,7 @@ fn tasks(grids: &Grids) -> GridView<Grids, ()> {
         ("Task", 140.0),
         ("Done", 60.0),
         ("Notes", 70.0),
-        ("Hours", 120.0),
+        ("Hours", 132.0),
     ]);
     let height = 4.0 * ROW;
     let options = GridOptions {
@@ -130,25 +130,27 @@ fn tasks(grids: &Grids) -> GridView<Grids, ()> {
             },
         }
     };
-    DataGrid::new(&spec, TASKS.len(), height, grids.scroll)
+    let is_chosen = |row| grids.chosen.has(&row);
+    let grid = DataGrid::new(&spec, TASKS.len(), height, grids.scroll)
         .with_options(&options)
-        .with_selected_rows(&|row| grids.chosen.has(&row))
-        .view(cell, move |grids: &mut Grids, GridEvent { at, act }| {
-            grids.at = at;
-            if let Some(row) = at.row {
-                let top = row as f32 * ROW;
-                grids.scroll = grids.scroll.max(top + ROW - height).min(top);
-            }
-            match (act, at.row) {
-                (GridAct::Select(GridPart::All, _), _) => {
-                    grids.chosen.select_all(0..TASKS.len());
-                },
-                (GridAct::Select(_, how), Some(row)) => {
-                    grids.chosen.select(how, row, 0..TASKS.len());
-                },
-                _ => {},
-            }
-        })
+        .with_selected_rows(&is_chosen);
+    let rows = grid.view(cell, move |grids: &mut Grids, GridEvent { at, act }| {
+        grids.at = at;
+        if let Some(row) = at.row {
+            let top = row as f32 * ROW;
+            grids.scroll = grids.scroll.max(top + ROW - height).min(top);
+        }
+        match (act, at.row) {
+            (GridAct::Select(GridPart::All, _), _) => {
+                grids.chosen.select_all(0..TASKS.len());
+            },
+            (GridAct::Select(_, how), Some(row)) => {
+                grids.chosen.select(how, row, 0..TASKS.len());
+            },
+            _ => {},
+        }
+    });
+    grid.with_scrolling(rows, |grids, scroll| grids.scroll = scroll)
 }
 
 /// Rows that have so many others under them, each with those behind it while it is open.

@@ -3,9 +3,9 @@ use crate::carry::{Carry, CarryStep, HELD_ATTRIBUTE};
 use crate::component::{ComponentView, component};
 use crate::value_range::number;
 use crate::{
-    Action, AttrValue, FocusEvent, FocusPhase, GenetCtx, GenetElement, HoverEvent, Key, KeyEvent,
-    NamedKey, OptionalAction, Orientation, PointerArea, PointerEvent, ValueEvent, View, el,
-    on_focus, on_hover, on_key, on_pointer, on_value,
+    Action, AttrValue, FocusEvent, FocusPhase, GenetCtx, GenetElement, HoverEvent, KeyEvent,
+    NamedKey, OptionalAction, Orientation, PointerArea, PointerEvent, Propagation, ValueEvent,
+    View, el, on_focus, on_hover, on_key, on_pointer, on_value,
 };
 
 /// Where the two neighbours lie among the others along their split.
@@ -86,10 +86,21 @@ impl Divider {
         }
     }
 
+    /// How far a place is from the first neighbour's side of something so large.
+    fn from_first(&self, prop: &Propagation, at: (f32, f32), size: (f32, f32)) -> f32 {
+        self.along((prop.from_start(at.0, size.0), at.1))
+    }
+
     /// The share that puts the line under the pointer.
-    fn under(&self, grip: &Grip, area: Option<PointerArea>, size: (f32, f32)) -> Option<Share> {
+    fn under(
+        &self,
+        grip: &Grip,
+        prop: &Propagation,
+        area: Option<PointerArea>,
+        size: (f32, f32),
+    ) -> Option<Share> {
         let area = area?;
-        let place = self.along(area.local) - grip.at;
+        let place = self.from_first(prop, area.local, area.size) - grip.at;
         let (thickness, length) = (self.along(size), self.along(area.size));
         let share = self.between.share_at(place, thickness, length)?;
         self.moved(self.fit(share))
@@ -105,19 +116,18 @@ impl Divider {
         event.prop.prevent_default();
         match step {
             CarryStep::Touched => {
-                (grip.at, grip.before) = (self.along(event.local), self.share);
+                grip.at = self.from_first(&event.prop, event.local, event.size);
+                grip.before = self.share;
                 None
             },
-            CarryStep::Moved => self.under(grip, event.area, event.size),
+            CarryStep::Moved => self.under(grip, &event.prop, event.area, event.size),
             CarryStep::PutBack => self.moved(grip.before),
             CarryStep::TakenUp | CarryStep::PutDown => None,
         }
     }
 
     fn key(&self, grip: &mut Grip, event: &KeyEvent) -> Option<Share> {
-        let Key::Named(key) = event.key else {
-            return None;
-        };
+        let key = event.reading_key()?;
         if event.is_shortcut() {
             return None;
         }
@@ -190,7 +200,7 @@ impl Divider {
         });
         let line = on_hover(line, move |grip: &mut Grip, event: HoverEvent| {
             let follows = grip.carry.follows(&event);
-            follows.then(|| carried.under(grip, event.area, event.size))?
+            follows.then(|| carried.under(grip, &event.prop, event.area, event.size))?
         });
         let line = on_key(line, move |grip: &mut Grip, event: KeyEvent| {
             keyed.key(grip, &event)

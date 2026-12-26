@@ -1,57 +1,29 @@
 //! The running catalog follows what a person has set for every app, and what they set for it alone.
 use cambium::preferences::Preference;
 use cambium_genet_winit_host::{
-    AppCtx, Contrast, Harness, HostHooks, Init, Motion, Preferences, Scheme, inert_hooks,
+    Contrast, Harness, HostHooks, Init, Motion, Preferences, Scheme, inert_hooks,
 };
 use layout_dom_api::LayoutDom;
 use surface_api::settings::SettingValue;
-use tabard::theme::choice::ThemeChoice;
-use tabard::theme::registry::{Mode, THEME_ID_DEFAULT, ThemeRegistry};
-use tabard::{SystemLook, presentation_stylesheet, resolve_theme_choice_in};
 
 #[allow(dead_code)]
 #[path = "../../cambium/examples/component_catalog.rs"]
 mod component_catalog;
+#[path = "../examples/catalog/look.rs"]
+mod look;
 use component_catalog::{CatalogLogic, CatalogState, CatalogView};
 
 type Catalog = Harness<CatalogState, CatalogLogic, CatalogView>;
 
-fn themed(now: Preferences) -> (Mode, String) {
-    let mut choice = ThemeChoice::new(THEME_ID_DEFAULT, Some(Mode::Light));
-    choice.scheme_by_system = true;
-    let look = SystemLook {
-        high_contrast: now.contrast.is_high(),
-        dark: now.scheme.map(|scheme| scheme == Scheme::Dark),
-        reduced_motion: now.motion == Motion::Reduced,
-    };
-    let theme = resolve_theme_choice_in(&ThemeRegistry::default(), &choice, look).unwrap();
-    let mode = theme.resolved.theme_mode.unwrap();
-    let roles = component_catalog::theme();
-    let sheet = presentation_stylesheet(&theme.presentation, &mode, THEME_ID_DEFAULT, &roles);
-    (mode, sheet)
-}
-
-/// What an app does with its preferences: it shows them, themes itself by them, and hands on what
-/// the person has chosen in its rows.
-fn follow(ctx: &mut AppCtx<'_, CatalogState, CatalogLogic, CatalogView>) {
-    ctx.follow_preferences(
-        |state| state.looks,
-        |state, system| state.looks.system = system,
-    );
-    if ctx.preferences_changed {
-        *ctx.set_sheet = Some(themed(ctx.preferences).1);
-    }
-}
-
 fn open() -> Catalog {
     let hooks = HostHooks {
-        after_dispatch: Box::new(follow),
+        after_dispatch: Box::new(look::follow),
         ..inert_hooks()
     };
     let init = Init {
         state: CatalogState::default(),
         logic: component_catalog::catalog as CatalogLogic,
-        sheet: themed(Preferences::default()).1,
+        sheet: look::sheet(Preferences::default()),
         fonts: Vec::new(),
         images: Vec::new(),
     };

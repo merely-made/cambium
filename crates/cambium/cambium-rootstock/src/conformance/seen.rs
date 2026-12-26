@@ -176,22 +176,29 @@ pub(super) fn stretches(commands: &[PaintCmd], marks: &[Content]) -> (Stretches,
     (stretches, texts)
 }
 
+fn texts(window: &Window<'_>, owner: NodeId) -> impl Iterator<Item = NodeId> {
+    let children = window.dom.dom_children(owner);
+    children.filter(|node| window.is_text(*node))
+}
+
+/// Whether the words of an element are none, but an arrow or a tick.
+pub(super) fn is_sign(window: &Window<'_>, owner: NodeId) -> bool {
+    let words = texts(window, owner).filter_map(|text| window.dom.text(text));
+    let words = words.collect::<Vec<_>>().join(" ");
+    !words.trim().is_empty() && !words.contains(char::is_alphanumeric)
+}
+
 /// What says the words of a line, and how much they have to stand out.
 fn words(window: &Window<'_>, owner: u64, run: &TextRunItem) -> Option<(NodeId, Seen)> {
     let owner = NodeId::from_raw(owner);
-    let children = window.dom.dom_children(owner);
-    let texts: Vec<NodeId> = children.filter(|node| window.is_text(*node)).collect();
-    let words = texts.iter().filter_map(|text| window.dom.text(*text));
-    let words = words.collect::<Vec<_>>().join(" ");
-    let is_sign = !words.trim().is_empty() && !words.contains(char::is_alphanumeric);
-    let of = if is_sign {
+    let of = if is_sign(window, owner) {
         Seen::Mark
     } else if run.font_size >= LARGE || run.font_size >= LARGE_IN_BOLD && is_bold(window, owner) {
         Seen::LargeText
     } else {
         Seen::Text
     };
-    let own = texts.into_iter().find(|text| window.said(*text).is_some());
+    let own = texts(window, owner).find(|text| window.said(*text).is_some());
     let around = || {
         let is_said = |node: &NodeId| window.said(*node).is_some_and(|said| !is_plain(said));
         window.chain(owner).find(is_said)
@@ -199,7 +206,7 @@ fn words(window: &Window<'_>, owner: u64, run: &TextRunItem) -> Option<(NodeId, 
     Some((own.or_else(around)?, of))
 }
 
-fn is_bold(window: &Window<'_>, node: NodeId) -> bool {
+pub(super) fn is_bold(window: &Window<'_>, node: NodeId) -> bool {
     let weight = window.layout.computed_value(node, "font-weight");
     let weight = weight.and_then(|weight| match weight.as_str() {
         "bold" => Some(BOLD),

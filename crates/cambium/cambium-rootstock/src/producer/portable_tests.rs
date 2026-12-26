@@ -368,14 +368,7 @@ fn portable_refusal_preserves_live_gpu_view_and_stamp() {
             None
         }
     }
-    let surface = TestSurface(
-        genet_render_host::RenderCore::boot(netrender::NetrenderOptions {
-            enable_vello: true,
-            tile_cache_size: Some(32),
-            ..Default::default()
-        })
-        .expect("explicit GPU acceptance adapter"),
-    );
+    let surface = TestSurface(crate::test_graphics::render_core(32));
     let (dom, layout) = fixture();
     let source = std::rc::Rc::new(std::cell::RefCell::new(Source {
         unsupported: false,

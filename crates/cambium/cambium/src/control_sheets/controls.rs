@@ -113,13 +113,13 @@ pub const CONTROLS: ControlSheet = ControlSheet {
         Length "reorder-position-font-size" [] => "0.8rem";
         Color "reorder-drop-indicator-background" [] => "var(--tabard-color-accent, var(--tabard-color-primary, #3568b8))";
         Length "disclosure-trigger-padding" [] => "var(--tabard-space-3, 0.4rem) 0";
-        Color "disclosure-panel-border-left" [] => "var(--tabard-color-border, #cdd3de)";
+        Color "disclosure-panel-border-start" [] => "var(--tabard-color-border, #cdd3de)";
         Length "disclosure-panel-padding" [] => "var(--tabard-space-3, 0.4rem) var(--tabard-space-5, 0.75rem) var(--tabard-space-5, 0.75rem)";
         Color "accordion-border-top" [] => "var(--tabard-color-border, #cdd3de)";
         Color "accordion-item-border-bottom" [] => "var(--tabard-color-border, #cdd3de)";
         Color "tree-view-border" [] => "var(--tabard-color-border, #cdd3de)";
         Length "tree-view-padding" [] => "var(--tabard-space-3, 0.35rem)";
-        Length "tree-group-padding-left" [] => "var(--tabard-space-6, 1.1rem)";
+        Length "tree-group-indent" [] => "var(--tabard-space-6, 1.1rem)";
         Length "tree-item-radius" [] => "var(--tabard-radius-2, 0.2rem)";
         Length "tree-item-padding" [] => "var(--tabard-space-2, 0.25rem) var(--tabard-space-3, 0.4rem)";
         Color "tree-item-active-background" [] => "var(--tabard-color-surface-hover, #e8eef8)";
@@ -217,5 +217,7 @@ pub const CONTROLS: ControlSheet = ControlSheet {
         Length "data-grid-link-min-height" [] => "24px";
         Length "data-grid-cell-padding" [] => "var(--tabard-space-2, 0.2rem) var(--tabard-space-3, 0.4rem)";
         Color "data-grid-row-odd-background" [] => "var(--tabard-color-surface-2, #f8f9fc)";
+        Color "data-grid-selected-background" [] => "var(--tabard-color-surface-hover, #e8eef8)";
+        Color "data-grid-selected-mark" [] => "var(--tabard-color-accent, #3568b8)";
     ],
 };

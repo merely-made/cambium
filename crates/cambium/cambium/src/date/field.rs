@@ -181,10 +181,8 @@ impl DateField {
                 event.prevent_default();
                 return;
             },
-            Key::Named(key)
-                if text.composition().is_none() && !event.is_shortcut() && !event.mods.shift =>
-            {
-                Some(key)
+            _ if text.composition().is_none() && !event.is_shortcut() && !event.mods.shift => {
+                event.reading_key()
             },
             _ => None,
         };

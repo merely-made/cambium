@@ -93,31 +93,26 @@ impl WorkspaceApp {
             (Action::ScrollIntoView, WorkspaceA11yActionTarget::Frisket(node)) => {
                 self.frisket.scroll_accessible_node_into_view(node)
             },
-            (Action::Focus, WorkspaceA11yActionTarget::Frisket(node)) => self
-                .frisket
-                .accessibility_target(node)
-                .is_some_and(|target| {
-                    self.accessibility
-                        .set_focus(WorkspaceA11yFocus::Frisket(target))
-                }),
-            (Action::Click, WorkspaceA11yActionTarget::Frisket(node)) => match self
-                .frisket
-                .accessibility_target(node)
-            {
-                Some(FrisketA11yTarget::ChromeAction(action)) => self.apply_chrome_action(action),
-                Some(FrisketA11yTarget::Close(tile)) => {
-                    self.clear_chrome_address();
-                    self.clear_chrome_engine_menu();
-                    self.clear_chrome_appearance();
-                    self.apply_tile_event(TileEvent::Closed(tile), None)
+            (Action::Focus, WorkspaceA11yActionTarget::Frisket(node)) => {
+                let Some(target) = self.frisket.accessibility_target(node) else {
+                    return false;
+                };
+                let before = self.accessibility.focus.clone();
+                self.focus_chrome(target);
+                self.accessibility.focus != before
+            },
+            (Action::Click, WorkspaceA11yActionTarget::Frisket(node)) => {
+                let target = self.frisket.accessibility_target(node);
+                target.is_some_and(|target| self.press_chrome(target))
+            },
+            (
+                action @ (Action::Increment | Action::Decrement),
+                WorkspaceA11yActionTarget::Frisket(node),
+            ) => match self.frisket.accessibility_target(node) {
+                Some(FrisketA11yTarget::Divider(at)) => {
+                    self.step_divider(at, action == Action::Increment)
                 },
-                Some(FrisketA11yTarget::Tab(tile)) => {
-                    self.clear_chrome_address();
-                    self.clear_chrome_engine_menu();
-                    self.clear_chrome_appearance();
-                    self.apply_tile_event(TileEvent::Activated(tile), None)
-                },
-                None => false,
+                _ => false,
             },
             (Action::SetValue, WorkspaceA11yActionTarget::Frisket(node)) => {
                 if self.frisket.accessibility_target(node)
@@ -141,6 +136,7 @@ impl WorkspaceApp {
             (Action::Focus, WorkspaceA11yActionTarget::Document(target)) => self
                 .document_action_is_current(target, DocumentA11yAction::Focus)
                 .then(|| {
+                    self.leave_chrome();
                     self.accessibility
                         .set_focus(WorkspaceA11yFocus::Document(request.target_node))
                 })
@@ -405,11 +401,21 @@ impl WorkspaceAccessibility {
         true
     }
 
-    fn frisket_focus(&self) -> Option<&FrisketA11yTarget> {
+    /// Which of the window's own controls has the focus, and with it the keyboard.
+    pub(super) fn frisket_focus(&self) -> Option<&FrisketA11yTarget> {
         match self.focus.as_ref() {
             Some(WorkspaceA11yFocus::Frisket(target)) => Some(target),
             Some(WorkspaceA11yFocus::Document(_)) | None => None,
         }
+    }
+
+    /// Takes the focus from the window's own controls, and says whether they had it.
+    pub(super) fn leave_frisket(&mut self) -> bool {
+        let was_there = self.frisket_focus().is_some();
+        if was_there {
+            self.focus = None;
+        }
+        was_there
     }
 
     fn retain_document_namespaces(&mut self, live_sessions: &HashMap<TileId, DocumentA11ySession>) {
@@ -540,7 +546,7 @@ fn append_document_child(
                 f64::from(content_rect.y),
             )));
         }
-        if semantic.state.focused {
+        if semantic.state.focused && accessibility.frisket_focus().is_none() {
             tree.focus = global_id;
         }
         let target = DocumentA11yActionTarget {
@@ -874,7 +880,7 @@ impl WorkspaceApp {
         y: f32,
     ) -> bool {
         self.clear_chrome_address();
-        self.clear_chrome_engine_menu();
+        self.clear_chrome_menu();
         self.clear_chrome_appearance();
         let pressed = self.workspace.input(SessionInput::PointerButton {
             x,

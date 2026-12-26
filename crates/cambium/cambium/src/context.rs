@@ -40,6 +40,8 @@ pub struct GenetCtx {
     operation_handlers: HashMap<(NodeId, OperationKind), Vec<ViewId>>,
     /// What opens over the rest, with its focus scope if it is one.
     layers: HashMap<NodeId, Option<FocusScope>>,
+    /// What opens from the element around it.
+    pop_ups: Vec<NodeId>,
     /// What is to hear when a while has passed.
     waits: Vec<(NodeId, Duration)>,
     focus_request: Option<FocusRequest>,
@@ -133,6 +135,7 @@ impl GenetCtx {
             wheel_handlers: HashMap::new(),
             operation_handlers: HashMap::new(),
             layers: HashMap::new(),
+            pop_ups: Vec::new(),
             waits: Vec::new(),
             focus_request: None,
             file_request: None,
@@ -485,6 +488,15 @@ impl GenetCtx {
         } else {
             self.layers.remove(&node);
         }
+    }
+
+    pub(crate) fn set_pop_up(&mut self, node: NodeId, is_one: bool) {
+        self.pop_ups.retain(|pop_up| *pop_up != node);
+        self.pop_ups.extend(is_one.then_some(node));
+    }
+
+    pub(crate) fn pop_ups(&self) -> &[NodeId] {
+        &self.pop_ups
     }
 
     pub(crate) fn set_wait(&mut self, node: NodeId, after: Option<Duration>) {

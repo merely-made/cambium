@@ -1,8 +1,8 @@
 use crate::carry::{Carry, CarryStep, HELD_ATTRIBUTE};
 use crate::component::{ComponentView, component};
 use crate::{
-    Action, FOCUS_FOR_ATTRIBUTE, FocusWithin, GenetCtx, GenetElement, HoverEvent, Key, KeyEvent,
-    NamedKey, OptionalAction, PointerArea, PointerEvent, ValueEvent, View, el, focusable,
+    Action, FOCUS_FOR_ATTRIBUTE, FocusWithin, GenetCtx, GenetElement, HoverEvent, KeyEvent, NamedKey,
+    OptionalAction, PointerArea, PointerEvent, Propagation, ValueEvent, View, el, focusable,
     on_focus_within, on_hover, on_key, on_pointer, on_value, part, with_ids,
 };
 
@@ -13,9 +13,12 @@ pub const RESIZE_HANDLE_CSS: &str = r#"
     cursor: nwse-resize;
     pointer-events: auto;
     position: absolute;
-    right: 0;
+    inset-inline-end: 0;
     touch-action: none;
     user-select: none;
+}
+.resize-handle:dir(rtl) {
+    cursor: nesw-resize;
 }
 .resize-handle:focus-within {
     outline: 2px solid currentColor;
@@ -119,17 +122,23 @@ impl Grip {
     }
 }
 
-/// Where the pointer is. The handle moves along with what it resizes, so its own coordinates serve
-/// only if there are no others.
-fn place(local: (f32, f32), area: Option<PointerArea>) -> (f32, f32) {
-    area.map_or(local, |area| area.local)
+/// Where the pointer is, across from the side that stays put. The handle moves along with what it
+/// resizes, so its own coordinates serve only if there are no others.
+fn place(
+    prop: &Propagation,
+    local: (f32, f32),
+    size: (f32, f32),
+    area: Option<PointerArea>,
+) -> (f32, f32) {
+    let ((x, y), (width, _)) = area.map_or((local, size), |area| (area.local, area.size));
+    (prop.from_start(x, width), y)
 }
 
 impl Handle {
     fn pointer(&self, grip: &mut Grip, event: PointerEvent) -> Option<ResizeHandleEvent> {
         let step = grip.carry.pointer(&event)?;
         event.prop.prevent_default();
-        let at = place(event.local, event.area);
+        let at = place(&event.prop, event.local, event.size, event.area);
         match step {
             CarryStep::Touched => {
                 grip.from = (at, grip.size);
@@ -143,9 +152,7 @@ impl Handle {
     }
 
     fn key(&self, grip: &mut Grip, event: &KeyEvent) -> Option<ResizeHandleEvent> {
-        let Key::Named(key) = event.key else {
-            return None;
-        };
+        let key = event.reading_key()?;
         let bounds = self.bounds;
         let (width, height) = (grip.size.0 as f32, grip.size.1 as f32);
         let step = bounds.step.max(1) as f32;
@@ -237,7 +244,7 @@ impl Handle {
         .attr(FOCUS_FOR_ATTRIBUTE, part(WIDTH_PART))
         .attr(
             "style",
-            "position:absolute;right:0;bottom:0;width:18px;height:18px;",
+            "position:absolute;inset-inline-end:0;bottom:0;width:18px;height:18px;",
         );
         if grip.carry.is_moving() {
             handle = handle.attr(HELD_ATTRIBUTE, "");
@@ -248,7 +255,8 @@ impl Handle {
         });
         let handle = on_hover(handle, move |grip: &mut Grip, event: HoverEvent| {
             let follows = grip.carry.follows(&event);
-            follows.then(|| grip.follow(place(event.local, event.area), bounds))
+            let at = place(&event.prop, event.local, event.size, event.area);
+            follows.then(|| grip.follow(at, bounds))
         });
         let handle = on_key(handle, move |grip: &mut Grip, event: KeyEvent| {
             keyed.key(grip, &event)
@@ -267,7 +275,7 @@ impl Handle {
 const WIDTH_PART: &str = "width";
 
 /// Where the pointer can take the handle, which is more than the handle's own mark.
-const ROOM: &str = "bottom:0;height:24px;position:absolute;right:0;width:24px;";
+const ROOM: &str = "bottom:0;height:24px;position:absolute;inset-inline-end:0;width:24px;";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Side {

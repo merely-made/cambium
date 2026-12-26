@@ -112,16 +112,22 @@ fn fade(page: &mut Page) -> Option<TabsFade> {
 #[test]
 fn a_strip_fades_at_a_side_with_more_tabs_until_it_is_scrolled_there() {
     assert_eq!(fade(&mut Setup::default().open(App::default())), None);
-    let open = |direction| {
-        Setup::default().open(App {
+    let open = |direction, width| {
+        let setup = Setup {
+            width,
+            ..Setup::default()
+        };
+        setup.open(App {
             names: MANY.to_vec(),
             direction,
             ..App::default()
         })
     };
-    // The host has no scrolling to the left of where a strip starts, so this one stays here.
-    assert_eq!(fade(&mut open("rtl")).unwrap().sides, [1.0, 0.0]);
-    let mut page = open("ltr");
+    // The host has no scrolling to the left of where a strip starts, so there the tabs get
+    // narrower until none can. This many don't fit then either.
+    assert_eq!(fade(&mut open("rtl", 500.0)), None);
+    assert_eq!(fade(&mut open("rtl", 300.0)).unwrap().sides, [1.0, 0.0]);
+    let mut page = open("ltr", 500.0);
     assert_eq!(fade(&mut page).unwrap().sides, [0.0, 1.0]);
     let [x, y, ..] = rect(&page, "tablist", 0);
     page.wheel_at(x + 20.0, y + 10.0, 60.0, 0.0);

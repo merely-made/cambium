@@ -37,7 +37,7 @@ where
     placed_with(
         Placement::new(0.0, 0.0),
         format!(
-            "width: {}px; height: {}px; padding-left: {}px;",
+            "width: {}px; height: {}px; padding-inline-start: {}px;",
             spec.total_width(),
             spec.row_height,
             8 + 16 * level

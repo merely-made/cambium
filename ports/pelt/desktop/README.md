@@ -44,6 +44,21 @@ Closing the primary browser window while that editor holds work routes through
 the same decision. Cancel preserves both browser and editor. A failed save keeps
 the editor and primary window open with the failure visible.
 
+## Keyboard
+
+F6 leads from the page to the address, and back to the page. Tab and Shift+Tab
+go through the toolbar, the tabs, the dividers between panes and an open drawer
+in the order they are read. The engine menu, each set of radio buttons and the
+tabs of a pane are one stop each, with the arrow keys inside. Enter and Space
+press, Delete closes a tab, and the arrow keys move a divider. Escape goes back
+one step: out of the menu or the drawer to its button, then to the page. A press
+with the pointer takes the keyboard along, to a field or to the page.
+
+A tab can be dragged elsewhere, or moved from a menu: along its strip, into the
+pane beside, above or below its own, into a new pane, or into a new window. The
+Move button in the toolbar opens the menu for the pane in front. On a tab, the
+Menu key, Shift+F10 or the other button of the mouse open it.
+
 ## Native acceptance
 
 Build the executable in Turnstone with `cargo build -p pelt --bin pelt`.

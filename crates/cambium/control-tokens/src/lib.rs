@@ -2,9 +2,13 @@ use std::path::Path;
 
 pub const THEME_PREFIX: &str = "--tabard-";
 
-pub const SIZED_PROPERTIES: [&str; 9] = [
+pub const SIZED_PROPERTIES: [&str; 13] = [
     "font-size",
     "padding",
+    "padding-block",
+    "padding-inline",
+    "padding-inline-start",
+    "padding-inline-end",
     "padding-top",
     "padding-right",
     "padding-bottom",

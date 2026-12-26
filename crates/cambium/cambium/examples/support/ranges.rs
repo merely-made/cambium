@@ -21,8 +21,6 @@ impl Default for Ranges {
     fn default() -> Self {
         let paces = ["Slow", "Even", "Fast"].map(str::to_owned);
         let paces = (0..).map(f64::from).zip(paces).collect();
-        let mut back = Slider::new(0.25).with_label("From the right");
-        back.right_to_left = true;
         Self {
             size: Slider::between(8.0, 72.0, 12.0)
                 .with_steps(1.0, 8.0)
@@ -34,7 +32,7 @@ impl Default for Ranges {
                 .snapping()
                 .with_text(ValueText::Names(paces))
                 .with_label("Pace"),
-            back,
+            back: Slider::new(0.25).with_label("From the right"),
             level: Slider::new(0.6)
                 .with_orientation(Orientation::Vertical)
                 .with_label("Level"),
@@ -44,12 +42,12 @@ impl Default for Ranges {
 }
 
 fn row(id: &str, of: fn(&mut Ranges) -> &mut Slider) -> Row {
-    let id = format!("catalog-range-{id}");
     let slider = lens(|value: &mut Slider| slider(value), of);
     Box::new(
         el("div", slider)
-            .attr("id", id)
-            .attr("class", "catalog-row"),
+            .attr("id", format!("catalog-range-{id}"))
+            .attr("class", "catalog-row")
+            .attr("dir", if id == "back" { "rtl" } else { "ltr" }),
     )
 }
 

@@ -210,14 +210,7 @@ fn collect<T>(
 #[test]
 #[ignore = "actual GPU; execute the serialized native producer gate"]
 fn native_candidate_publishes_only_after_acceptance_and_discard_keeps_accepted_facts() {
-    let core = Arc::new(
-        genet_render_host::RenderCore::boot(netrender::NetrenderOptions {
-            enable_vello: true,
-            tile_cache_size: Some(8),
-            ..Default::default()
-        })
-        .expect("actual native adapter required"),
-    );
+    let core = Arc::new(crate::test_graphics::render_core(8));
     let surface = Surface(core.clone());
     let (dom, layout) = fixture();
     let source = Rc::new(RefCell::new(Source::new()));

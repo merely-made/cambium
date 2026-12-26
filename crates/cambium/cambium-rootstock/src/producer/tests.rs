@@ -193,14 +193,7 @@ impl Surface for TestSurface {
 }
 
 fn surface() -> TestSurface {
-    TestSurface(
-        genet_render_host::RenderCore::boot(netrender::NetrenderOptions {
-            enable_vello: true,
-            tile_cache_size: Some(32),
-            ..Default::default()
-        })
-        .expect("GPU producer fixture needs a headless adapter"),
-    )
+    TestSurface(crate::test_graphics::render_core(32))
 }
 
 fn pixel(

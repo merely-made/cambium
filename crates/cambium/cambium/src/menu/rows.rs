@@ -4,7 +4,7 @@ use meristem::{AnyView, ViewSequence};
 use super::{MenuPlace, first_item, menu_at};
 use crate::{
     CommandEvent, CommandItem, CommandKind, El, ElementView, GenetCtx, GenetElement, HoverEvent,
-    HoverPhase, PointerClick, PointerRest, el, on_click, on_hover, on_pointer_rest,
+    HoverPhase, PointerClick, PointerRest, el, on_click, on_hover, on_pointer_rest, pop_up,
 };
 
 pub(crate) type MenuView<State> = Box<dyn AnyView<State, CommandEvent, GenetCtx, GenetElement>>;
@@ -86,10 +86,11 @@ fn part<State: HoldsMenu>(menu: &Menu<'_>, path: Vec<usize>, marked: bool) -> Me
         return Box::new(row);
     }
     let submenu = menu.place.shows(&path).then(|| {
-        looking("div", menu_rows::<State>(menu, &path), look.submenu)
+        let submenu = looking("div", menu_rows::<State>(menu, &path), look.submenu)
             .attr("id", row_id(menu.id, &path) + "-menu")
             .attr("role", "menu")
-            .attr("aria-label", item.label.clone())
+            .attr("aria-label", item.label.clone());
+        pop_up(submenu)
     });
     Box::new(looking("div", (row, submenu), look.branch))
 }

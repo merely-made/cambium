@@ -1,6 +1,6 @@
 # Standards conformance: controls, assistive technology, automation and diagnostics
 
-**Status:** 2026-12-26: CF1 to CF6 and CF8 to CF12 are on main, and so are CF7's focus ring, pressed look and system preferences. Pelt uses the preferences, and Knot, Cleromancy, Turnstone and Woodshed with Hocket and Redshank do on their own mains. CF7's right to left and CF13 are not on main. Mark has answered all five questions (Decisions).
+**Status:** 2026-12-26: CF1 to CF12 are built. CF13 has run on Windows, Linux and macOS and in Chromium; the ARIA checker over the browser's mirror waits for Mark's yes to download it. Pelt, Knot, Cleromancy, Turnstone and Woodshed with Hocket and Redshank follow the system's preferences, each on its own main. Mark has answered all five questions (Decisions).
 
 **For:** everything in Cambium that a published accessibility or automation standard speaks to: what a control says and does, what assistive technology can do to it, how a script finds and operates it, and how the result is checked. Mark, 2026-12-22: "i authorize a max, ultra opus 5.6 thread to work on standards conformance. implementing ui staples, performance, really anything's good automation, diagnostics, accessibility, all sound reasonable to me. plans on hand?"
 
@@ -322,14 +322,17 @@ A host asks `run_wakes` when it has to come back, and `IdlePolicy::WakeAfter` ca
 
 **What lists share**, so each rule is written and tested once:
 
-- `ListNavigation { len, page, wrap, axis, right_to_left }` says where a key leads among the items that can be used. With Ctrl, Alt or Meta a key is not the list's. Menus step on disabled items, which then say why they are off. Other lists pass them over, as before.
+- `ListNavigation { len, page, wrap, axis }` says where a key leads among the items that can be used. With Ctrl, Alt or Meta a key is not the list's. Menus step on disabled items, which then say why they are off. Other lists pass them over, as before.
 - `TypeAhead { pause }` finds the next item that starts with what was typed. One letter over and over goes through the items that start with it, and a second's pause begins a new word. A host puts the time on each `KeyEvent`. Without one, every letter begins a new word.
 - `with_ids` (CF3) gives a control's parts ids of their own, so two copies on a page never share an `aria-controls` target.
 - The item that `aria-activedescendant` names is scrolled into view when a key or a click has moved it.
 - `on_focus_within(child, |state, FocusWithin { within }| ..)` hears when the focus comes into an element or leaves it.
-- `ValueRange { min, max, step, page, snaps, right_to_left }` says where a key leads from a value and fits what a request asks for. `ValueText` says a value as a number, a percentage, with a unit or by name.
+- `ValueRange { min, max, step, page, snaps }` says where a key leads from a value and fits what a request asks for. `ValueText` says a value as a number, a percentage, with a unit or by name.
 - `Pick::{Only, Toggle, Through}` and `SelectedItems<Id>` hold what is selected, by names that items keep when their order changes. Ctrl and Shift mean the same in every list.
 - What can be dragged can also be moved with two presses: one takes it up, the next puts it down (WCAG 2.5.7). Escape puts it back.
+- `pop_up(child)` marks what opens from the element around it: the list of a select or combo box, a menu, a submenu, a popover's panel. The host keeps that and every tip in view. It measures the room that the window and the boxes around it leave, and where there is none it takes the other side: above a box at the lower edge, to the left of a menu at the right edge, with the menus further in after it. What fits on neither side takes the roomier one, gets lower and scrolls. It stays where it is while the page scrolls. An app marks a pop-up of its own the same way.
+- `TileTree::moves(tile)` lists every way that a workspace pane can go: along its own tabs, into the pane on each side, into a new pane, out of the window. Each comes with the event that takes it there, the one a drag sends. `pane_move_items` makes the items of a menu from them, with `PaneMoveWords` in the app's language.
+- A scroll bar is painted over its box and not over what has opened above it. A menu hides the stretch it covers and takes the presses there, and behind a dialog the bars of the page don't show.
 
 **What Tab stops at.** An element with a `tabindex` below 0 can be focused by a press, a key handler or a request, and Tab passes it over, as in HTML. That gives each list one stop: the selected item, or the first that can be used. When an item with the focus goes away, the focus moves to its list's stop. When something else goes, or a press lands on nothing, Tab goes on from that place. `focusables()` still lists everything that can have the focus; `tab_stops()` lists where Tab stops.
 
@@ -356,7 +359,6 @@ A host asks `run_wakes` when it has to come back, and `IdlePolicy::WakeAfter` ca
 Left as they are, and open to a change:
 
 - Arrow keys pass over disabled items outside menus. The patterns allow stopping at them too, which tells a person that they exist.
-- A submenu near the right edge of the window is not turned to the other side.
 - `CommandState` keeps `selected`, `submenu` and `submenu_selected` beside the new path, because Isocosm sets them.
 
 **When a click happens** (the coordinator's call, below). A press does at once what has to follow the pointer: it moves the focus and the caret, and reaches pointer handlers and leaves. The click comes with the release, to the nearest element that holds both what was pressed and what is under the pointer then. Letting go elsewhere, a cancel, or a drag that a handler has taken calls it off. Scripts and assistive requests click in one step as before.
@@ -436,13 +438,20 @@ As built, in Cambium:
 - What has the focus shows it after a key or a request and not after a press, and a text field always does. Sheets ask with `:focus-visible`, and with `:active` for what is held down. When the keyboard leaves the window, or the page's part, the ring and the caret go with it. An app that lays its own trees out passes the same through `OwnedLayout::interact(dom, Interaction)`.
 - Every control has the same ring, from two tokens, `--cambium-focus-ring-color` and `--cambium-focus-ring-width`. The [control tokens](../technical_architecture/control-tokens.md) say which colour it has where. Genet's own ring shows where a sheet has none.
 - The default border of fields, lists and panels is `#788396` instead of `#8b96a8`, so it stands out at 3 to 1. A selected tree row has a bar beside it as well as another background.
+- An app says `dir="rtl"` on its root or on any part, and `dir="auto"` works too. The sheets place everything from the side where lines begin, with logical properties, and mirror what has a direction under `:dir(rtl)`.
+- The runner hands each key and pointer event the direction of the element it is for. `KeyEvent::reading_key` changes Left and Right places in a right-to-left part, and `PointerEvent::from_start` measures from the side where lines begin. Lists, trees, grids, sliders, menus, calendars, dividers and the corner to resize ask for those, so a control takes no direction of its own.
+- The catalog has a switch, "Read from right to left", which turns it round while it runs.
+- A state that colour shows is shown a second way as well: the highlighted row of a menu bar's menu has a bar beside it, and the border of a field with a mistake is twice as thick. The checker's rule `state-visible` (CF8) looks for what is missing.
+
+- Pelt's toolbar, tabs, dividers and drawers take the keyboard. F6 leads there and back, and Tab, the arrow keys, Enter, Space, Delete and Escape do there what they do in Cambium's own controls. The keyboard's focus and a screen reader's are one and the same.
+- Pelt's tabs move from a menu as well as by dragging. "Move" in the toolbar opens it for the pane in front, and the Menu key, Shift+F10 or the other button of the mouse on a tab. The focus goes along with the tab.
 
 Still to come:
 
 - Turnstone follows the system and has no choices of its own yet. It keeps its settings in Mere's `pandect`, which needs a field for them.
 - In Pelt the text of the viewer for a single document doesn't follow the text size, and a document isn't told about contrast and motion: a Genet session takes a preferred colour scheme only.
-- A state that colour shows is shown a second way as well.
-- `ListNavigation::right_to_left` and logical properties in the sheets carry right-to-left. Genet already lays out `direction: rtl`. A picture of the catalog shows what is on the wrong side: the bar beside a selected row, the indent of a tree, the corner to resize, the gap between a check box and its label, and the arrow of a closed branch.
+- Pelt draws its toolbar from a copy of a Cambium page that has no handlers, so its address and its search field take letters and Backspace only. On a Rootstock host they would be Cambium's text fields.
+- A box in a right-to-left part that is too wide for its place can't be scrolled to its end yet. Genet gives a scroll range to the right and below only, and changes that when scrollable overflow moves into Buckram's fragment tree.
 
 **Done when:** changing each setting on Windows, macOS, Linux and in a browser changes a running catalog, an app override wins, and the catalog passes contrast and target checks in every Tabard theme and density, at 200% text, 320 px wide and right-to-left.
 
@@ -465,6 +474,8 @@ Still to come:
 | The focused control is not fully covered | 2.4.11 |
 | Contrast and target size (CF7) | 1.4.3, 1.4.11, 2.5.8 |
 | What has the focus looks different from when it has not | 2.4.7 |
+| A state shows to someone who can't tell colours apart | 1.4.1 |
+| All of a control can be scrolled to, and a window that scrolls down doesn't scroll sideways | 1.4.10 |
 | The tree says which language it is in | 3.1.1 |
 
 A finding names the rule, node, authored key, role, name and measured value. A waiver names the rule and node, and carries a reason.
@@ -472,9 +483,11 @@ A finding names the rule, node, authored key, role, name and measured value. A w
 - The rules that need only the tree are in `uxtree::conformance`. What has to be measured in a window comes from Rootstock's `conformance`: contrast, the size of targets, what covers a control, and which offered action nothing takes. `Host::conformance` and the desktop harness's `conformance` give the report.
 - Contrast is worked out from the paint list, letter by letter and edge by edge, against what is painted below. A picture, a gradient or a filter leaves that open, and the report says how much was left out.
 - In a script `conforms` checks the window as it stands, and `conforms in <control>` one control with all that is in it, such as a dialog that has opened. `waive <rule> <control> because <reason>` before it excuses one fault, for the next check only, and a waiver that excuses nothing fails. The report is in the lane's receipt.
-- The component catalog passes at both widths, and its script checks each state that it brings up. It is allowed one thing, with its reason: ARIA has no place for the buttons that close a tab.
+- The component catalog passes at both widths, and its script checks each state that it brings up. It is allowed one thing, with its reason: ARIA has no place for the buttons that close a tab. From right to left in a narrow window it is allowed a second one: the last column of its task table lies where Genet doesn't scroll to yet.
 - All of a window is looked at, also what has to be scrolled to. For that the checker scrolls a layout of its own, so nothing moves on the screen. A small target is compared with what was in view together with it, and with a part of something only where that part is.
+- What no scrolling shows is worked out from the boxes around a control: what each of them cuts off, and how far it scrolls. Where an app takes the wheel itself, as a grid does for its rows, what its boxes cut off counts as shown, unless they scroll by their style. Of controls that lie in each other only the outermost is named. A window narrower than 320 px may scroll both ways, and of any other the parts that are too wide are named.
 - Each stop of the Tab key gets the focus in that layout, is brought into view, and is painted with its ring and without. A button with a drawn shape draws its ring itself, so the checker draws it again with the focus and without. No difference is a fault (2.4.7), and so are a ring under 3 to 1 (1.4.11) and a stop that lies altogether under something else (2.4.11). A text field is excused from the first two: it shows a caret.
+- A tab, option, row, button or field that is selected, pressed, checked, current or invalid is held against the nearest one beside it that isn't, along both edges and through the middle. They have to differ by 3 to 1 somewhere (WCAG's G183), or by a sign or the weight of their words. A field that says in words what is wrong with it is excused.
 - A ring outside a control has the theme's focus colour. One inside a filled or clipping part lies inside it (`outline-offset: inset`) and has the colour of its text.
 
 **Done when:** each rule has a tree that passes and one that fails, the catalog test runs the checker over every state, and a Mandrake step runs it on a live window and writes the findings into the report.
@@ -559,6 +572,14 @@ U4 in `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-06
 - **macOS and Linux:** the same flows through each platform's accessibility API on a fleet machine.
 - **Browser:** a published ARIA checker over the mirror DOM in Chromium, and the same flows by keyboard.
 - `scripts/windows-actions-receipt.ps1` and `cambium-genet-web-host/examples/actions_page/run.mjs` already drive one shared page on Windows and in Chromium for the actions CF2 routes. These flows extend them.
+
+As built:
+
+- The desktop example `catalog` (`cambium-genet-winit-host/examples/catalog.rs`) opens the catalog in a window. It follows the system's contrast, text size and motion, and light or dark, unless its rows for them say otherwise.
+- `scripts/windows-catalog-receipt.ps1` operates it through UI Automation, and `scripts/linux-catalog-receipt.py` through AT-SPI, each from a process of its own. The Linux script starts a private session for it, with a compositor, a bus and settings of its own, so it can change contrast, text size and motion there and touches nothing of the person's.
+- On macOS another process needs a permission that only a person can give. So `catalog --operate` asks its own window, through what it answers to NSAccessibility. A program that a shell starts doesn't become active there, and its window never has the keyboard, so `scripts/macos-catalog-receipt.py` opens the catalog as an app.
+- `cambium-genet-web-host/examples/catalog_page/run.mjs` does the same in Chromium with keys alone and reads the results in the mirror. With the path of axe-core in the variable `AXE` it also runs that checker over the mirror.
+- A check looks at what a person would hear or see next. Where a platform doesn't pass on that something is expanded, it looks for what opened.
 
 **Done when:** each flow has a run on the platform it names, recorded as a machine run.
 
@@ -705,6 +726,24 @@ Found by building CF6 and by the checker in the whole window, 2026-12-26:
 - An icon that opens a popover showed its name beside it wherever the title bar's sheet was missing. `Popover::with_tooltip` puts the name in a tooltip, for everywhere but a title bar.
 - Genet takes a cell's padding off the width of its words, which don't have it, so the columns of a table that is no wider than its words touch. Its standards session has corrected that on its branch. The interaction history is as wide as its place, which leaves the columns room.
 
+Found by operating the catalog from outside, 2026-12-26:
+
+- Genet refused a frame that took longer than five seconds, the app's own drawing included, and then every frame after it. A window that met this once, as on a busy machine, kept its last picture or none until it was closed. Genet waits for a late frame now and shows it when it comes. Its path for pages with WebGPU (`browser_frame.rs`) still gives up for good; only Genet's own Ortet uses that one.
+- A program's main thread has 1 MB of stack on Windows. In a debug build the host held an app's whole state there several times over, so Woodshed's ran out as it started. The state is boxed now, and the copies are gone before the first frame. The catalog's view needed more than 1 MB as well, until its sections became functions of their own.
+- `accesskit_windows` 0.35.3 passes on that a field is required, and its description, but not that it holds a mistake. A field's description says so in words.
+- In a session without a keyboard no window has the focus, so the Linux script gives its private compositor one and presses Shift once.
+- What a colour alone showed: the selected cell of a grid and a pressed button of a toolbar. Each has a frame now.
+- The window host never told AccessKit that its window has the keyboard. The Windows adapter finds out by itself. On Linux and macOS nothing in a Cambium app was ever said to have the focus, so a screen reader could follow none of its moves. The host passes it on now, and so does it pass on where the window is after a move. Genet's bridge asks the window once as it is installed, which serves its other users too.
+- winit 0.31.0-beta.5 can tell of a window's focus in the wrong order on macOS. An event that comes while another one is handled waits, and the next one overtakes it. A window that opened behind another app believed that it had the keyboard, and showed a caret. The host asks the window itself now. Turnstone, Pelt and Ortet have shells of their own, which still go by the events.
+- A plain box that its author names was published with that name and without its words, so what a disclosure opens went unheard. ARIA allows no name on a box without a role. Genet publishes the words now, and the disclosure gives its panel no name.
+- NVIDIA's Vulkan driver for Windows (`nvoglv64.dll`, 32.0.16.1088) can wait for itself for good. While it makes a device it holds a lock of its own and loads a library, for which it needs the lock of Windows' loader. When another thread ends just then, Windows holds the loader's lock and tells the driver, which wants its own. Rootstock's tests made 20 devices while test threads end all the time, and stood still in about one run of five. They share one device now. An app makes one as it starts, so it can meet this too, though rarely.
+- Since those tests share a device, one of them failed now and then to read its picture back. A poll collects the callbacks of the whole device before it calls them. When another thread's poll had taken one along, the thread that waited for it came back with nothing, and Genet refused the picture. It waits for the callback now.
+- A menu of the menu bar was narrower than its rows from right to left, so words lay over each other. It asks for the width of its rows now, which every direction gets the same.
+- A `DataGrid` scrolls only when its app scrolls it. Of the catalog's two, one scrolled by keys alone and the other, with 10,000 rows, not at all. `DataGrid::with_scrolling` gives a grid the wheel, and a table the keys as well.
+- Sliders, selects, setting rows and rows of tabs kept their width in a narrow window. They shrink or wrap now.
+- What is open in a part of the page that cuts it off stayed where its styles put it when the window showed another piece of that part as it opened. It is placed in all of that part then.
+- `overlay_surface` covers the area that its app names with a layer for the press that closes it. An area larger than its place made the window scroll sideways, as in the catalog, whose stage cuts it off now.
+
 Who outside Cambium uses what CF2 changed, by `git grep` and reading in Turnstone, Graphshell, Woodshed, Knot, Isocosm, Cleromancy, Genet, Mere and Eidetic:
 
 - Turnstone's canvas reader tests use `A11yAction::Click` by value. Nobody uses `A11yDispatch`. Turnstone matches `cambium::Key` exhaustively, so it gained no variant.
@@ -717,6 +756,7 @@ Read from source:
 
 - `map_parts` (`cambium-winit-a11y/src/lib.rs`) maps Click, Focus and finite numeric SetValue. Every other action returns `None`.
 - In `accesskit_windows` 0.35.3, `set_expanded` sends Expand or Collapse, `IValueProvider::SetValue` sends text, `ScrollIntoView` sends ScrollIntoView, and selecting an item sends Click. In `accesskit_consumer` 0.39.3, `is_invocable` is false for anything that supports toggle or expand and collapse.
+- 2026-12-26, for AccessKit to add: on Linux `accesskit_atspi_common` 0.21.2 publishes neither that something is expanded, nor that a field holds a mistake, nor what a closed select box has chosen. On macOS `accesskit_macos` 0.27.3 doesn't say that something is expanded, and calls a heading's role "Heading" where browsers say "AXHeading". The checks of CF13 look at what opens instead.
 - Genet's `neutral_actions` (`genet-render/src/a11y.rs`) advertises Click for thirteen roles. Option, tree item, grid cell, row and column header are not among them, so selecting an option through UI Automation is refused as unsupported.
 - `apply_a11y_requests` (`cambium-rootstock/src/frame/accessibility.rs`) reports `Dispatched` for a node whether or not a handler took it.
 - `trait Leaf::event` is declared and never called; `LeafEvent` and `LeafAction` are empty.
@@ -728,6 +768,7 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-26: CF13 and the rest of CF7 and CF8 landed on main. Scripts work the catalog from outside on Windows, Linux and macOS and in Chromium, and what they found is corrected: a screen reader on Linux and macOS hears where the focus is, and a window on macOS says that it has the keyboard only when it does. Everything reads from right to left as well. A list or menu at the edge of the window opens where it can be seen. Two new rules look for states that only colour shows and for what no scrolling reaches. Pelt's toolbar, tabs, dividers and drawers take the keyboard.
 - 2026-12-26: CF6, CF10 and the rest of CF8 landed on main. The new controls are number, search, password and date fields, a combo box, list boxes, progress bars and meters, notices, dialogs, tooltips, links, tree grids, and a command palette with a real text field, which Knot uses. The checker goes through the whole window and measures the focus ring, and the catalog passes in each state that its script brings up. A history of what was done in a window says how it was done and what came of it, and never what was typed.
 - 2026-12-26: Pelt, Knot, Cleromancy, Turnstone, Woodshed, Hocket and Redshank follow the system's contrast, text size and motion. All but Turnstone have a row for each in their settings. An app needs two calls for it, `follow_preferences` and `preference_rows`.
 - 2026-12-26: Knot, Cleromancy and Turnstone follow the click on release and the reworked controls, each on its main.

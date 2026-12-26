@@ -1,6 +1,8 @@
 use super::*;
 use accesskit::{Node, Toggled, TreeInfo};
 
+mod whole;
+
 struct Part {
     node: Node,
     holds: Vec<Part>,
@@ -72,7 +74,9 @@ fn fine() -> Facts {
         covered: Some(Vec::new()),
         unmarked: Some(Vec::new()),
         contrasts: Some(Vec::new()),
+        states: Some(Vec::new()),
         targets: Some(Vec::new()),
+        cut_off: Some(Vec::new()),
         ..Facts::default()
     }
 }
@@ -430,6 +434,27 @@ fn what_the_host_found_is_reported_where_it_is() {
         },
         r#"target-size: Button "Save as" is 20 by 30 px and close to Button "Close" (WCAG 2.5.8)"#,
     );
+    let looks = |ratio| StateLook {
+        state: "pressed",
+        ratio,
+    };
+    case(&|facts| facts.states = Some(vec![(at(2), looks(3.0))]), "");
+    case(
+        &|facts| facts.states = Some(vec![(at(2), looks(1.25))]),
+        r#"state-visible: Button "Save as" is pressed, and only 1.25 to 1 from one that isn't, under 3 (WCAG 1.4.1)"#,
+    );
+    case(
+        &|facts| facts.cut_off = Some(vec![(at(2), [12.0, 0.0])]),
+        r#"reflow: Button "Save as" has 12 px of its width out of view, wherever it is scrolled to (WCAG 1.4.10)"#,
+    );
+    case(
+        &|facts| facts.cut_off = Some(vec![(at(2), [12.0, 30.0])]),
+        r#"reflow: Button "Save as" has 12 px of its width and 30 px of its height out of view, wherever it is scrolled to (WCAG 1.4.10)"#,
+    );
+    case(
+        &|facts| facts.too_wide = vec![(at(2), 40.0)],
+        r#"reflow: Button "Save as" is 40 px too wide, so the window scrolls sideways as well as down (WCAG 1.4.10)"#,
+    );
     for (facts, wanted) in cases {
         let wanted: Vec<&str> = Some(wanted)
             .filter(|line| !line.is_empty())
@@ -519,77 +544,4 @@ fn a_part_of_a_window_is_checked_alone() {
     assert_eq!(look(Some(at(4))), (2, vec![5], (0, 1)));
     assert_eq!(look(Some(at(6))), (1, vec![6], (0, 1)));
     assert_eq!(look(Some(at(9))), (0, vec![], (0, 1)));
-}
-
-#[test]
-fn a_rule_without_facts_is_named() {
-    let tree = window([button("Save")]);
-    let look = |facts: &Facts| {
-        let report = inspect(TreeId::ROOT, std::slice::from_ref(&tree), None, facts, &[]);
-        assert!(report.findings.is_empty(), "{:?}", report.findings);
-        assert_eq!(report.nodes, 2);
-        report.unchecked
-    };
-    let unknown = [
-        Rule::LabelInName,
-        Rule::NameAllowed,
-        Rule::RequiredState,
-        Rule::Reference,
-        Rule::TabStop,
-        Rule::Route,
-        Rule::FocusCovered,
-        Rule::FocusVisible,
-        Rule::Contrast,
-        Rule::TargetSize,
-    ];
-    assert_eq!(look(&Facts::default()), unknown);
-    assert_eq!(look(&fine()), [Rule::TabStop]);
-}
-
-#[test]
-fn an_unsound_tree_is_read_once() {
-    let mut tree = window([button("Save"), part(Role::Group, "Page", [button("Next")])]);
-    tree.nodes[2]
-        .1
-        .set_children(vec![NodeId(1), NodeId(2), NodeId(4), NodeId(9)]);
-    let report = inspect(
-        TreeId::ROOT,
-        std::slice::from_ref(&tree),
-        None,
-        &fine(),
-        &[],
-    );
-    assert_eq!((report.nodes, report.findings.len()), (4, 0));
-    let empty = inspect(TreeId::ROOT, &[], None, &fine(), &[]);
-    assert_eq!((empty.nodes, empty.findings.len()), (0, 0));
-}
-
-#[test]
-fn a_guest_is_read_where_it_is_grafted() {
-    let guest_id = crate::tree_id_for_path("conformance/guest");
-    let mut guest = window([button("")]);
-    guest.tree_id = guest_id;
-    guest.focus = NodeId(2);
-    let slot = part(Role::Group, "Guest", []).with(|node| node.set_tree_id(guest_id));
-    let mut host = window([
-        slot,
-        part(Role::Switch, "Wrap", []).with(|node| node.set_toggled(Toggled::True)),
-    ]);
-    host.focus = NodeId(2);
-    let report = inspect(TreeId::ROOT, &[host, guest], None, &fine(), &[]);
-    let found: Vec<(Rule, TreeId, NodeId)> = report
-        .findings
-        .iter()
-        .map(|one| (one.rule, one.tree, one.node))
-        .collect();
-    assert_eq!(found, [(Rule::Name, guest_id, NodeId(2))]);
-}
-
-#[test]
-fn every_rule_has_a_name_of_its_own() {
-    for rule in Rule::ALL {
-        assert_eq!(Rule::from_token(rule.token()), Some(*rule));
-        assert!(!rule.source().is_empty());
-    }
-    assert_eq!(Rule::from_token("contrasts"), None);
 }

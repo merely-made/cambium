@@ -402,14 +402,20 @@ where
         self.projection(id)?.tree.modal_scope()
     }
 
-    pub fn open_layers(&self, id: ProjectionId) -> Vec<(NodeId, f32)> {
+    pub fn open_layers(&self, id: ProjectionId) -> Vec<crate::OpenOver> {
         self.projection(id)
             .map_or_else(Vec::new, |p| p.tree.open_layers())
     }
 
-    pub fn move_layer(&mut self, id: ProjectionId, node: NodeId, by: f32, margins: (f32, f32)) {
+    pub fn move_layer(
+        &mut self,
+        id: ProjectionId,
+        node: NodeId,
+        shift: crate::Shift,
+        margins: [f32; 4],
+    ) {
         if let Some(Some(projection)) = self.projections.get_mut(id.0) {
-            projection.tree.move_layer(node, by, margins);
+            projection.tree.move_layer(node, shift, margins);
         }
     }
 

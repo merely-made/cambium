@@ -45,14 +45,7 @@ impl HostWindow for Window {
 #[test]
 #[ignore = "actual GPU; serialized common pre-fix/post-fix redraw boundary control"]
 fn redraw_returns_while_the_native_frame_is_receiving() {
-    let core = Arc::new(
-        RenderCore::boot(netrender::NetrenderOptions {
-            enable_vello: true,
-            tile_cache_size: Some(16),
-            ..Default::default()
-        })
-        .expect("the control requires an actual headless adapter"),
-    );
+    let core = Arc::new(crate::test_graphics::render_core(16));
     let mut state = HostState::<(), Logic, Child>::new();
     state.shared.render_core = Some(core.clone());
     state.surface = Some(Box::new(HeadlessSurface(core.clone())));

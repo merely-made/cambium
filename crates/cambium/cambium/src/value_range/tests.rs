@@ -1,5 +1,5 @@
 use super::*;
-use crate::Modifiers;
+use crate::{Key, Modifiers};
 
 fn after(range: ValueRange, from: f64, keys: &[NamedKey]) -> f64 {
     keys.iter().fold(from, |value, key| {
@@ -17,10 +17,6 @@ fn keys_step_page_and_go_to_the_bounds() {
         snaps: false,
         ..tenths
     };
-    let mirrored = ValueRange {
-        right_to_left: true,
-        ..tenths
-    };
     for (range, from, keys, there) in [
         (tenths, 0.0, &[ArrowRight, ArrowRight, ArrowUp][..], 0.3),
         (tenths, 0.3, &[ArrowLeft, ArrowDown], 0.1),
@@ -33,11 +29,13 @@ fn keys_step_page_and_go_to_the_bounds() {
         (twos, 10.0, &[ArrowUp], 11.0),
         (twos, 11.0, &[ArrowDown], 10.0),
         (any, 0.34375, &[ArrowUp], 0.44375),
-        (mirrored, 0.5, &[ArrowRight], 0.4),
-        (mirrored, 0.5, &[ArrowLeft], 0.6),
-        (mirrored, 0.5, &[ArrowUp], 0.6),
     ] {
         assert_eq!(after(range, from, keys), there, "{keys:?} from {from}");
+    }
+    for (key, there) in [(ArrowRight, 0.4), (ArrowLeft, 0.6), (ArrowUp, 0.6)] {
+        let event = KeyEvent::new(Key::Named(key));
+        event.prop.set_right_to_left(true);
+        assert_eq!(tenths.go(&event, 0.5), Some(there), "{key:?}, from the right");
     }
 }
 

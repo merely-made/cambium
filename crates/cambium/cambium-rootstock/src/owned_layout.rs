@@ -167,11 +167,15 @@ impl OwnedLayout {
         ))
     }
 
-    /// Where an element's box begins across the document, however far that is scrolled, and how wide
-    /// it is.
-    pub(crate) fn start_and_width(&self, node: NodeId) -> Option<(f32, f32)> {
+    /// Where an element's box is in the document, however far that is scrolled.
+    pub(crate) fn page_rect(&self, node: NodeId) -> Option<(f32, f32, f32, f32)> {
         let fragment = self.fragments.get(node)?;
-        Some((fragment.x, fragment.width))
+        Some((fragment.x, fragment.y, fragment.width, fragment.height))
+    }
+
+    /// Where an element's box begins across the document, and how wide it is.
+    pub(crate) fn start_and_width(&self, node: NodeId) -> Option<(f32, f32)> {
+        self.page_rect(node).map(|(x, _, width, _)| (x, width))
     }
 
     pub(crate) fn walk_painted_geometry<'a, D: LayoutDom<NodeId = NodeId>>(
@@ -205,6 +209,16 @@ impl OwnedLayout {
         dom: &D,
         node: NodeId,
     ) -> Option<(f32, f32, f32, f32)> {
+        let rect = self.uncut_rect(dom, node)?;
+        intersect(rect, (0.0, 0.0, self.viewport.0, self.viewport.1))
+    }
+
+    /// What the boxes around an element leave of it, whether the window shows that or not.
+    pub(crate) fn uncut_rect<D: LayoutDom<NodeId = NodeId>>(
+        &self,
+        dom: &D,
+        node: NodeId,
+    ) -> Option<(f32, f32, f32, f32)> {
         let mut rect = self.painted_rect(dom, node)?;
         let mut ancestor = dom.parent(node);
         while let Some(current) = ancestor {
@@ -213,7 +227,7 @@ impl OwnedLayout {
             }
             ancestor = dom.parent(current);
         }
-        intersect(rect, (0.0, 0.0, self.viewport.0, self.viewport.1))
+        Some(rect)
     }
 
     fn content_scroll<D: LayoutDom<NodeId = NodeId>>(&self, dom: &D, node: NodeId) -> (f32, f32) {
@@ -265,6 +279,10 @@ impl OwnedLayout {
 
     pub fn computed_value(&self, node: NodeId, property: &str) -> Option<String> {
         self.styles.computed_style(node, property)
+    }
+
+    pub(crate) fn computed_px(&self, node: NodeId, property: &str) -> f32 {
+        computed_px(&self.styles, node, property)
     }
 
     pub fn computed_custom_property(&self, node: NodeId, name: &str) -> Option<String> {
@@ -368,23 +386,14 @@ fn text_rect_command(rect: genet_livery::TextRect, color: ColorF) -> PaintCmd {
     })
 }
 
-fn content_extent<D: LayoutDom<NodeId = NodeId>>(
-    dom: &D,
+/// How far the page reaches along the axes the window scrolls.
+fn content_extent(
     styles: &StylePlane<NodeId>,
     fragments: &LiveryLayout<NodeId>,
-    window_axes: (bool, bool),
+    (scrolls_x, scrolls_y): (bool, bool),
 ) -> (f32, f32) {
-    let mut extent = (0.0, 0.0);
-    extend_scroll_extent(
-        dom,
-        styles,
-        fragments,
-        dom.document(),
-        (0.0, 0.0),
-        window_axes,
-        &mut extent,
-    );
-    extent
+    let (x, y) = genet_livery::page_extent(styles, fragments);
+    (if scrolls_x { x } else { 0.0 }, if scrolls_y { y } else { 0.0 })
 }
 
 fn elapsed_us(elapsed: crate::Duration) -> u64 {
@@ -504,10 +513,14 @@ pub(crate) use text_measure::{BlankLines, LaidText, Letter, on_one_line, union};
 #[cfg(test)]
 mod text_measure_tests;
 
+#[path = "owned_layout/room.rs"]
+mod room;
+pub(crate) use room::Room;
+
 #[path = "owned_layout/scrolling.rs"]
 mod scrolling;
 
-use scrolling::{element_scroll_range, extend_scroll_extent};
+use scrolling::element_scroll_range;
 
 #[path = "owned_layout/scrollbars.rs"]
 pub(crate) mod scrollbars;

@@ -65,3 +65,29 @@ fn an_outermost_box_that_changes_keeps_deciding_whether_the_window_scrolls() {
         assert!(!clips_content(&layout.styles, node), "{declarations}");
     }
 }
+
+#[test]
+fn a_box_scrolls_only_as_far_as_its_content_reaches() {
+    for (declarations, expected) in [
+        ("height:50px;", (0.0, 0.0)),
+        // Over the padding to the edges of the box, and no further.
+        ("height:50px;margin:0 -20px;", (0.0, 0.0)),
+        ("height:50px;width:230px;", (30.0, 0.0)),
+        ("height:150px;", (0.0, 50.0)),
+        ("height:100px;margin-bottom:15px;", (0.0, 15.0)),
+    ] {
+        let mut dom = ScriptedDom::new();
+        let document = dom.document();
+        let outermost = div(&mut dom, document, "");
+        let around = "width:200px;height:100px;padding:0 20px 10px;overflow:auto;";
+        let scroller = div(&mut dom, outermost, around);
+        div(&mut dom, scroller, declarations);
+        let (width, height) = VIEWPORT;
+        let layout = OwnedLayout::new(&dom, &[""], width, height, &[], &Default::default());
+        assert_eq!(
+            element_scroll_range(&dom, &layout.styles, &layout.fragments, scroller),
+            expected,
+            "{declarations}"
+        );
+    }
+}

@@ -17,6 +17,11 @@ where
     Action: 'static,
     V: View<State, Action, GenetCtx, Element = GenetElement>,
 {
+    /// Tells what hears an event next which way its part of the window reads.
+    pub(super) fn say_direction(&self, node: NodeId, prop: &Propagation) {
+        prop.say_direction(&self.dom.borrow(), node);
+    }
+
     pub(super) fn route_pointer_without_rebuild(
         &mut self,
         state: &mut State,
@@ -26,6 +31,7 @@ where
         let Some(path) = self.ctx.pointer_handler(node).map(<[ViewId]>::to_vec) else {
             return false;
         };
+        self.say_direction(node, &event.prop);
         let Self {
             view,
             view_state,
@@ -377,6 +383,7 @@ where
         let Some(path) = self.ctx.hover_handler(node).map(<[ViewId]>::to_vec) else {
             return Vec::new();
         };
+        self.say_direction(node, &event.prop);
         let actions = self.deliver(state, path, DynMessage::new(event.clone()));
         self.last_default_prevented = event.prop.default_prevented();
         if !event.rebuild_is_deferred() {
@@ -395,6 +402,7 @@ where
         let Some(path) = self.ctx.pointer_handler(node).map(<[ViewId]>::to_vec) else {
             return Vec::new();
         };
+        self.say_direction(node, &event.prop);
         let actions = self.deliver(state, path, DynMessage::new(event.clone()));
         self.last_default_prevented = event.prop.default_prevented();
         if !event.rebuild_is_deferred() {

@@ -366,7 +366,7 @@ fn editor(state: &WorkshopState) -> WorkshopView {
                     },
                 )
                 .attr("class", "seed-button")
-                .attr("style", format!("border-left: 7px solid {color};")),
+                .attr("style", format!("border-inline-start: 7px solid {color};")),
             ) as WorkshopView
         })
         .collect();

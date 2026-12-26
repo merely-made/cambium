@@ -40,33 +40,70 @@ fn always_focused() -> Waiver {
     )
 }
 
+/// A grid that is wider than its place scrolls to its last column, but not from right to left:
+/// Genet doesn't count what lies past a left edge yet.
+fn cut_off() -> impl Iterator<Item = Waiver> {
+    let hours = [
+        (6, "Paint the shed"),
+        (1, "Order seeds"),
+        (2, "Mend the gate"),
+        (1, "Call the vet"),
+        (3, "Sharpen tools"),
+        (2, "Clear the gutter"),
+    ];
+    let cells = hours.map(|(hours, task)| {
+        let said = format!("{hours} Less hours for {task} More hours for {task}");
+        (Role::GridCell, said)
+    });
+    let headers = [(Role::ColumnHeader, "Hours"), (Role::Button, "Status")];
+    let headers = headers.map(|(role, name)| (role, name.to_owned()));
+    cells.into_iter().chain(headers).map(|(role, name)| {
+        let cut = Excused::Named(role, name);
+        Waiver::new(Rule::Reflow, cut, "Genet doesn't scroll to it")
+    })
+}
+
 type Page = Harness<CatalogState, CatalogLogic, CatalogView>;
 
-/// The catalog with `look` beside its own sheets.
-fn page(look: &str, width: f32) -> Page {
+/// The catalog with a look of its own.
+struct Look {
+    name: String,
+    /// Stands beside the catalog's own sheets.
+    sheet: String,
+    width: f32,
+    right_to_left: bool,
+}
+
+fn page(look: &Look) -> Page {
     let mut hooks = inert_hooks();
     hooks.frame = Box::new(|ctx| {
         *ctx.leaves = component_catalog::catalog_leaves(ctx.runner.state());
         false
     });
+    let mut state = CatalogState::default();
+    state.right_to_left = look.right_to_left;
     let init = Init {
-        state: CatalogState::default(),
+        state,
         logic: component_catalog::catalog as CatalogLogic,
-        sheet: format!("{look}\n{}", component_catalog::theme()),
+        sheet: format!("{}\n{}", look.sheet, component_catalog::theme()),
         fonts: Vec::new(),
         images: Vec::new(),
     };
     let mut page = Harness::with_hooks(init, hooks);
     page.prepare_frame();
-    page.layout_at(width, 900.0);
+    page.layout_at(look.width, 900.0);
     page
 }
 
 /// What the checker finds, under the name of the look.
-fn faults(name: &str, mut page: Page) -> String {
+fn faults(look: &Look) -> String {
+    let name = &look.name;
     let mut waivers = close_buttons();
     waivers.push(always_focused());
-    let report = page.conformance(&waivers);
+    if look.right_to_left {
+        waivers.extend(cut_off());
+    }
+    let report = page(look).conformance(&waivers);
     assert!(report.nodes > 300, "{name}: only {} nodes", report.nodes);
     match report.findings.len() {
         0 => String::new(),
@@ -77,22 +114,27 @@ fn faults(name: &str, mut page: Page) -> String {
 #[test]
 fn the_catalog_conforms() {
     let widths = [("narrow", 420.0), ("regular", 1180.0)];
-    let wrong = widths.map(|(name, width)| faults(name, page("", width)));
+    let wrong = widths.map(|(name, width)| {
+        faults(&Look {
+            name: name.into(),
+            sheet: String::new(),
+            width,
+            right_to_left: false,
+        })
+    });
     assert!(wrong.concat().is_empty(), "{}", wrong.concat());
 }
 
 /// One after another they take half an hour in a debug build, so several run at once.
-fn in_every_look(looks: Vec<(String, String, f32)>) {
+fn in_every_look(looks: Vec<Look>) {
     let next = AtomicUsize::new(0);
     let wrong = Mutex::new(Vec::new());
     let threads = std::thread::available_parallelism().map_or(1, |all| all.get().div_ceil(2));
     std::thread::scope(|scope| {
         for _ in 0..threads {
             scope.spawn(|| {
-                while let Some((name, look, width)) =
-                    looks.get(next.fetch_add(1, Ordering::Relaxed))
-                {
-                    let found = faults(name, page(look, *width));
+                while let Some(look) = looks.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let found = faults(look);
                     if !found.is_empty() {
                         wrong.lock().unwrap().push(found);
                     }
@@ -111,10 +153,14 @@ fn the_catalog_conforms_in_every_theme() {
     let registry = ThemeRegistry::default();
     let modes = [Mode::Light, Mode::Dark, Mode::HcLight, Mode::HcDark];
     let looks = registry.list().into_iter().flat_map(|theme| {
-        modes.clone().map(|mode| {
-            let look = theme.palette_for_mode(&mode).unwrap();
-            let name = format!("{} in {}", theme.name, mode.as_key());
-            (name, look.css_custom_properties(), 1180.0)
+        modes.clone().map(|mode| Look {
+            name: format!("{} in {}", theme.name, mode.as_key()),
+            sheet: theme
+                .palette_for_mode(&mode)
+                .unwrap()
+                .css_custom_properties(),
+            width: 1180.0,
+            right_to_left: false,
         })
     });
     in_every_look(looks.collect());
@@ -130,19 +176,20 @@ fn the_catalog_conforms_in_every_size_and_from_right_to_left() {
         };
         measures.css_custom_properties()
     };
-    let right_to_left = ":root { direction: rtl; }";
     let looks = [
-        ("compact", density(Density::Compact), 1180.0),
-        ("roomy", density(Density::Roomy), 1180.0),
-        ("320 px", String::new(), 320.0),
+        ("compact", density(Density::Compact), 1180.0, false),
+        ("roomy", density(Density::Roomy), 1180.0, false),
+        ("320 px", String::new(), 320.0, false),
         // Everything grows with the text, so the window has room for half as much.
-        ("text at 200%", String::new(), 590.0),
-        ("right to left", right_to_left.into(), 1180.0),
-        ("right to left, narrow", right_to_left.into(), 420.0),
+        ("text at 200%", String::new(), 590.0, false),
+        ("right to left", String::new(), 1180.0, true),
+        ("right to left, narrow", String::new(), 420.0, true),
     ];
-    in_every_look(
-        looks
-            .map(|(name, look, width)| (name.into(), look, width))
-            .into(),
-    );
+    let looks = looks.map(|(name, sheet, width, right_to_left)| Look {
+        name: name.into(),
+        sheet,
+        width,
+        right_to_left,
+    });
+    in_every_look(looks.into());
 }

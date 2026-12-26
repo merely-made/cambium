@@ -232,7 +232,11 @@ where
             },
             Err(NativeFrameStartError::Refused(error)) => {
                 self.s.native_waiter = None;
-                self.refuse_rasterization(error, None);
+                let generation = match &self.s.presentation_driver {
+                    Some(driver) => driver.generation(),
+                    None => ContextGeneration(core.generation()),
+                };
+                self.refuse_presentation(raster_failure(generation, error));
                 return true;
             },
         };

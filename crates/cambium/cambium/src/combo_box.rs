@@ -10,7 +10,7 @@ use crate::list_box::{RowView, grouped, said, words};
 use crate::{
     El, ExpandEvent, FOCUS_FOR_ATTRIBUTE, FocusEvent, FocusPhase, GenetCtx, GenetElement,
     ItemEvent, Key, KeyEvent, ListItem, ListNavigation, NamedKey, PointerClick, TextCommand, View,
-    button, el, on_click, on_expand, on_focus, on_key, part,
+    button, el, on_click, on_expand, on_focus, on_key, part, pop_up,
 };
 
 /// What typing does with the list.
@@ -279,6 +279,7 @@ impl<Id: Clone + Ord> ComboBox<Id> {
 
     fn key(&mut self, items: &[ListItem<Id>], event: &KeyEvent) -> Option<ItemEvent<Id>> {
         use NamedKey::{ArrowDown, ArrowRight, ArrowUp, End, Enter, Escape, PageDown, PageUp, Tab};
+        let goes_on = matches!(event.reading_key(), Some(ArrowRight | End));
         if self.text.composition().is_some() || self.text.is_read_only() {
             self.type_in(items, event);
             return None;
@@ -316,9 +317,7 @@ impl<Id: Clone + Ord> ComboBox<Id> {
                 let item = items.iter().find(|item| Some(&item.id) == value.as_ref());
                 self.set(item);
             },
-            Key::Named(ArrowRight | End)
-                if !event.is_shortcut() && !event.mods.shift && self.has_ghost() =>
-            {
+            _ if goes_on && !event.is_shortcut() && !event.mods.shift && self.has_ghost() => {
                 self.text.apply(TextCommand::AcceptGhost);
             },
             _ => {
@@ -511,10 +510,11 @@ where
             .attr("aria-hidden", "true")
     });
     let popup = open.then(|| {
-        el::<_, ComboBox<Id>, ItemEvent<Id>>("div", (list, note))
+        let popup = el::<_, ComboBox<Id>, ItemEvent<Id>>("div", (list, note))
             .attr("class", "combo-box-popup")
-            .attr("style", "position: absolute; top: 100%; left: 0;")
-            .attr(FOCUS_FOR_ATTRIBUTE, part("field"))
+            .attr("style", "position: absolute; top: 100%; inset-inline-start: 0;")
+            .attr(FOCUS_FOR_ATTRIBUTE, part("field"));
+        pop_up(popup)
     });
     spec.framed(
         el("div", (field, toggle, popup, status_line(status)))

@@ -50,7 +50,7 @@ where
     let trigger_id = format!("{}-trigger", state.id);
     let panel_id = format!("{}-panel", state.id);
     let mut control = el::<_, State, Action>("button", trigger)
-        .attr("id", trigger_id.clone())
+        .attr("id", trigger_id)
         .attr("class", "disclosure-trigger")
         .attr("type", "button");
     if state.disabled {
@@ -65,8 +65,7 @@ where
     );
     let mut panel = el::<_, State, Action>("div", content)
         .attr("id", panel_id)
-        .attr("class", "disclosure-panel")
-        .attr("aria-labelledby", trigger_id);
+        .attr("class", "disclosure-panel");
     if !state.expanded {
         panel = panel.attr("hidden", "true");
     }
@@ -198,10 +197,10 @@ where
                 .attr("aria-level", heading_level.clone());
             let mut panel = el::<_, State, Action>("div", render(&item))
                 .attr("id", panel_id)
-                .attr("class", "accordion-panel")
-                .attr("aria-labelledby", trigger_id);
+                .attr("class", "accordion-panel");
             if config.panel_regions {
-                panel = panel.attr("role", "region");
+                let region = panel.attr("role", "region");
+                panel = region.attr("aria-labelledby", trigger_id);
             }
             if !expanded {
                 panel = panel.attr("hidden", "true");

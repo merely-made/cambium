@@ -168,6 +168,25 @@ fn long_names_get_shorter_before_the_strip_scrolls() {
     assert!(last[0] > strip[0] + strip[2], "these don't fit");
 }
 
+/// Nothing past the left edge can be scrolled to.
+#[test]
+fn from_right_to_left_all_the_tabs_fit() {
+    let page = Setup {
+        width: 400.0,
+        ..Setup::default()
+    }
+    .open(App {
+        names: MANY[..8].to_vec(),
+        direction: "rtl",
+        ..App::default()
+    });
+    let strip = rect(&page, "tablist", 0);
+    for at in 0..8 {
+        let tab = rect(&page, "tab", at);
+        assert!(tab[0] >= strip[0] - 0.5 && tab[2] >= 24.0, "{at}: {tab:?}");
+    }
+}
+
 /// Ordinary tabs may wrap; these have a panel to stand on.
 #[test]
 fn in_a_narrow_window_the_tabs_stay_on_one_row_where_others_wrap() {

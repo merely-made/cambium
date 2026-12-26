@@ -23,14 +23,7 @@ impl Surface for Offscreen {
     }
 }
 fn surface() -> Offscreen {
-    Offscreen(Arc::new(
-        genet_render_host::RenderCore::boot(netrender::NetrenderOptions {
-            enable_vello: true,
-            tile_cache_size: Some(16),
-            ..Default::default()
-        })
-        .expect("qualified raster control requires an actual GPU adapter"),
-    ))
+    Offscreen(Arc::new(crate::test_graphics::render_core(16)))
 }
 fn frame(surface: &Offscreen, color: ColorF) -> PreparedFrame {
     let envelope = PaintEnvelope {

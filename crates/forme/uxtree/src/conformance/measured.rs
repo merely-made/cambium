@@ -2,10 +2,12 @@
 use std::collections::HashSet;
 
 use super::roles::shows_its_name;
-use super::{Check, Contrast, Rule, Seen, Target};
+use super::{Check, Contrast, Rule, Seen, StateLook, Target};
 
 /// WCAG 2.5.8, in px.
 const LEAST_TARGET: f64 = 24.0;
+/// From here on a difference in lightness is enough without one in shape, by WCAG's G183.
+const TOLD_APART: f64 = 3.0;
 
 impl Contrast {
     fn needed(&self) -> f64 {
@@ -60,7 +62,9 @@ impl Check<'_> {
         self.what_is_covered();
         self.what_is_unmarked();
         self.what_is_faint();
+        self.what_looks_alike();
         self.what_is_small();
+        self.what_is_cut_off();
         match &self.facts.tab_stops {
             Some(stops) => {
                 let stops = stops.iter().filter_map(|stop| self.reading.place(*stop));
@@ -147,6 +151,41 @@ impl Check<'_> {
                 let measured = format!("has {what} at {:.2} to 1, under {needed}", contrast.ratio);
                 self.find(Rule::Contrast, at, measured);
             }
+        }
+    }
+
+    fn what_looks_alike(&mut self) {
+        let Some(states) = &self.facts.states else {
+            self.unchecked.push(Rule::StateVisible);
+            return;
+        };
+        for (address, StateLook { state, ratio }) in states {
+            if *ratio < TOLD_APART {
+                let measured = format!(
+                    "is {state}, and only {ratio:.2} to 1 from one that isn't, under {TOLD_APART}"
+                );
+                self.find_at(Rule::StateVisible, *address, measured);
+            }
+        }
+    }
+
+    fn what_is_cut_off(&mut self) {
+        let Some(cut_off) = &self.facts.cut_off else {
+            self.unchecked.push(Rule::Reflow);
+            return;
+        };
+        for (address, sides) in cut_off {
+            let sides = sides.iter().zip(["width", "height"]);
+            let lost = sides.filter(|(lost, _)| **lost > 0.0);
+            let lost = lost.map(|(lost, side)| format!("{lost:.0} px of its {side}"));
+            let lost = lost.collect::<Vec<_>>().join(" and ");
+            let measured = format!("has {lost} out of view, wherever it is scrolled to");
+            self.find_at(Rule::Reflow, *address, measured);
+        }
+        for (address, by) in &self.facts.too_wide {
+            let measured =
+                format!("is {by:.0} px too wide, so the window scrolls sideways as well as down");
+            self.find_at(Rule::Reflow, *address, measured);
         }
     }
 

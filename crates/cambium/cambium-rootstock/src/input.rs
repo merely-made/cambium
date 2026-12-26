@@ -193,6 +193,9 @@ where
     /// Whether the keyboard is with this window, or with the app's part of a page. While it is
     /// elsewhere the app keeps its own focus, and neither a ring nor a caret shows it.
     pub fn set_window_focus(&mut self, focused: bool) {
+        if let Some(a11y) = self.s.a11y.as_mut() {
+            a11y.set_window_focus(focused);
+        }
         if self.s.away != focused {
             return;
         }

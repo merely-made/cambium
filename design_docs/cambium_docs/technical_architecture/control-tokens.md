@@ -94,8 +94,8 @@ calls `control_tokens::build_sheets(src, out, sheets)`, which fails the build
 when a sheet holds:
 
 - a raw colour (`#rrggbb`, `rgb()`, `hsl()`, `oklch()` and the like);
-- a raw length in `font-size`, `padding`, `gap`, `min-height` or
-  `border-radius`;
+- a raw length in `font-size`, `padding` (a single side too), `gap`,
+  `min-height` or `border-radius`;
 - a `--tabard-*` value or a read of one of the sheet's old variable families;
 - a token reference that is not in the sheet's table, that carries its own
   fallback, or a table entry the sheet does not use;
@@ -130,6 +130,16 @@ dependency, and a `build.rs` that calls `build_sheets`.
 Names are plain: the control as its users call it, then the part (`text`,
 `background`, `border`, `radius`, `padding`, `gap`, `font-size`, `min-height`).
 A state goes before the part (`shell-control-pressed-background`).
+
+## Sides
+
+A page can read from the right. So a sheet says `start` and `end`
+(`padding-inline-start`, `border-inline-end`, `inset-inline-start`,
+`text-align:start`), and a token for one side says which in its name:
+`activity-rail-border-end`. What has no logical form, such as the offset of a
+shadow or a sign that points somewhere, gets a second rule under `:dir(rtl)`.
+`left` and `right` are for what keeps its side whichever way a page reads: a
+drawing, or the place of the window's own buttons.
 
 ## Sheets for an app with a look of its own
 

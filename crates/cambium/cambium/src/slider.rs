@@ -17,8 +17,6 @@ pub struct Slider {
     pub text: ValueText,
     /// Upright, the lowest value is at the bottom.
     pub orientation: Orientation,
-    /// The lowest value is at the right.
-    pub right_to_left: bool,
     pub disabled: bool,
 }
 
@@ -41,7 +39,6 @@ impl Slider {
             label: "Value".into(),
             text: ValueText::Number,
             orientation: Orientation::Horizontal,
-            right_to_left: false,
             disabled: false,
         }
     }
@@ -85,7 +82,6 @@ impl Slider {
             step: exact(self.step),
             page: exact(self.page_step),
             snaps: self.snaps,
-            right_to_left: self.right_to_left,
         };
         let value = range.fit(exact(self.value)).unwrap_or(range.min);
         ValueTrack {
@@ -138,7 +134,6 @@ fn thumb_on_track<State: 'static, Action: 'static>(
     let mut class = String::from("slider-track");
     for (is, name) in [
         (track.orientation == Orientation::Vertical, " vertical"),
-        (track.range.right_to_left, " mirrored"),
         (track.disabled, " disabled"),
     ] {
         class.push_str(if is { name } else { "" });

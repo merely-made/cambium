@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use super::rows::key_shortcuts;
 use super::*;
-use crate::Modifiers;
+use crate::{Key, Modifiers};
 
 fn items() -> Vec<CommandItem> {
     vec![

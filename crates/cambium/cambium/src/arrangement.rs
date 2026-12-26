@@ -155,7 +155,7 @@ mod tests {
         );
         let a_style = style_of(&d, after[0]);
         assert!(
-            a_style.contains("left: 200px")
+            a_style.contains("inset-inline-start: 200px")
                 && a_style.contains("top: 120px")
                 && a_style.contains("z-index: 3"),
             "card a moved and raised: {a_style}",

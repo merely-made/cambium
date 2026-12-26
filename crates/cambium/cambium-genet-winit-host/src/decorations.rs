@@ -245,6 +245,14 @@ where
         })
     }
 
+    /// The window has another place or size on the screen.
+    pub(crate) fn moved(&mut self) {
+        if let Some(a11y) = self.s.a11y.as_mut() {
+            a11y.window_moved();
+        }
+        self.refresh_geometry();
+    }
+
     pub(crate) fn refresh_geometry(&mut self) {
         let Some(current) = self.geometry() else {
             return;

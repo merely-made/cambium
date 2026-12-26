@@ -80,11 +80,13 @@ mod optional_action;
 mod overlay;
 mod overlay_surface;
 mod paged_list;
+mod pane_moves;
 mod password_field;
 #[cfg(feature = "persona-picker")]
 pub mod persona_picker;
 mod pod;
 mod pointer;
+mod pop_up;
 mod popover;
 mod portable;
 pub mod preferences;
@@ -131,6 +133,8 @@ mod workspace;
 
 #[cfg(test)]
 mod event_layer_tests;
+#[cfg(test)]
+mod right_to_left_tests;
 #[cfg(test)]
 mod test_page;
 #[cfg(test)]
@@ -273,7 +277,9 @@ pub use frisket::{
 };
 pub use frisket_presentation::frisket_presented_with;
 pub use paged_list::{PagedWindow, shell_paged_list};
+pub use pane_moves::{PaneMoveWords, pane_move_items};
 pub use password_field::{PasswordField, PasswordWords, password_field};
+pub use pop_up::{OpenOver, PopsUp, PopsUpState, Shift, pop_up};
 pub use popover::{
     POPOVER_CSS, Popover, PopoverEvent, PopoverPlacement, PopoverState, PopoverView, popover,
     popover_with_icon,

@@ -32,6 +32,16 @@ pub(super) fn option(
     Box::new(view)
 }
 
+/// Radio buttons one below the other, of which one is chosen.
+pub(super) fn radio_set(label: &str, options: Vec<FrameView>) -> FrameView {
+    Box::new(
+        el::<_, FrameState, ()>("div", options)
+            .attr("class", "pelt-appearance-group")
+            .attr("role", "radiogroup")
+            .attr("aria-label", label.to_owned()),
+    )
+}
+
 fn text_field(label: &str, action: String, text: &str, focused: bool, hint: &str) -> FrameView {
     let shown = if focused {
         format!("{text} |")
@@ -95,15 +105,12 @@ pub(super) fn controls_rows(controls: Option<&ControlsView>) -> Vec<FrameView> {
     rows.push(Box::new(
         el::<_, FrameState, ()>("div", "Control sheets").attr("class", "pelt-appearance-label"),
     ));
-    for (index, (label, selected)) in controls.sheets.iter().enumerate() {
-        rows.push(option(
-            label,
-            format!("controls-sheet-{index}"),
-            *selected,
-            "radio",
-            "pelt-saved-theme",
-        ));
-    }
+    let sheets = controls.sheets.iter().enumerate();
+    let sheets = sheets.map(|(index, (label, selected))| {
+        let action = format!("controls-sheet-{index}");
+        option(label, action, *selected, "radio", "pelt-saved-theme")
+    });
+    rows.push(radio_set("Control sheets", sheets.collect()));
     rows.push(Box::new(
         el::<_, FrameState, ()>("div", "Search controls").attr("class", "pelt-appearance-label"),
     ));
@@ -199,6 +206,7 @@ mod tests {
             can_go_forward: false,
             engine_label: "Auto".into(),
             engine_menu_open: false,
+            pane_menu: None,
             engine_selected: Some(ChromeEngineChoice::Automatic),
             engine_choices: vec![ChromeEngineChoice::Automatic],
             inspector: None,

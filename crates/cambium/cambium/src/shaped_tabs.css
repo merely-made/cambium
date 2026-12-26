@@ -86,6 +86,8 @@
 @media (max-width: 480px) {
     .shaped-tabs > .tablist > .tab { min-width: var(--cambium-shaped-tabs-narrow-min-width); }
 }
+/* The engine doesn't scroll to what is past the left edge, so here all the tabs have to fit. */
+.shaped-tabs > .tablist > .tab:dir(rtl) { min-width: calc(var(--tabs-tab-left) + var(--tabs-tab-right)); }
 .shaped-tabs > .tablist > .tab:hover { color: var(--cambium-shaped-tabs-hover-text); }
 /* The host marks a tab until the raised part has come or gone. */
 .shaped-tabs > .tablist > .tab.selected:where(:not([data-cambium-tab-wears=ordinary])),
@@ -94,9 +96,11 @@
     color: var(--cambium-shaped-tabs-disabled-text);
     cursor: default;
 }
+/* It is as high as the strip, so that the edge of the raised part belongs to it. */
 .shaped-tabs > .tablist .tab-main {
     display: flex;
     flex: 1 1 auto;
+    align-self: stretch;
     align-items: center;
     gap: var(--cambium-shaped-tabs-gap);
     min-width: 0;

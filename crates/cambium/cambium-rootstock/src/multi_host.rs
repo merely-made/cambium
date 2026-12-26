@@ -180,12 +180,12 @@ where
         self.runner.modal_scope(self.window)
     }
 
-    fn open_layers(&self) -> Vec<(NodeId, f32)> {
+    fn open_layers(&self) -> Vec<cambium::OpenOver> {
         self.runner.open_layers(self.window)
     }
 
-    fn move_layer(&mut self, node: NodeId, by: f32, margins: (f32, f32)) {
-        self.runner.move_layer(self.window, node, by, margins);
+    fn move_layer(&mut self, node: NodeId, shift: cambium::Shift, margins: [f32; 4]) {
+        self.runner.move_layer(self.window, node, shift, margins);
     }
 
     fn dispatch_activation(&mut self, target: NodeId, event: PointerClick) {

@@ -133,14 +133,33 @@ impl mandrake::Product for TestLane {
     }
 }
 
-fn scratch(test: &str) -> PathBuf {
+/// A folder that is gone again after a test that passed.
+struct Scratch(PathBuf);
+
+impl std::ops::Deref for Scratch {
+    type Target = Path;
+
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+}
+
+fn scratch(test: &str) -> Scratch {
     let dir = std::env::temp_dir().join(format!(
         "cambium-scenario-lane-{}-{test}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("scratch directory");
-    dir
+    Scratch(dir)
 }
 
 fn run(test: &str, scenario: &str) -> (String, Harness<App, Logic, Child>) {
@@ -903,7 +922,7 @@ fn product_completion_runs_once_and_preserves_failures_when_kept_open() {
         let mut lane = mandrake::Lane::from_config(
             LaneConfig {
                 scenario: path,
-                capture_dir: Some(dir.clone()),
+                capture_dir: Some(dir.to_path_buf()),
                 receipt: None,
             },
             Completion {

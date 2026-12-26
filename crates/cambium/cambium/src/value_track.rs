@@ -71,8 +71,7 @@ impl ValueTrack {
     fn at(&self, event: &PointerEvent) -> Option<f64> {
         let (width, height) = event.size;
         let (along, length) = match self.orientation {
-            Orientation::Horizontal if self.range.right_to_left => (width - event.local.0, width),
-            Orientation::Horizontal => (event.local.0, width),
+            Orientation::Horizontal => (event.from_start(), width),
             Orientation::Vertical => (height - event.local.1, height),
         };
         let fraction = f64::from(along / length);
@@ -107,8 +106,7 @@ impl ValueTrack {
     /// Where the thumb goes along the track, as a declaration.
     pub(crate) fn place(&self) -> String {
         let edge = match self.orientation {
-            Orientation::Horizontal if self.range.right_to_left => "right",
-            Orientation::Horizontal => "left",
+            Orientation::Horizontal => "inset-inline-start",
             Orientation::Vertical => "bottom",
         };
         format!("{edge}: {}%;", number(self.percent(self.value)))

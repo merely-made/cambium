@@ -113,7 +113,7 @@ where
     let d = state.divider_rect(w, h);
     let place = |r: [f32; 4]| {
         format!(
-            "position:absolute;left:{}px;top:{}px;width:{}px;height:{}px;",
+            "position:absolute;inset-inline-start:{}px;top:{}px;width:{}px;height:{}px;",
             r[0], r[1], r[2], r[3]
         )
     };

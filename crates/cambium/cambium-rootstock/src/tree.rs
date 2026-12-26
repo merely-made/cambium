@@ -1,7 +1,7 @@
 use cambium::{
     DispatchOutcome, DomHandle, FileEvent, FileRequest, GenetAppRunner, HoverDelays, HoverEvent,
-    KeyEvent, Operation, OperationKind, PointerClick, PointerEvent, TextCommand, Unavailable,
-    ValueEvent, Wake, WheelEvent,
+    KeyEvent, OpenOver, Operation, OperationKind, PointerClick, PointerEvent, Shift, TextCommand,
+    Unavailable, ValueEvent, Wake, WheelEvent,
 };
 use genet_scripted_dom::NodeId;
 use layout_dom_api::{DomMutation, LayoutDom as _, LayoutDomMut as _};
@@ -44,11 +44,11 @@ pub trait HostTree<State>: sealed::Sealed {
     fn unavailable(&self, node: NodeId) -> Option<Unavailable>;
     /// The open dialog that everything around it has to wait for.
     fn modal_scope(&self) -> Option<NodeId>;
-    /// What is open over the rest, and how far to the right each of it was moved.
-    fn open_layers(&self) -> Vec<(NodeId, f32)>;
-    /// Moves an open layer to the right of where its styles put it. `margins` are the ones that it
-    /// has on the left and the right while it has not been moved.
-    fn move_layer(&mut self, node: NodeId, by: f32, margins: (f32, f32));
+    /// What is open over the rest, the last on top. It stays in view.
+    fn open_layers(&self) -> Vec<OpenOver>;
+    /// Moves an open layer from where its styles put it. `margins` are the ones that it has on the
+    /// left, right, top and bottom while it has not been moved.
+    fn move_layer(&mut self, node: NodeId, shift: Shift, margins: [f32; 4]);
     fn pointer_capture(&self) -> Option<NodeId>;
     fn pointer_capture_owner(&self) -> Option<(i32, cambium::PointerButton)>;
     fn pointer_target(&self, hit: NodeId) -> Option<NodeId>;
@@ -188,12 +188,12 @@ where
         GenetAppRunner::modal_scope(self)
     }
 
-    fn open_layers(&self) -> Vec<(NodeId, f32)> {
+    fn open_layers(&self) -> Vec<OpenOver> {
         GenetAppRunner::open_layers(self)
     }
 
-    fn move_layer(&mut self, node: NodeId, by: f32, margins: (f32, f32)) {
-        GenetAppRunner::move_layer(self, node, by, margins);
+    fn move_layer(&mut self, node: NodeId, shift: Shift, margins: [f32; 4]) {
+        GenetAppRunner::move_layer(self, node, shift, margins);
     }
 
     fn dispatch_activation(&mut self, target: NodeId, event: PointerClick) {

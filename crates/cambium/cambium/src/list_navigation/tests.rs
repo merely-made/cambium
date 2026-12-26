@@ -16,10 +16,6 @@ fn each_key_leads_to_the_nearest_item_in_use() {
     let plain = ListNavigation::new(10).with_page(3);
     let round = plain.wrapping();
     let across = round.with_axis(ListAxis::Horizontal);
-    let mirrored = ListNavigation {
-        right_to_left: true,
-        ..across
-    };
     let both = round.with_axis(ListAxis::Both);
     for (way, key, from, to) in [
         (plain, ArrowDown, Some(1), Some(2)),
@@ -45,14 +41,18 @@ fn each_key_leads_to_the_nearest_item_in_use() {
         (across, ArrowRight, Some(8), Some(1)),
         (across, ArrowLeft, Some(2), Some(1)),
         (across, ArrowDown, Some(2), None),
-        (mirrored, ArrowRight, Some(2), Some(1)),
-        (mirrored, ArrowLeft, Some(2), Some(3)),
         (both, ArrowRight, Some(2), Some(3)),
         (both, ArrowDown, Some(2), Some(3)),
         (both, ArrowUp, Some(2), Some(1)),
     ] {
         let went = way.go(&named(key), from, usable);
         assert_eq!(went, to, "{key:?} from {from:?} with {way:?}");
+    }
+    for (key, to) in [(ArrowRight, 1), (ArrowLeft, 3)] {
+        let event = named(key);
+        event.prop.set_right_to_left(true);
+        let went = across.go(&event, Some(2), usable);
+        assert_eq!(went, Some(to), "{key:?}, from the right");
     }
 }
 

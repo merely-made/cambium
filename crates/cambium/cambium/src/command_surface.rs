@@ -2,6 +2,7 @@ use crate::menu::{HoldsMenu, Menu, MenuKey, MenuLook, MenuPlace, MenuView, menu_
 use crate::{
     Action, AnyView, AttrValue, ElementView, FocusScope, GenetCtx, GenetElement, Key, KeyEvent,
     ListNavigation, NamedKey, PointerClick, View, el, focus_scope, on_click, on_dismiss, on_key,
+    pop_up,
 };
 
 /// What choosing an item of a menu does.
@@ -181,7 +182,7 @@ impl HoldsMenu for CommandState {
         branch: ("command-branch", Some("position: relative;")),
         submenu: (
             "command-submenu",
-            Some("position: absolute; left: 100%; top: 0; z-index: 1;"),
+            Some("position: absolute; inset-inline-start: 100%; top: 0; z-index: 1;"),
         ),
     };
 
@@ -207,6 +208,7 @@ impl HoldsMenu for CommandState {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CommandSurfaceKind {
     Picker,
+    /// Opens with its corner at a point, `x` from the side where lines begin.
     ContextMenu { x: f32, y: f32 },
 }
 
@@ -246,7 +248,7 @@ pub fn command_surface(
     if let CommandSurfaceKind::ContextMenu { x, y } = kind {
         root = root.attr(
             "style",
-            format!("position: absolute; left: {x}px; top: {y}px;"),
+            format!("position: absolute; inset-inline-start: {x}px; top: {y}px;"),
         );
     }
     let items = items.to_vec();
@@ -256,11 +258,11 @@ pub fn command_surface(
     });
     // A picker is a part of what it stands in. A menu opens over it.
     let opens = kind != CommandSurfaceKind::Picker;
-    on_dismiss(
+    let root = on_dismiss(
         focus_scope(root, opens.then(FocusScope::returning)),
         |_: &mut CommandState, _| CommandEvent::Dismiss,
-    )
-    .enabled(opens)
+    );
+    pop_up(root.enabled(opens))
 }
 
 pub fn command_picker(

@@ -156,7 +156,7 @@ where
         }
         drop(dom_ref);
         if rebuilt {
-            self.keep_layers_inside(&mut muts);
+            self.keep_layers_in_view(&mut muts);
         }
         let dom_ref = dom.borrow();
         let view = crate::WindowDom::new(&dom_ref, mount);

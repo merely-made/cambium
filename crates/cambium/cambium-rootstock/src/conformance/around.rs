@@ -5,6 +5,7 @@ use sprigging::RenderedLeaves;
 use super::Painted;
 use super::reach::Targets;
 use super::seen::Contrasts;
+use super::states::States;
 use super::window::{ROUNDING, Window};
 use crate::meristem_bounds::RootView;
 use crate::owned_layout::ScrollAlign;
@@ -25,15 +26,20 @@ where
         painted: &Painted,
         layout: &mut OwnedLayout,
         tree: &T,
-    ) -> Option<(Contrasts, Targets)> {
+    ) -> Option<(Contrasts, States, Targets)> {
         let mut contrasts = Contrasts::default();
+        let mut states = States::of(window);
         let mut targets = Targets::of(window, tree);
         contrasts.look(window, painted);
+        states.look(window, painted);
         targets.look(window, 0);
         let mut views = 1;
         let order = window.order.iter().copied();
         for node in order.filter(|node| window.asks_for(*node)) {
-            if !contrasts.lacks(window, node) && !targets.lacks(window, node) {
+            let is_done = !contrasts.lacks(window, node)
+                && !states.lacks(node)
+                && !targets.lacks(window, node);
+            if is_done {
                 continue;
             }
             let element = match window.is_text(node) {
@@ -55,9 +61,10 @@ where
             let painted = self.painted_with(layout, &RenderedLeaves::new())?;
             let through = window.through(layout);
             contrasts.look(&through, &painted);
+            states.look(&through, &painted);
             targets.look(&through, views);
             views += 1;
         }
-        Some((contrasts, targets))
+        Some((contrasts, states, targets))
     }
 }

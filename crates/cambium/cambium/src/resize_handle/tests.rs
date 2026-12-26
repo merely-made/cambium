@@ -5,7 +5,7 @@ use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::LayoutDom;
 
 use super::*;
-use crate::{DomHandle, GenetAppRunner, HoverPhase, PointerPhase};
+use crate::{DomHandle, GenetAppRunner, HoverPhase, Key, PointerPhase};
 
 struct State {
     size: (u32, u32),

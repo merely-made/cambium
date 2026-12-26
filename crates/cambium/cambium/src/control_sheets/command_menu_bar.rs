@@ -18,6 +18,7 @@ pub const COMMAND_MENU_BAR: ControlSheet = ControlSheet {
         Length "menu-bar-row-padding" [] => "var(--tabard-space-1, 2px) var(--tabard-space-4, 8px)";
         Color "menu-bar-row-hover-background" [] => "var(--tabard-color-surface-hover, #2f3543)";
         Color "menu-bar-row-selected-background" ["--menu-selection"] => "var(--tabard-color-surface-2, #40546f)";
+        Color "menu-bar-row-selected-bar" [] => "var(--tabard-color-accent, #9db8ff)";
         Length "menu-bar-reason-font-size" [] => ".85em";
     ],
 };
