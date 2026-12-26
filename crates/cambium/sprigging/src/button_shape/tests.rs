@@ -17,6 +17,7 @@ fn paint() -> ButtonPaint {
         fill: ButtonFill::None,
         press: ButtonPress::Contract,
         strength: 0.55,
+        word: 50.0,
         colors: ButtonColors {
             accent: grey(0.1),
             fill: grey(0.2),
@@ -67,7 +68,15 @@ fn every_contour_fills_its_box_and_stays_in_it() {
 #[test]
 fn everything_a_button_draws_can_be_spliced() {
     for contour in CONTOURS {
-        for edge in ["none", "outline", "inner", "ends", "stroke"] {
+        for edge in [
+            "none",
+            "outline",
+            "inner",
+            "ends",
+            "underline",
+            "double",
+            "top_and_bottom",
+        ] {
             for fill in ["none", "tint", "solid"] {
                 for press in ["none", "contract", "sink", "flood"] {
                     let look = ButtonPaint {
@@ -203,4 +212,38 @@ fn a_flood_leaves_the_label_its_contrast() {
         colors.most_flood() < 0.1,
         "a flood of the label's own colour hides it"
     );
+}
+
+#[test]
+fn lines_are_as_wide_as_the_word_and_stay_clear_of_it() {
+    for h in [24.0_f32, 28.0, 34.0] {
+        // The lifts are those of a theme, and the tails of 13px letters end this far below.
+        for (edge, lift) in [
+            (ButtonEdge::Underline, 3.0),
+            (ButtonEdge::Double, 8.0),
+            (ButtonEdge::TopAndBottom, 0.0),
+        ] {
+            let tails = (h - lift) / 2.0 + 8.5;
+            let lines = edge.lines(h);
+            let below = lines.iter().find(|y| **y > h / 2.0).unwrap();
+            assert!(below - 1.0 > tails + 0.4, "{edge:?} at {h}: {lines:?}");
+            assert!(lines.iter().all(|y| *y >= 1.0 && *y <= h - 1.0));
+        }
+    }
+    let lines = |press| {
+        let mut paint = ButtonPaint {
+            edge: ButtonEdge::TopAndBottom,
+            ..paint()
+        };
+        paint.state.press = press;
+        let drawn = commands(paint);
+        let widths = drawn.iter().filter_map(|command| match command {
+            PaintCmd::DrawRect(line) => Some(line.placement.bounds.width()),
+            _ => None,
+        });
+        widths.collect::<Vec<_>>()
+    };
+    assert_eq!(lines(0.0), [56.0, 56.0]);
+    let held = lines(1.0);
+    assert!(held[0] < 50.0 && held[0] == held[1], "{held:?}");
 }

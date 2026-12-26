@@ -218,6 +218,11 @@ impl ButtonShapes {
             } else {
                 press.depth(now, duration) as f32
             };
+            let label = dom
+                .dom_children(button)
+                .find(|child| attribute(dom, *child, BUTTON_LABEL_ATTRIBUTE).is_some());
+            let word = label.and_then(|label| layout.start_and_width(label));
+            let word = word.map_or(0.0, |(_, width)| width);
             let paint = ButtonPaint {
                 contour: read.named("shape-contour", Contour::from_name),
                 edge: read.named("shape-edge", ButtonEdge::from_name),
@@ -227,6 +232,7 @@ impl ButtonShapes {
                     .number("shape-strength")
                     .unwrap_or(0.55)
                     .clamp(0.0, 1.0),
+                word,
                 colors: ButtonColors {
                     accent: read.color("shape-accent"),
                     fill: read.color("shape-fill-color"),
@@ -249,10 +255,7 @@ impl ButtonShapes {
                 },
             };
             if paint.sink() != 0.0 {
-                let labels = dom
-                    .dom_children(button)
-                    .filter(|child| attribute(dom, *child, BUTTON_LABEL_ATTRIBUTE).is_some());
-                offsets.extend(labels.map(|label| (dom.opaque_id(label), (0.0, paint.sink()))));
+                offsets.extend(label.map(|label| (dom.opaque_id(label), (0.0, paint.sink()))));
             }
             match leaves.get_mut_as::<ButtonShapeLeaf>(&key) {
                 Some(leaf) => leaf.paint_as(paint),

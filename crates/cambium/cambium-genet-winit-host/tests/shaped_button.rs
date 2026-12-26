@@ -9,7 +9,7 @@ use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::LayoutDom;
 use sprigging::{ButtonPaint, ButtonShapeLeaf, SINK_DEPTH};
 use tabard::theme::registry::{Mode, THEME_ID_MERELY, ThemeRegistry};
-use tabard::{ButtonLook, Contour, Density, Motion, NamedLook, Press};
+use tabard::{ButtonLook, Contour, Density, Edge, Motion, NamedLook, Press};
 use tinct::contrast;
 
 #[derive(Default)]
@@ -199,6 +199,18 @@ fn height_and_padding_follow_density_and_the_contour() {
         sizes[0].0 < sizes[1].0 && sizes[1].0 < sizes[2].0,
         "{sizes:?}"
     );
+
+    for &edge in Edge::ALL {
+        let mut look = NamedLook::Facets.look();
+        look.ordinary.edge = edge;
+        let page = Setup {
+            look,
+            density: Density::Compact,
+            ..Setup::default()
+        }
+        .open();
+        assert_eq!(rect(&page, 0).3, 24.0, "{edge:?}");
+    }
 
     let mut look = NamedLook::Facets.look();
     look.ordinary.contour = Contour::Arch;

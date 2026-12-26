@@ -18,7 +18,10 @@ pub const SHAPED_BUTTON: ControlSheet = ControlSheet {
         Color "shaped-button-toolbar-text" [] => "var(--tabard-button-toolbar-text, var(--tabard-color-accent, inherit))";
         Length "shaped-button-min-height" [] => "var(--tabard-control-2, 28px)";
         Length "shaped-button-ordinary-padding" [] => "calc(var(--tabard-space-5, 12px) + var(--tabard-control-2, 28px) * var(--tabard-button-ordinary-room, 0.198))";
+        Length "shaped-button-ordinary-lift" [] => "var(--tabard-button-ordinary-lift, 0px)";
         Length "shaped-button-primary-padding" [] => "calc(var(--tabard-space-5, 12px) + var(--tabard-control-2, 28px) * var(--tabard-button-primary-room, 0.358))";
+        Length "shaped-button-primary-lift" [] => "var(--tabard-button-primary-lift, 0px)";
         Length "shaped-button-toolbar-padding" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-button-toolbar-room, 0.198))";
+        Length "shaped-button-toolbar-lift" [] => "var(--tabard-button-toolbar-lift, 0px)";
     ],
 };

@@ -36,7 +36,7 @@
     --shape-press: var(--tabard-button-ordinary-press, contract);
     --shape-strength: var(--tabard-button-ordinary-strength, 0.55);
     color: var(--cambium-shaped-button-ordinary-text);
-    padding: 0 var(--cambium-shaped-button-ordinary-padding);
+    padding: 0 var(--cambium-shaped-button-ordinary-padding) var(--cambium-shaped-button-ordinary-lift);
 }
 .shaped-button-primary {
     --shape-contour: var(--tabard-button-primary-contour, facets);
@@ -45,7 +45,7 @@
     --shape-press: var(--tabard-button-primary-press, sink);
     --shape-strength: var(--tabard-button-primary-strength, 0.55);
     color: var(--cambium-shaped-button-primary-text);
-    padding: 0 var(--cambium-shaped-button-primary-padding);
+    padding: 0 var(--cambium-shaped-button-primary-padding) var(--cambium-shaped-button-primary-lift);
 }
 .shaped-button-toolbar {
     --shape-contour: var(--tabard-button-toolbar-contour, facets);
@@ -54,7 +54,7 @@
     --shape-press: var(--tabard-button-toolbar-press, flood);
     --shape-strength: var(--tabard-button-toolbar-strength, 0.55);
     color: var(--cambium-shaped-button-toolbar-text);
-    padding: 0 var(--cambium-shaped-button-toolbar-padding);
+    padding: 0 var(--cambium-shaped-button-toolbar-padding) var(--cambium-shaped-button-toolbar-lift);
 }
 .shaped-button[aria-disabled=true] {
     color: var(--cambium-shaped-button-disabled);
@@ -69,4 +69,4 @@
     height: calc(100% + 16px);
     pointer-events: none;
 }
-.shaped-button-label { display: block; }
+.shaped-button-label { display: block; line-height: 1.2; }

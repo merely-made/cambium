@@ -140,3 +140,12 @@ fn merely_is_vermilion_in_the_dark_and_maroon_in_the_light() {
         );
     }
 }
+
+#[test]
+fn a_choice_saved_with_the_old_stroke_has_a_single_line_now() {
+    let choice: tabard::ButtonLookChoice =
+        serde_json::from_str(r#"{"ordinary":{"edge":"stroke"}}"#).unwrap();
+    assert_eq!(choice.ordinary.edge, Some(tabard::Edge::Underline));
+    let saved = serde_json::to_string(&choice).unwrap();
+    assert_eq!(saved, r#"{"ordinary":{"edge":"underline"}}"#);
+}

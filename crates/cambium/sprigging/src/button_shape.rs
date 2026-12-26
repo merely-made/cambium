@@ -1,7 +1,7 @@
 //! The shape behind a button: its focus ring, fill, press and edge. The label is the button's own.
 use paint_list_api::items::PathData;
 
-use crate::contour::{Contour, P, cubic, end_strokes, lozenge, offset, sides, taper};
+use crate::contour::{Contour, P, end_strokes, offset, sides};
 use crate::{ColorF, Leaf, PaintCx, Path, Size, SizeHint, round_stroke};
 
 macro_rules! named {
@@ -23,10 +23,30 @@ named! { ButtonEdge {
     Outline "outline",
     Inner "inner",
     Ends "ends",
-    Stroke "stroke",
+    Underline "underline",
+    Double "double",
+    TopAndBottom "top_and_bottom",
 } }
 named! { ButtonFill { #[default] None "none", Tint "tint", Solid "solid", } }
 named! { ButtonPress { #[default] None "none", Contract "contract", Sink "sink", Flood "flood", } }
+
+impl ButtonEdge {
+    /// Where the middles of its straight lines lie in a button of this height.
+    fn lines(self, h: f32) -> Vec<f32> {
+        // Low buttons have their lines nearer the edge, clear of the tails of the letters.
+        let low = (1.5 + (h - 24.0) * 0.375).clamp(1.5, 3.0);
+        match self {
+            Self::Underline => vec![h - low - 1.0],
+            Self::Double => vec![h - low - 4.0, h - low],
+            Self::TopAndBottom => vec![low, h - low],
+            _ => Vec::new(),
+        }
+    }
+
+    fn has_lines(self) -> bool {
+        matches!(self, Self::Underline | Self::Double | Self::TopAndBottom)
+    }
+}
 
 /// How far a pressed button of this kind of press goes down, in px.
 pub const SINK_DEPTH: f32 = 2.0;
@@ -105,6 +125,8 @@ pub struct ButtonPaint {
     pub press: ButtonPress,
     /// How pronounced the contour is, from 0 to 1.
     pub strength: f32,
+    /// How wide the label is, in px. Straight lines go by it.
+    pub word: f32,
     pub colors: ButtonColors,
     pub state: ButtonState,
 }
@@ -223,7 +245,11 @@ fn draw(cx: &mut PaintCx<'_>, origin: P, [width, h]: P, paint: &ButtonPaint) {
         cx.stroke_path(ring, round_stroke(colors.focus, 2.0));
     }
 
+    // Straight lines grow thicker under the pointer. A tint comes with a press, or with being
+    // selected.
+    let bare = edge.has_lines() && paint.fill == ButtonFill::None;
     let fill = match paint.fill {
+        ButtonFill::None if bare => (shades || selected).then_some(colors.tint),
         ButtonFill::Solid if !state.disabled => Some(colors.fill),
         ButtonFill::Solid | ButtonFill::Tint => Some(colors.tint),
         ButtonFill::None => (strong || selected).then_some(colors.tint),
@@ -253,8 +279,9 @@ fn draw(cx: &mut PaintCx<'_>, origin: P, [width, h]: P, paint: &ButtonPaint) {
     } else {
         line
     };
-    // The contour as a whole. A selected button always has it, over whatever edge it has.
+    // The contour as a whole. A selected button has it over whatever edge it has, but for bare lines.
     let width = match (edge, selected, strong) {
+        _ if bare => None,
         (_, true, _) => Some(2.0),
         (ButtonEdge::Outline, _, true) => Some(1.8),
         (ButtonEdge::Outline, ..) => Some(1.2),
@@ -269,6 +296,7 @@ fn draw(cx: &mut PaintCx<'_>, origin: P, [width, h]: P, paint: &ButtonPaint) {
         ButtonEdge::None | ButtonEdge::Outline => {},
         // The line of a selected one takes its place.
         ButtonEdge::Inner if solid && selected => {},
+        edge if edge.has_lines() && selected && !bare => {},
         ButtonEdge::Inner => {
             let alpha = if strong { 0.95 } else { 0.55 };
             let color = faded(on_fill, alpha);
@@ -283,14 +311,13 @@ fn draw(cx: &mut PaintCx<'_>, origin: P, [width, h]: P, paint: &ButtonPaint) {
                 cx.fill_path(closed(&end, at), line);
             }
         },
-        ButtonEdge::Stroke => {
-            let y = h - 4.0;
-            let (x0, x1) = (h * 0.3, w - h * 0.35);
-            let under = cubic([x0, y], [w * 0.4, y + 1.0], [w * 0.7, y], [x1, y - 3.0], 20);
-            let weight = if strong || selected { 3.0 } else { 2.0 };
-            let under = taper(&under, |t| 0.4 + weight * t);
-            cx.fill_path(closed(&under, at), on_fill);
-            cx.fill_path(closed(&lozenge(x1 + 3.0, y - 3.4, 4.0), at), on_fill);
+        ButtonEdge::Underline | ButtonEdge::Double | ButtonEdge::TopAndBottom => {
+            let thick = if selected || strong { 2.0 } else { 1.25 };
+            let long = (paint.word + 6.0 - 2.0 * squeeze).max(0.0);
+            for y in edge.lines(h) {
+                let (x, y) = (at[0] + (w - long) / 2.0, at[1] + y - thick / 2.0);
+                cx.fill_rect(x, y, long, thick, on_fill);
+            }
         },
     }
     // An edge hardly shows against a solid fill, so a selected one has another inside it.

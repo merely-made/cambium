@@ -248,7 +248,3 @@ pub(crate) fn end_strokes(contour: Contour, sides: &Sides, h: f32, weight: f32) 
         })
     })
 }
-
-pub(crate) fn lozenge(x: f32, y: f32, r: f32) -> Vec<P> {
-    vec![[x - r, y], [x, y - r * 0.8], [x + r, y], [x, y + r * 0.8]]
-}

@@ -3,11 +3,11 @@
 use serde::{Deserialize, Serialize};
 
 macro_rules! steps {
-    ($(#[$note:meta])* $name:ident { $($step:ident $key:literal $label:literal,)* }) => {
+    ($(#[$note:meta])* $name:ident { $($(#[$mark:meta])* $step:ident $key:literal $label:literal,)* }) => {
         $(#[$note])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
         #[serde(rename_all = "snake_case")]
-        pub enum $name { $($step,)* }
+        pub enum $name { $($(#[$mark])* $step,)* }
 
         impl $name {
             pub const ALL: &[Self] = &[$(Self::$step,)*];
@@ -45,7 +45,10 @@ steps! {
         Outline "outline" "Outline",
         Inner "inner" "Inner line",
         Ends "ends" "Ends only",
-        Stroke "stroke" "Stroke beneath",
+        #[serde(alias = "stroke")]
+        Underline "underline" "Underline",
+        Double "double" "Double underline",
+        TopAndBottom "top_and_bottom" "Top and bottom",
     }
 }
 
@@ -110,6 +113,17 @@ impl Contour {
             Self::Arch => 0.75,
         };
         share * strength.part() + if self == Self::Brace { 0.1 } else { 0.0 }
+    }
+}
+
+impl Edge {
+    /// How much room lines beneath the label need below it, in px.
+    pub const fn lift(self) -> u8 {
+        match self {
+            Self::Underline => 3,
+            Self::Double => 8,
+            _ => 0,
+        }
     }
 }
 
@@ -252,6 +266,7 @@ impl ButtonLook {
                 ("press", shape.press.key().to_owned()),
                 ("strength", format!("{:.2}", strength.part())),
                 ("room", format!("{:.3}", shape.room(strength))),
+                ("lift", format!("{}px", shape.edge.lift())),
                 ("text", text.to_owned()),
             ] {
                 out.push((format!("--tabard-button-{}-{name}", kind.key()), value));
