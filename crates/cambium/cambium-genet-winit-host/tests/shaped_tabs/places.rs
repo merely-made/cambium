@@ -235,6 +235,38 @@ fn a_tab_that_is_scrolled_partly_out_is_cut_off_with_the_strip() {
     }
 }
 
+/// The raised part ends there in a line of the same colour as the name.
+#[test]
+fn a_name_that_is_scrolled_out_stays_clear_of_the_edge() {
+    let at = |by: f32, more: &str| {
+        let app = App {
+            names: MANY.to_vec(),
+            selected: 0,
+            ..App::default()
+        };
+        let mut page = ring::with_more(more, app);
+        let strip = rect(&page, "tablist", 0);
+        page.wheel_at(strip[0] + 20.0, strip[1] + 10.0, by, 0.0);
+        page.set_press_clock(0.0);
+        (strip, picture::Picture::of(page.capture_portable()))
+    };
+    let no_names = ".shaped-tab-label { color: transparent; }";
+    let mut names_seen = 0;
+    for by in 20..70 {
+        let (strip, with) = at(by as f32, "");
+        let (_, without) = at(by as f32, no_names);
+        let [left, top, _, height] = strip.map(|side| side as usize);
+        for y in top..top + height {
+            for x in left..left + 60 {
+                let is_name = with.at(x, y) != without.at(x, y);
+                names_seen += usize::from(is_name);
+                assert!(!is_name || x >= left + 2, "{by}: a name at {x}, {y}");
+            }
+        }
+    }
+    assert!(names_seen > 0, "the test can see names");
+}
+
 #[test]
 fn a_tab_that_goes_or_a_strip_without_a_selection_leaves_a_plain_panel() {
     let mut page = Setup::default().open(App::default());

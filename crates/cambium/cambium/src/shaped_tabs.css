@@ -57,8 +57,10 @@
     gap: 0;
     box-sizing: border-box;
     height: var(--cambium-shaped-tabs-height);
-    padding: 0 var(--tabs-foot-right) 0 var(--tabs-foot-left);
-    border: 0;
+    /* A name is cut off at the border, clear of the line that ends a raised part there. */
+    border: 0 solid transparent;
+    border-width: 0 var(--cambium-shaped-tabs-edge);
+    padding: 0 calc(var(--tabs-foot-right) - var(--cambium-shaped-tabs-edge)) 0 calc(var(--tabs-foot-left) - var(--cambium-shaped-tabs-edge));
     background: transparent;
     overflow-x: auto;
     overflow-y: hidden;

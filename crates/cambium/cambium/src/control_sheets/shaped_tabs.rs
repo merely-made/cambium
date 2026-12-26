@@ -24,6 +24,7 @@ pub const SHAPED_TABS: ControlSheet = ControlSheet {
         Length "shaped-tabs-tab-end" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-end, 0.170))";
         Length "shaped-tabs-foot-start" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-start, 0.283))";
         Length "shaped-tabs-foot-end" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-end, 0.283))";
+        Length "shaped-tabs-edge" [] => "2px";
         Length "shaped-tabs-panel-padding" [] => "var(--tabard-space-5, 12px)";
     ],
 };

@@ -573,8 +573,10 @@ custom-leaf { display:inline-block; }
     gap: 0;
     box-sizing: border-box;
     height: var(--cambium-shaped-tabs-height, var(--tabard-control-2, 28px));
-    padding: 0 var(--tabs-foot-right) 0 var(--tabs-foot-left);
-    border: 0;
+    /* A name is cut off at the border, clear of the line that ends a raised part there. */
+    border: 0 solid transparent;
+    border-width: 0 var(--cambium-shaped-tabs-edge, 2px);
+    padding: 0 calc(var(--tabs-foot-right) - var(--cambium-shaped-tabs-edge, 2px)) 0 calc(var(--tabs-foot-left) - var(--cambium-shaped-tabs-edge, 2px));
     background: transparent;
     overflow-x: auto;
     overflow-y: hidden;
