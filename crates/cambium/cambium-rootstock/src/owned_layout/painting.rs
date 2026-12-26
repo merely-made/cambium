@@ -69,8 +69,12 @@ impl OwnedLayout {
             let mark = PaintCmd::HitTest(HitTestItem { placement, tag });
             let offset = self.offset_commands(owner, phase);
             Some(match phase {
-                TextPaintPhase::BeforeContent => [Some(mark), offset].into_iter().flatten().collect(),
-                TextPaintPhase::AfterContent => [offset, Some(mark)].into_iter().flatten().collect(),
+                TextPaintPhase::BeforeContent => {
+                    [Some(mark), offset].into_iter().flatten().collect()
+                },
+                TextPaintPhase::AfterContent => {
+                    [offset, Some(mark)].into_iter().flatten().collect()
+                },
             })
         });
         let (x, y) = self.viewport_scroll;

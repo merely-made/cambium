@@ -1145,7 +1145,9 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
     });
     let menus = lens(menus::view, |state: &mut CatalogState| &mut state.menus);
 
-    let shaped = lens(shaped_buttons::view, |state: &mut CatalogState| &mut state.shaped);
+    let shaped = lens(shaped_buttons::view, |state: &mut CatalogState| {
+        &mut state.shaped
+    });
     let form_fields = lens(form_fields::view, |state: &mut CatalogState| {
         &mut state.forms
     });
