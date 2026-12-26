@@ -201,6 +201,24 @@ fn the_checker_measures_the_drawn_ring() {
     assert!(unmarked(":root { --cambium-focus-ring-width: 0px; }"));
 }
 
+/// The checker scrolls to the tabs that are out of view, and the raised part goes along.
+#[test]
+fn names_out_of_view_are_measured_where_the_raised_part_is_then() {
+    for selected in [0, 1] {
+        let mut page = Setup::default().open(App {
+            names: (0..14).map(|_| "Recordings").collect(),
+            selected,
+            ..App::default()
+        });
+        let report = page.conformance(&[]);
+        let mut found = report.findings.iter();
+        assert!(
+            !found.any(|found| found.rule == Rule::Contrast),
+            "{selected}: {report}"
+        );
+    }
+}
+
 #[test]
 fn without_a_theme_the_names_can_be_read_and_a_clear_fill_stays_clear() {
     let open = |more: &str| {

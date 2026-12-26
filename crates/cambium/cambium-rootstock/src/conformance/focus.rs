@@ -138,7 +138,11 @@ where
         Some(Resting { painted, drawn })
     }
 
-    fn drawn_buttons(&self, window: &Window<'_>, layout: &mut OwnedLayout) -> RenderedLeaves {
+    pub(super) fn drawn_buttons(
+        &self,
+        window: &Window<'_>,
+        layout: &mut OwnedLayout,
+    ) -> RenderedLeaves {
         let leaves = self.s.leaf_presence.nodes();
         self.s.button_shapes.still(window.dom, layout, leaves)
     }

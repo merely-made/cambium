@@ -1,6 +1,5 @@
 //! Goes through all that is in a window, also what is out of view.
 use layout_dom_api::LayoutDom as _;
-use sprigging::RenderedLeaves;
 
 use super::Painted;
 use super::reach::Targets;
@@ -58,7 +57,8 @@ where
             if moved.is_empty() {
                 continue;
             }
-            let painted = self.painted_with(layout, &RenderedLeaves::new())?;
+            let drawn = self.drawn_buttons(window, layout);
+            let painted = self.painted_with(layout, &drawn)?;
             let through = window.through(layout);
             contrasts.look(&through, &painted);
             states.look(&through, &painted);
