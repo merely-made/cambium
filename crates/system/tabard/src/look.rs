@@ -31,6 +31,7 @@ steps! {
         Flare "flare" "Flared ends",
         Arch "arch" "Arch",
         Leaf "leaf" "Leaf",
+        Rhombus "rhombus" "Rhombus",
         Ticket "ticket" "Ticket",
         Ribbon "ribbon" "Ribbon",
         Brace "brace" "Braces",
@@ -91,6 +92,7 @@ impl Contour {
             Self::Leaf => 20,
             Self::Facets | Self::Arch | Self::Brace => 25,
             Self::Flare | Self::Ribbon => 30,
+            Self::Rhombus => 35,
             Self::Ticket => 65,
         })
     }
@@ -103,7 +105,8 @@ impl Contour {
             Self::Flare => 0.24,
             Self::Ribbon => 0.3,
             Self::Facets | Self::Brace => 0.36,
-            Self::Leaf => 0.5,
+            Self::Rhombus => 0.45,
+            Self::Leaf => 0.62,
             Self::Arch => 0.75,
         };
         share * strength.part() + if self == Self::Brace { 0.1 } else { 0.0 }
@@ -201,8 +204,8 @@ impl NamedLook {
             },
             Self::Braces => ButtonLook {
                 ordinary: shape(Contour::Brace, Edge::Ends, Fill::None, Press::Contract),
-                primary: shape(Contour::Leaf, Edge::Inner, Fill::Solid, Press::Contract),
-                toolbar: shape(Contour::Leaf, Edge::None, Fill::None, Press::Flood),
+                primary: shape(Contour::Rhombus, Edge::Inner, Fill::Solid, Press::Contract),
+                toolbar: shape(Contour::Rhombus, Edge::None, Fill::None, Press::Flood),
                 strength: Strength(55),
             },
             Self::Mixed => ButtonLook {

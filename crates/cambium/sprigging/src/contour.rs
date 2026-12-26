@@ -15,6 +15,7 @@ pub enum Contour {
     Flare,
     Arch,
     Leaf,
+    Rhombus,
     Ticket,
     Ribbon,
     Brace,
@@ -28,6 +29,7 @@ impl Contour {
             "flare" => Self::Flare,
             "arch" => Self::Arch,
             "leaf" => Self::Leaf,
+            "rhombus" => Self::Rhombus,
             "ticket" => Self::Ticket,
             "ribbon" => Self::Ribbon,
             "brace" => Self::Brace,
@@ -60,6 +62,18 @@ fn arc(x: f32, y: f32, r: f32, from: f32, to: f32) -> Vec<P> {
         .collect()
 }
 
+/// The upper half of a right side, and then the same upside down.
+fn with_mirrored(mut upper: Vec<P>, h: f32) -> Vec<P> {
+    let lower: Vec<P> = upper
+        .iter()
+        .rev()
+        .skip(1)
+        .map(|[x, y]| [*x, h - y])
+        .collect();
+    upper.extend(lower);
+    upper
+}
+
 pub(crate) struct Sides {
     top: Vec<P>,
     right: Vec<P>,
@@ -75,15 +89,32 @@ impl Sides {
             .copied()
             .collect()
     }
+}
 
-    /// A leaf has pointed tips, so its ends are the curves around each tip.
-    fn ends(&self, contour: Contour) -> [Vec<P>; 2] {
-        if contour != Contour::Leaf {
-            return [self.left.clone(), self.right.clone()];
-        }
-        let count = (self.top.len() as f32 * 0.3).round() as usize;
-        [self.top[..count].to_vec(), self.bottom[..count].to_vec()]
-    }
+/// It leans to the right. The sharp corners are tight, and the blunt ones rounder.
+fn leaning(w: f32, h: f32, a: f32) -> Vec<P> {
+    let lean = h * 0.62 * a;
+    let length = lean.hypot(h);
+    let down = |x: f32, y: f32, by: f32| [x - lean / length * by, y + h / length * by];
+    let (tight, round) = ((h * 0.09).min(3.0), h * 0.3);
+    let (sharp, blunt) = (w, w - lean);
+    [
+        cubic(
+            [sharp - tight * 1.6, 0.0],
+            [sharp - tight * 0.3, 0.0],
+            down(sharp, 0.0, tight * 0.3),
+            down(sharp, 0.0, tight),
+            8,
+        ),
+        cubic(
+            down(blunt, h, -round),
+            down(blunt, h, -round * 0.35),
+            [blunt - round * 0.35, h],
+            [blunt - round, h],
+            10,
+        ),
+    ]
+    .concat()
 }
 
 /// The contour in a box of `w` by `h`. `a` is how pronounced it is, from 0 to 1.
@@ -119,31 +150,20 @@ pub(crate) fn sides(contour: Contour, w: f32, h: f32, a: f32) -> Sides {
                 20,
             )
         },
+        // An oval with a point at each side.
         Contour::Leaf => {
-            let ry = h * 0.5 - h * 0.42 * a;
-            let d = h * (0.35 + 0.75 * a);
-            let mut top = cubic(
-                [0.0, h - ry],
-                [d * 0.45, h - ry],
-                [d * 0.3, 0.0],
-                [d, 0.0],
-                14,
+            let d = (h * (0.35 + 0.95 * a)).min(w / 2.0);
+            let lip = h * (0.1 + 0.1 * a);
+            let upper = cubic(
+                [w - d, 0.0],
+                [w - d * 0.45, 0.0],
+                [w - d * 0.2, h / 2.0 - lip],
+                [w, h / 2.0],
+                18,
             );
-            top.extend(cubic(
-                [d, 0.0],
-                [w - d * 0.8, 0.0],
-                [w - d * 0.5, ry],
-                [w, ry],
-                20,
-            ));
-            let bottom = turned(&top);
-            return Sides {
-                right: vec![top[top.len() - 1]],
-                left: vec![bottom[bottom.len() - 1]],
-                top,
-                bottom,
-            };
+            with_mirrored(upper, h)
         },
+        Contour::Rhombus => leaning(w, h, a),
         Contour::Ticket => {
             let (r, c) = (h * 0.2 * a + 0.01, h * 0.16 * a + 0.01);
             [
@@ -174,13 +194,7 @@ pub(crate) fn sides(contour: Contour, w: f32, h: f32, a: f32) -> Sides {
                 [w, h * 0.5],
                 14,
             ));
-            let lower: Vec<P> = side[..side.len() - 1]
-                .iter()
-                .rev()
-                .map(|[x, y]| [*x, h - y])
-                .collect();
-            side.extend(lower);
-            side
+            with_mirrored(side, h)
         },
     };
     let left = left.unwrap_or_else(|| turned(&right));
@@ -225,8 +239,8 @@ pub(crate) fn taper(points: &[P], width: impl Fn(f32) -> f32) -> Vec<P> {
 pub(crate) fn end_strokes(contour: Contour, sides: &Sides, h: f32, weight: f32) -> [Vec<P>; 2] {
     use std::f32::consts::PI;
     let m = h / 34.0 * weight;
-    sides.ends(contour).map(|end| {
-        taper(&end, |t| match contour {
+    [&sides.left, &sides.right].map(|end| {
+        taper(end, |t| match contour {
             Contour::Brace => m * (0.7 + 2.9 * (2.0 * PI * t).sin().abs()),
             // An angle is straight, so its stroke is nearly even and stays clear at the tips.
             Contour::Facets => m * (1.7 + 0.6 * (PI * t).sin()),

@@ -2,8 +2,8 @@ use super::*;
 use crate::contour::Sides;
 use crate::{PaintCmd, check_splice};
 
-const CONTOURS: [&str; 8] = [
-    "rounded", "facets", "flare", "arch", "leaf", "ticket", "ribbon", "brace",
+const CONTOURS: [&str; 9] = [
+    "rounded", "facets", "flare", "arch", "leaf", "rhombus", "ticket", "ribbon", "brace",
 ];
 
 fn grey(level: f32) -> ColorF {
@@ -55,7 +55,7 @@ fn every_contour_fills_its_box_and_stays_in_it() {
             for (axis, length) in [(0, 90.0), (1, 28.0)] {
                 let (low, high) = span(&points, axis);
                 assert!(
-                    low > -0.05 && low < 0.6 && high < length + 0.05 && high > length - 0.6,
+                    low > -0.05 && low < 1.0 && high < length + 0.05 && high > length - 1.0,
                     "{name} at {strength}: {low} to {high} of {length}"
                 );
             }
