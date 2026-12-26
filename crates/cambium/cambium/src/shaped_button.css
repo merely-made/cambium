@@ -56,6 +56,29 @@
     color: var(--cambium-shaped-button-toolbar-text);
     padding: 0 var(--cambium-shaped-button-toolbar-padding) var(--cambium-shaped-button-toolbar-lift);
 }
+/* Its buttons can trade looks, so each has the room that either look needs. */
+.shaped-button-group {
+    --shape-follow-focus: var(--tabard-button-follow-focus, 1);
+    --shape-rest-contour: var(--tabard-button-ordinary-contour, facets);
+    --shape-rest-edge: var(--tabard-button-ordinary-edge, ends);
+    --shape-rest-fill: var(--tabard-button-ordinary-fill, none);
+    --shape-rest-press: var(--tabard-button-ordinary-press, contract);
+    --shape-rest-strength: var(--tabard-button-ordinary-strength, 0.55);
+    --shape-main-contour: var(--tabard-button-primary-contour, facets);
+    --shape-main-edge: var(--tabard-button-primary-edge, inner);
+    --shape-main-fill: var(--tabard-button-primary-fill, solid);
+    --shape-main-press: var(--tabard-button-primary-press, sink);
+    --shape-main-strength: var(--tabard-button-primary-strength, 0.55);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--cambium-shaped-button-group-gap);
+}
+.shaped-button-group .shaped-button-ordinary, .shaped-button-group .shaped-button-primary {
+    padding: 0 max(var(--cambium-shaped-button-ordinary-padding), var(--cambium-shaped-button-primary-padding)) max(var(--cambium-shaped-button-ordinary-lift), var(--cambium-shaped-button-primary-lift));
+}
+.shaped-button[data-cambium-button-wears=ordinary] { color: var(--cambium-shaped-button-ordinary-text); }
+.shaped-button[data-cambium-button-wears=primary] { color: var(--cambium-shaped-button-primary-text); }
 .shaped-button[aria-disabled=true] {
     color: var(--cambium-shaped-button-disabled);
     cursor: default;

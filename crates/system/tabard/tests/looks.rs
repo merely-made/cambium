@@ -149,3 +149,23 @@ fn a_choice_saved_with_the_old_stroke_has_a_single_line_now() {
     let saved = serde_json::to_string(&choice).unwrap();
     assert_eq!(saved, r#"{"ordinary":{"edge":"underline"}}"#);
 }
+
+#[test]
+fn the_look_follows_the_focus_unless_someone_says_no() {
+    let published = |look: ButtonLook| {
+        let all = look.properties();
+        let found = all
+            .into_iter()
+            .find(|(name, _)| name == "--tabard-button-follow-focus");
+        found.unwrap().1
+    };
+    let facets = NamedLook::Facets.look();
+    assert_eq!(published(facets), "1");
+    let choice: tabard::ButtonLookChoice =
+        serde_json::from_str(r#"{"follow_focus":false}"#).unwrap();
+    assert_eq!(published(choice.over(facets)), "0");
+
+    let mut saved = serde_json::to_value(facets).unwrap();
+    saved.as_object_mut().unwrap().remove("follow_focus");
+    assert_eq!(serde_json::from_value::<ButtonLook>(saved).unwrap(), facets);
+}

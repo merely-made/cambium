@@ -75,9 +75,9 @@ fn with_mirrored(mut upper: Vec<P>, h: f32) -> Vec<P> {
 }
 
 pub(crate) struct Sides {
-    top: Vec<P>,
+    pub(crate) top: Vec<P>,
     right: Vec<P>,
-    bottom: Vec<P>,
+    pub(crate) bottom: Vec<P>,
     left: Vec<P>,
 }
 
@@ -88,6 +88,22 @@ impl Sides {
             .flatten()
             .copied()
             .collect()
+    }
+
+    /// `part` of the way from this contour to another in the same box.
+    pub(crate) fn towards(&self, other: &Self, part: f32) -> Self {
+        let side = |from: &[P], to: &[P]| {
+            let pairs = along(from, 1.0, 28).into_iter().zip(along(to, 1.0, 28));
+            pairs
+                .map(|(p, q)| [0, 1].map(|k| p[k] + (q[k] - p[k]) * part))
+                .collect()
+        };
+        Self {
+            top: side(&self.top, &other.top),
+            right: side(&self.right, &other.right),
+            bottom: side(&self.bottom, &other.bottom),
+            left: side(&self.left, &other.left),
+        }
     }
 }
 
@@ -208,6 +224,24 @@ pub(crate) fn sides(contour: Contour, w: f32, h: f32, a: f32) -> Sides {
         right,
         left,
     }
+}
+
+/// Points at even distances along the first `part` of a line.
+pub(crate) fn along(points: &[P], part: f32, steps: usize) -> Vec<P> {
+    let length = |pair: &[P]| (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+    let total: f32 = points.windows(2).map(length).sum();
+    let place = |step: usize| {
+        let mut left = total * part * step as f32 / steps as f32;
+        for pair in points.windows(2) {
+            let here = length(pair);
+            if left <= here && here > 0.0 {
+                return [0, 1].map(|k| pair[0][k] + (pair[1][k] - pair[0][k]) * left / here);
+            }
+            left -= here;
+        }
+        points[points.len() - 1]
+    };
+    (0..=steps).map(place).collect()
 }
 
 /// A stroke whose width follows `width` along the line, as one closed outline.

@@ -149,37 +149,22 @@ fn a_theme_sets_the_look_and_without_one_it_is_facets() {
     }
     .open();
     let primary = shown(&mut mixed, 1);
-    assert_eq!(primary.contour, sprigging::Contour::Ticket);
-    assert_eq!(primary.press, sprigging::ButtonPress::Sink);
+    assert_eq!(primary.form.contour, sprigging::Contour::Ticket);
+    assert_eq!(primary.form.press, sprigging::ButtonPress::Sink);
     let least = Contour::Ticket.least_strength().part();
     assert!(
-        (primary.strength - least).abs() < 0.001,
+        (primary.form.strength - least).abs() < 0.001,
         "{}",
-        primary.strength
+        primary.form.strength
     );
-    assert!((shown(&mut mixed, 0).strength - 0.35).abs() < 0.001);
+    assert!((shown(&mut mixed, 0).form.strength - 0.35).abs() < 0.001);
 
     let mut facets = Setup::default().open();
     let mut bare = Page::new(SHAPED_BUTTON_CSS, App::default(), page as fn(&App) -> Child);
     bare.layout_at(500.0, 200.0);
     for at in 0..3 {
         let (themed, bare) = (shown(&mut facets, at), shown(&mut bare, at));
-        assert_eq!(
-            (
-                themed.contour,
-                themed.edge,
-                themed.fill,
-                themed.press,
-                themed.strength
-            ),
-            (
-                bare.contour,
-                bare.edge,
-                bare.fill,
-                bare.press,
-                bare.strength
-            )
-        );
+        assert_eq!(themed.form, bare.form);
     }
 }
 

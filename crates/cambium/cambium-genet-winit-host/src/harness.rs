@@ -509,6 +509,12 @@ where
         self.relayout();
     }
 
+    /// Whether the window is the one in use.
+    pub fn set_window_focus(&mut self, focused: bool) {
+        self.host.set_window_focus(focused);
+        self.relayout();
+    }
+
     /// Holds the clock that button presses move by, until the next call.
     pub fn set_press_clock(&mut self, now_ms: f64) {
         self.host.set_press_clock(now_ms);

@@ -12,11 +12,14 @@ fn grey(level: f32) -> ColorF {
 
 fn paint() -> ButtonPaint {
     ButtonPaint {
-        contour: Contour::Brace,
-        edge: ButtonEdge::Ends,
-        fill: ButtonFill::None,
-        press: ButtonPress::Contract,
-        strength: 0.55,
+        form: ButtonForm {
+            contour: Contour::Brace,
+            edge: ButtonEdge::Ends,
+            fill: ButtonFill::None,
+            press: ButtonPress::Contract,
+            strength: 0.55,
+        },
+        towards: None,
         word: 50.0,
         colors: ButtonColors {
             accent: grey(0.1),
@@ -80,10 +83,13 @@ fn everything_a_button_draws_can_be_spliced() {
             for fill in ["none", "tint", "solid"] {
                 for press in ["none", "contract", "sink", "flood"] {
                     let look = ButtonPaint {
-                        contour: Contour::from_name(contour).unwrap(),
-                        edge: ButtonEdge::from_name(edge).unwrap(),
-                        fill: ButtonFill::from_name(fill).unwrap(),
-                        press: ButtonPress::from_name(press).unwrap(),
+                        form: ButtonForm {
+                            contour: Contour::from_name(contour).unwrap(),
+                            edge: ButtonEdge::from_name(edge).unwrap(),
+                            fill: ButtonFill::from_name(fill).unwrap(),
+                            press: ButtonPress::from_name(press).unwrap(),
+                            strength: 0.55,
+                        },
                         state: ButtonState {
                             press: 0.5,
                             selected: true,
@@ -120,29 +126,20 @@ fn the_leaf_paints_again_only_when_something_shows() {
 
 #[test]
 fn a_still_press_shades_and_does_not_move() {
-    let mut sunk = ButtonPaint {
-        press: ButtonPress::Sink,
-        ..paint()
-    };
+    let mut resting = paint();
+    resting.form.press = ButtonPress::Sink;
+    let mut sunk = resting;
     sunk.state.press = 1.0;
     assert_eq!(sunk.sink(), SINK_DEPTH);
     sunk.state.still = true;
     assert_eq!(sunk.sink(), 0.0);
-    assert_ne!(
-        commands(sunk),
-        commands(ButtonPaint {
-            press: ButtonPress::Sink,
-            ..paint()
-        })
-    );
+    assert_ne!(commands(sunk), commands(resting));
 }
 
 #[test]
 fn a_button_with_no_press_looks_the_same_while_held() {
-    let resting = ButtonPaint {
-        press: ButtonPress::None,
-        ..paint()
-    };
+    let mut resting = paint();
+    resting.form.press = ButtonPress::None;
     let mut held = resting;
     held.state.press = 1.0;
     assert_eq!(commands(held), commands(resting));
@@ -231,10 +228,8 @@ fn lines_are_as_wide_as_the_word_and_stay_clear_of_it() {
         }
     }
     let lines = |press| {
-        let mut paint = ButtonPaint {
-            edge: ButtonEdge::TopAndBottom,
-            ..paint()
-        };
+        let mut paint = paint();
+        paint.form.edge = ButtonEdge::TopAndBottom;
         paint.state.press = press;
         let drawn = commands(paint);
         let widths = drawn.iter().filter_map(|command| match command {
@@ -246,4 +241,48 @@ fn lines_are_as_wide_as_the_word_and_stay_clear_of_it() {
     assert_eq!(lines(0.0), [56.0, 56.0]);
     let held = lines(1.0);
     assert!(held[0] < 50.0 && held[0] == held[1], "{held:?}");
+}
+
+#[test]
+fn one_contour_turns_into_another_without_leaving_the_box() {
+    for from in CONTOURS {
+        for to in CONTOURS {
+            let of = |name| sides(Contour::from_name(name).unwrap(), 90.0, 28.0, 0.55);
+            for part in [0.25, 0.5, 0.75] {
+                let points = of(from).towards(&of(to), part).all();
+                assert_eq!(points.len(), 4 * 29);
+                for (axis, length) in [(0, 90.0), (1, 28.0)] {
+                    let (low, high) = span(&points, axis);
+                    assert!(low > -0.05 && high < length + 0.05, "{from} to {to}");
+                    // Between two that are widest at different heights it is a little narrower.
+                    let less = [7.0, 1.0][axis];
+                    assert!(low < less && high > length - less, "{from} to {to}: {low}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_look_on_its_way_can_be_spliced_and_is_pressed_as_the_clearer() {
+    let main = ButtonForm {
+        contour: Contour::Rhombus,
+        edge: ButtonEdge::Inner,
+        fill: ButtonFill::Solid,
+        press: ButtonPress::Sink,
+        strength: 0.55,
+    };
+    let at = |part| ButtonPaint {
+        towards: Some((main, part)),
+        ..paint()
+    };
+    for part in [0.1, 0.5, 0.9] {
+        let mut paint = at(part);
+        paint.state.press = 0.5;
+        paint.state.shows_focus = true;
+        assert!(check_splice(&commands(paint)).is_ok());
+    }
+    let mut held = at(0.6);
+    held.state.press = 1.0;
+    assert_eq!(held.sink(), SINK_DEPTH, "a press goes by the clearer look");
 }

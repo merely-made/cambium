@@ -9,13 +9,16 @@ use cambium::{
 };
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
 use sprigging::{
-    ButtonColors, ButtonEdge, ButtonFill, ButtonPaint, ButtonPress, ButtonShapeLeaf, ButtonState,
-    ColorF, Contour, LeafRegistry, standing_out,
+    ButtonColors, ButtonEdge, ButtonFill, ButtonForm, ButtonPaint, ButtonPress, ButtonShapeLeaf,
+    ButtonState, ColorF, Contour, LeafRegistry, standing_out,
 };
 
 use crate::meristem_bounds::RootView;
 use crate::owned_layout::parse_css_color;
 use crate::{Host, NodeId, OwnedLayout, WindowDom};
+
+mod travel;
+use travel::Travel;
 
 /// However short a press is, it shows for this long.
 const LEAST_HOLD_MS: f64 = 80.0;
@@ -30,9 +33,20 @@ pub(crate) struct ButtonShapes {
     pub(crate) clock_ms: Option<f64>,
 }
 
+/// What the buttons go by, besides the pointer.
+#[derive(Clone, Copy)]
+pub(crate) struct Moment {
+    pub(crate) focused: Option<NodeId>,
+    /// The window is not the one in use.
+    pub(crate) away: bool,
+    pub(crate) reduced_motion: bool,
+    pub(crate) now_ms: f64,
+}
+
 struct Shown {
     key: u64,
     press: Press,
+    travel: Option<Travel>,
 }
 
 /// A press goes in, stays while it is held, and comes out again. It always gets all the way in.
@@ -136,6 +150,21 @@ impl Properties<'_> {
         Some(ground)
     }
 
+    /// What the theme sets, in the properties that begin with `prefix`.
+    fn form(&self, prefix: &str) -> ButtonForm {
+        let name = |field: &str| format!("{prefix}-{field}");
+        ButtonForm {
+            contour: self.named(&name("contour"), Contour::from_name),
+            edge: self.named(&name("edge"), ButtonEdge::from_name),
+            fill: self.named(&name("fill"), ButtonFill::from_name),
+            press: self.named(&name("press"), ButtonPress::from_name),
+            strength: self
+                .number(&name("strength"))
+                .unwrap_or(0.55)
+                .clamp(0.0, 1.0),
+        }
+    }
+
     fn number(&self, name: &str) -> Option<f32> {
         self.text(name)?.trim().parse().ok()
     }
@@ -172,17 +201,17 @@ impl ButtonShapes {
         self.shown.is_empty()
     }
 
-    /// Brings the leaves up to what their buttons are doing. True while a press is moving.
+    /// Brings the leaves up to what their buttons are doing. True while any of them is moving.
     pub(crate) fn update(
         &mut self,
         dom: &WindowDom<'_>,
         layout: &mut OwnedLayout,
         leaves: &mut LeafRegistry<u64>,
         elements: impl Iterator<Item = NodeId>,
-        reduced_motion: bool,
-        now_ms: f64,
+        mut moment: Moment,
     ) -> bool {
-        let now = self.clock_ms.unwrap_or(now_ms);
+        let now = self.clock_ms.unwrap_or(moment.now_ms);
+        moment.now_ms = now;
         let interaction = layout.interaction();
         let mut before = std::mem::take(&mut self.shown);
         let mut moving = false;
@@ -194,14 +223,17 @@ impl ButtonShapes {
             let Some((key, button)) = custom_leaf_key(dom, leaf).zip(dom.parent(leaf)) else {
                 continue;
             };
-            let mut press = before.remove(&leaf).map_or(Press::default(), |shown| {
-                if shown.key != key {
-                    leaves.remove(&shown.key);
-                }
-                shown.press
-            });
+            let (mut press, travel) =
+                before
+                    .remove(&leaf)
+                    .map_or((Press::default(), None), |shown| {
+                        if shown.key != key {
+                            leaves.remove(&shown.key);
+                        }
+                        (shown.press, shown.travel)
+                    });
             let read = Properties { layout, button };
-            let duration = match reduced_motion {
+            let duration = match moment.reduced_motion {
                 true => 0.0,
                 false => read.milliseconds("shape-motion"),
             };
@@ -223,15 +255,23 @@ impl ButtonShapes {
                 .find(|child| attribute(dom, *child, BUTTON_LABEL_ATTRIBUTE).is_some());
             let word = label.and_then(|label| layout.start_and_width(label));
             let word = word.map_or(0.0, |(_, width)| width);
+            let travel = read.travel(dom, travel, &moment);
+            let time = read.travel_time(&moment);
+            let part = travel.map(|travel| travel.part(now, time));
+            moving |= travel.is_some_and(|travel| travel.is_moving(now, time));
+            moving |= read.is_behind(dom, part);
+            let (form, towards) = match part {
+                None => (read.form("shape"), None),
+                Some(part) if part <= 0.0 => (read.form("shape-rest"), None),
+                Some(part) if part >= 1.0 => (read.form("shape-main"), None),
+                Some(part) => {
+                    let main = read.form("shape-main");
+                    (read.form("shape-rest"), Some((main, part as f32)))
+                },
+            };
             let paint = ButtonPaint {
-                contour: read.named("shape-contour", Contour::from_name),
-                edge: read.named("shape-edge", ButtonEdge::from_name),
-                fill: read.named("shape-fill", ButtonFill::from_name),
-                press: read.named("shape-press", ButtonPress::from_name),
-                strength: read
-                    .number("shape-strength")
-                    .unwrap_or(0.55)
-                    .clamp(0.0, 1.0),
+                form,
+                towards,
                 word,
                 colors: ButtonColors {
                     accent: read.color("shape-accent"),
@@ -261,7 +301,7 @@ impl ButtonShapes {
                 Some(leaf) => leaf.paint_as(paint),
                 None => leaves.insert(key, Box::new(ButtonShapeLeaf::new(paint))),
             }
-            self.shown.insert(leaf, Shown { key, press });
+            self.shown.insert(leaf, Shown { key, press, travel });
         }
         for gone in before.into_values() {
             leaves.remove(&gone.key);
@@ -278,7 +318,7 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Presses move by this time instead of the real one, for a test or a capture of one moment.
+    /// Buttons move by this time instead of the real one, for a test or a capture of one moment.
     pub fn set_press_clock(&mut self, now_ms: f64) {
         self.s.button_shapes.clock_ms = Some(now_ms);
     }

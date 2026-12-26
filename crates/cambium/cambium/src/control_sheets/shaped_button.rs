@@ -17,6 +17,7 @@ pub const SHAPED_BUTTON: ControlSheet = ControlSheet {
         Color "shaped-button-primary-text" [] => "var(--tabard-button-primary-text, var(--tabard-color-on-primary, #ffffff))";
         Color "shaped-button-toolbar-text" [] => "var(--tabard-button-toolbar-text, var(--tabard-color-accent, inherit))";
         Length "shaped-button-min-height" [] => "var(--tabard-control-2, 28px)";
+        Length "shaped-button-group-gap" [] => "max(12px, var(--tabard-space-5, 12px))";
         Length "shaped-button-ordinary-padding" [] => "calc(var(--tabard-space-5, 12px) + var(--tabard-control-2, 28px) * var(--tabard-button-ordinary-room, 0.198))";
         Length "shaped-button-ordinary-lift" [] => "var(--tabard-button-ordinary-lift, 0px)";
         Length "shaped-button-primary-padding" [] => "calc(var(--tabard-space-5, 12px) + var(--tabard-control-2, 28px) * var(--tabard-button-primary-room, 0.358))";

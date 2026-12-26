@@ -66,6 +66,13 @@ where
         layers::chain(&dom, node).find(|around| is_bar(&dom, *around))
     }
 
+    /// The buttons of a group are Tab stops of their own, and only the arrow keys are as in a toolbar.
+    fn button_group_around(&self, node: NodeId) -> Option<NodeId> {
+        let dom = self.dom.borrow();
+        layers::chain(&dom, node)
+            .find(|around| attr(&dom, *around, crate::BUTTON_GROUP_ATTRIBUTE).is_some())
+    }
+
     /// Tab comes back to the control of a toolbar that had the focus last.
     pub(super) fn keep_as_stop(&self, node: NodeId) {
         let Some(bar) = self.toolbar_around(node) else {
@@ -80,7 +87,9 @@ where
 
     /// Where a key leads from a control of a toolbar, if it goes through one.
     pub(super) fn along_toolbar(&self, from: NodeId, event: &KeyEvent) -> Option<NodeId> {
-        let bar = self.toolbar_around(from)?;
+        let bar = self
+            .toolbar_around(from)
+            .or_else(|| self.button_group_around(from))?;
         let dom = self.dom.borrow();
         let sharing = sharing(&dom, bar, Some(from));
         let at = sharing.iter().position(|node| *node == from)?;

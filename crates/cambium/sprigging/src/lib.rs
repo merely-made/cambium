@@ -22,8 +22,8 @@ mod splice;
 pub use angle::{AngleStrip, AngleStripMark};
 pub use arrange::{Placement, VirtualWindow};
 pub use button_shape::{
-    ButtonColors, ButtonEdge, ButtonFill, ButtonPaint, ButtonPress, ButtonShapeLeaf, ButtonState,
-    SINK_DEPTH, standing_out,
+    ButtonColors, ButtonEdge, ButtonFill, ButtonForm, ButtonPaint, ButtonPress, ButtonShapeLeaf,
+    ButtonState, SINK_DEPTH, standing_out,
 };
 pub use contour::Contour;
 pub use dial::{Dial, DialColors, DialTurn};
@@ -37,10 +37,10 @@ pub use glyphs::{
     GraphGlyphRelation, GraphViewport, Knob, KnobValue, Meter, RelationLine,
 };
 pub use grid::{GridColumn, GridSpec};
-pub use path::Path;
-pub use splice::{LeafRefusal, Nesting, SpliceFault, check_splice};
 pub use paint_list_api::items::{DashPattern, PathData, StrokeCap, StrokeJoin, StrokeStyle};
 pub use paint_list_api::{ColorF, PaintCmd};
+pub use path::Path;
+pub use splice::{LeafRefusal, Nesting, SpliceFault, check_splice};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct SizeHint {

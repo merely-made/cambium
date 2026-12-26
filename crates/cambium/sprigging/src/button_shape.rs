@@ -1,7 +1,7 @@
 //! The shape behind a button: its focus ring, fill, press and edge. The label is the button's own.
 use paint_list_api::items::PathData;
 
-use crate::contour::{Contour, P, end_strokes, offset, sides};
+use crate::contour::{Contour, P, Sides, along, end_strokes, offset, sides};
 use crate::{ColorF, Leaf, PaintCx, Path, Size, SizeHint, round_stroke};
 
 macro_rules! named {
@@ -65,6 +65,18 @@ pub struct ButtonColors {
 }
 
 impl ButtonColors {
+    fn faded(&self, alpha: f32) -> Self {
+        let of = |color| faded(color, alpha);
+        Self {
+            accent: of(self.accent),
+            fill: of(self.fill),
+            on_fill: of(self.on_fill),
+            tint: of(self.tint),
+            disabled: of(self.disabled),
+            focus: of(self.focus),
+        }
+    }
+
     /// How strongly `fill` may cover `tint` while the label, in `accent`, keeps its contrast of 4.5.
     fn most_flood(&self) -> f32 {
         let mix = |part: f32| mixed(self.tint, self.fill, part);
@@ -117,14 +129,22 @@ pub struct ButtonState {
     pub disabled: bool,
 }
 
+/// What a theme sets for a kind of button.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ButtonPaint {
+pub struct ButtonForm {
     pub contour: Contour,
     pub edge: ButtonEdge,
     pub fill: ButtonFill,
     pub press: ButtonPress,
     /// How pronounced the contour is, from 0 to 1.
     pub strength: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ButtonPaint {
+    pub form: ButtonForm,
+    /// Another form that it is turning into, and how far it has come, from 0 to 1.
+    pub towards: Option<(ButtonForm, f32)>,
     /// How wide the label is, in px. Straight lines go by it.
     pub word: f32,
     pub colors: ButtonColors,
@@ -132,9 +152,17 @@ pub struct ButtonPaint {
 }
 
 impl ButtonPaint {
+    /// The form that is the more visible one, which a press goes by.
+    fn leading(&self) -> ButtonForm {
+        match self.towards {
+            Some((form, part)) if part >= 0.5 => form,
+            _ => self.form,
+        }
+    }
+
     /// How far down the shape is painted. The label goes along.
     pub fn sink(&self) -> f32 {
-        match self.press {
+        match self.leading().press {
             ButtonPress::Sink if !self.state.still => self.state.press * SINK_DEPTH,
             _ => 0.0,
         }
@@ -195,7 +223,7 @@ impl Leaf for ButtonShapeLeaf {
     }
 }
 
-fn closed(points: &[P], [x, y]: P) -> PathData {
+fn traced(points: &[P], [x, y]: P) -> Path {
     let mut path = Path::new();
     for (i, p) in points.iter().enumerate() {
         path = match i {
@@ -203,7 +231,15 @@ fn closed(points: &[P], [x, y]: P) -> PathData {
             _ => path.line_to(p[0] + x, p[1] + y),
         };
     }
-    path.close().build()
+    path
+}
+
+fn closed(points: &[P], at: P) -> PathData {
+    traced(points, at).close().build()
+}
+
+fn open(points: &[P], at: P) -> PathData {
+    traced(points, at).build()
 }
 
 /// How far inside the contour an inner line runs, in px.
@@ -217,38 +253,83 @@ fn faded(color: ColorF, alpha: f32) -> ColorF {
 }
 
 fn draw(cx: &mut PaintCx<'_>, origin: P, [width, h]: P, paint: &ButtonPaint) {
-    let ButtonPaint {
-        contour,
-        edge,
-        strength,
-        colors,
-        state,
-        ..
-    } = paint;
+    let (state, colors) = (&paint.state, &paint.colors);
     let press = if state.disabled { 0.0 } else { state.press };
-    let squeeze = match paint.press {
+    let squeeze = match paint.leading().press {
         ButtonPress::Contract if !state.still => press * (h * 0.17).min(6.0),
         _ => 0.0,
     };
     let at = [origin[0] + squeeze, origin[1] + paint.sink()];
     let w = width - 2.0 * squeeze;
-    let outline = sides(*contour, w, h, *strength);
-    let shape = closed(&outline.all(), at);
-    let solid = paint.fill == ButtonFill::Solid;
-    let selected = state.selected;
-    let shades = press > 0.0 && paint.press != ButtonPress::None;
-    let strong = !state.disabled && (state.hovered || shades);
-
+    let own = |form: &ButtonForm| sides(form.contour, w, h, form.strength);
+    let mut outline = own(&paint.form);
+    if let Some((form, part)) = &paint.towards {
+        outline = outline.towards(&own(form), *part);
+    }
     if state.shows_focus {
         const GAP: f32 = 4.0;
         let ring = closed(&offset(&outline.all(), GAP), at);
         cx.stroke_path(ring, round_stroke(colors.focus, 2.0));
     }
+    let long = (paint.word + 6.0 - 2.0 * squeeze).max(0.0);
+    let place = Place { at, w, h, long };
+    let Some((form, part)) = &paint.towards else {
+        draw_form(cx, &place, &outline, &paint.form, paint, 1.0);
+        return;
+    };
+    draw_form(cx, &place, &outline, &paint.form, paint, 1.0 - part);
+    draw_form(cx, &place, &outline, form, paint, *part);
+    // The strokes at the ends reach along the top and the bottom until they meet.
+    let ends = |form: &ButtonForm| form.edge == ButtonEdge::Ends;
+    let reach = match (ends(&paint.form), ends(form)) {
+        (true, false) => *part,
+        (false, true) => 1.0 - part,
+        _ => return,
+    };
+    let line = if state.disabled {
+        colors.disabled
+    } else {
+        colors.accent
+    };
+    for side in [&outline.top, &outline.bottom] {
+        let back: Vec<P> = side.iter().rev().copied().collect();
+        for from in [side, &back] {
+            let stroke = open(&along(from, reach / 2.0, 14), at);
+            cx.stroke_path(stroke, round_stroke(line, 1.6));
+        }
+    }
+}
+
+struct Place {
+    at: P,
+    w: f32,
+    h: f32,
+    /// How long straight lines are.
+    long: f32,
+}
+
+/// Everything but the ring, in one form and `alpha` strong.
+fn draw_form(
+    cx: &mut PaintCx<'_>,
+    &Place { at, w, h, long }: &Place,
+    outline: &Sides,
+    form: &ButtonForm,
+    paint: &ButtonPaint,
+    alpha: f32,
+) {
+    let (state, edge) = (&paint.state, &form.edge);
+    let colors = &paint.colors.faded(alpha);
+    let press = if state.disabled { 0.0 } else { state.press };
+    let shape = closed(&outline.all(), at);
+    let solid = form.fill == ButtonFill::Solid;
+    let selected = state.selected;
+    let shades = press > 0.0 && form.press != ButtonPress::None;
+    let strong = !state.disabled && (state.hovered || shades);
 
     // Straight lines grow thicker under the pointer. A tint comes with a press, or with being
     // selected.
-    let bare = edge.has_lines() && paint.fill == ButtonFill::None;
-    let fill = match paint.fill {
+    let bare = edge.has_lines() && form.fill == ButtonFill::None;
+    let fill = match form.fill {
         ButtonFill::None if bare => (shades || selected).then_some(colors.tint),
         ButtonFill::Solid if !state.disabled => Some(colors.fill),
         ButtonFill::Solid | ButtonFill::Tint => Some(colors.tint),
@@ -259,9 +340,9 @@ fn draw(cx: &mut PaintCx<'_>, origin: P, [width, h]: P, paint: &ButtonPaint) {
     }
     if shades {
         let black = ColorF::new(0.0, 0.0, 0.0, 1.0);
-        let shade = match paint.press {
-            _ if solid => Some(faded(black, press * 0.28)),
-            ButtonPress::Flood => Some(faded(colors.fill, press * colors.most_flood())),
+        let shade = match form.press {
+            _ if solid => Some(faded(black, press * 0.28 * alpha)),
+            ButtonPress::Flood => Some(faded(colors.fill, press * paint.colors.most_flood())),
             _ => None,
         };
         if let Some(shade) = shade {
@@ -307,13 +388,12 @@ fn draw(cx: &mut PaintCx<'_>, origin: P, [width, h]: P, paint: &ButtonPaint) {
         },
         ButtonEdge::Ends => {
             let weight = if selected || strong { 1.4 } else { 1.0 };
-            for end in end_strokes(*contour, &outline, h, weight) {
+            for end in end_strokes(form.contour, outline, h, weight) {
                 cx.fill_path(closed(&end, at), line);
             }
         },
         ButtonEdge::Underline | ButtonEdge::Double | ButtonEdge::TopAndBottom => {
             let thick = if selected || strong { 2.0 } else { 1.25 };
-            let long = (paint.word + 6.0 - 2.0 * squeeze).max(0.0);
             for y in edge.lines(h) {
                 let (x, y) = (at[0] + (w - long) / 2.0, at[1] + y - thick / 2.0);
                 cx.fill_rect(x, y, long, thick, on_fill);

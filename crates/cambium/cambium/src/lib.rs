@@ -8,9 +8,9 @@ use layout_dom_api::{LocalName, Namespace, QualName};
 mod action_list;
 mod arrangement;
 mod atlas;
-mod carry;
 mod backdrop_scene;
 mod block_editor;
+mod carry;
 mod command_menu_bar;
 mod command_surface;
 mod component;
@@ -19,12 +19,12 @@ pub mod composition_scheduler;
 pub mod control_sheets;
 pub mod control_token_settings;
 pub mod reactive_diagnostics;
+pub use backdrop_scene::{BACKDROP_SCENE_CSS, BackdropSceneEvent, backdrop_scene_reading};
+pub use block_editor::{BlockEditor, EditOutcome, EditorFactory};
 pub use control_sheets::{
     CONTROL_SHEETS, CONTROLS_CSS, ControlSheet, ControlToken, ControlTokenKind, control_token,
     control_token_overrides,
 };
-pub use backdrop_scene::{BACKDROP_SCENE_CSS, BackdropSceneEvent, backdrop_scene_reading};
-pub use block_editor::{BlockEditor, EditOutcome, EditorFactory};
 mod context;
 mod controls;
 mod detail_panel;
@@ -125,14 +125,26 @@ pub use atlas::{
     GraphCanvasAtlasField, GraphCanvasAtlasPaint, GraphCanvasAtlasProjectedCompoundPath,
     GraphCanvasAtlasProjectedShape, GraphCanvasAtlasRoute, GraphCanvasAtlasView,
 };
-pub use opened_link::{LinkMemberAction, LinkMemberTarget, OpenedLinkEvent, opened_link_swatch};
-pub use command_menu_bar::{COMMAND_MENU_BAR_CSS, CommandMenuBarState, command_menu_bar, command_menu_bar_with_icons};
+pub use backstep::{Clipboard, ClipboardError, MemoryClipboard, NoClipboard};
+pub use command_menu_bar::{
+    COMMAND_MENU_BAR_CSS, CommandMenuBarState, command_menu_bar, command_menu_bar_with_icons,
+};
 pub use command_surface::{
     CommandEvent, CommandItem, CommandKind, CommandState, CommandSurfaceKind, command_menu,
     command_palette, command_picker, command_surface,
 };
 pub use component::{COMPONENT_PROBE_ATTR, Component, ComponentView, component};
 pub use context::GenetCtx;
+pub use controls::{
+    BUTTON_GROUP_ATTRIBUTE, BUTTON_LABEL_ATTRIBUTE, BUTTON_SHAPE_ATTRIBUTE, BUTTON_SHOWS_ATTRIBUTE,
+    BUTTON_WEARS_ATTRIBUTE, ButtonKind, CaretAffinity, CaretMove, CaretPosition, CaretSelection,
+    CheckControl, CheckElement, Checkbox, Checked, ClipboardCommand, Composition, FieldElement,
+    FieldSpec, MASK, SECRET_ATTRIBUTE, SHAPED_BUTTON_CSS, SINGLE_LINE_FIELD_STYLE, ShapedButton,
+    SharedClipboard, TextCommand, TextField, TextFieldMode, TextInput, button, button_group,
+    button_with, checkbox, checkbox_with, clipboard_command_from_key, field_element, form_field,
+    shaped_button, shaped_button_with, text_command_from_key, text_field, text_field_typed,
+    text_field_with, textarea, textarea_typed, toggle, toggle_with, word_ranges,
+};
 pub use detail_panel::{DetailRow, DetailSection, detail_panel};
 pub use detail_popover::{
     DetailPopoverEvent, DetailPopoverMode, DetailPopoverState, detail_popover, detail_popover_panel,
@@ -142,37 +154,6 @@ pub use disclosure::{
     accordion_with, disclosure, disclosure_trigger, disclosure_with,
 };
 pub use editor::{EditHistory, History, pair_close, wrap_selection};
-pub use graph_canvas::{
-    GRAPH_CANVAS_SWATCH_CSS, GraphAtlasEvent, GraphCanvasEdge, GraphCanvasEvent, GraphCanvasInput,
-    GraphCanvasNode, GraphCanvasNodeDrag, GraphCanvasNodeFootprint, GraphCanvasNodeRegion,
-    GraphCanvasRelation, GraphCanvasSubgraph, GraphCanvasSwatch, GraphLabelPlacement,
-    graph_atlas_swatch, graph_canvas, graph_canvas_swatch, graph_canvas_swatch_with_drag,
-    graph_canvas_swatch_with_drag_and_relations, graph_canvas_swatch_with_focus,
-    graph_canvas_swatch_with_focus_and_drag, graph_canvas_swatch_with_focus_and_drag_and_relations,
-    graph_canvas_with_wheel,
-};
-pub use grid::{
-    DataGrid, GridAct, GridBand, GridCell, GridEvent, GridFocus, GridHeading, GridNavigation,
-    GridOptions, GridPart, GridSelection, GridView, data_grid,
-};
-pub use hest::catalogue;
-pub use hest::menu::{Command, CommandChoices, CommandSet, MenuSession};
-pub use hest::{EffectClass, Invocation, Outcome};
-pub use setting_row::setting_row;
-pub use setting_row_managed::{SettingRowEvent, setting_row_managed};
-pub use setting_row_session::{
-    SettingRowAckDisposition, SettingRowFailureKind, SettingRowObservation, SettingRowPhase,
-    SettingRowSession, SettingRowSnapshot,
-};
-pub use controls::{
-    BUTTON_LABEL_ATTRIBUTE, BUTTON_SHAPE_ATTRIBUTE, BUTTON_SHOWS_ATTRIBUTE, ButtonKind, CaretAffinity, CaretMove, CaretPosition, CaretSelection, CheckControl, CheckElement, Checkbox,
-    Checked, ClipboardCommand, Composition, FieldElement, FieldSpec, MASK, SECRET_ATTRIBUTE,
-    SINGLE_LINE_FIELD_STYLE, SharedClipboard, TextCommand, TextField, TextFieldMode, TextInput,
-    button, button_with, checkbox, checkbox_with, clipboard_command_from_key, field_element,
-    form_field, SHAPED_BUTTON_CSS, ShapedButton, shaped_button, shaped_button_with, text_command_from_key, text_field, text_field_typed, text_field_with, textarea,
-    textarea_typed, toggle, toggle_with, word_ranges,
-};
-pub use backstep::{Clipboard, ClipboardError, MemoryClipboard, NoClipboard};
 pub use element::{El, Element, ElementView, el};
 pub use event::{OnClick, OnClickState, PointerClick, clickable, on_click};
 pub use events::{CAMBIUM_OWNER, NativeOwner};
@@ -190,6 +171,22 @@ pub use fold_projection::{
     FOLD_ROW_CLASS, FOLD_ROWS_CSS, FoldProjection, FoldProjectionError, FoldProjectionLine,
     FoldProjectionSegment, FoldRange, fold_projection,
 };
+pub use graph_canvas::{
+    GRAPH_CANVAS_SWATCH_CSS, GraphAtlasEvent, GraphCanvasEdge, GraphCanvasEvent, GraphCanvasInput,
+    GraphCanvasNode, GraphCanvasNodeDrag, GraphCanvasNodeFootprint, GraphCanvasNodeRegion,
+    GraphCanvasRelation, GraphCanvasSubgraph, GraphCanvasSwatch, GraphLabelPlacement,
+    graph_atlas_swatch, graph_canvas, graph_canvas_swatch, graph_canvas_swatch_with_drag,
+    graph_canvas_swatch_with_drag_and_relations, graph_canvas_swatch_with_focus,
+    graph_canvas_swatch_with_focus_and_drag, graph_canvas_swatch_with_focus_and_drag_and_relations,
+    graph_canvas_with_wheel,
+};
+pub use grid::{
+    DataGrid, GridAct, GridBand, GridCell, GridEvent, GridFocus, GridHeading, GridNavigation,
+    GridOptions, GridPart, GridSelection, GridView, data_grid,
+};
+pub use hest::catalogue;
+pub use hest::menu::{Command, CommandChoices, CommandSet, MenuSession};
+pub use hest::{EffectClass, Invocation, Outcome};
 #[cfg(feature = "highlight")]
 pub use highlight::{
     Highlight, SYNTAX_HIGHLIGHT_CSS, code_styles, entity_styles, highlighted_code,
@@ -203,12 +200,13 @@ pub use hover_content::{
 pub use ids::{AttrValue, WithIds, WithIdsState, part, parts, with_ids};
 pub use key::{CompositionEvent, Key, KeyEvent, Modifiers, NamedKey, OnKey, OnKeyState, on_key};
 pub use keyed::Keyed;
-pub use list_navigation::{ListAxis, ListNavigation, TypeAhead};
-pub use multi::{GenetMultiRunner, Projection as RunnerProjection, ProjectionId};
 pub use leaf_host::{
     LeafGesture, LeafHost, LeafPlace, LeafTarget, custom_leaf_key, is_custom_leaf, is_disabled,
     leaf_button, leaf_key, leaf_modifiers, leaf_target,
 };
+pub use list_navigation::{ListAxis, ListNavigation, TypeAhead};
+pub use multi::{GenetMultiRunner, Projection as RunnerProjection, ProjectionId};
+pub use opened_link::{LinkMemberAction, LinkMemberTarget, OpenedLinkEvent, opened_link_swatch};
 pub use operation::{
     ContextMenuEvent, ExpandEvent, LeafSignal, OnOperation, OnOperationState, Operation,
     OperationKind, StepEvent, on_context_menu, on_expand, on_leaf, on_step,
@@ -222,8 +220,30 @@ pub use pointer::{
     on_pointer, pointer_area,
 };
 pub use portable::{PortableKeyed, PortableKeyedState};
+pub use setting_row::setting_row;
+pub use setting_row_managed::{SettingRowEvent, setting_row_managed};
+pub use setting_row_session::{
+    SettingRowAckDisposition, SettingRowFailureKind, SettingRowObservation, SettingRowPhase,
+    SettingRowSession, SettingRowSnapshot,
+};
 mod retained_composition;
 mod retained_mount;
+pub use face::{FACE_CLASS, face};
+pub use file::{
+    FileEvent, FileFilter, FileRequest, OpenFile, OpenFileState, OpenedFile, open_file,
+};
+pub use frisket::{
+    DividerTarget, FRISKET_CSS, FRISKET_TILE_ATTR, PaneView, Slot, SlotKind, close_target,
+    content_target, decode_pane_path, divider_target, encode_pane_path, frisket, frisket_with,
+    frisket_with_current, frisket_with_faces, frisket_with_marks, frisket_with_tab_policy,
+    slot_kind, stack_target, tab_drop_index, tab_target,
+};
+pub use frisket_presentation::frisket_presented_with;
+pub use paged_list::{PagedWindow, shell_paged_list};
+pub use popover::{
+    POPOVER_CSS, Popover, PopoverEvent, PopoverPlacement, PopoverState, PopoverView, popover,
+    popover_with_icon,
+};
 pub use propagation::Propagation;
 pub use radio::{RadioGroup, RadioOption, radio_group, radio_options};
 pub use range_scrubber::{RangeScrubber, RangeScrubberEvent, RangeScrubberPin, range_scrubber};
@@ -242,17 +262,29 @@ pub use runner::{
     GenetAppRunner, ONE_STOP_ATTRIBUTE, PreparationPurpose, Unavailable, blocks,
     passed_over_by_tab, stays_beside,
 };
+pub use sectioned_list::{ListRow, ListRowKind, ListSection, sectioned_list};
 pub use select::{SelectOption, SelectState, select, select_options};
 pub use selected_items::{Pick, SelectedItems};
 pub use selection_bar::{
     Orientation, SelectionBarConfig, SelectionBarKind, SelectionItem, SelectionState,
     TabActivation, filter_chips, segmented_control, selection_bar, tab_bar,
 };
+pub use shell::{
+    SHELL_CSS, ShellControl, ShellDensity, ShellMetrics, ShellSlot, shell_activity_control,
+    shell_activity_rail, shell_control, shell_document_rail, shell_face_control,
+    shell_navigation_item, shell_popup, shell_projection_switch, shell_source_binding,
+    shell_toolbar,
+};
 pub use slider::{Slider, slider};
 pub use splice::GenetChildrenSplice;
+pub use split::{Split, SplitAxis, split};
 pub use sprigging::{
     AngleStrip, AngleStripMark, ColorF, DimensionLine, DimensionLineTraversal, GraphCanvas,
     GraphViewport, GridColumn, GridSpec, RelationLine,
+};
+pub use status_bar::{
+    STATUS_BAR_CSS, StatusBar, StatusBarEvent, StatusBarState, StatusChip, StatusSeverity,
+    StatusView, status_bar,
 };
 pub use status_note::{status_note, status_note_labelled};
 pub use styled_field::{
@@ -261,41 +293,14 @@ pub use styled_field::{
     styled_text_field, styled_textarea,
 };
 pub use summary_body::{SummaryBody, summary_body};
-pub use face::{FACE_CLASS, face};
-pub use file::{
-    FileEvent, FileFilter, FileRequest, OpenFile, OpenFileState, OpenedFile, open_file,
-};
-pub use frisket::{
-    DividerTarget, FRISKET_CSS, FRISKET_TILE_ATTR, PaneView, Slot, SlotKind, close_target,
-    content_target, decode_pane_path, divider_target, encode_pane_path, frisket, frisket_with,
-    frisket_with_current, frisket_with_faces, frisket_with_marks, frisket_with_tab_policy,
-    slot_kind, stack_target, tab_drop_index, tab_target,
-};
-pub use frisket_presentation::frisket_presented_with;
-pub use paged_list::{PagedWindow, shell_paged_list};
-pub use popover::{
-    POPOVER_CSS, Popover, PopoverEvent, PopoverPlacement, PopoverState, PopoverView, popover, popover_with_icon,
-};
-pub use sectioned_list::{ListRow, ListRowKind, ListSection, sectioned_list};
-pub use shell::{
-    SHELL_CSS, ShellControl, ShellDensity, ShellMetrics, ShellSlot, shell_activity_control,
-    shell_activity_rail, shell_control, shell_document_rail, shell_face_control,
-    shell_navigation_item, shell_popup, shell_projection_switch, shell_source_binding,
-    shell_toolbar,
-};
-pub use split::{Split, SplitAxis, split};
-pub use status_bar::{
-    STATUS_BAR_CSS, StatusBar, StatusBarEvent, StatusBarState, StatusChip, StatusSeverity,
-    StatusView, status_bar,
-};
 pub use surface::{
-    ContainedSession, MereFocus, ResolvedSurfaceEvent, RetainedSurfaceSession, RunnerSurfaceSession,
-    SessionFailure, SurfaceActionChoice, SurfaceActionField, SurfaceActionInput,
-    SurfaceActionOffer, SurfaceActionSubmission, SurfaceActions, SurfaceControl,
-    SurfaceControlKind, SurfaceControlOption, SurfaceControlSubmission, SurfaceControlValue,
-    SurfaceControls, SurfaceEffect, SurfaceLeafEvent, SurfaceRecord, SurfaceSearch,
-    SurfaceSearchActivation, SurfaceSearchQuery, SurfaceSearchRow, SurfaceSearchRows,
-    SurfaceViewport, STALE_CONTROLS, STALE_SEARCH,
+    ContainedSession, MereFocus, ResolvedSurfaceEvent, RetainedSurfaceSession,
+    RunnerSurfaceSession, STALE_CONTROLS, STALE_SEARCH, SessionFailure, SurfaceActionChoice,
+    SurfaceActionField, SurfaceActionInput, SurfaceActionOffer, SurfaceActionSubmission,
+    SurfaceActions, SurfaceControl, SurfaceControlKind, SurfaceControlOption,
+    SurfaceControlSubmission, SurfaceControlValue, SurfaceControls, SurfaceEffect,
+    SurfaceLeafEvent, SurfaceRecord, SurfaceSearch, SurfaceSearchActivation, SurfaceSearchQuery,
+    SurfaceSearchRow, SurfaceSearchRows, SurfaceViewport,
 };
 pub use tabs::{
     TabAccentColors, TabBar, TabBarNames, TabItem, TabMark, TabStrip, TabStripPolicy, tab_bar_view,

@@ -192,6 +192,10 @@ const fn shape(contour: Contour, edge: Edge, fill: Fill, press: Press) -> Button
     }
 }
 
+const fn yes() -> bool {
+    true
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ButtonLook {
@@ -199,6 +203,9 @@ pub struct ButtonLook {
     pub primary: ButtonShape,
     pub toolbar: ButtonShape,
     pub strength: Strength,
+    /// In a group, the button that has the focus looks like the primary one.
+    #[serde(default = "yes")]
+    pub follow_focus: bool,
 }
 
 impl Default for ButtonLook {
@@ -215,18 +222,21 @@ impl NamedLook {
                 primary: shape(Contour::Facets, Edge::Inner, Fill::Solid, Press::Sink),
                 toolbar: shape(Contour::Facets, Edge::None, Fill::None, Press::Flood),
                 strength: Strength(55),
+                follow_focus: true,
             },
             Self::Braces => ButtonLook {
                 ordinary: shape(Contour::Brace, Edge::Ends, Fill::None, Press::Contract),
                 primary: shape(Contour::Rhombus, Edge::Inner, Fill::Solid, Press::Contract),
                 toolbar: shape(Contour::Rhombus, Edge::None, Fill::None, Press::Flood),
                 strength: Strength(55),
+                follow_focus: true,
             },
             Self::Mixed => ButtonLook {
                 ordinary: shape(Contour::Rounded, Edge::Ends, Fill::Tint, Press::Contract),
                 primary: shape(Contour::Ticket, Edge::Outline, Fill::Solid, Press::Sink),
                 toolbar: shape(Contour::Facets, Edge::None, Fill::Tint, Press::Flood),
                 strength: Strength(35),
+                follow_focus: true,
             },
         }
     }
@@ -272,6 +282,8 @@ impl ButtonLook {
                 out.push((format!("--tabard-button-{}-{name}", kind.key()), value));
             }
         }
+        let follows = if self.follow_focus { "1" } else { "0" };
+        out.push(("--tabard-button-follow-focus".into(), follows.into()));
         out
     }
 
@@ -328,6 +340,8 @@ pub struct ButtonLookChoice {
     pub toolbar: ButtonShapeChoice,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub strength: Option<Strength>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub follow_focus: Option<bool>,
 }
 
 impl ButtonLookChoice {
@@ -342,6 +356,7 @@ impl ButtonLookChoice {
             primary: self.primary.over(below.primary),
             toolbar: self.toolbar.over(below.toolbar),
             strength: self.strength.unwrap_or(below.strength),
+            follow_focus: self.follow_focus.unwrap_or(below.follow_focus),
         }
     }
 }

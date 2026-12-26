@@ -1,7 +1,7 @@
 //! Buttons with a drawn shape: every kind in every state.
 use cambium::{
-    AnyView, BUTTON_SHOWS_ATTRIBUTE, ButtonKind, GenetCtx, GenetElement, PointerClick, View, el,
-    shaped_button,
+    AnyView, BUTTON_SHOWS_ATTRIBUTE, ButtonKind, GenetCtx, GenetElement, PointerClick, View,
+    button_group, el, shaped_button,
 };
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::LayoutDom;
@@ -59,11 +59,21 @@ pub fn view(
             .attr("id", format!("catalog-shaped-{id}"))
             .attr("class", "catalog-row")
     });
+    let group = [
+        (ButtonKind::Ordinary, "Open"),
+        (ButtonKind::Ordinary, "Copy address"),
+        (ButtonKind::Primary, "Save note"),
+    ];
+    let group = group.map(|(kind, name)| specimen(kind, (name, "")));
+    let group = button_group("A group", group.into_iter().collect::<Vec<_>>());
     el(
         "section",
         (
             el::<_, ShapedButtons, ()>("h2", "Shaped buttons").attr("class", "catalog-label"),
             rows.into_iter().collect::<Vec<_>>(),
+            el("div", group)
+                .attr("id", "catalog-shaped-group")
+                .attr("class", "catalog-row"),
         ),
     )
     .attr("id", "shaped-buttons-section")

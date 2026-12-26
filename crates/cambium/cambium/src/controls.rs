@@ -13,8 +13,8 @@ pub use field::{
 };
 pub use form_field::{FieldSpec, form_field, text_field_with};
 pub use shaped_button::{
-    BUTTON_LABEL_ATTRIBUTE, BUTTON_SHAPE_ATTRIBUTE, BUTTON_SHOWS_ATTRIBUTE, ButtonKind,
-    SHAPED_BUTTON_CSS, ShapedButton,
+    BUTTON_GROUP_ATTRIBUTE, BUTTON_LABEL_ATTRIBUTE, BUTTON_SHAPE_ATTRIBUTE, BUTTON_SHOWS_ATTRIBUTE,
+    BUTTON_WEARS_ATTRIBUTE, ButtonKind, SHAPED_BUTTON_CSS, ShapedButton, button_group,
     shaped_button, shaped_button_with,
 };
 pub(crate) use text_input::TextSnapshot;

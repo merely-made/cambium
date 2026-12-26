@@ -258,3 +258,29 @@ fn what_tab_passes_over_in_a_toolbar() {
         "left, cut, copy and help"
     );
 }
+
+#[test]
+fn the_arrow_keys_go_through_a_button_group_and_each_button_is_a_tab_stop() {
+    fn dialog(bar: &Bar) -> Slot {
+        let buttons = ["cut", "copy", "help"].map(|id| pressed(bar, id, None));
+        Box::new(crate::button_group(
+            "Text",
+            buttons.into_iter().collect::<Vec<_>>(),
+        ))
+    }
+    let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
+    let mut runner = Runner::new(dom, dialog, Bar::default());
+    assert_eq!(stops(&runner), "cut copy help");
+    for (from, keys, to) in [
+        ("cut", "Right", "copy"),
+        ("cut", "Tab", "copy"),
+        ("cut", "Left", "help"),
+        ("copy", "Right Right", "cut"),
+        ("cut", "End", "help"),
+    ] {
+        go_to(&mut runner, from);
+        press(&mut runner, keys);
+        assert_eq!(focus(&runner), to, "{from}: {keys}");
+    }
+    assert_eq!(stops(&runner), "cut copy help", "wherever the focus was");
+}

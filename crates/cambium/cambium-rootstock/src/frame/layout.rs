@@ -1,5 +1,7 @@
 use super::*;
+use crate::button_shapes::Moment;
 use crate::{RelayoutCause, RelayoutWork};
+use layout_dom_api::LayoutDomMut as _;
 
 impl<State, Logic, V, T> Host<State, Logic, V, T>
 where
@@ -30,6 +32,35 @@ where
         true
     }
 
+    fn button_moment(&self, now_ms: f64) -> Moment {
+        Moment {
+            focused: self.s.runner.as_ref().and_then(|runner| runner.focus()),
+            away: self.s.away,
+            reduced_motion: self.s.preferences.motion == crate::Motion::Reduced,
+            now_ms,
+        }
+    }
+
+    /// Labels change colour along with the look that goes from button to button.
+    fn mark_buttons(&mut self, moment: Moment) {
+        let (Some(runner), Some(layout)) = (self.s.runner.as_ref(), self.s.layout.as_ref()) else {
+            return;
+        };
+        let dom = runner.dom();
+        let marks = {
+            let dom = dom.borrow();
+            let view = crate::WindowDom::new(&dom, runner.mount());
+            self.s.button_shapes.marks(&view, layout, moment)
+        };
+        for (button, mark) in marks {
+            let name = cambium::attr_qual(cambium::BUTTON_WEARS_ATTRIBUTE);
+            match mark {
+                Some(mark) => dom.borrow_mut().set_attribute(button, name, mark),
+                None => dom.borrow_mut().remove_attribute(button, name),
+            }
+        }
+    }
+
     pub fn relayout(&mut self, lw: f32, lh: f32) -> bool {
         if self.s.runner.is_none() {
             return false;
@@ -43,6 +74,8 @@ where
             self.s.layout_size = (0.0, 0.0);
             self.s.layout_sheet_generation = self.s.shared.sheet_generation;
         }
+        let moment = self.button_moment(now_s * 1000.0);
+        self.mark_buttons(moment);
         let runner = self.s.runner.as_mut().expect("checked above");
         let mut muts: Vec<DomMutation<NodeId>> = Vec::new();
         runner.drain_mutations(&mut muts);
@@ -165,8 +198,7 @@ where
             layout,
             &mut self.s.shared.leaves,
             self.s.leaf_presence.nodes(),
-            self.s.preferences.motion == crate::Motion::Reduced,
-            now_s * 1000.0,
+            moment,
         );
         let layout = self.s.layout.as_ref().expect("layout just ensured");
         if rebuilt {
