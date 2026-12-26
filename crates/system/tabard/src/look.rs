@@ -229,7 +229,7 @@ impl NamedLook {
                 strength: Strength(55),
                 follow_focus: true,
                 tabs: TabLook {
-                    contour: TabContour::Uneven,
+                    contour: TabContour::Facets,
                     strength: Strength(55),
                 },
             },

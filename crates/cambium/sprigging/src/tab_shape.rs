@@ -9,8 +9,8 @@ pub use fade::{TabsFade, TabsFadeLeaf};
 named! {
     /// The names are those a theme publishes in `--tabard-tab-contour`.
     TabContour {
-        #[default] Uneven "uneven",
-        Facets "facets",
+        Uneven "uneven",
+        #[default] Facets "facets",
         Rounded "rounded",
         Flare "flare",
         Arch "arch",

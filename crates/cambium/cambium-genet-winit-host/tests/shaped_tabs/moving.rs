@@ -126,7 +126,7 @@ fn a_strip_fades_at_a_side_with_more_tabs_until_it_is_scrolled_there() {
     // The host has no scrolling to the left of where a strip starts, so there the tabs get
     // narrower until none can. This many don't fit then either.
     assert_eq!(fade(&mut open("rtl", 500.0)), None);
-    assert_eq!(fade(&mut open("rtl", 300.0)).unwrap().sides, [1.0, 0.0]);
+    assert_eq!(fade(&mut open("rtl", 220.0)).unwrap().sides, [1.0, 0.0]);
     let mut page = open("ltr", 500.0);
     assert_eq!(fade(&mut page).unwrap().sides, [0.0, 1.0]);
     let [x, y, ..] = rect(&page, "tablist", 0);

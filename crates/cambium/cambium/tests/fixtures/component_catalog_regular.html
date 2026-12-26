@@ -516,15 +516,15 @@ custom-leaf { display:inline-block; }
 
 /* What the panel's edge is drawn from. A theme sets the contour; the host reads these. */
 .shaped-tabs {
-    --tabs-contour: var(--tabard-tab-contour, uneven);
+    --tabs-contour: var(--tabard-tab-contour, facets);
     --tabs-strength: var(--tabard-tab-strength, 0.55);
     --tabs-line: var(--cambium-shaped-tabs-line, var(--tabard-color-accent, var(--tabard-color-primary, #3568b8)));
     --tabs-fill: var(--cambium-shaped-tabs-fill, var(--tabard-color-surface, #ffffff));
     --tabs-tint: var(--cambium-shaped-tabs-tint, var(--tabard-color-surface-2, #f8f9fc));
-    --tabs-foot-left: var(--cambium-shaped-tabs-foot-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-start, 0.389)));
-    --tabs-foot-right: var(--cambium-shaped-tabs-foot-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-end, 0.177)));
-    --tabs-tab-left: var(--cambium-shaped-tabs-tab-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-start, 0.297)));
-    --tabs-tab-right: var(--cambium-shaped-tabs-tab-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-end, 0.191)));
+    --tabs-foot-left: var(--cambium-shaped-tabs-foot-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-start, 0.283)));
+    --tabs-foot-right: var(--cambium-shaped-tabs-foot-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-end, 0.283)));
+    --tabs-tab-left: var(--cambium-shaped-tabs-tab-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-start, 0.170)));
+    --tabs-tab-right: var(--cambium-shaped-tabs-tab-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-end, 0.170)));
     --shape-focus: var(--cambium-shaped-tabs-focus, var(--cambium-focus-ring-color, var(--tabard-color-focus, #3568b8)));
     --shape-focus-width: var(--cambium-shaped-tabs-focus-width, var(--cambium-focus-ring-width, 2px));
     --shape-motion: var(--tabard-motion-1, 120ms);
@@ -537,16 +537,16 @@ custom-leaf { display:inline-block; }
 }
 /* The engine has no padding at the start or end of a line, so the sides are swapped here. */
 [dir=rtl] .shaped-tabs {
-    --tabs-foot-left: var(--cambium-shaped-tabs-foot-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-end, 0.177)));
-    --tabs-foot-right: var(--cambium-shaped-tabs-foot-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-start, 0.389)));
-    --tabs-tab-left: var(--cambium-shaped-tabs-tab-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-end, 0.191)));
-    --tabs-tab-right: var(--cambium-shaped-tabs-tab-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-start, 0.297)));
+    --tabs-foot-left: var(--cambium-shaped-tabs-foot-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-end, 0.283)));
+    --tabs-foot-right: var(--cambium-shaped-tabs-foot-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-start, 0.283)));
+    --tabs-tab-left: var(--cambium-shaped-tabs-tab-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-end, 0.170)));
+    --tabs-tab-right: var(--cambium-shaped-tabs-tab-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-start, 0.170)));
 }
 [dir=rtl] [dir=ltr] .shaped-tabs {
-    --tabs-foot-left: var(--cambium-shaped-tabs-foot-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-start, 0.389)));
-    --tabs-foot-right: var(--cambium-shaped-tabs-foot-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-end, 0.177)));
-    --tabs-tab-left: var(--cambium-shaped-tabs-tab-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-start, 0.297)));
-    --tabs-tab-right: var(--cambium-shaped-tabs-tab-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-end, 0.191)));
+    --tabs-foot-left: var(--cambium-shaped-tabs-foot-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-start, 0.283)));
+    --tabs-foot-right: var(--cambium-shaped-tabs-foot-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-end, 0.283)));
+    --tabs-tab-left: var(--cambium-shaped-tabs-tab-start, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-start, 0.170)));
+    --tabs-tab-right: var(--cambium-shaped-tabs-tab-end, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-end, 0.170)));
 }
 .shaped-tabs-shape {
     position: absolute;
@@ -603,7 +603,7 @@ custom-leaf { display:inline-block; }
     .shaped-tabs > .tablist > .tab { min-width: var(--cambium-shaped-tabs-narrow-min-width, calc(2em + 2 * var(--tabard-control-2, 28px))); }
 }
 /* The engine doesn't scroll to what is past the left edge, so here all the tabs have to fit. */
-.shaped-tabs > .tablist > .tab:dir(rtl) { min-width: calc(var(--tabs-tab-left) + var(--tabs-tab-right)); }
+.shaped-tabs > .tablist > .tab:dir(rtl) { min-width: max(24px, calc(var(--tabs-tab-left) + var(--tabs-tab-right))); }
 .shaped-tabs > .tablist > .tab:hover { color: var(--cambium-shaped-tabs-hover-text, var(--tabard-color-text, #202733)); }
 /* The host marks a tab until the raised part has come or gone. */
 .shaped-tabs > .tablist > .tab.selected:where(:not([data-cambium-tab-wears=ordinary])),

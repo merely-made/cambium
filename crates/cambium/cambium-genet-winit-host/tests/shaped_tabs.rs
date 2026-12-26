@@ -167,13 +167,13 @@ fn near(one: [f32; 2], other: [f32; 2]) -> bool {
 }
 
 #[test]
-fn a_theme_sets_the_contour_and_without_one_it_is_uneven_facets() {
+fn a_theme_sets_the_contour_and_without_one_it_is_facets() {
     for contour in TabContour::ALL {
         let known = sprigging::TabContour::from_name(contour.key());
         assert!(known.is_some(), "{}", contour.key());
     }
     for (look, contour, strength) in [
-        (NamedLook::Facets, sprigging::TabContour::Uneven, 0.55),
+        (NamedLook::Facets, sprigging::TabContour::Facets, 0.55),
         (NamedLook::Braces, sprigging::TabContour::Arch, 0.55),
         (NamedLook::Mixed, sprigging::TabContour::Leaf, 0.35),
     ] {

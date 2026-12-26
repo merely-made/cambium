@@ -13,7 +13,7 @@ fn published(look: ButtonLook, name: &str) -> String {
 #[test]
 fn each_named_look_has_its_own_tabs() {
     for (look, contour, strength) in [
-        (NamedLook::Facets, "uneven", "0.55"),
+        (NamedLook::Facets, "facets", "0.55"),
         (NamedLook::Braces, "arch", "0.55"),
         (NamedLook::Mixed, "leaf", "0.35"),
     ] {
@@ -29,7 +29,7 @@ fn a_look_saved_before_there_were_tabs_loads() {
         let mut saved = serde_json::to_value(look).unwrap();
         saved.as_object_mut().unwrap().remove("tabs").unwrap();
         let loaded: ButtonLook = serde_json::from_value(saved).unwrap();
-        assert_eq!(loaded.tabs.contour, TabContour::Uneven);
+        assert_eq!(loaded.tabs.contour, TabContour::Facets);
         assert_eq!(
             loaded,
             ButtonLook {

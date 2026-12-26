@@ -20,10 +20,10 @@ pub const SHAPED_TABS: ControlSheet = ControlSheet {
         Length "shaped-tabs-min-width" [] => "calc(3em + 2 * var(--tabard-control-2, 28px))";
         Length "shaped-tabs-narrow-min-width" [] => "calc(2em + 2 * var(--tabard-control-2, 28px))";
         Length "shaped-tabs-gap" [] => "var(--tabard-space-2, 4px)";
-        Length "shaped-tabs-tab-start" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-start, 0.297))";
-        Length "shaped-tabs-tab-end" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-end, 0.191))";
-        Length "shaped-tabs-foot-start" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-start, 0.389))";
-        Length "shaped-tabs-foot-end" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-end, 0.177))";
+        Length "shaped-tabs-tab-start" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-start, 0.170))";
+        Length "shaped-tabs-tab-end" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-room-end, 0.170))";
+        Length "shaped-tabs-foot-start" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-start, 0.283))";
+        Length "shaped-tabs-foot-end" [] => "calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-tab-foot-end, 0.283))";
         Length "shaped-tabs-panel-padding" [] => "var(--tabard-space-5, 12px)";
     ],
 };
