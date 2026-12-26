@@ -40,6 +40,7 @@ winit = ">=0.31.0-beta.4"
 
 [dev-dependencies]
 tabard = { workspace = true }
+tinct = { workspace = true }
 taproot = { workspace = true, features = ["estimated-probe-fixtures"] }
 workbench = { workspace = true }
 serde_json = { workspace = true }

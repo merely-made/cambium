@@ -129,6 +129,7 @@ where
         if !self.producer_admits_pointer(node) {
             return;
         }
+        self.hold_button(node);
         if self.leaf_pressed(node, PointerButton::Primary) {
             return;
         }
@@ -259,6 +260,9 @@ where
     }
 
     fn let_go(&mut self, button: PointerButton) {
+        if button == PointerButton::Primary {
+            self.let_go_of_button();
+        }
         if button == PointerButton::Primary && self.release_scrollbar() {
             return;
         }
@@ -287,6 +291,7 @@ where
     }
 
     pub fn cancel_pointer(&mut self) {
+        self.let_go_of_button();
         self.s.touch.clear_inertia();
         let _ = self.release_scrollbar();
         self.cancel_leaf(sprigging::CancelReason::CaptureLost);

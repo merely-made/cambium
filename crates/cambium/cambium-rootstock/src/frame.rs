@@ -491,11 +491,12 @@ where
         } else {
             layout.note_interaction(&view, hovered_node, focused_node)
         };
-        if restyled {
-            if settled {
-                self.s.interaction_layouts += 1;
-                self.s.interaction_fragments += layout.laid_out_fragments();
-            }
+        if restyled && settled {
+            self.s.interaction_layouts += 1;
+            self.s.interaction_fragments += layout.laid_out_fragments();
+        }
+        // A drawn button shows hover and focus with no style rule for them.
+        if restyled || !self.s.button_shapes.is_empty() {
             drop(dom_ref);
             if let Some(window) = self.s.window.as_ref() {
                 window.request_redraw();

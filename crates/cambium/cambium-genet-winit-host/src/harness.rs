@@ -263,6 +263,10 @@ where
             .map_or((0.0, 0.0), |layout| layout.viewport_scroll())
     }
 
+    pub fn leaves(&mut self) -> &mut sprigging::LeafRegistry<u64> {
+        &mut self.host.s.shared.leaves
+    }
+
     pub fn runner(&self) -> &Runner<State, Logic, V> {
         self.host.s.runner.as_ref().expect("harness has a runner")
     }
@@ -502,6 +506,12 @@ where
 
     pub fn touch_cancel(&mut self, id: i32) {
         self.host.touch_cancel(id);
+        self.relayout();
+    }
+
+    /// Holds the clock that button presses move by, until the next call.
+    pub fn set_press_clock(&mut self, now_ms: f64) {
+        self.host.set_press_clock(now_ms);
         self.relayout();
     }
 

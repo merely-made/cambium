@@ -30,6 +30,7 @@ pub mod conformance;
 pub mod cover;
 mod files;
 pub use files::{FileAnswer, FileChooser};
+mod button_shapes;
 mod leaf_presence;
 mod presentation;
 #[cfg(not(target_arch = "wasm32"))]

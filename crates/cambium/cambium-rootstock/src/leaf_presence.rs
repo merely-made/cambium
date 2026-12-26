@@ -29,6 +29,10 @@ struct Snapshot {
 }
 
 impl LeafPresence {
+    pub(crate) fn nodes(&self) -> impl Iterator<Item = NodeId> {
+        self.nodes.iter().copied()
+    }
+
     pub(crate) fn refresh(
         &mut self,
         dom: &WindowDom<'_>,

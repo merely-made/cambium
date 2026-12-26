@@ -160,6 +160,18 @@ where
                 }
             }
         }
+        let interaction = self.button_interaction();
+        let layout = self.s.layout.as_mut().expect("layout just ensured");
+        let has_leaves = self.s.leaf_presence.refresh(&view, &muts);
+        let pressing = self.s.button_shapes.update(
+            &view,
+            layout,
+            &mut self.s.shared.leaves,
+            self.s.leaf_presence.nodes(),
+            interaction,
+            self.s.reduced_motion,
+            now_s * 1000.0,
+        );
         let layout = self.s.layout.as_ref().expect("layout just ensured");
         if rebuilt {
             (style_resolve_us, layout_with_text_us, content_extent_us) = layout.stage_timings();
@@ -171,7 +183,7 @@ where
         let anim_active = layout.has_active_animations();
         let layout_update_us = elapsed_us(layout_update_started.elapsed());
         let leaf_boxes_started = crate::Instant::now();
-        let leaf_boxes = if self.s.leaf_presence.refresh(&view, &muts) {
+        let leaf_boxes = if has_leaves {
             layout.custom_leaf_boxes(&view)
         } else {
             Default::default()
@@ -218,7 +230,7 @@ where
         self.s.last_leaf_render_us = elapsed_us(leaf_render_started.elapsed());
         self.s.last_leaf_repaints = leaf_repaints as u64;
         self.collect_interaction_layout_work();
-        anim_active
+        anim_active || pressing
     }
 
     pub(crate) fn collect_interaction_layout_work(&mut self) {

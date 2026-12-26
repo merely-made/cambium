@@ -1,4 +1,5 @@
 use super::*;
+use paint_list_api::{LayoutTransform, TransformKind, TransformSpec};
 
 /// Where in a paint list the content of an element begins or ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -8,6 +9,28 @@ pub(crate) enum Content {
 }
 
 impl OwnedLayout {
+    pub(crate) fn hovered(&self) -> Option<NodeId> {
+        self.hovered
+    }
+
+    /// Paints the content of these elements, by opaque id, that far from where it is laid out.
+    pub(crate) fn offset_content(&mut self, offsets: HashMap<u64, (f32, f32)>) {
+        self.content_offsets = offsets;
+    }
+
+    /// What goes around the content of an element that is painted off its place.
+    fn offset_commands(&self, owner: u64, phase: TextPaintPhase) -> Option<PaintCmd> {
+        let &(x, y) = self.content_offsets.get(&owner)?;
+        Some(match phase {
+            TextPaintPhase::BeforeContent => PaintCmd::PushTransform(TransformSpec {
+                origin: LayoutPoint::new(x, y),
+                transform: LayoutTransform::identity(),
+                kind: TransformKind::Standard,
+            }),
+            TextPaintPhase::AfterContent => PaintCmd::PopTransform,
+        })
+    }
+
     /// The paint list with a `HitTest` command, which draws nothing, at both ends of each
     /// element's content. Its tag is a place in the second list.
     pub(crate) fn emit_marked_paint_list<D: LayoutDom<NodeId = NodeId>>(
@@ -43,7 +66,12 @@ impl OwnedLayout {
                 TextPaintPhase::AfterContent => Content::Ends(owner),
             });
             let placement = CommonPlacement::new(LayoutRect::zero());
-            Some(vec![PaintCmd::HitTest(HitTestItem { placement, tag })])
+            let mark = PaintCmd::HitTest(HitTestItem { placement, tag });
+            let offset = self.offset_commands(owner, phase);
+            Some(match phase {
+                TextPaintPhase::BeforeContent => [Some(mark), offset].into_iter().flatten().collect(),
+                TextPaintPhase::AfterContent => [offset, Some(mark)].into_iter().flatten().collect(),
+            })
         });
         let (x, y) = self.viewport_scroll;
         (list.scrolled(-x, -y), marks)
@@ -67,7 +95,7 @@ impl OwnedLayout {
         F: FnMut(u64) -> Option<Vec<paint_list_api::PaintCmd>>,
         G: FnMut(u64) -> Option<u64>,
     {
-        let Some((node, caret, selection)) = focused else {
+        if focused.is_none() && self.content_offsets.is_empty() {
             let edit = self
                 .pending_paint_text
                 .take()
@@ -89,9 +117,9 @@ impl OwnedLayout {
                 commands,
                 fragment,
             );
-        };
+        }
         self.invalidate_text_paint();
-        let text_paint = {
+        let text_paint = focused.map(|(node, caret, selection)| {
             let selection_color = self
                 .selection_style(dom, node)
                 .map(|(bg, _)| ColorF {
@@ -131,7 +159,7 @@ impl OwnedLayout {
                 text_rect_command(rect, caret_color)
             });
             (dom.opaque_id(node), selection, caret)
-        };
+        });
         let mut list = emit_paint_list_with_text_system_scrolled_with_images(
             dom,
             &self.styles,
@@ -147,18 +175,12 @@ impl OwnedLayout {
         );
         list.splice_host_leaf_slots(&mut commands, &mut fragment);
         list.splice_text_paint_slots(|owner, phase| {
-            let (focused_owner, selection, caret) = &text_paint;
-            if owner != *focused_owner {
-                return None;
-            }
-            Some(match phase {
-                TextPaintPhase::BeforeContent => Vec::new(),
-                TextPaintPhase::AfterContent => selection
-                    .iter()
-                    .cloned()
-                    .chain(caret.iter().cloned())
-                    .collect(),
-            })
+            let marks = text_paint
+                .iter()
+                .filter(|(focused, ..)| *focused == owner && phase == TextPaintPhase::AfterContent)
+                .flat_map(|(_, selection, caret)| selection.iter().chain(caret).cloned());
+            let offset = self.offset_commands(owner, phase);
+            Some(marks.chain(offset).collect())
         });
         list.scrolled(-self.viewport_scroll.0, -self.viewport_scroll.1)
     }

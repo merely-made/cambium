@@ -167,7 +167,7 @@ fn parse_hex_byte(s: &str) -> Option<f32> {
     u8::from_str_radix(s, 16).ok().map(|v| f32::from(v) / 255.0)
 }
 
-fn parse_css_color(value: &str) -> Option<ColorF> {
+pub(crate) fn parse_css_color(value: &str) -> Option<ColorF> {
     let trimmed = value.trim();
     if let Some(hex) = trimmed.strip_prefix('#') {
         return match hex.len() {

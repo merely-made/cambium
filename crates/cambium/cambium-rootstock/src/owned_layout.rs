@@ -106,6 +106,8 @@ pub struct OwnedLayout {
     last_layout_retained: bool,
     paint_cache: genet_livery::RetainedTextPaint,
     pending_paint_text: Option<NodeId>,
+    /// How far the content of these elements is painted from where it is laid out.
+    content_offsets: HashMap<u64, (f32, f32)>,
     generation: u64,
     input_lifetime: std::sync::Arc<()>,
     a11y_journal: Option<A11yJournal>,
@@ -510,6 +512,7 @@ use scrolling::{element_scroll_range, extend_scroll_extent};
 
 #[path = "owned_layout/scrollbars.rs"]
 pub(crate) mod scrollbars;
+pub(crate) use scrollbars::parse_css_color;
 pub use scrollbars::{ScrollAxis, ScrollbarGeometry};
 
 #[path = "owned_layout/touch_action.rs"]

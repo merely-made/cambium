@@ -231,6 +231,7 @@ where
     pub(crate) layout_sheet_generation: u64,
     pub(crate) leaf_keys: Vec<u64>,
     pub(crate) leaf_presence: crate::leaf_presence::LeafPresence,
+    pub(crate) button_shapes: crate::button_shapes::ButtonShapes,
     pub cursor: (f32, f32),
     pub pointer_id: i32,
     pub modifiers: Modifiers,

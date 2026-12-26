@@ -80,6 +80,7 @@ impl OwnedLayout {
             last_layout_retained: false,
             paint_cache: Default::default(),
             pending_paint_text: None,
+            content_offsets: HashMap::new(),
             generation: 1,
             input_lifetime: std::sync::Arc::new(()),
             a11y_journal: None,
