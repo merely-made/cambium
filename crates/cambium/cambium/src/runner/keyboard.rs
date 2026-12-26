@@ -243,7 +243,7 @@ where
                 {
                     let reached = self.last_outcome;
                     let click = PointerClick::at((0.0, 0.0));
-                    actions.extend(self.click(logic, state, focus, click, true));
+                    actions.extend(self.click(logic, state, focus, click, ClickFrom::Request));
                     self.last_outcome = self.last_outcome.max(reached);
                     self.last_default_prevented = true;
                     return actions;

@@ -50,6 +50,7 @@ where
             cursor: (0.0, 0.0),
             pointer_id: 0,
             modifiers: Modifiers::NONE,
+            pressed: None,
             text_drag: None,
             text_goal: None,
             composing: None,

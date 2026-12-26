@@ -145,7 +145,7 @@ fn change(host: &mut Shown, change: impl FnOnce(&mut App)) {
 
 fn press(host: &mut Shown) {
     host.pointer_moved(10.0, 20.0);
-    host.click();
+    host.press();
 }
 
 #[test]

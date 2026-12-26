@@ -75,6 +75,13 @@ impl TouchState {
     pub(crate) fn has_inertia(&self) -> bool {
         self.inertia.is_some()
     }
+
+    /// A finger that rests does not tap any more. It has opened a menu, say.
+    pub(crate) fn call_off_tap(&mut self) {
+        if matches!(self.gesture, TouchGesture::Pending { .. }) {
+            self.gesture = TouchGesture::Idle;
+        }
+    }
 }
 
 fn compute_release_velocity(samples: &[VelocitySample], now_ms: f64) -> (f32, f32) {
@@ -179,7 +186,8 @@ where
         let allowed = self.effective_touch_action_at(x, y);
         if !allowed.allows_any_pan() {
             self.s.touch.gesture = TouchGesture::DirectPointer { id };
-            self.click();
+            self.press();
+            self.click_only_within(TOUCH_SLOP_PX);
             return;
         }
         self.s.touch.gesture = TouchGesture::Pending {
@@ -272,11 +280,12 @@ where
             TouchGesture::DirectPointer { id: active } if active == id => {
                 self.pointer_moved(x, y);
                 self.release_button(PointerButton::Primary);
+                self.pointer_left();
             },
             TouchGesture::Pending { id: active, .. } if active == id => {
                 self.pointer_moved(x, y);
                 self.click();
-                self.release_button(PointerButton::Primary);
+                self.pointer_left();
             },
             TouchGesture::Panning {
                 id: active,
@@ -308,7 +317,12 @@ where
         }
     }
 
+    /// A finger is gone without having been lifted. One that was lifted is gone already, and
+    /// what it set in motion goes on.
     pub fn touch_cancel(&mut self, id: i32) {
+        if !self.s.touch.active_pointers.contains(&id) {
+            return;
+        }
         self.s.touch.active_pointers.retain(|&p| p != id);
         self.s.touch.clear_inertia();
         let active_matches = match self.s.touch.gesture {

@@ -66,7 +66,7 @@ where
         target: NodeId,
         event: PointerClick,
     ) -> Vec<Action> {
-        self.showing_active_item(|tree| tree.click(logic, state, target, event, true))
+        self.showing_active_item(|tree| tree.click(logic, state, target, event, ClickFrom::Request))
     }
 
     pub(crate) fn dispatch_edit(

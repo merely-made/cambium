@@ -52,6 +52,11 @@ pub trait HostTree<State>: sealed::Sealed {
     fn hover_target(&self, hit: NodeId) -> Option<NodeId>;
     fn take_file_request(&mut self) -> Option<FileRequest>;
     fn dispatch_click(&mut self, target: NodeId, event: PointerClick);
+    /// A press, which moves the focus. Its click comes with the release.
+    fn dispatch_press(&mut self, target: NodeId);
+    fn dispatch_click_after_press(&mut self, target: NodeId, event: PointerClick);
+    /// The first that would hear a click here.
+    fn click_target(&self, hit: NodeId) -> Option<NodeId>;
     fn dispatch_activation(&mut self, target: NodeId, event: PointerClick);
     fn dispatch_value(&mut self, target: NodeId, event: ValueEvent);
     fn dispatch_operation<E: Operation>(&mut self, target: NodeId, event: E);
@@ -67,7 +72,7 @@ pub trait HostTree<State>: sealed::Sealed {
     }
     fn dispatch_hover(&mut self, target: NodeId, event: HoverEvent);
     fn dispatch_wheel(&mut self, target: NodeId, event: WheelEvent);
-    /// A press that the host answers itself. It moves the focus as a click does.
+    /// A press that the host answers itself. The focus goes there if it can.
     fn note_press(&mut self, target: NodeId);
     /// What the pointer is over now.
     fn pointer_over(&mut self, hit: Option<NodeId>);
@@ -213,6 +218,18 @@ where
 
     fn dispatch_click(&mut self, target: NodeId, event: PointerClick) {
         GenetAppRunner::dispatch_click(self, target, event);
+    }
+
+    fn dispatch_press(&mut self, target: NodeId) {
+        GenetAppRunner::dispatch_press(self, target);
+    }
+
+    fn dispatch_click_after_press(&mut self, target: NodeId, event: PointerClick) {
+        GenetAppRunner::dispatch_click_after_press(self, target, event);
+    }
+
+    fn click_target(&self, hit: NodeId) -> Option<NodeId> {
+        GenetAppRunner::click_target(self, hit)
     }
 
     fn dispatch_value(&mut self, target: NodeId, event: ValueEvent) {

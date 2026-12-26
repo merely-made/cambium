@@ -354,7 +354,7 @@ where
                 },
                 HostPointer::Press(x, y) => {
                     self.place_pointer(x, y);
-                    self.click();
+                    self.press();
                 },
                 HostPointer::Release(x, y) => {
                     self.place_pointer(x, y);

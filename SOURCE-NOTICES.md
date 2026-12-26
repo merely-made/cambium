@@ -179,6 +179,8 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/input/platform_text/tests.rs`
 - `crates/cambium/cambium-rootstock/src/input/presented.rs`
 - `crates/cambium/cambium-rootstock/src/input/presented/tests.rs`
+- `crates/cambium/cambium-rootstock/src/input/press.rs`
+- `crates/cambium/cambium-rootstock/src/input/press/tests.rs`
 - `crates/cambium/cambium-rootstock/src/input/resting.rs`
 - `crates/cambium/cambium-rootstock/src/input/resting/tests.rs`
 - `crates/cambium/cambium-rootstock/src/input/trace.rs`
@@ -379,6 +381,7 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium/src/runner/layers.rs`
 - `crates/cambium/cambium/src/runner/layers_tests.rs`
 - `crates/cambium/cambium/src/runner/operation.rs`
+- `crates/cambium/cambium/src/runner/pointer_tests.rs`
 - `crates/cambium/cambium/src/runner/tab_order_tests.rs`
 - `crates/cambium/cambium/src/scope_field.rs`
 - `crates/cambium/cambium/src/scope_navigation.rs`

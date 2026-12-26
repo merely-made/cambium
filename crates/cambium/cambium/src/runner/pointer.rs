@@ -1,5 +1,16 @@
 use super::*;
 
+/// What a click comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ClickFrom {
+    /// A press and its release in one.
+    Pointer,
+    /// The release of a press that was heard when it came.
+    Release,
+    /// A key or a request.
+    Request,
+}
+
 impl<State, V, Action> RunnerTree<State, V, Action>
 where
     State: 'static,
@@ -66,6 +77,21 @@ where
         (actions, heard || put_away)
     }
 
+    fn press_alone(
+        &mut self,
+        logic: &mut impl FnMut(&State) -> V,
+        state: &mut State,
+        target: NodeId,
+        otherwise: Option<NodeId>,
+    ) -> (Vec<Action>, bool) {
+        let had = self.focus;
+        let (actions, heard) = self.press(state, target, otherwise);
+        if heard || self.focus != had {
+            self.rebuild(logic, state);
+        }
+        (actions, heard)
+    }
+
     /// A press that the host answers itself, as one on a control that paints itself. The focus
     /// stays where it is if nothing here can have it.
     pub(crate) fn note_press(
@@ -75,12 +101,37 @@ where
         target: NodeId,
     ) -> (Vec<Action>, bool) {
         self.scrub_dead_interaction_handles();
-        let had = self.focus;
-        let (actions, heard) = self.press(state, target, had);
-        if heard || self.focus != had {
-            self.rebuild(logic, state);
+        self.press_alone(logic, state, target, self.focus)
+    }
+
+    /// A press whose click comes with the release, by [`Self::dispatch_click_after_press`].
+    pub(crate) fn dispatch_press(
+        &mut self,
+        logic: &mut impl FnMut(&State) -> V,
+        state: &mut State,
+        target: NodeId,
+    ) -> (Vec<Action>, bool) {
+        self.last_default_prevented = false;
+        self.scrub_dead_interaction_handles();
+        if !self.node_is_admitted(target) {
+            self.last_outcome = DispatchOutcome::Refused;
+            return (Vec::new(), false);
         }
-        (actions, heard)
+        // The focus does not leave an open dialog.
+        let told = self.press_alone(logic, state, target, self.modal_scope());
+        self.last_outcome = match told.1 {
+            true => DispatchOutcome::Handled,
+            false => self.unheard(target),
+        };
+        told
+    }
+
+    /// The first that would hear a click here.
+    pub(crate) fn click_target(&self, hit: NodeId) -> Option<NodeId> {
+        if self.is_disabled(hit) {
+            return None;
+        }
+        self.enabled_taker(self.click_is_for(hit), |node| self.ctx.has_click(node))
     }
 
     pub(crate) fn dispatch_click(
@@ -90,7 +141,17 @@ where
         target: NodeId,
         event: PointerClick,
     ) -> Vec<Action> {
-        self.showing_active_item(|tree| tree.click(logic, state, target, event, false))
+        self.showing_active_item(|tree| tree.click(logic, state, target, event, ClickFrom::Pointer))
+    }
+
+    pub(crate) fn dispatch_click_after_press(
+        &mut self,
+        logic: &mut impl FnMut(&State) -> V,
+        state: &mut State,
+        target: NodeId,
+        event: PointerClick,
+    ) -> Vec<Action> {
+        self.showing_active_item(|tree| tree.click(logic, state, target, event, ClickFrom::Release))
     }
 
     pub(super) fn click(
@@ -99,7 +160,7 @@ where
         state: &mut State,
         target: NodeId,
         event: PointerClick,
-        keep_focus: bool,
+        from: ClickFrom,
     ) -> Vec<Action> {
         self.last_outcome = DispatchOutcome::Unhandled;
         self.scrub_dead_interaction_handles();
@@ -110,12 +171,13 @@ where
         }
         let target = self.click_is_for(target);
 
-        let (mut actions, routed) = if keep_focus {
-            let focus = self.focus_target(target).or(self.focus);
-            self.move_focus(state, focus, true)
-        } else {
-            // The focus does not leave an open dialog.
-            self.press(state, target, self.modal_scope())
+        let (mut actions, routed) = match from {
+            ClickFrom::Pointer => self.press(state, target, self.modal_scope()),
+            ClickFrom::Release => (Vec::new(), false),
+            ClickFrom::Request => {
+                let focus = self.focus_target(target).or(self.focus);
+                self.move_focus(state, focus, true)
+            },
         };
 
         let walk = self.walk(state, target, "click", true, Some(&event.prop), &|| {
@@ -321,3 +383,7 @@ where
         actions
     }
 }
+
+#[cfg(test)]
+#[path = "pointer_tests.rs"]
+mod tests;

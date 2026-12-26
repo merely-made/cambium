@@ -190,7 +190,7 @@ fn a_click_in_one_window_changes_what_the_other_shows_in_the_same_pass() {
     multi
         .with_window(a, |host| {
             host.pointer_moved(x + w / 2.0, y + h / 2.0);
-            host.click();
+            host.press();
             host.release();
         })
         .unwrap();

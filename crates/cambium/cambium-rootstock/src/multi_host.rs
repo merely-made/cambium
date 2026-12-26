@@ -216,6 +216,19 @@ where
         self.runner.dispatch_click(self.window, target, event);
     }
 
+    fn dispatch_press(&mut self, target: NodeId) {
+        self.runner.dispatch_press(self.window, target);
+    }
+
+    fn dispatch_click_after_press(&mut self, target: NodeId, event: PointerClick) {
+        self.runner
+            .dispatch_click_after_press(self.window, target, event);
+    }
+
+    fn click_target(&self, hit: NodeId) -> Option<NodeId> {
+        self.runner.click_target(self.window, hit)
+    }
+
     fn dispatch_value(&mut self, target: NodeId, event: ValueEvent) {
         self.runner.dispatch_value(self.window, target, event);
     }

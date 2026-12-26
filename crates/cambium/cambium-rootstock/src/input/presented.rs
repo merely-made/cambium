@@ -17,14 +17,16 @@ where
         let dom_ref = dom.borrow();
         let view = crate::WindowDom::new(&dom_ref, runner.mount());
         if self.s.native_receiving {
-            self.s
-                .displayed_input
-                .as_ref()?
-                .hit_at(x, y)
-                .filter(|node| view.contains(*node))
+            self.shown_at(x, y).filter(|node| view.contains(*node))
         } else {
             self.s.layout.as_ref()?.hit_test(&view, x, y)
         }
+    }
+
+    /// What the frame on screen shows at a place, which may be gone from the page since.
+    pub(super) fn shown_at(&self, x: f32, y: f32) -> Option<NodeId> {
+        let displayed = self.s.displayed_input.as_ref();
+        displayed.filter(|_| self.s.native_receiving)?.hit_at(x, y)
     }
 
     pub fn layout(&self) -> Option<&crate::OwnedLayout> {

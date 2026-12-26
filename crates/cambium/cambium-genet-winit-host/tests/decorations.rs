@@ -1,5 +1,6 @@
 use cambium::{
-    AnyView, GenetCtx, GenetElement, PointerButton, PointerEvent, clickable, el, on_pointer, text,
+    AnyView, GenetCtx, GenetElement, PointerButton, PointerEvent, clickable, el, on_click,
+    on_pointer, text,
 };
 use cambium_genet_winit_host::{AppRegion, Harness, WindowCommand, WindowCommands};
 
@@ -7,6 +8,8 @@ use cambium_genet_winit_host::{AppRegion, Harness, WindowCommand, WindowCommands
 struct App {
     window: WindowCommands,
     body_clicks: usize,
+    bar_clicks: usize,
+    help: usize,
     title_presses: Vec<PointerButton>,
     title_vetoes: bool,
 }
@@ -16,30 +19,38 @@ type Logic = fn(&App) -> Child;
 
 fn root(state: &App) -> Child {
     let vetoes = state.title_vetoes;
+    let bar_clicked = |s: &mut App, _| s.bar_clicks += 1;
     Box::new(el(
         "div",
         (
-            el(
-                "div",
-                (
-                    on_pointer(
-                        el("div", text("title")).attr("class", "caption-title"),
-                        move |s: &mut App, e: PointerEvent| {
-                            s.title_presses.push(e.button);
-                            if vetoes {
-                                e.prop.prevent_default();
-                            }
-                        },
+            on_click(
+                el(
+                    "div",
+                    (
+                        on_pointer(
+                            el("div", text("title")).attr("class", "caption-title"),
+                            move |s: &mut App, e: PointerEvent| {
+                                s.title_presses.push(e.button);
+                                if vetoes {
+                                    e.prop.prevent_default();
+                                }
+                            },
+                        ),
+                        clickable(
+                            el("button", text("x"))
+                                .attr("class", "caption")
+                                .attr("aria-label", "Close"),
+                            |s: &mut App, _| s.window.close(),
+                        ),
+                        clickable(
+                            el("button", text("?")).attr("class", "help"),
+                            |s: &mut App, _| s.help += 1,
+                        ),
                     ),
-                    clickable(
-                        el("button", text("x"))
-                            .attr("class", "caption")
-                            .attr("aria-label", "Close"),
-                        |s: &mut App, _| s.window.close(),
-                    ),
-                ),
-            )
-            .attr("class", "bar"),
+                )
+                .attr("class", "bar"),
+                bar_clicked,
+            ),
             clickable(
                 el("div", text("body")).attr("class", "body"),
                 |s: &mut App, _| s.body_clicks += 1,
@@ -52,6 +63,7 @@ const SHEET: &str = "
 .bar { --app-region: drag; display: flex; width: 400px; height: 30px; }
 .caption-title { width: 300px; height: 30px; }
 .caption { --app-region: no-drag; width: 40px; height: 30px; }
+.help { width: 40px; height: 30px; }
 .body { width: 400px; height: 200px; }
 ";
 
@@ -91,16 +103,39 @@ fn pressing_the_bar_drags_the_window() {
 #[test]
 fn pressing_the_body_drags_nothing() {
     let mut h = harness();
-    h.press_at(100.0, 150.0);
+    h.click_at(100.0, 150.0);
     assert!(h.performed().is_empty());
     assert_eq!(h.state().body_clicks, 1, "the click still reached the DOM");
+}
+
+#[test]
+fn a_press_that_drags_the_window_is_no_click() {
+    let mut h = harness();
+    h.click_at(100.0, 10.0);
+    assert_eq!(h.performed(), &[WindowCommand::Drag]);
+    assert_eq!(h.state().bar_clicks, 0);
+    h.release_at(100.0, 10.0);
+    assert_eq!(h.state().bar_clicks, 0);
+}
+
+#[test]
+fn a_control_in_the_bar_that_does_not_say_no_drag_can_be_clicked() {
+    let mut h = harness();
+    assert_eq!(h.app_region_at(350.0, 10.0), AppRegion::Drag);
+    h.click_at(350.0, 10.0);
+    assert!(h.performed().is_empty());
+    assert_eq!(h.state().help, 1);
 }
 
 #[test]
 fn pressing_a_caption_button_runs_its_verb_without_dragging() {
     let mut h = harness();
     h.press_at(320.0, 10.0);
+    h.release_at(320.0, 150.0);
+    assert!(h.performed().is_empty(), "let go beside it");
 
+    h.press_at(320.0, 10.0);
+    h.release_at(320.0, 10.0);
     assert_eq!(
         h.performed(),
         &[WindowCommand::Close],

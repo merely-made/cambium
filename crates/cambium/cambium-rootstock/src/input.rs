@@ -15,6 +15,7 @@ mod focused_text;
 mod leaf;
 mod platform_text;
 mod presented;
+mod press;
 mod resting;
 mod scrollbars;
 mod touch;
@@ -24,6 +25,7 @@ pub use cadence::PressCadence;
 pub(crate) use focused_text::{TextDrag, TextGoal, with_clipboard};
 pub(crate) use platform_text::Composing;
 pub use platform_text::{FocusedField, TextPurpose};
+pub(crate) use press::Pressed;
 pub(crate) use resting::PointerPlace;
 pub(crate) use scrollbars::ScrollbarDrag;
 pub(crate) use touch::TouchState;
@@ -91,6 +93,7 @@ where
         }
         self.s.cursor = (x, y);
         self.s.pointer = PointerPlace::Inside;
+        self.follow_press();
         if self.leaf_moved() {
             return;
         }
@@ -111,71 +114,6 @@ where
         self.s.cursor
     }
 
-    pub fn click(&mut self) {
-        self.click_again(1);
-    }
-
-    /// A press that is the `count`th of several in one place, as `PressCadence` counts them.
-    pub fn click_again(&mut self, count: u8) {
-        self.s.touch.clear_inertia();
-        self.s.text_drag = None;
-        self.finish_composition_at_press();
-        if self.press_scrollbar() {
-            return;
-        }
-        let Some(node) = self.hit_at_cursor() else {
-            return;
-        };
-        if !self.producer_admits_pointer(node) {
-            return;
-        }
-        if self.leaf_pressed(node, PointerButton::Primary) {
-            return;
-        }
-        let Some((local, _)) = self.input_local(node) else {
-            return;
-        };
-        let pressed = self.path_from(node);
-        let before = self.focused_text_selection();
-        let mut prevented = {
-            let Some(runner) = self.s.runner.as_mut() else {
-                return;
-            };
-            runner.dispatch_click(
-                node,
-                PointerClick::at(local).with_modifiers(self.s.modifiers.into()),
-            );
-            runner.default_prevented()
-        };
-        let capture = self
-            .s
-            .runner
-            .as_ref()
-            .and_then(|runner| runner.pointer_target(node));
-        if let Some(target) = capture
-            && let Some((local, size)) = self.input_local(target)
-        {
-            if let Some(runner) = self.s.runner.as_mut() {
-                runner.dispatch_pointer_down(
-                    node,
-                    PointerEvent::new(PointerPhase::Down, local, size)
-                        .with_pointer_id(self.s.pointer_id)
-                        .with_modifiers(self.s.modifiers.into()),
-                );
-                prevented |= runner.default_prevented();
-            }
-        }
-        if !prevented && self.focused_text_is_on(&pressed) {
-            let unit = match count {
-                0 | 1 => PressUnit::Place,
-                2 => PressUnit::Word,
-                _ => PressUnit::Paragraph,
-            };
-            self.place_caret_at_cursor(unit, before);
-        }
-        self.after_dispatch();
-    }
-
     pub fn secondary_press(&mut self) {
         self.pointer_press(PointerButton::Secondary);
     }
@@ -187,6 +125,7 @@ where
     pub fn pointer_press(&mut self, button: PointerButton) {
         self.s.menu_taken = false;
         self.s.touch.clear_inertia();
+        self.s.touch.call_off_tap();
         let Some(node) = self.hit_at_cursor() else {
             return;
         };
@@ -247,46 +186,8 @@ where
         self.after_dispatch();
     }
 
-    pub fn release(&mut self) {
-        self.release_button(PointerButton::Primary);
-    }
-
-    pub fn release_button(&mut self, button: PointerButton) {
-        self.let_go(button);
-        if self.s.pointer == PointerPlace::Outside {
-            self.follow_pointer();
-        }
-    }
-
-    fn let_go(&mut self, button: PointerButton) {
-        if button == PointerButton::Primary && self.release_scrollbar() {
-            return;
-        }
-        if self.leaf_released(button) {
-            return;
-        }
-        let capture = self
-            .s
-            .runner
-            .as_ref()
-            .and_then(|runner| runner.pointer_capture());
-        if let Some(target) = capture
-            && let Some((local, size)) = self.input_local(target)
-        {
-            if let Some(runner) = self.s.runner.as_mut() {
-                runner.dispatch_pointer_up(
-                    PointerEvent::new(PointerPhase::Up, local, size)
-                        .with_button(button)
-                        .with_pointer_id(self.s.pointer_id)
-                        .with_modifiers(self.s.modifiers.into()),
-                );
-            }
-            self.after_dispatch();
-        }
-        self.s.text_drag = None;
-    }
-
     pub fn cancel_pointer(&mut self) {
+        self.call_off_click();
         self.s.touch.clear_inertia();
         let _ = self.release_scrollbar();
         self.cancel_leaf(sprigging::CancelReason::CaptureLost);

@@ -358,7 +358,7 @@ where
     /// The last of `count` presses in one place: the second takes a word, the third a paragraph.
     pub fn press_again_at(&mut self, x: f32, y: f32, count: u8) {
         self.host.place_pointer(x, y);
-        self.host.click_again(count);
+        self.host.press_again(count);
         self.host.run_window_commands();
     }
 

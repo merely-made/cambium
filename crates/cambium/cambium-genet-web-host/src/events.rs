@@ -151,7 +151,7 @@ where
                 }
                 host.pointer_moved(x, y);
                 match e.button() {
-                    0 => host.click_again(presses.press((x, y), Instant::now())),
+                    0 => host.press_again(presses.press((x, y), Instant::now())),
                     1 => host.pointer_press(cambium::PointerButton::Auxiliary),
                     2 => {
                         host.secondary_press();

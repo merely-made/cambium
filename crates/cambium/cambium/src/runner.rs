@@ -430,6 +430,7 @@ mod operation;
 
 #[path = "runner/pointer.rs"]
 mod pointer;
+use pointer::ClickFrom;
 
 #[path = "runner/tab_order.rs"]
 mod tab_order;

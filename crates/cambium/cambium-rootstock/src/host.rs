@@ -234,6 +234,7 @@ where
     pub cursor: (f32, f32),
     pub pointer_id: i32,
     pub modifiers: Modifiers,
+    pub(crate) pressed: Option<crate::input::Pressed>,
     pub(crate) text_drag: Option<crate::input::TextDrag>,
     pub(crate) text_goal: Option<crate::input::TextGoal>,
     pub(crate) composing: Option<crate::input::Composing>,

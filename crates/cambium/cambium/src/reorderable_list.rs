@@ -423,15 +423,19 @@ where
                             if let Some(drag) = state.drag.as_ref().filter(|drag| {
                                 drag.id == pointer_item.id && drag.input == DragInput::Pointer
                             }) {
+                                let origin = drag.origin;
                                 let destination = pointer_destination(
-                                    drag.origin,
+                                    origin,
                                     drag.grab_fraction,
                                     event.local.1,
                                     height,
                                     len,
                                 );
                                 state.set_destination(destination, len);
-                                event.prop.prevent_default();
+                                // What stayed in its place can still be clicked.
+                                if destination != origin {
+                                    event.prop.prevent_default();
+                                }
                                 state.finish()
                             } else {
                                 None
