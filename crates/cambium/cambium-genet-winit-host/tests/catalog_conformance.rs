@@ -13,7 +13,7 @@ use component_catalog::{CatalogLogic, CatalogState, CatalogView};
 /// closes a tab fits nowhere, so it stays beside its tab, where Tab gets to it. Delete closes a tab
 /// as well.
 fn close_buttons() -> Vec<Waiver> {
-    ["", "Notes"]
+    ["", "Notes", "With close buttons"]
         .map(|name| {
             let lists = Excused::Named(Role::TabList, name.into());
             Waiver::new(

@@ -63,7 +63,10 @@ fn a_choice_of_tabs_goes_over_the_themes_and_is_saved_alone() {
     choice.buttons.tabs = Default::default();
     choice.buttons.tabs.strength = Strength::new(80);
     let tabs = choice.buttons.over(ButtonLook::default()).tabs;
-    assert_eq!((tabs.contour, tabs.strength.percent()), (TabContour::Arch, 80));
+    assert_eq!(
+        (tabs.contour, tabs.strength.percent()),
+        (TabContour::Arch, 80)
+    );
 }
 
 #[test]

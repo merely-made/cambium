@@ -97,7 +97,9 @@ pub fn view(
 
 fn with_role(dom: &ScriptedDom, root: NodeId, id: &str, role: &str) -> Vec<NodeId> {
     let row = find_id(dom, root, &format!("catalog-tabs-{id}"));
-    let strip = find_where(dom, row, &|dom, node| attr(dom, node, "role") == Some("tablist"));
+    let strip = find_where(dom, row, &|dom, node| {
+        attr(dom, node, "role") == Some("tablist")
+    });
     let tabs = dom.dom_children(strip.expect("a strip"));
     tabs.filter_map(|tab| find_where(dom, tab, &|dom, node| attr(dom, node, "role") == Some(role)))
         .collect()

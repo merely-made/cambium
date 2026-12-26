@@ -31,9 +31,8 @@ fn the_ring_stands_out_in_every_theme() {
                     let [_, strip, _, tall] = rect(&page, "tab", 1);
                     let column = x as usize + 2;
                     let changed = |from: f32, to: f32| {
-                        (from as usize..to as usize).any(|y| {
-                            contrast(picture.at(column, y), resting.at(column, y)) >= 3.0
-                        })
+                        (from as usize..to as usize)
+                            .any(|y| contrast(picture.at(column, y), resting.at(column, y)) >= 3.0)
                     };
                     assert!(changed(strip, y + height / 2.0), "above, {what}");
                     assert!(changed(y + height / 2.0, strip + tall), "below, {what}");
@@ -50,16 +49,25 @@ fn a_tab_that_is_not_selected_has_its_ring_on_the_ground_or_its_tint() {
         for mode in [Mode::Light, Mode::Dark, Mode::HcLight, Mode::HcDark] {
             for hovered in [false, true] {
                 let what = format!("{} {mode:?} {hovered}", theme.id);
-                let mut page = open(theme, &mode, "bg", 500.0, App {
-                    disabled: Some(1),
-                    ..App::default()
-                });
+                let mut page = open(
+                    theme,
+                    &mode,
+                    "bg",
+                    500.0,
+                    App {
+                        disabled: Some(1),
+                        ..App::default()
+                    },
+                );
                 let (x, y) = middle(&page, 0);
                 if hovered {
                     page.move_to(x, y);
                 }
                 page.tab(true);
-                assert!(near(shown(&mut page).focus.unwrap(), span(&page, 0)), "{what}");
+                assert!(
+                    near(shown(&mut page).focus.unwrap(), span(&page, 0)),
+                    "{what}"
+                );
                 let picture = Picture::of(page.capture_portable());
                 let [x, y, _, height] = rect(&page, "tab", 0);
                 let column = (x + rect(&page, "tab", 0)[2] / 2.0) as usize;

@@ -11,10 +11,10 @@ use sprigging::{TabsPaint, TabsShapeLeaf};
 use tabard::theme::registry::{Mode, THEME_ID_MERELY, ThemeRegistry};
 use tabard::{Density, Motion, NamedLook, Strength, TabContour, TabLook};
 
-#[path = "shaped_tabs/places.rs"]
-mod places;
 #[path = "shaped_button/picture.rs"]
 mod picture;
+#[path = "shaped_tabs/places.rs"]
+mod places;
 #[path = "shaped_tabs/ring.rs"]
 mod ring;
 
@@ -252,7 +252,11 @@ fn states_come_from_the_tabs() {
         let (x, y) = middle(&page, at);
         page.move_to(x, y);
         page.relayout();
-        let spans: Vec<_> = shown(&mut page).touched.iter().map(|touch| touch.span).collect();
+        let spans: Vec<_> = shown(&mut page)
+            .touched
+            .iter()
+            .map(|touch| touch.span)
+            .collect();
         match touched {
             true => assert!(near(spans[0], span(&page, at)), "tab {at}"),
             false => assert!(spans.is_empty(), "tab {at}"),
@@ -315,9 +319,17 @@ fn a_close_button_closes_and_is_no_press_on_its_tab() {
     page.press_at(x, y);
     page.set_press_clock(0.0);
     page.set_press_clock(500.0);
-    assert!(shown(&mut page).touched.iter().all(|touch| touch.press == 0.0));
+    assert!(
+        shown(&mut page)
+            .touched
+            .iter()
+            .all(|touch| touch.press == 0.0)
+    );
     page.release_at(x, y);
-    assert_eq!((page.state().closed.as_slice(), page.state().selected), (&[3][..], 1));
+    assert_eq!(
+        (page.state().closed.as_slice(), page.state().selected),
+        (&[3][..], 1)
+    );
 }
 
 #[test]

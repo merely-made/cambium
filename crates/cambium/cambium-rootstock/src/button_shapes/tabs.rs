@@ -215,14 +215,14 @@ impl Shown {
             }
         }
 
-        let [line, fill, tint] = ["line", "fill", "tint"].map(|of| read.color(&format!("tabs-{of}")));
+        let [line, fill, tint] =
+            ["line", "fill", "tint"].map(|of| read.color(&format!("tabs-{of}")));
         let focused = tabs
             .iter()
             .filter(|_| interaction.focus_shows)
             .find(|tab| interaction.focused == Some(tab.tab));
-        let is_raised = focused.is_some_and(|focused| {
-            selected.is_some_and(|selected| selected.tab == focused.tab)
-        });
+        let is_raised = focused
+            .is_some_and(|focused| selected.is_some_and(|selected| selected.tab == focused.tab));
         let behind = match focused {
             Some(_) if is_raised => Some(fill),
             Some(tab) if touched.iter().any(|touch| touch.span == tab.span) => Some(tint),

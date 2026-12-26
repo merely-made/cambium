@@ -231,7 +231,11 @@ impl Leaf for TabsShapeLeaf {
 fn draw(cx: &mut PaintCx<'_>, [width, height]: P, paint: &TabsPaint) {
     let colors = &paint.colors;
     let here = [0.0, 0.0];
-    for touch in paint.touched.iter().filter(|touch| paint.is_seen(touch.span)) {
+    for touch in paint
+        .touched
+        .iter()
+        .filter(|touch| paint.is_seen(touch.span))
+    {
         let shape = closed(&paint.climb(touch.span), here);
         cx.fill_path(shape.clone(), colors.tint);
         if touch.press > 0.0 {

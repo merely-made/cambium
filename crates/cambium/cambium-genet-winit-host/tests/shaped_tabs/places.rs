@@ -2,8 +2,20 @@
 use super::*;
 
 const MANY: [&str; 14] = [
-    "Notes", "Sources", "History", "Links", "Drafts", "People", "Places", "Dates", "Letters",
-    "Maps", "Recordings", "Photographs", "Bills", "Bin",
+    "Notes",
+    "Sources",
+    "History",
+    "Links",
+    "Drafts",
+    "People",
+    "Places",
+    "Dates",
+    "Letters",
+    "Maps",
+    "Recordings",
+    "Photographs",
+    "Bills",
+    "Bin",
 ];
 const LONG: [&str; 4] = [
     "Notes on the long way round",
@@ -46,7 +58,11 @@ fn inside(paint: &TabsPaint, span: [f32; 2], y: f32) -> [f32; 2] {
 #[test]
 fn heights_follow_density_and_slopes_stay_on_the_panel() {
     for (what, setup) in setups() {
-        let height = if setup.density == Density::Compact { 24.0 } else { 28.0 };
+        let height = if setup.density == Density::Compact {
+            24.0
+        } else {
+            28.0
+        };
         for direction in ["ltr", "rtl"] {
             for selected in [0, 3] {
                 let mut page = setup.open(App {
@@ -63,8 +79,16 @@ fn heights_follow_density_and_slopes_stay_on_the_panel() {
                     seen: [f32::MIN, f32::MAX],
                     ..paint
                 };
-                assert_eq!(free.climb(span), clamped, "{what} {direction} {selected}: cut off");
-                assert!(clamped.iter().all(|[x, _]| (0.75..=width - 0.75).contains(x)));
+                assert_eq!(
+                    free.climb(span),
+                    clamped,
+                    "{what} {direction} {selected}: cut off"
+                );
+                assert!(
+                    clamped
+                        .iter()
+                        .all(|[x, _]| (0.75..=width - 0.75).contains(x))
+                );
             }
         }
     }
@@ -87,7 +111,11 @@ fn no_label_is_under_a_slope() {
                 for at in 0..4 {
                     let [x, y, width, height] = rect(&page, "shaped-tab-label", at);
                     let label = [x - left, x - left + width];
-                    for y in [y - top + 2.0, y - top + height / 2.0, y - top + height - 2.0] {
+                    for y in [
+                        y - top + 2.0,
+                        y - top + height / 2.0,
+                        y - top + height - 2.0,
+                    ] {
                         let [near, far] = inside(&paint, raised, y);
                         let what = format!("{what} {direction} {selected}: label {at} at {y}");
                         if at == selected {
@@ -125,7 +153,10 @@ fn long_names_get_shorter_before_the_strip_scrolls() {
     });
     let strip = rect(&page, "tablist", 0);
     let last = rect(&page, "tab", 3);
-    assert!(last[0] + last[2] <= strip[0] + strip[2] + 0.5, "all four fit");
+    assert!(
+        last[0] + last[2] <= strip[0] + strip[2] + 0.5,
+        "all four fit"
+    );
     for at in 0..4 {
         assert!(rect(&page, "shaped-tab-label", at)[2] > 30.0, "label {at}");
     }
@@ -153,9 +184,15 @@ fn a_tab_that_is_scrolled_partly_out_is_cut_off_with_the_strip() {
         assert!(scrolled > 0.0);
         let paint = shown(&mut page);
         let raised = paint.raised.unwrap();
-        assert!(near(raised, resting.map(|x| x - scrolled)), "it goes along at once");
+        assert!(
+            near(raised, resting.map(|x| x - scrolled)),
+            "it goes along at once"
+        );
         let line = paint.climb(raised);
-        assert!(line.iter().all(|[x, _]| *x >= paint.seen[0] && *x <= paint.seen[1]));
+        assert!(
+            line.iter()
+                .all(|[x, _]| *x >= paint.seen[0] && *x <= paint.seen[1])
+        );
     }
 }
 

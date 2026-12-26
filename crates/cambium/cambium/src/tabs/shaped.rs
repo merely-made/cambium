@@ -73,15 +73,13 @@ where
             None => content.attr("aria-labelledby", part(tab_part(at))),
         };
     }
-    with_ids(
-        el::<_, State, Action>("div", (shape, strip, content)).attr(
-            "class",
-            match drawn {
-                true => "shaped-tabs",
-                false => "shaped-tabs-beside",
-            },
-        ),
-    )
+    with_ids(el::<_, State, Action>("div", (shape, strip, content)).attr(
+        "class",
+        match drawn {
+            true => "shaped-tabs",
+            false => "shaped-tabs-beside",
+        },
+    ))
 }
 
 fn without_accent(item: TabItem) -> TabItem {

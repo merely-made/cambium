@@ -120,7 +120,10 @@ fn the_ring_keeps_its_distance_inside_the_outline() {
         let ring = offset(&line, -RING);
         assert!(ring.len() > 2, "{name}");
         for [x, y] in ring {
-            assert!(y > 0.75 + RING - 0.1 && y < 27.25 - RING + 0.1, "{name}: {y}");
+            assert!(
+                y > 0.75 + RING - 0.1 && y < 27.25 - RING + 0.1,
+                "{name}: {y}"
+            );
             assert!((80.0..200.0).contains(&x), "{name}: {x}");
         }
     }
