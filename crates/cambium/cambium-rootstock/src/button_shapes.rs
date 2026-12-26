@@ -29,6 +29,8 @@ const LEAST_RING_CONTRAST: f32 = 3.05;
 pub(crate) struct ButtonShapes {
     /// What the pointer holds down. See `interaction`.
     held: Option<NodeId>,
+    /// Whether the pointer was used last, so that the focus doesn't show.
+    pointed: bool,
     shown: HashMap<NodeId, Shown>,
     /// A test or a capture holds the time still here.
     pub(crate) clock_ms: Option<f64>,

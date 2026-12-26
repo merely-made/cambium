@@ -582,3 +582,16 @@ fn the_focus_ring_stands_out_in_every_theme_on_every_ground() {
         }
     }
 }
+
+#[test]
+fn the_ring_is_for_the_keyboard() {
+    let mut page = Setup::default().open();
+    let (x, y) = middle(&page, 1);
+    page.click_at(x, y);
+    page.relayout();
+    assert!(!shown(&mut page, 1).state.shows_focus, "a press gives focus, and no ring");
+    page.tab(true);
+    page.relayout();
+    assert!(!shown(&mut page, 1).state.shows_focus);
+    assert!(shown(&mut page, 2).state.shows_focus);
+}

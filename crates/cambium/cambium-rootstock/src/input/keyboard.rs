@@ -15,6 +15,7 @@ where
     }
 
     pub fn key(&mut self, press: &KeyPress) {
+        self.show_button_focus();
         let trace = key_trace();
         let secret = trace && self.s.runner.as_ref().is_some_and(focus_is_secret);
         if trace {

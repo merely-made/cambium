@@ -2,8 +2,8 @@
 //!
 //! This is the only place that does. `OwnedLayout` knows hover and focus, but not yet what is
 //! pressed or whether the focus should show, so the press is noted here until it does. Then
-//! `Host::button_interaction` reads all four from the layout, and `held` with its two callers in
-//! `input.rs` goes away.
+//! `Host::button_interaction` reads all four from the layout, and `held` and `pointed` go away with
+//! their callers in `input.rs` and `input/keyboard.rs`.
 use crate::meristem_bounds::RootView;
 use crate::{Host, NodeId};
 
@@ -27,7 +27,7 @@ where
             hovered: self.s.layout.as_ref().and_then(crate::OwnedLayout::hovered),
             pressed: self.s.button_shapes.held,
             focused: self.s.runner.as_ref().and_then(|runner| runner.focus()),
-            focus_shows: true,
+            focus_shows: !self.s.button_shapes.pointed,
         }
     }
 
@@ -38,7 +38,15 @@ where
 
     pub(crate) fn hold_button(&mut self, node: NodeId) {
         self.s.button_shapes.held = Some(node);
+        self.s.button_shapes.pointed = true;
         self.redraw_buttons();
+    }
+
+    /// The focus shows once a key is used, and not after a press alone.
+    pub(crate) fn show_button_focus(&mut self) {
+        if std::mem::take(&mut self.s.button_shapes.pointed) {
+            self.redraw_buttons();
+        }
     }
 
     pub(crate) fn let_go_of_button(&mut self) {
