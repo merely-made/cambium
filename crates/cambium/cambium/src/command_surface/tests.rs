@@ -89,27 +89,6 @@ fn a_rows_key_holds_still_where_its_dom_id_does_not() {
 }
 
 #[test]
-fn palette_filters_and_skips_disabled_items() {
-    let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
-    let mut runner = GenetAppRunner::new(
-        dom.clone(),
-        |state: &CommandState| command_palette(state, &items()),
-        CommandState::default(),
-    );
-    runner.set_focus(Some(runner.root()));
-    runner.dispatch_key(KeyEvent::new(Key::Character("cl".into())));
-    assert_eq!(runner.state().query, "cl");
-    let actions = runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Enter)));
-    assert!(actions.is_empty(), "the only match is disabled");
-    let disabled =
-        find_attr(&dom.borrow(), runner.root(), "aria-disabled", "true").expect("disabled option");
-    assert_eq!(
-        attr(&dom.borrow(), disabled, "aria-description"),
-        Some("Keep one document open")
-    );
-}
-
-#[test]
 fn menu_opens_and_closes_a_submenu_with_standard_arrows() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
     let mut runner = GenetAppRunner::new(

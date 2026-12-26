@@ -36,6 +36,10 @@ pub(super) fn read() -> Preferences {
     }
 }
 
+pub(super) fn region() -> Option<String> {
+    web_sys::window()?.navigator().language()
+}
+
 fn asked(window: &Window, query: &str) -> Option<MediaQueryList> {
     window.match_media(query).ok().flatten()
 }

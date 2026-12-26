@@ -22,17 +22,15 @@ pub(super) fn in_menu(
 pub(super) fn in_list(
     state: &mut CommandState,
     items: &[CommandItem],
-    kind: CommandSurfaceKind,
     event: &KeyEvent,
 ) -> Option<CommandEvent> {
-    let shown = shown(state, items, kind);
+    let shown = shown(items);
     let here = highlighted(state, &shown);
     let label = |position: usize| {
         let (_, item) = shown[position];
         (!item.disabled).then_some(item.label.as_str())
     };
-    let picks = kind == CommandSurfaceKind::Picker;
-    let there = if picks && state.place.type_ahead.take(event) {
+    let there = if state.place.type_ahead.take(event) {
         let found = state.place.type_ahead.find(here, shown.len(), label);
         found.or(here)
     } else {
@@ -46,21 +44,10 @@ pub(super) fn in_list(
     match &event.key {
         _ if there.is_some() => state.selected = there.unwrap_or_default(),
         _ if event.is_shortcut() => return None,
-        Key::Named(NamedKey::Enter) => answer = chosen,
-        Key::Named(NamedKey::Space) if picks => answer = chosen,
+        Key::Named(NamedKey::Enter | NamedKey::Space) => answer = chosen,
         Key::Named(NamedKey::Escape) => answer = Some(CommandEvent::Dismiss),
-        Key::Named(NamedKey::Space) => search(state, |query| query.push(' ')),
-        Key::Named(NamedKey::Backspace) if !picks => search(state, |query| {
-            query.pop();
-        }),
-        Key::Character(text) if !picks => search(state, |query| query.push_str(text)),
         _ => return None,
     }
     event.prevent_default();
     answer
-}
-
-fn search(state: &mut CommandState, change: impl FnOnce(&mut String)) {
-    change(&mut state.query);
-    state.selected = 0;
 }

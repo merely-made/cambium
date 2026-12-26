@@ -1,5 +1,5 @@
 //! The published trees as one, in reading order and without what is hidden.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use accesskit::{Node, NodeId, Role, TreeId, TreeUpdate};
@@ -130,6 +130,21 @@ impl<'a> Reading<'a> {
     pub(super) fn is_off(&self, at: usize) -> bool {
         let mut around = std::iter::once(at).chain(self.holders(at));
         around.any(|at| self.node(at).is_disabled())
+    }
+
+    /// The labels of what is out of use, unless something in use has the same.
+    pub(super) fn labels_out_of_use(&self) -> HashSet<usize> {
+        let labels = |is_off: bool| {
+            let labelled = (0..self.len()).filter(move |at| self.is_off(*at) == is_off);
+            labelled.flat_map(move |at| {
+                let labels = self.node(at).labelled_by().iter();
+                labels.filter_map(move |id| self.beside(at, *id))
+            })
+        };
+        let in_use: HashSet<usize> = labels(false).collect();
+        labels(true)
+            .filter(|label| !in_use.contains(label))
+            .collect()
     }
 
     /// What ARIA calls the accessibility parent: the nearest that isn't a plain container.

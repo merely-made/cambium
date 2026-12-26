@@ -139,9 +139,15 @@ where
     }
 
     pub fn wheel(&mut self, dx: f32, dy: f32) {
-        let _trace = trace::InputSpan::start("wheel");
+        self.recorded(Route::Pointer, Step::Wheel { turns: 1 }, |host| {
+            host.turn_wheel(dx, dy);
+        });
+    }
+
+    fn turn_wheel(&mut self, dx: f32, dy: f32) {
         self.s.touch.clear_inertia();
         if self.s.native_receiving && self.s.displayed_input.is_none() {
+            self.stopped(Stop::NotShown);
             return;
         }
         let raw_dy = dy;
@@ -149,7 +155,9 @@ where
         let hit = self.hit_at_cursor();
         let mut prevented = false;
         if let Some(node) = hit {
+            self.aim(node);
             if self.leaf_wheeled(node, (dx, dy)) {
+                self.handled_by(By::Leaf);
                 return;
             }
             let target = self
@@ -160,6 +168,7 @@ where
             if let Some(target) = target
                 && let Some((local, size)) = self.input_local(target)
             {
+                self.aim_anew(target);
                 if let Some(runner) = self.s.runner.as_mut() {
                     runner.dispatch_wheel(
                         node,
@@ -168,6 +177,7 @@ where
                     );
                     prevented = runner.default_prevented();
                 }
+                self.note_dispatch(target, By::View);
                 self.after_dispatch();
             }
         }
@@ -176,10 +186,12 @@ where
         }
         if self.s.modifiers.ctrl && raw_dy != 0.0 {
             self.step_ui_zoom(raw_dy < 0.0);
+            self.handled_by(By::Zoom);
             self.after_dispatch();
             return;
         }
         if !self.input_layout_is_displayed() {
+            self.stopped(Stop::NotShown);
             return;
         }
         let (x, y) = self.s.cursor;
@@ -195,6 +207,8 @@ where
             None
         };
         if let Some(target) = scrolled {
+            self.aim_at_scrolled(target);
+            self.handled_by(By::Scrolling);
             self.s.scrollbar_fade.note(target, crate::Instant::now());
             if let Some(window) = self.s.window.as_ref() {
                 window.request_redraw();

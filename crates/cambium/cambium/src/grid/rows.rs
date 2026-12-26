@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 use sprigging::Placement;
 
+use super::branch::Branch;
 use super::keys::{CellKind, RowKeys, Tell};
 use super::{GridCell, GridEvent, GridFocus, GridView};
 use crate::arrangement::placed_with;
@@ -32,8 +33,10 @@ pub(super) struct RowShape {
     pub(super) columns: Rc<[(f32, f32)]>,
     /// The app's own class.
     pub(super) extra: Option<String>,
-    /// How many headings it can lie under.
+    /// How many headings or rows it can lie under.
     pub(super) level: usize,
+    /// Where it lies in the tree, and the column that shows it.
+    pub(super) in_tree: Option<(usize, Branch)>,
     /// The column that names the row.
     pub(super) names: Option<usize>,
     pub(super) selected: RowSelected,
@@ -108,6 +111,12 @@ pub(super) fn assemble<State: 'static, Action: 'static>(
         .zip(shape.columns.iter())
         .enumerate()
         .map(|(col, (content, (x, width)))| {
+            let at = GridFocus::at(Some(row), col);
+            let branch = shape.in_tree.filter(|(column, _)| *column == col);
+            let content = match branch {
+                Some((_, branch)) => branch.cell(content, at, tell),
+                None => content,
+            };
             let mut cell = placed_with(
                 Placement::new(*x, 0.0),
                 format!("width: {width}px; height: {height}px;"),
@@ -121,8 +130,9 @@ pub(super) fn assemble<State: 'static, Action: 'static>(
             }
             match shape.keys {
                 Some((keys, stop)) => {
-                    let at = GridFocus::at(Some(row), col);
-                    keys.reachable(cell, (at, CellKind::Body), stop, tell)
+                    let kind =
+                        branch.map_or(CellKind::Body, |(_, branch)| CellKind::Branch(branch));
+                    keys.reachable(cell, (at, kind), stop, tell)
                 },
                 None => Box::new(cell),
             }
@@ -137,8 +147,14 @@ pub(super) fn assemble<State: 'static, Action: 'static>(
     .attr("role", "row")
     .attr("aria-rowindex", (row + 2).to_string())
     .attr("data-row", row.to_string());
-    if shape.level > 0 {
+    if shape.level > 0 || shape.in_tree.is_some() {
         row_element = row_element.attr("aria-level", (shape.level + 1).to_string());
+    }
+    if let Some((_, branch)) = shape.in_tree {
+        let (place, beside) = branch.place;
+        row_element = row_element
+            .attr("aria-posinset", place.to_string())
+            .attr("aria-setsize", beside.to_string());
     }
     if let Some(selected) = shape.says_selected() {
         row_element = row_element.attr("aria-selected", selected);

@@ -1,6 +1,6 @@
 # Standards conformance: controls, assistive technology, automation and diagnostics
 
-**Status:** 2026-12-25: CF1 to CF4, CF8, CF9, CF11 and CF12 are on main, and so are CF5 but for the command palette and links, which wait for CF6, and CF7's focus ring, pressed look and system preferences in Cambium. The apps don't use the preferences yet. CF6 is being built, CF10 and CF13 are not. Mark has answered all five questions (Decisions).
+**Status:** 2026-12-26: CF1 to CF6 and CF8 to CF12 are on main, and so are CF7's focus ring, pressed look and system preferences. Pelt uses the preferences, and Knot, Cleromancy, Turnstone and Woodshed with Hocket and Redshank do on their own mains. CF7's right to left and CF13 are not on main. Mark has answered all five questions (Decisions).
 
 **For:** everything in Cambium that a published accessibility or automation standard speaks to: what a control says and does, what assistive technology can do to it, how a script finds and operates it, and how the result is checked. Mark, 2026-12-22: "i authorize a max, ultra opus 5.6 thread to work on standards conformance. implementing ui staples, performance, really anything's good automation, diagnostics, accessibility, all sound reasonable to me. plans on hand?"
 
@@ -353,13 +353,6 @@ A host asks `run_wakes` when it has to come back, and `IdlePolicy::WakeAfter` ca
 | `toolbar` | One Tab stop for everything in it that is only ever pressed, with the arrow keys from one to the next, along a line or upright. A text field, slider or list in it keeps a stop of its own. The reading toolbar is one |
 | `sectioned_list` | Its headings have a level, and a row tells the app the same by key as by press |
 
-Still to come:
-
-| Control | What changes |
-| --- | --- |
-| `command_palette` | A real text field with input method, paste and selection support, built on the combo box in CF6. It already leaves out separators and goes by pages |
-| Links | A `link` control that takes Enter only (CF6) |
-
 Left as they are, and open to a change:
 
 - Arrow keys pass over disabled items outside menus. The patterns allow stopping at them too, which tells a person that they exist.
@@ -395,6 +388,14 @@ No app loads `CONTROLS_CSS`, so a new look in `controls.css` needs a rule in eac
 
 A field can also name its purpose, from the list in WCAG 1.3.5 (name, email, one-time code and so on). The web mirror writes it as `autocomplete`. AccessKit has no property for it.
 
+- Each is a state that an app keeps, such as `NumberField` or `ComboBox<Id>`, and a function that draws it. What a control says of itself is in the state too (`NumberWords`, `ComboWords`), in English until an app says otherwise.
+- A number, a date and a combo box take what is typed only once a person is done with it: by Enter, by leaving the field or by a step. What can't be read stays in the field, which then says what is wrong with it.
+- `NumberFormat` and `DateFormat` read what they write. `DateFormat::of_locale("de-CH")` has the order, the first day of the week and the names of days and months from Unicode's CLDR, and `cambium_winit::preferences::region()` says which language and place the system is set to.
+- Notices show for eight seconds, three at a time, and an app can change both. None goes while the pointer is on one or one has the focus. One with an action stays.
+- A dialog starts on the first thing in it that takes the focus. An alert dialog, and one with an answer that takes something away for good, start on the answer that leaves everything as it is.
+- The focus stays in a combo box's field, and `aria-activedescendant` says which option the keys have come to. The command palette is built the same way, so its field has input methods, the clipboard and a selection. It is `command_palette` in a dialog now. `command_surface` keeps the menus and the small picker, and `action_list` is a palette of commands that lie in no menus.
+- A list box builds all its items. For thousands, a `DataGrid` of one column is better. A tree grid is a `DataGrid` whose bands are `GridBranch`es.
+
 **Done when:** each is in the catalog in every state with its keys and attributes tested, works by pointer, keyboard, assistive request and script, and CF8 finds nothing.
 
 **Needs:** CF3, CF4 and CF5's shared pieces.
@@ -424,21 +425,24 @@ As built, in Cambium:
 - `cambium_winit::preferences` reads the system and watches it: the registry and system parameters on Windows, `NSWorkspace` on macOS (which has no text size to read), the desktop portal on Linux, media queries and the browser's font size on a page. A host asks its window, so a window in a test can say anything.
 - `PreferenceChoices` holds for every window of the app. An app gets the outcome in `AppCtx::preferences` and what the system says in `AppCtx::system_preferences`, sets its choices through `AppCtx::set_preferences`, and hears of a change through `AppCtx::preferences_changed`.
 - A sheet sees them as `prefers-reduced-motion`, `prefers-contrast`, `forced-colors` and `prefers-color-scheme`. Text size multiplies the window's scale, so everything grows with it. An app whose design is made to fit its window keeps its own size unless it chooses one.
-- `PreferenceChoices::setting` gives a settings page its row for each preference. The first choice is "As in the system" and says what that is.
-- Tabard's `resolve_theme_choice_in` takes a `SystemLook`: more contrast brings the high-contrast theme of the same mode. Light or dark follows the system only where an app says so (`ThemeChoice::scheme_by_system`), since D3 is not about that.
+- `preference_rows` draws a row for each preference in an app's settings. The first choice is "As in the system" and says what that is. Its look is in `SETTING_ROWS_CSS`, which an app with a look of its own can load without the rest of `CONTROLS_CSS`. `choice_row` draws any other setting with a few choices the same way, and `PreferenceChoices::setting` gives an app with rows of its own what is in one.
+- An app keeps one `AppPreferences`: what a person chose in it and what the system says. `AppCtx::follow_preferences`, called from the hooks for a frame and after an event, keeps both sides up to date. `AppPreferences::now` is what the app should look like.
+- Tabard's `resolve_theme_choice_in` takes a `SystemLook`: more contrast brings the high-contrast theme of the same mode. `resolve_theme_in` does the same for a theme that an app already holds. Light or dark follows the system only where an app says so (`ThemeChoice::scheme_by_system`), since D3 is not about that.
+- `tabard_workshop::AppLook` holds what an app looks like now, for the apps with a sheet of their own: the theme that says what that sheet says, the theme a person chose, and the preferences. `AppLook::theme` is the theme to show in place of the sheet, or none when the sheet is enough. `read_preferences` and `write_preferences` keep the choices in `preferences.json`.
+- The checker (CF8) holds the catalog in each of Tabard's six themes, in light, dark and both high contrasts, at each density, at 320 px, at 200% text and from right to left. These two tests take minutes, so they run only when asked: `cargo test -p cambium-desktop --test catalog_conformance -- --ignored`.
+- With less motion, Tabard's `motion` steps get shorter, which the shaped buttons go by, and a scroll bar goes at once instead of fading.
+- What Tabard publishes keeps its contrast wherever it stands. The accent has 4.5:1 on the page, on a surface and on a raised one. Dimmed words have that under the pointer too, and the focus ring and strong borders have 3:1 on all four. Ink on the primary, secondary and tertiary colour has 4.5:1. A control uses the accent for whatever marks something, and the primary colour only as a fill with its own ink on it, since a theme's primary colour need not stand out on its page.
+- Pelt keeps its choices there, beside its theme, and shows the rows in its Appearance drawer. Its chrome, its editor and the text follow the system while it runs, and light or dark does once a person picks "As in the system" there. Knot, Cleromancy, Woodshed, Hocket and Redshank do the same, each on its own main. Ringdown keeps no choices about its look.
 - What has the focus shows it after a key or a request and not after a press, and a text field always does. Sheets ask with `:focus-visible`, and with `:active` for what is held down. When the keyboard leaves the window, or the page's part, the ring and the caret go with it. An app that lays its own trees out passes the same through `OwnedLayout::interact(dom, Interaction)`.
+- Every control has the same ring, from two tokens, `--cambium-focus-ring-color` and `--cambium-focus-ring-width`. The [control tokens](../technical_architecture/control-tokens.md) say which colour it has where. Genet's own ring shows where a sheet has none.
 - The default border of fields, lists and panels is `#788396` instead of `#8b96a8`, so it stands out at 3 to 1. A selected tree row has a bar beside it as well as another background.
 
 Still to come:
 
-- Each app keeps its choices, shows the rows and resolves its theme with the system's look: Knot, Woodshed with Hocket, Cleromancy, Turnstone and Pelt.
-- Motion drives Tabard's `motion` measure, which no sheet reads today, and the scrollbar fade.
-- The ring is drawn from one token in every control's sheet. Until then Genet's own ring shows where a sheet has none.
-- Genet draws a shadow without blur along the box's rounded corners, which is what the apps' own rings need.
+- Turnstone follows the system and has no choices of its own yet. It keeps its settings in Mere's `pandect`, which needs a field for them.
+- In Pelt the text of the viewer for a single document doesn't follow the text size, and a document isn't told about contrast and motion: a Genet session takes a preferred colour scheme only.
 - A state that colour shows is shown a second way as well.
-- Contrast is measured on what was laid out: 4.5 to 1 for text, 3 to 1 for large text, control edges, states and the focus ring.
-- A target under 24 px passes on spacing, or its hit box grows and its drawn size stays.
-- `ListNavigation::right_to_left` and logical properties in the sheets carry right-to-left. Genet already lays out `direction: rtl`.
+- `ListNavigation::right_to_left` and logical properties in the sheets carry right-to-left. Genet already lays out `direction: rtl`. A picture of the catalog shows what is on the wrong side: the bar beside a selected row, the indent of a tree, the corner to resize, the gap between a check box and its label, and the arrow of a closed branch.
 
 **Done when:** changing each setting on Windows, macOS, Linux and in a browser changes a running catalog, an app override wins, and the catalog passes contrast and target checks in every Tabard theme and density, at 200% text, 320 px wide and right-to-left.
 
@@ -467,9 +471,11 @@ A finding names the rule, node, authored key, role, name and measured value. A w
 
 - The rules that need only the tree are in `uxtree::conformance`. What has to be measured in a window comes from Rootstock's `conformance`: contrast, the size of targets, what covers a control, and which offered action nothing takes. `Host::conformance` and the desktop harness's `conformance` give the report.
 - Contrast is worked out from the paint list, letter by letter and edge by edge, against what is painted below. A picture, a gradient or a filter leaves that open, and the report says how much was left out.
-- In a script `conforms` checks the window as it stands. `waive <rule> <control> because <reason>` before it excuses one fault, for the next check only, and a waiver that excuses nothing fails. The report is in the lane's receipt.
-- The component catalog passes at both widths. It is allowed one thing, with its reason: ARIA has no place for the buttons that close a tab.
-- The focus ring is not measured yet, whether it shows (2.4.7) and whether it stands out at 3 to 1 (1.4.11), and the report says so.
+- In a script `conforms` checks the window as it stands, and `conforms in <control>` one control with all that is in it, such as a dialog that has opened. `waive <rule> <control> because <reason>` before it excuses one fault, for the next check only, and a waiver that excuses nothing fails. The report is in the lane's receipt.
+- The component catalog passes at both widths, and its script checks each state that it brings up. It is allowed one thing, with its reason: ARIA has no place for the buttons that close a tab.
+- All of a window is looked at, also what has to be scrolled to. For that the checker scrolls a layout of its own, so nothing moves on the screen. A small target is compared with what was in view together with it, and with a part of something only where that part is.
+- Each stop of the Tab key gets the focus in that layout, is brought into view, and is painted with its ring and without. A button with a drawn shape draws its ring itself, so the checker draws it again with the focus and without. No difference is a fault (2.4.7), and so are a ring under 3 to 1 (1.4.11) and a stop that lies altogether under something else (2.4.11). A text field is excused from the first two: it shows a caret.
+- A ring outside a control has the theme's focus colour. One inside a filled or clipping part lies inside it (`outline-offset: inset`) and has the colour of its text.
 
 **Done when:** each rule has a tree that passes and one that fails, the catalog test runs the checker over every state, and a Mandrake step runs it on a live window and writes the findings into the report.
 
@@ -501,21 +507,32 @@ pub struct Locator {
 
 ### CF10. Interaction history
 
-A ring in Rootstock, under the command surfaces plan's D5: "Redact before insertion, including free text, composition, URLs, argument values, secrets and private names. Show eviction and dropped events."
+A ring for each window, under the command surfaces plan's D5: "Redact before insertion, including free text, composition, URLs, argument values, secrets and private names. Show eviction and dropped events." `cambium::history` has the records and the ring, Rootstock fills it at every way in, and `history_view` shows it to a person.
 
 ```rust
 pub struct InteractionRecord {
     pub sequence: u64,
-    pub since_start: Duration,
-    pub route: Route,                 // Pointer, Keyboard, Composition, Assistive, Script, Direct
+    pub since_start: Duration,        // its first step; `until` is its last
+    pub until: Duration,
+    pub took: Duration,               // to answer all of them
+    pub route: Route,                 // Pointer, Keyboard, Composition, Assistive, Script
     pub step: Step,                   // a kind and counts, never characters
-    pub target: Option<TargetRef>,    // surface, role, authored key
-    pub outcome: Outcome,             // handled, unhandled, rejected with a reason, cancelled
-    pub frame: Option<u64>,
+    pub target: Option<TargetRef>,    // a role and the app's own key; an item by its place
+    pub outcome: Outcome,             // handled by what, unchanged, unhandled, stopped by what, cancelled
+    pub frame: Option<u64>,           // the first one shown after it
+    pub detail: Option<Detail>,       // only while details are kept
 }
 ```
 
-Record count, field size and age are settings, and zero turns it off. Detailed recording is armed explicitly, shows that it is on, and reopens disarmed. The environment traces `CAMBIUM_HOST_KEY_TRACE` and `CAMBIUM_HOST_PERF_TRACE` read from this ring, so typed text stops reaching stderr.
+- One thing done is one record: a click with its press, a drag, a run of one key, what was typed in one go. `Step` has the counts.
+- What is typed is a number of letters. In a field that hides its text it is not even that, and how long it took is left out too.
+- A part goes by its role and by the key that the app gave it (`data-key`, `data-tabkey` or `id`), if that is made of ASCII letters, digits and `-_.:`. An item of a list, a menu or a table goes by its place, because its key can be a name or an address. `data-cambium-private` keeps the keys of all that is in an element out. No accessible name gets in.
+- What is done on the way to something else belongs to that. A press and its click are one record unless something answered the press. A button that is let go elsewhere says so.
+- `HostOptions::history` has the limits: 256 records, 48 letters of a key, ten minutes. Without records or without time there is no history. `evicted` counts what had to go, `left_out` what never had a record: moves of a pointer that held nothing, and keys that say nothing alone.
+- Details (where the pointer is, each of its moves, the letters of shortcuts) are kept only after `History::arm`, never typed text. Every window begins without them. There are no snapshots and no replay.
+- `CAMBIUM_HOST_KEY_TRACE` and `CAMBIUM_HOST_PERF_TRACE` write each record as one line to stderr, so what is typed doesn't get there any more.
+- An app reads it as `AppCtx::history`, a test as `Harness::history`. A Mandrake script that fails writes the last eight steps to its receipt.
+- `history_view` says how much is kept and where, shows for as long as details are kept, and has buttons to stop and to clear. It sends nothing again.
 
 **Done when:** the same control operated by pointer, keyboard, assistive request and script gives four records that differ in route; eviction is visible; a typed password and a private name are absent from the ring; and a stopped dispatch says where it stopped.
 
@@ -677,6 +694,17 @@ Found by building the rest of CF5 and CF7, 2026-12-25:
 - After a drag the click still comes if the pointer is on what it pressed, as it is on a card that moves along. A pointer handler that has used the drag prevents the default when the button comes up.
 - On a Windows checkout that turns line ends around, the catalog's pages differed from the ones in the repository, because `.gitattributes` did not name the style sheets that go into them. It does now.
 
+Found by building CF6 and by the checker in the whole window, 2026-12-26:
+
+- Genet paints of a `::before` or `::after` in the flow only its words, neither a border nor a background. A positioned one is painted. So the edge of a check box is an element of its own. Genet's standards session has boxes for both on its list.
+- The box of a range scrubber that takes the pointer (`.range-scrubber-control`) is empty, so its height comes only from a sheet. An app that doesn't load Cambium's has to give it one. Cleromancy's could not be pressed until it did.
+- While a dialog was open, only the dialog was published, and the element that says the language lies around it. So nothing in the dialog said its language. What stays in use now brings the language of what it lies in.
+- The command palette's field offered to close its list, and nothing took that. The list is open as long as the palette is, so the request closes the palette, as Escape does.
+- Genet took every outline for a change of layout. A step with the Tab key laid out part of the page again, and all of it when the control stood in a table: 49 ms and 1.5 s in a debug build of the catalog. An outline is only painted again now, in under 3 ms.
+- Pictures of the new controls showed what their tests had not. A text field with nothing in it had no line, so a combo box without a placeholder was 18 px high and not 42. Cambium's sheet gives an empty field a line now; an app that doesn't load it has to do the same.
+- An icon that opens a popover showed its name beside it wherever the title bar's sheet was missing. `Popover::with_tooltip` puts the name in a tooltip, for everywhere but a title bar.
+- Genet takes a cell's padding off the width of its words, which don't have it, so the columns of a table that is no wider than its words touch. Its standards session has corrected that on its branch. The interaction history is as wide as its place, which leaves the columns room.
+
 Who outside Cambium uses what CF2 changed, by `git grep` and reading in Turnstone, Graphshell, Woodshed, Knot, Isocosm, Cleromancy, Genet, Mere and Eidetic:
 
 - Turnstone's canvas reader tests use `A11yAction::Click` by value. Nobody uses `A11yDispatch`. Turnstone matches `cambium::Key` exhaustively, so it gained no variant.
@@ -700,6 +728,9 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-26: CF6, CF10 and the rest of CF8 landed on main. The new controls are number, search, password and date fields, a combo box, list boxes, progress bars and meters, notices, dialogs, tooltips, links, tree grids, and a command palette with a real text field, which Knot uses. The checker goes through the whole window and measures the focus ring, and the catalog passes in each state that its script brings up. A history of what was done in a window says how it was done and what came of it, and never what was typed.
+- 2026-12-26: Pelt, Knot, Cleromancy, Turnstone, Woodshed, Hocket and Redshank follow the system's contrast, text size and motion. All but Turnstone have a row for each in their settings. An app needs two calls for it, `follow_preferences` and `preference_rows`.
+- 2026-12-26: Knot, Cleromancy and Turnstone follow the click on release and the reworked controls, each on its main.
 - 2026-12-25: the rest of CF5 landed on main, with CF7's focus ring, pressed look and system preferences, and the catalog's pass by the checker. A click comes when the button is let go, as a commit of its own.
 - 2026-12-25: a menu or popover near the edge of the window stays inside it. Knot's "Open" stuck out by 21 px, and the focus going into it scrolled the whole window sideways.
 - 2026-12-25: CF1, CF9 and most of CF8 landed on main, together with Genet's part and Inker's fix (D5). Scripts find controls by role and name, and the catalog is used that way from end to end. The checker's first pass over the catalog found some 50 faults; most are of controls that CF5 has yet to rework.

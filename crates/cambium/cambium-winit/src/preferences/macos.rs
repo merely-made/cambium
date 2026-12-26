@@ -3,7 +3,7 @@ use std::ptr::NonNull;
 use block2::RcBlock;
 use objc2_app_kit::{NSWorkspace, NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification};
 use objc2_foundation::{
-    NSDistributedNotificationCenter, NSNotification, NSNotificationCenter, NSString,
+    NSDistributedNotificationCenter, NSLocale, NSNotification, NSNotificationCenter, NSString,
     NSUserDefaults, ns_string,
 };
 
@@ -29,6 +29,10 @@ pub(super) fn read() -> Preferences {
         // macOS has a text size for each of its own apps, and none for others.
         text_scale: 1.0,
     }
+}
+
+pub(super) fn region() -> Option<String> {
+    super::tag_of(&NSLocale::currentLocale().localeIdentifier().to_string())
 }
 
 pub(super) fn listen() {

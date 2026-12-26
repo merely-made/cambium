@@ -1,3 +1,5 @@
+use cambium::history::By;
+
 use crate::meristem_bounds::RootView;
 use crate::owned_layout::scrollbars::{ScrollAxis, ScrollbarHitPart};
 use crate::{Host, ScrollTarget};
@@ -35,6 +37,8 @@ where
             return false;
         };
         let bar = hit.geometry;
+        self.aim_at_scrolled(bar.target);
+        self.handled_by(By::Scrollbar);
         let pos = bar.coordinate(x, y);
         let (thumb_start, thumb_len) = bar.thumb_span();
         match hit.part {
@@ -79,6 +83,8 @@ where
             return false;
         };
         self.s.cursor = (x, y);
+        self.aim_at_scrolled(drag.target);
+        self.handled_by(By::Scrollbar);
         let next = {
             let (Some(runner), Some(layout)) = (self.s.runner.as_ref(), self.s.layout.as_ref())
             else {
@@ -131,7 +137,12 @@ where
     }
 
     pub(crate) fn release_scrollbar(&mut self) -> bool {
-        self.s.scrollbar_drag.take().is_some()
+        let Some(drag) = self.s.scrollbar_drag.take() else {
+            return false;
+        };
+        self.aim_at_scrolled(drag.target);
+        self.handled_by(By::Scrollbar);
+        true
     }
 
     fn apply_scrollbar_offset(&mut self, target: ScrollTarget, axis: ScrollAxis, value: f32) {

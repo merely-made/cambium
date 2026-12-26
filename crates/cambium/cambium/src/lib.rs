@@ -11,7 +11,10 @@ mod atlas;
 mod backdrop_scene;
 mod block_editor;
 mod carry;
+mod choice_row;
+mod combo_box;
 mod command_menu_bar;
+mod command_palette;
 mod command_surface;
 mod component;
 pub mod composition;
@@ -22,13 +25,15 @@ pub mod reactive_diagnostics;
 pub use backdrop_scene::{BACKDROP_SCENE_CSS, BackdropSceneEvent, backdrop_scene_reading};
 pub use block_editor::{BlockEditor, EditOutcome, EditorFactory};
 pub use control_sheets::{
-    CONTROL_SHEETS, CONTROLS_CSS, ControlSheet, ControlToken, ControlTokenKind, control_token,
-    control_token_overrides,
+    CONTROL_SHEETS, CONTROLS_CSS, ControlSheet, ControlToken, ControlTokenKind, SETTING_ROWS_CSS,
+    control_token, control_token_overrides,
 };
 mod context;
 mod controls;
+mod date;
 mod detail_panel;
 mod detail_popover;
+mod dialog;
 mod focus_card;
 mod forme_swatch;
 pub use forme_swatch::{FormeSwatch, FormeSwatchCell, FormeSwatchTile, forme_swatch};
@@ -37,6 +42,7 @@ pub use scope_field::{ScopeField, ScopeFieldCommand, scope_field_controls};
 mod disclosure;
 mod divider;
 mod editor;
+mod elapsed;
 mod element;
 mod event;
 mod events;
@@ -53,21 +59,28 @@ mod graph_canvas;
 mod grid;
 #[cfg(feature = "highlight")]
 mod highlight;
+pub mod history;
 mod hover;
 mod hover_content;
 mod ids;
 mod key;
 mod keyed;
 mod leaf_host;
+mod list_box;
+mod list_focus;
 mod list_navigation;
 mod menu;
 mod multi;
+mod notices;
+mod number_field;
+mod number_format;
 mod opened_link;
 mod operation;
 mod optional_action;
 mod overlay;
 mod overlay_surface;
 mod paged_list;
+mod password_field;
 #[cfg(feature = "persona-picker")]
 pub mod persona_picker;
 mod pod;
@@ -75,6 +88,7 @@ mod pointer;
 mod popover;
 mod portable;
 pub mod preferences;
+mod progress;
 pub mod projection_table;
 mod propagation;
 mod radio;
@@ -82,6 +96,7 @@ mod range_scrubber;
 mod reorderable_list;
 mod resize_handle;
 mod runner;
+mod search_field;
 mod sectioned_list;
 mod select;
 mod selected_items;
@@ -105,6 +120,7 @@ mod tags;
 mod text;
 mod title_bar;
 mod toolbar;
+mod tooltip;
 mod tree;
 mod validation_finding;
 mod value;
@@ -116,6 +132,8 @@ mod workspace;
 #[cfg(test)]
 mod event_layer_tests;
 #[cfg(test)]
+mod test_page;
+#[cfg(test)]
 mod tests;
 
 pub use action_list::{ActionItem, ActionListEvent, ActionListState, action_list};
@@ -126,12 +144,15 @@ pub use atlas::{
     GraphCanvasAtlasProjectedShape, GraphCanvasAtlasRoute, GraphCanvasAtlasView,
 };
 pub use backstep::{Clipboard, ClipboardError, MemoryClipboard, NoClipboard};
+pub use choice_row::choice_row;
+pub use combo_box::{ComboBox, ComboWords, Completion, Matching, combo_box};
 pub use command_menu_bar::{
     COMMAND_MENU_BAR_CSS, CommandMenuBarState, command_menu_bar, command_menu_bar_with_icons,
 };
+pub use command_palette::{CommandPalette, command_palette};
 pub use command_surface::{
     CommandEvent, CommandItem, CommandKind, CommandState, CommandSurfaceKind, command_menu,
-    command_palette, command_picker, command_surface,
+    command_picker, command_surface,
 };
 pub use component::{COMPONENT_PROBE_ATTR, Component, ComponentView, component};
 pub use context::GenetCtx;
@@ -139,21 +160,28 @@ pub use controls::{
     BUTTON_GROUP_ATTRIBUTE, BUTTON_LABEL_ATTRIBUTE, BUTTON_SHAPE_ATTRIBUTE, BUTTON_SHOWS_ATTRIBUTE,
     BUTTON_WEARS_ATTRIBUTE, ButtonKind, CaretAffinity, CaretMove, CaretPosition, CaretSelection,
     CheckControl, CheckElement, Checkbox, Checked, ClipboardCommand, Composition, FieldElement,
-    FieldSpec, MASK, SECRET_ATTRIBUTE, SHAPED_BUTTON_CSS, SINGLE_LINE_FIELD_STYLE, ShapedButton,
-    SharedClipboard, TextCommand, TextField, TextFieldMode, TextInput, button, button_group,
-    button_with, checkbox, checkbox_with, clipboard_command_from_key, field_element, form_field,
+    FieldPurpose, FieldSpec, MASK, PURPOSE_ATTRIBUTE, SECRET_ATTRIBUTE, SHAPED_BUTTON_CSS,
+    SINGLE_LINE_FIELD_STYLE, ShapedButton, SharedClipboard, TextCommand, TextField, TextFieldMode,
+    TextInput, button, button_group, button_with, checkbox, checkbox_with,
+    clipboard_command_from_key, field_element, form_field, holds_text, link, link_with,
     shaped_button, shaped_button_with, text_command_from_key, text_field, text_field_typed,
     text_field_with, textarea, textarea_typed, toggle, toggle_with, word_ranges,
+};
+pub use date::{
+    Calendar, CalendarView, Date, DateField, DateFieldView, DateFormat, DateOrder, DatePart,
+    DateWords, Weekday, calendar, date_field, date_field_with,
 };
 pub use detail_panel::{DetailRow, DetailSection, detail_panel};
 pub use detail_popover::{
     DetailPopoverEvent, DetailPopoverMode, DetailPopoverState, detail_popover, detail_popover_panel,
 };
+pub use dialog::{AnswerKind, ClosedBy, Dialog, DialogAnswer, DialogEvent, dialog};
 pub use disclosure::{
     AccordionConfig, AccordionItem, AccordionMode, AccordionState, DisclosureState, accordion,
     accordion_with, disclosure, disclosure_trigger, disclosure_with,
 };
 pub use editor::{EditHistory, History, pair_close, wrap_selection};
+pub use elapsed::{Elapsed, OnElapsed, OnElapsedState, on_elapsed};
 pub use element::{El, Element, ElementView, el};
 pub use event::{OnClick, OnClickState, PointerClick, clickable, on_click};
 pub use events::{CAMBIUM_OWNER, NativeOwner};
@@ -181,8 +209,8 @@ pub use graph_canvas::{
     graph_canvas_with_wheel,
 };
 pub use grid::{
-    DataGrid, GridAct, GridBand, GridCell, GridEvent, GridFocus, GridHeading, GridNavigation,
-    GridOptions, GridPart, GridSelection, GridView, data_grid,
+    DataGrid, GridAct, GridBand, GridBranch, GridCell, GridEvent, GridFocus, GridHeading,
+    GridNavigation, GridOptions, GridPart, GridSelection, GridView, data_grid,
 };
 pub use hest::catalogue;
 pub use hest::menu::{Command, CommandChoices, CommandSet, MenuSession};
@@ -197,15 +225,20 @@ pub use hover::{HoverEvent, HoverPhase, OnHover, OnHoverState, on_hover};
 pub use hover_content::{
     HoverContent, HoverDelays, PointerRest, Wake, on_hover_content, on_pointer_rest,
 };
-pub use ids::{AttrValue, WithIds, WithIdsState, part, parts, with_ids};
+pub use ids::{AttrValue, MADE_ID_PREFIX, WithIds, WithIdsState, part, parts, with_ids};
 pub use key::{CompositionEvent, Key, KeyEvent, Modifiers, NamedKey, OnKey, OnKeyState, on_key};
 pub use keyed::Keyed;
 pub use leaf_host::{
     LeafGesture, LeafHost, LeafPlace, LeafTarget, custom_leaf_key, is_custom_leaf, is_disabled,
     leaf_button, leaf_key, leaf_modifiers, leaf_target,
 };
+pub use list_box::{ListBox, ListItem, list_box, list_box_with};
+pub use list_focus::{ItemEvent, SelectionMode};
 pub use list_navigation::{ListAxis, ListNavigation, TypeAhead};
 pub use multi::{GenetMultiRunner, Projection as RunnerProjection, ProjectionId};
+pub use notices::{Notice, NoticeEvent, NoticeWords, Notices, notices};
+pub use number_field::{NumberField, NumberWords, number_field};
+pub use number_format::NumberFormat;
 pub use opened_link::{LinkMemberAction, LinkMemberTarget, OpenedLinkEvent, opened_link_swatch};
 pub use operation::{
     ContextMenuEvent, ExpandEvent, LeafSignal, OnOperation, OnOperationState, Operation,
@@ -240,10 +273,12 @@ pub use frisket::{
 };
 pub use frisket_presentation::frisket_presented_with;
 pub use paged_list::{PagedWindow, shell_paged_list};
+pub use password_field::{PasswordField, PasswordWords, password_field};
 pub use popover::{
     POPOVER_CSS, Popover, PopoverEvent, PopoverPlacement, PopoverState, PopoverView, popover,
     popover_with_icon,
 };
+pub use progress::{Band, Meter, Progress, meter, progress_bar};
 pub use propagation::Propagation;
 pub use radio::{RadioGroup, RadioOption, radio_group, radio_options};
 pub use range_scrubber::{RangeScrubber, RangeScrubberEvent, RangeScrubberPin, range_scrubber};
@@ -262,6 +297,7 @@ pub use runner::{
     GenetAppRunner, ONE_STOP_ATTRIBUTE, PreparationPurpose, Unavailable, blocks,
     passed_over_by_tab, stays_beside,
 };
+pub use search_field::{SearchField, SearchWords, search_field};
 pub use sectioned_list::{ListRow, ListRowKind, ListSection, sectioned_list};
 pub use select::{SelectOption, SelectState, select, select_options};
 pub use selected_items::{Pick, SelectedItems};
@@ -310,7 +346,8 @@ pub use tags::*;
 pub use text::text;
 pub use title_bar::{TITLE_BAR_CSS, TitleBarSlot, icon_button, title_bar};
 pub use toolbar::toolbar;
-pub use tree::{TreeEvent, TreeItem, TreeSelectionMode, TreeState, tree_view};
+pub use tooltip::{SHOWS_ATTRIBUTE, TIP_ATTRIBUTE, Tooltip, tooltip};
+pub use tree::{TreeItem, TreeState, tree_view};
 pub use validation_finding::{ValidationEvidence, ValidationFinding, validation_finding_panel};
 pub use value::{OnValue, OnValueState, ValueEvent, on_value};
 pub use value_range::{ValueRange, ValueText};

@@ -286,10 +286,10 @@ fn is_single_line_text_control<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: Nod
         return true;
     }
     let ns = Namespace::from("");
-    let is_textbox = dom
+    let is_field = dom
         .attribute(node, &ns, &LocalName::from("role"))
-        .is_some_and(|role| matches!(role, "textbox" | "searchbox"));
-    if !is_textbox {
+        .is_some_and(cambium::holds_text);
+    if !is_field {
         return false;
     }
     dom.attribute(node, &ns, &LocalName::from("aria-multiline"))

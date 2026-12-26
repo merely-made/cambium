@@ -284,25 +284,7 @@ where
         let mut results = Vec::with_capacity(requests.len());
         let mut attempted = false;
         for request in requests {
-            let mut request = request.clone();
-            if let Some(runner) = self.s.runner.as_ref() {
-                let dom = runner.dom();
-                let dom = dom.borrow();
-                request = request.bind_publication(
-                    &crate::A11yOwner::new(&self.s.a11y_owner),
-                    &crate::WindowDom::new(&dom, runner.mount()),
-                    &self.s.shared.leaves,
-                    &self.s.shared.producers,
-                );
-            }
-            let target = match self.admit_a11y_request(&request) {
-                Ok(target) => target,
-                Err(reason) => {
-                    results.push(A11yDispatch::Rejected(reason));
-                    continue;
-                },
-            };
-            let result = self.route_a11y_request(&request, &target);
+            let result = self.recorded_request(request, |host| host.apply_a11y_request(request));
             attempted |= !matches!(result, A11yDispatch::Rejected(_) | A11yDispatch::Unchanged);
             results.push(result);
         }
@@ -311,6 +293,24 @@ where
             self.after_dispatch();
         }
         results
+    }
+
+    fn apply_a11y_request(&mut self, request: &crate::A11yRequest) -> crate::A11yDispatch {
+        let mut request = request.clone();
+        if let Some(runner) = self.s.runner.as_ref() {
+            let dom = runner.dom();
+            let dom = dom.borrow();
+            request = request.bind_publication(
+                &crate::A11yOwner::new(&self.s.a11y_owner),
+                &crate::WindowDom::new(&dom, runner.mount()),
+                &self.s.shared.leaves,
+                &self.s.shared.producers,
+            );
+        }
+        match self.admit_a11y_request(&request) {
+            Ok(target) => self.route_a11y_request(&request, &target),
+            Err(reason) => crate::A11yDispatch::Rejected(reason),
+        }
     }
 }
 

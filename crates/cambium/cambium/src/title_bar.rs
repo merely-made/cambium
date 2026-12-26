@@ -57,6 +57,7 @@ where
     );
     crate::button_with(face, handler)
         .attr("data-icon-button", "true")
+        .attr(crate::TIP_ATTRIBUTE, "")
         .attr("aria-label", label.clone())
         .attr("title", label)
 }

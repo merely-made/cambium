@@ -32,6 +32,30 @@ where
         true
     }
 
+    /// A layout of the window from nothing, scrolled as the one that there is.
+    pub(crate) fn fresh_layout(
+        &self,
+        view: &crate::WindowDom<'_>,
+        preferences: cambium::preferences::Preferences,
+        (width, height): (f32, f32),
+    ) -> crate::OwnedLayout {
+        let scale = self.layout_scale() as f32;
+        let source = self.options.vector_images.clone();
+        let mut layout = crate::OwnedLayout::on_device(
+            view,
+            &[&self.s.shared.sheet, &self.s.titlebar_sheet],
+            crate::host::device_with(preferences, width, height),
+            &self.s.shared.fonts,
+            &self.s.shared.images,
+            source.map(|source| crate::HostVectors { source, scale }),
+        );
+        if let Some(before) = self.s.layout.as_ref() {
+            layout.set_element_scroll(view, before.element_scroll().clone());
+            layout.set_viewport_scroll(before.viewport_scroll());
+        }
+        layout
+    }
+
     fn button_moment(&self, now_ms: f64) -> Moment {
         Moment {
             focused: self.s.runner.as_ref().and_then(|runner| runner.focus()),
@@ -83,7 +107,6 @@ where
         let mount = runner.mount();
         let dom_ref = dom.borrow();
         let view = crate::WindowDom::new(&dom_ref, mount);
-        let sheets: Vec<&str> = vec![self.s.shared.sheet.as_str(), self.s.titlebar_sheet.as_str()];
         let mutation_count = muts.len() as u64;
         let size_changed = self.s.layout_size != (lw, lh);
         let mut tick_us = 0;
@@ -121,26 +144,7 @@ where
                 };
                 rebuilt = true;
                 let phase = crate::Instant::now();
-                let vectors = self
-                    .options
-                    .vector_images
-                    .clone()
-                    .map(|source| crate::HostVectors {
-                        source,
-                        scale: self.layout_scale() as f32,
-                    });
-                let mut layout = crate::OwnedLayout::on_device(
-                    &view,
-                    &sheets,
-                    crate::host::device_with(self.s.preferences, lw, lh),
-                    &self.s.shared.fonts,
-                    &self.s.shared.images,
-                    vectors,
-                );
-                if let Some(prev) = self.s.layout.as_ref() {
-                    layout.set_element_scroll(&view, prev.element_scroll().clone());
-                    layout.set_viewport_scroll(prev.viewport_scroll());
-                }
+                let layout = self.fresh_layout(&view, self.s.preferences, (lw, lh));
                 self.s.layout = Some(layout);
                 self.s.layout_size = (lw, lh);
                 rebuild_us = elapsed_us(phase.elapsed());

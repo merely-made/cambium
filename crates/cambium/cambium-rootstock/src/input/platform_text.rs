@@ -9,13 +9,9 @@ use genet_text::{BoundaryKind, segments};
 use layout_dom_api::LayoutDom as _;
 use std::ops::Range;
 
-/// What a field is for, as far as an input method cares.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TextPurpose {
-    Plain,
-    /// Nothing that is typed may be shown, learned or suggested.
-    Password,
-}
+mod purpose;
+
+pub use purpose::{FieldUse, TextPurpose, field_use};
 
 /// The field that has the focus, for a platform that keeps one of its own beside it.
 #[derive(Clone, Debug, PartialEq)]
@@ -80,10 +76,9 @@ where
         if (slot.get)(runner.state()).is_read_only() || super::leaf::disabled(&view, slot.node) {
             return None;
         }
-        let purpose = if focus_is_secret(runner) {
-            TextPurpose::Password
-        } else {
-            TextPurpose::Plain
+        let purpose = match focus_is_secret(runner) {
+            true => TextPurpose::Password,
+            false => field_use(&view, view.opaque_id(slot.node)).purpose,
         };
         Some((slot.node, purpose))
     }
@@ -103,6 +98,18 @@ where
     }
 
     pub fn ime(&mut self, composition: CompositionEvent) {
+        match Step::of_composition(&composition, self.typed_into()) {
+            Some(step) => self.recorded(Route::Composition, step, |host| host.compose(composition)),
+            None => self.compose(composition),
+        }
+    }
+
+    fn compose(&mut self, composition: CompositionEvent) {
+        let field = self.focused_text_selection().map(|(node, _)| node);
+        match field {
+            Some(node) => self.aim(node),
+            None => self.stopped(Stop::NothingThere),
+        }
         let Some(runner) = self.s.runner.as_mut() else {
             return;
         };
@@ -119,6 +126,7 @@ where
         runner.dispatch_key(cambium::KeyEvent::new(cambium::Key::Composition(
             composition,
         )));
+        self.note_dispatch(slot.node, By::View);
         self.after_dispatch();
     }
 
@@ -159,25 +167,34 @@ where
 
     fn edit_focused_field(
         &mut self,
+        step: Step,
         edits: impl IntoIterator<Item = TextCommand>,
     ) -> DispatchOutcome {
-        let mut said = DispatchOutcome::Unhandled;
-        if let Some(runner) = self.s.runner.as_mut()
-            && let Some(focus) = runner.focus()
-        {
-            for edit in edits {
-                runner.dispatch_edit(focus, edit);
-                said = runner.outcome();
+        self.recorded(Route::Composition, step, |host| {
+            let mut said = DispatchOutcome::Unhandled;
+            let focus = host.s.runner.as_ref().and_then(|runner| runner.focus());
+            match focus {
+                Some(focus) => host.aim(focus),
+                None => host.stopped(Stop::NothingThere),
             }
-        }
-        self.after_dispatch();
-        self.after_key();
-        said
+            if let Some(runner) = host.s.runner.as_mut()
+                && let Some(focus) = focus
+            {
+                for edit in edits {
+                    runner.dispatch_edit(focus, edit);
+                    said = runner.outcome();
+                }
+                host.note_dispatch(focus, By::View);
+            }
+            host.after_dispatch();
+            host.after_key();
+            said
+        })
     }
 
     /// Takes over what a platform did in its own copy of the focused field.
     pub fn select_in_focused_field(&mut self, selection: CaretSelection) -> DispatchOutcome {
-        self.edit_focused_field([TextCommand::SetSelection(selection)])
+        self.edit_focused_field(Step::Selecting, [TextCommand::SetSelection(selection)])
     }
 
     /// The same for a change of the text. The range counts in the bytes of `FocusedField::text`.
@@ -207,12 +224,13 @@ where
                 focus: at(range.end),
             })
         });
+        let letters = self.typed_into().letters(&text);
         let edit = if text.is_empty() {
             TextCommand::Backspace
         } else {
             TextCommand::Insert(text)
         };
-        self.edit_focused_field(select.into_iter().chain([edit]))
+        self.edit_focused_field(Step::Typing { letters }, select.into_iter().chain([edit]))
     }
 
     /// Copies, cuts or pastes in the focused field, for a platform that asks for it by name
@@ -228,7 +246,8 @@ where
         } else {
             clipboard.clone()
         };
-        self.edit_focused_field(command.edit(&clipboard, TextFieldMode::Multiline))
+        let edit = command.edit(&clipboard, TextFieldMode::Multiline);
+        self.edit_focused_field(Step::Clipboard(command), edit)
     }
 }
 

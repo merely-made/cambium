@@ -7,8 +7,7 @@ use layout_dom_api::LayoutDom as _;
 use uxtree::conformance::Target;
 use uxtree::envelope::TreeAddress;
 
-use super::canvas::Canvas;
-use super::seen::Stretches;
+use super::Painted;
 use super::window::Window;
 use crate::owned_layout::custom_leaf_key;
 use crate::{HostTree, LeafRegistry, NodeId, cover};
@@ -26,7 +25,7 @@ const ACTIONS: [Action; 10] = [
     Action::ShowContextMenu,
 ];
 
-fn is_field(said: &Node) -> bool {
+pub(super) fn is_field(said: &Node) -> bool {
     said.supports_action(Action::SetTextSelection)
 }
 
@@ -76,40 +75,29 @@ pub(super) fn unrouted<State>(
     unrouted
 }
 
-/// Which stops of the Tab key lie altogether under something else, and under what. What can be seen
-/// through covers nothing.
-pub(super) fn covered(
-    window: &Window<'_>,
-    canvas: &Canvas,
-    stretches: &Stretches,
-    stops: &[NodeId],
-) -> Vec<(TreeAddress, String)> {
-    let mut covered = Vec::new();
-    for stop in stops {
-        // What is out of view gets scrolled into it with the focus.
-        let Some(rect) = window.layout.visible_rect(window.dom, *stop) else {
-            continue;
-        };
-        let Some(stretch) = stretches.get(&window.dom.opaque_id(*stop)) else {
-            continue;
-        };
+/// What takes every press on a stop of the Tab key instead of it, if something does.
+pub(super) fn over(window: &Window<'_>, stop: NodeId) -> Option<String> {
+    let rect = window.layout.visible_rect(window.dom, stop)?;
+    let covers = points(rect).map(|(x, y)| {
+        let hit = window.layout.hit_test(window.dom, x, y)?;
+        let is_around = window.chain(stop).any(|node| node == hit);
+        let cover = cover::covered_by(window.dom, stop, Some(hit));
+        cover.filter(|_| !is_around)
+    });
+    let covers = covers.collect::<Option<Vec<String>>>()?;
+    covers.into_iter().nth(4)
+}
+
+/// Whether nothing of a stop can be seen for what is painted over it.
+pub(super) fn is_hidden(window: &Window<'_>, painted: &Painted, stop: NodeId) -> bool {
+    let rect = window.layout.visible_rect(window.dom, stop);
+    let stretch = painted.stretches.get(&window.dom.opaque_id(stop));
+    rect.zip(stretch).is_some_and(|(rect, stretch)| {
         let (x, y, width, height) = rect;
-        let part = canvas.part([x, y, x + width, y + height]);
-        let covers = points(rect).map(|(x, y)| {
-            if !canvas.is_hidden(&part, stretch.to, [x, y]) {
-                return None;
-            }
-            let hit = window.layout.hit_test(window.dom, x, y)?;
-            let is_around = window.chain(*stop).any(|node| node == hit);
-            let cover = cover::covered_by(window.dom, *stop, Some(hit));
-            cover.filter(|_| !is_around)
-        });
-        if let Some(covers) = covers.collect::<Option<Vec<String>>>() {
-            let middle = covers.into_iter().nth(4).expect("nine points");
-            covered.push((window.address(*stop), middle));
-        }
-    }
-    covered
+        let part = painted.canvas.part([x, y, x + width, y + height]);
+        let is_over = |(x, y)| painted.canvas.is_hidden(&part, stretch.to, [x, y]);
+        points(rect).all(is_over)
+    })
 }
 
 /// Nine points spread over a rectangle, the fifth in its middle.
@@ -119,42 +107,117 @@ fn points((x, y, width, height): (f32, f32, f32, f32)) -> impl Iterator<Item = (
     parts.into_iter().flat_map(across)
 }
 
-/// Where the pointer can use something.
-pub(super) fn targets<State>(
-    window: &Window<'_>,
-    tree: &impl HostTree<State>,
-) -> Vec<(TreeAddress, Target)> {
-    let labels = labels(window, tree);
-    let mut order = Vec::new();
-    let mut targets: HashMap<NodeId, Target> = HashMap::new();
-    for (node, said) in window.published() {
-        if !is_target(said) || said.is_disabled() {
-            continue;
+/// Where the pointer can use something, in as many views as it takes to see it whole.
+pub(super) struct Targets {
+    labels: HashMap<NodeId, Vec<NodeId>>,
+    found: Vec<(NodeId, Target)>,
+    most: HashMap<NodeId, Most>,
+}
+
+/// The view that shows the most of a target.
+struct Most {
+    /// In `Targets::found`.
+    at: usize,
+    is_whole: bool,
+    side: f64,
+    is_exempt: bool,
+}
+
+impl Most {
+    fn tells_more(&self, other: &Self) -> bool {
+        let shown = |most: &Self| (most.is_whole, !most.is_exempt, most.side);
+        shown(self) > shown(other)
+    }
+}
+
+impl Targets {
+    pub(super) fn of<State>(window: &Window<'_>, tree: &impl HostTree<State>) -> Self {
+        Self {
+            labels: labels(window, tree),
+            found: Vec::new(),
+            most: HashMap::new(),
         }
-        let around = std::iter::once(&node).chain(labels.get(&node).into_iter().flatten());
-        let places = around.filter_map(|node| place(window, *node));
-        if let Some(mut target) = places.reduce(union) {
-            target.is_exempt |= is_in_a_line(window, node, said);
-            order.push(node);
+    }
+
+    pub(super) fn look(&mut self, window: &Window<'_>, view: usize) {
+        let mut order = Vec::new();
+        let mut targets: HashMap<NodeId, Target> = HashMap::new();
+        for (node, said) in window.published().filter(|(_, said)| is_target(said)) {
+            let around = std::iter::once(&node).chain(self.labels.get(&node).into_iter().flatten());
+            let places = around.filter_map(|node| place(window, *node, view));
+            let both = |one: (Target, bool), other: (Target, bool)| {
+                (union(one.0, other.0), one.1 && other.1)
+            };
+            let Some((mut target, is_whole)) = places.reduce(both) else {
+                continue;
+            };
+            target.is_exempt = is_in_a_line(window, node, said);
+            target.is_cut = !is_whole;
+            order.push((node, is_whole));
             targets.insert(node, target);
         }
-    }
-    // What holds other targets below its own part, as a branch of a tree does, ends where they
-    // begin.
-    for node in &order {
-        let inner = targets[node];
-        for around in window.chain(*node).skip(1) {
-            if let Some(outer) = targets.get_mut(&around)
-                && inner.y > outer.y
-            {
-                outer.height = outer.height.min(inner.y - outer.y);
+        // What holds other targets, as a branch of a tree does, has only what they leave.
+        let mut held: HashMap<NodeId, Vec<Target>> = HashMap::new();
+        for (node, _) in &order {
+            let around = window.chain(*node).skip(1);
+            for outer in around.filter(|outer| targets.contains_key(outer)) {
+                held.entry(outer).or_default().push(targets[node]);
             }
         }
+        for (outer, held) in held {
+            let is_place = window.said(outer).is_some_and(is_only_a_place);
+            let target = targets.get_mut(&outer).expect("it holds some");
+            *target = left_by(&held, *target);
+            target.is_exempt |= is_place;
+        }
+        for (node, is_whole) in order {
+            let target = targets[&node];
+            let here = Most {
+                at: self.found.len(),
+                is_whole,
+                side: least_side(&target),
+                is_exempt: target.is_exempt,
+            };
+            if self
+                .most
+                .get(&node)
+                .is_none_or(|most| here.tells_more(most))
+            {
+                self.most.insert(node, here);
+            }
+            self.found.push((node, target));
+        }
     }
-    let placed = order
-        .iter()
-        .map(|node| (window.address(*node), targets[node]));
-    placed.collect()
+
+    /// Whether this is one that wasn't in view as a whole yet.
+    pub(super) fn lacks(&self, window: &Window<'_>, node: NodeId) -> bool {
+        let is_whole = self.most.get(&node).is_some_and(|most| most.is_whole);
+        window.said(node).is_some_and(is_target) && !is_whole
+    }
+
+    /// All of them. Each counts where it shows the most, and is only beside others elsewhere.
+    pub(super) fn found(self, window: &Window<'_>) -> Vec<(TreeAddress, Target)> {
+        let found = self.found.into_iter().enumerate();
+        let judged = found.map(|(at, (node, mut target))| {
+            target.is_exempt |= self.most[&node].at != at;
+            (window.address(node), target)
+        });
+        judged.collect()
+    }
+}
+
+/// Whether a press only takes the focus there, as in a cell that can't be chosen by itself. A
+/// target in it does the same.
+fn is_only_a_place(said: &Node) -> bool {
+    let is_cell = matches!(
+        said.role(),
+        Role::Cell | Role::GridCell | Role::RowHeader | Role::ColumnHeader
+    );
+    is_cell && said.is_selected().is_none()
+}
+
+fn least_side(target: &Target) -> f64 {
+    target.width.min(target.height)
 }
 
 fn is_target(said: &Node) -> bool {
@@ -166,13 +229,13 @@ fn is_target(said: &Node) -> bool {
         Action::SetValue,
         Action::SetTextSelection,
     ];
-    pressed.iter().any(|action| said.supports_action(*action))
+    !said.is_disabled() && pressed.iter().any(|action| said.supports_action(*action))
 }
 
 /// The labels whose press goes to a control.
 fn labels<State>(window: &Window<'_>, tree: &impl HostTree<State>) -> HashMap<NodeId, Vec<NodeId>> {
     let mut labels: HashMap<NodeId, Vec<NodeId>> = HashMap::new();
-    for label in &window.order {
+    for label in window.order.iter() {
         let name = window.dom.element_name(*label);
         if !name.is_some_and(|name| &*name.local == "label") {
             continue;
@@ -190,27 +253,85 @@ fn labels<State>(window: &Window<'_>, tree: &impl HostTree<State>) -> HashMap<No
     labels
 }
 
-fn place(window: &Window<'_>, node: NodeId) -> Option<Target> {
-    let (x, y, width, height) = window.layout.painted_rect(window.dom, node)?;
-    let (_, _, seen_width, seen_height) = window.layout.visible_rect(window.dom, node)?;
-    Some(Target {
+/// What is in view of an element, and whether that is all of it.
+fn place(window: &Window<'_>, node: NodeId, view: usize) -> Option<(Target, bool)> {
+    let (x, y, width, height) = window.layout.visible_rect(window.dom, node)?;
+    let target = Target {
+        view,
         x: x.into(),
         y: y.into(),
         width: width.into(),
         height: height.into(),
-        is_exempt: seen_width < width - 0.5 || seen_height < height - 0.5,
-    })
+        is_exempt: false,
+        is_cut: false,
+    };
+    Some((target, window.is_whole(node)))
 }
 
 fn union(one: Target, other: Target) -> Target {
     let (x, y) = (one.x.min(other.x), one.y.min(other.y));
     Target {
+        view: one.view,
         x,
         y,
         width: (one.x + one.width).max(other.x + other.width) - x,
         height: (one.y + one.height).max(other.y + other.height) - y,
         is_exempt: one.is_exempt || other.is_exempt,
+        is_cut: one.is_cut || other.is_cut,
     }
+}
+
+/// The largest part of a target that the ones in it leave.
+fn left_by(held: &[Target], outer: Target) -> Target {
+    let mut left = vec![outer];
+    for inner in held {
+        let mut parts: Vec<Target> = Vec::new();
+        for part in left.iter().flat_map(|part| beside(*inner, *part)) {
+            if !parts.iter().any(|other| is_in(part, *other)) {
+                parts.retain(|other| !is_in(*other, part));
+                parts.push(part);
+            }
+        }
+        left = parts;
+    }
+    let larger = |one: Target, other: Target| match least_side(&other) > least_side(&one) {
+        true => other,
+        false => one,
+    };
+    // When nothing is left, every press goes to the inner ones.
+    let none = Target {
+        is_exempt: true,
+        ..outer
+    };
+    left.into_iter().reduce(larger).unwrap_or(none)
+}
+
+fn ends(target: Target) -> (f64, f64) {
+    (target.x + target.width, target.y + target.height)
+}
+
+fn is_in(inner: Target, outer: Target) -> bool {
+    let ((right, bottom), (outer_right, outer_bottom)) = (ends(inner), ends(outer));
+    inner.x >= outer.x && inner.y >= outer.y && right <= outer_right && bottom <= outer_bottom
+}
+
+/// What one rectangle leaves of another over, under and beside it.
+fn beside(inner: Target, outer: Target) -> impl Iterator<Item = Target> {
+    let ((right, bottom), (inner_right, inner_bottom)) = (ends(outer), ends(inner));
+    let part = |x: f64, y: f64, right: f64, bottom: f64| Target {
+        x,
+        y,
+        width: right - x,
+        height: bottom - y,
+        ..outer
+    };
+    let parts = [
+        part(outer.x, outer.y, right, bottom.min(inner.y)),
+        part(outer.x, outer.y.max(inner_bottom), right, bottom),
+        part(outer.x, outer.y, right.min(inner.x), bottom),
+        part(outer.x.max(inner_right), outer.y, right, bottom),
+    ];
+    parts.into_iter().filter(|part| least_side(part) > 0.0)
 }
 
 /// Whether a link stands among other words.

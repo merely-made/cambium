@@ -466,10 +466,19 @@ where
         }
     }
 
+    /// What was done to the window, and what came of it.
+    pub fn history(&self) -> &cambium::history::History {
+        self.host.history()
+    }
+
+    pub fn history_mut(&mut self) -> &mut cambium::history::History {
+        self.host.history_mut()
+    }
+
     /// Checks the window against WCAG 2.2 and ARIA. It has to be laid out.
     pub fn conformance(&mut self, waivers: &[Waiver]) -> Report {
         self.relayout();
-        self.host.conformance(waivers).expect("laid out")
+        self.host.conformance(None, waivers).expect("laid out")
     }
 
     pub fn visible_rect(&self, node: NodeId) -> Option<(f32, f32, f32, f32)> {

@@ -6,11 +6,11 @@ use std::collections::BTreeSet;
 use std::hash::Hash;
 use std::rc::Rc;
 
-use crate::runner::ItemFocus;
+use crate::list_focus::{Items, ListFocus, Went};
 use crate::{
-    Action, AnyView, ExpandEvent, FocusEvent, FocusPhase, GenetCtx, GenetElement, Key, KeyEvent,
-    Keyed, ListNavigation, Modifiers, NamedKey, Pick, PointerClick, SelectedItems, TypeAhead, View,
-    el, focusable, on_click, on_expand, on_focus, on_key,
+    AnyView, ExpandEvent, FocusEvent, FocusPhase, GenetCtx, GenetElement, ItemEvent, Key, KeyEvent,
+    Keyed, Modifiers, NamedKey, Pick, PointerClick, SelectionMode, View, el, focusable, on_click,
+    on_expand, on_focus, on_key,
 };
 
 #[path = "tree/state.rs"]
@@ -24,39 +24,12 @@ pub struct TreeItem<Id> {
     pub children: Vec<TreeItem<Id>>,
 }
 
-/// What someone can select in a tree, and with what.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum TreeSelectionMode {
-    /// One item, by a press, Space or Enter.
-    Explicit,
-    /// The item that has the focus.
-    #[default]
-    FollowsFocus,
-    /// Any number of items: Ctrl and Shift add to them, and so does Space.
-    Several,
-}
-
-/// What someone did with an item, besides going to it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TreeEvent<Id> {
-    /// They pressed it.
-    Pressed(Id),
-    /// They pressed Enter on it.
-    Entered(Id),
-}
-
-impl<Id> Action for TreeEvent<Id> {}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TreeState<Id> {
     pub id: String,
     pub label: String,
     pub expanded: Vec<Id>,
-    pub selection_mode: TreeSelectionMode,
-    /// The item that has the focus, or where Tab stops.
-    active: Option<Id>,
-    selected: SelectedItems<Id>,
-    type_ahead: TypeAhead,
+    list: ListFocus<Id>,
 }
 
 /// An item that is in sight, since everything around it is open.
@@ -69,12 +42,12 @@ struct Shown<Id> {
     open: Option<bool>,
 }
 
-type TreeView<Id> = Box<dyn AnyView<TreeState<Id>, TreeEvent<Id>, GenetCtx, GenetElement>>;
+type TreeView<Id> = Box<dyn AnyView<TreeState<Id>, ItemEvent<Id>, GenetCtx, GenetElement>>;
 
 pub fn tree_view<Id>(
     state: &mut TreeState<Id>,
     items: &[TreeItem<Id>],
-) -> impl View<TreeState<Id>, TreeEvent<Id>, GenetCtx, Element = GenetElement> + use<Id>
+) -> impl View<TreeState<Id>, ItemEvent<Id>, GenetCtx, Element = GenetElement> + use<Id>
 where
     Id: Clone + Hash + Ord + 'static,
 {
@@ -90,7 +63,7 @@ where
         .attr("class", "tree-view")
         .attr("role", "tree")
         .attr("aria-label", state.label.clone());
-    if state.selection_mode == TreeSelectionMode::Several {
+    if state.list.mode == SelectionMode::Several {
         root = root.attr("aria-multiselectable", "true");
     }
     on_key(root, move |state: &mut TreeState<Id>, event: KeyEvent| {
@@ -129,7 +102,7 @@ where
         let at = self.next;
         self.next += 1;
         let open = self.shown[at].open;
-        let is_active = self.state.active.as_ref() == Some(&item.id);
+        let is_active = self.state.active() == Some(&item.id);
         let id = format!("{}-item-{}", self.state.id, sanitize(&item.dom_id));
         let label_id = format!("{id}-label");
         let label = el("span", item.label.clone())
@@ -140,7 +113,7 @@ where
                 .attr("class", "tree-group")
                 .attr("role", "group")
         });
-        let is_selected = self.state.selected.has(&item.id);
+        let is_selected = self.state.list.selected.has(&item.id);
         let mut node = el("li", (label, group))
             .attr("id", id)
             .attr(
@@ -184,7 +157,7 @@ where
         let id = item.id.clone();
         let node = on_focus(node, move |state: &mut TreeState<Id>, focus: FocusEvent| {
             if focus.phase == FocusPhase::Gained {
-                state.has_focus(&id);
+                state.list.has_focus(&id);
             }
         });
         Box::new(focusable(node))

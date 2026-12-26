@@ -163,12 +163,16 @@ fn done(script: &str) -> Harness<Page, Logic, Child> {
     host
 }
 
-/// Runs a script that can't be done, and says why it couldn't.
-fn refusal(script: &str, page: Page) -> String {
+/// Runs a script that can't be done. Says why it couldn't, and what it had tried.
+fn refusal(script: &str, page: Page) -> (String, Vec<String>) {
     let (outcome, host) = run(&format!("patience 20\n{script}"), page);
     assert!(!outcome.ok, "{script}: {:#?}", outcome.log);
     assert!(host.state().log.is_empty(), "nothing was pressed");
-    outcome.log.last().expect("a reason").clone()
+    let (tried, mut said): (Vec<_>, Vec<_>) = outcome
+        .log
+        .into_iter()
+        .partition(|line| line.starts_with("history: "));
+    (said.pop().expect("a reason"), tried)
 }
 
 #[test]
@@ -273,7 +277,20 @@ fn each_check_fails_for_its_own_reason() {
             "it takes a number",
         ),
     ] {
-        let said = refusal(script, page);
+        let (said, _) = refusal(script, page);
         assert!(said.contains(why), "{script}: {said}");
     }
+}
+
+#[test]
+fn a_script_that_fails_tells_once_what_it_tried_again_and_again() {
+    let (_, tried) = refusal(r#"request expand button "Save""#, Page::default());
+    let [once] = &tried[..] else {
+        panic!("{tried:#?}")
+    };
+    let start = "history: script: ask for expand on button, stopped, no such action there, ";
+    assert!(
+        once.starts_with(start) && once.ends_with(" times"),
+        "{once}"
+    );
 }

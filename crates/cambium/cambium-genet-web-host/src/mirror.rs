@@ -1,5 +1,5 @@
 use accesskit::{Action, Node, NodeId, Role};
-use cambium_rootstock::{A11yAction, SemanticProjection, WindowDom};
+use cambium_rootstock::{A11yAction, FieldUse, SemanticProjection, TextPurpose, WindowDom};
 use layout_dom_api::LayoutDom as _;
 use std::collections::{HashMap, HashSet};
 
@@ -135,11 +135,11 @@ impl Source<'_> {
         if let Some(description) = node.description().filter(|s| !s.trim().is_empty()) {
             attrs.push(("aria-description", description.to_owned()));
         }
-        if holds_a_value(node.role()) {
+        if holds_a_value(node) {
             text = node.value().filter(|s| !s.is_empty()).map(str::to_owned);
         }
         attrs.extend(states::states(node, role, place.set));
-        let field = field_kind(node.role()).filter(|_| children.is_empty());
+        let field = field_kind(node).filter(|_| children.is_empty());
         if let Some(field) = field {
             leave_to_browser(field, &mut attrs);
         }
@@ -167,7 +167,8 @@ fn leave_to_browser(field: FieldKind, attrs: &mut Vec<(&'static str, String)>) {
         .any(|(name, _)| matches!(*name, "aria-readonly" | "aria-disabled"));
     attrs.retain_mut(|(name, _)| {
         match *name {
-            "aria-readonly" | "aria-multiline" => return false,
+            // The text in the field is its value, also where that is a number.
+            "aria-readonly" | "aria-multiline" | "aria-valuetext" => return false,
             "role" => return field != FieldKind::Password,
             "aria-placeholder" => *name = "placeholder",
             _ => {},
@@ -176,6 +177,43 @@ fn leave_to_browser(field: FieldKind, attrs: &mut Vec<(&'static str, String)>) {
     });
     if fixed {
         attrs.push(("readonly", String::new()));
+    }
+}
+
+/// Tells the browser's fields what they are for. Its keyboard on the screen and what fills in
+/// forms go by that.
+pub fn say_uses(nodes: &mut [MirrorNode], use_of: &impl Fn(u64) -> FieldUse) {
+    for node in nodes {
+        if node.field.is_some() {
+            let FieldUse { purpose, asks_for } = use_of(node.id);
+            let below_zero = |least: &str| least.starts_with('-');
+            let keys = match purpose {
+                TextPurpose::Plain | TextPurpose::Password => None,
+                TextPurpose::Search => Some("search"),
+                // Some keyboards for numbers have no minus.
+                TextPurpose::Number => {
+                    let least = node.attr("aria-valuemin");
+                    least
+                        .is_some_and(|least| !below_zero(least))
+                        .then_some("decimal")
+                },
+                TextPurpose::Digits => Some("numeric"),
+                TextPurpose::Phone => Some("tel"),
+                TextPurpose::Email => Some("email"),
+                TextPurpose::Url => Some("url"),
+            };
+            let enter = (purpose == TextPurpose::Search).then_some("search");
+            let filled_with = asks_for.map(cambium::FieldPurpose::token);
+            for (name, value) in [
+                ("inputmode", keys),
+                ("enterkeyhint", enter),
+                (cambium::PURPOSE_ATTRIBUTE, filled_with),
+            ] {
+                node.attrs
+                    .extend(value.map(|value| (name, value.to_owned())));
+            }
+        }
+        say_uses(&mut node.children, use_of);
     }
 }
 
@@ -232,31 +270,33 @@ pub fn produced_actions(nodes: &[MirrorNode]) -> Vec<(u64, cambium_rootstock::Pr
     out
 }
 
-fn field_kind(role: Role) -> Option<FieldKind> {
-    match role {
-        Role::TextInput => Some(FieldKind::Line),
+fn field_kind(node: &Node) -> Option<FieldKind> {
+    match node.role() {
+        Role::TextInput | Role::SearchInput | Role::EditableComboBox => Some(FieldKind::Line),
         Role::MultilineTextInput => Some(FieldKind::Lines),
         Role::PasswordInput => Some(FieldKind::Password),
+        // The parts of a date are spin buttons too, and hold no text.
+        Role::SpinButton if node.supports_action(Action::SetTextSelection) => Some(FieldKind::Line),
         _ => None,
     }
 }
 
 /// Whether what stands in the element is what it holds, and not what it is called.
-fn holds_a_value(role: Role) -> bool {
-    field_kind(role).is_some()
-        || matches!(
-            role,
-            Role::ComboBox | Role::EditableComboBox | Role::SearchInput
-        )
+fn holds_a_value(node: &Node) -> bool {
+    field_kind(node).is_some() || node.role() == Role::ComboBox
 }
 
-/// ARIA has no role for a password, which is a text box that shows masked letters.
+/// ARIA has no role for a password, which is a text box that shows masked letters. It has one
+/// for every combo box.
 pub fn aria_role(role: Role) -> Option<&'static str> {
     match role {
         Role::PasswordInput => Some("textbox"),
+        Role::EditableComboBox => Some("combobox"),
         _ => document_session_api::a11y::accesskit_aria_role(role),
     }
 }
 
+#[cfg(test)]
+mod field_tests;
 #[cfg(test)]
 mod tests;

@@ -28,6 +28,11 @@ pub(super) fn read() -> Preferences {
     said.unwrap_or_default()
 }
 
+pub(super) fn region() -> Option<String> {
+    let set = |name| std::env::var(name).ok().filter(|value| !value.is_empty());
+    super::tag_of(&["LC_ALL", "LC_TIME", "LANG"].into_iter().find_map(set)?)
+}
+
 pub(super) fn listen() {
     static ASKS: Once = Once::new();
     ASKS.call_once(|| {

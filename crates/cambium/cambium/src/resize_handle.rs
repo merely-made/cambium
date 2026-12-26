@@ -18,7 +18,7 @@ pub const RESIZE_HANDLE_CSS: &str = r#"
     user-select: none;
 }
 .resize-handle:focus-within {
-    outline: 1px solid currentColor;
+    outline: 2px solid currentColor;
     outline-offset: 1px;
 }
 "#;
@@ -204,10 +204,7 @@ impl Handle {
             .attr("data-cambium-set-value", "true")
             .attr("data-cambium-step", bounds.step.max(1).to_string())
             .attr("tabindex", stop)
-            .attr(
-                "style",
-                "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;",
-            );
+            .attr("style", format!("{ROOM}pointer-events:none;"));
         Box::new(on_value(
             focusable(slider),
             move |grip: &mut Grip, event: ValueEvent| {
@@ -226,6 +223,7 @@ impl Handle {
         let mut handle = el(
             "div",
             (
+                el("div", ()).attr("style", ROOM),
                 self.side(grip, Side::Width),
                 self.side(grip, Side::Height),
                 grip.carry.cover(),
@@ -267,6 +265,9 @@ impl Handle {
 }
 
 const WIDTH_PART: &str = "width";
+
+/// Where the pointer can take the handle, which is more than the handle's own mark.
+const ROOM: &str = "bottom:0;height:24px;position:absolute;right:0;width:24px;";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Side {

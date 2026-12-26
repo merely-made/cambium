@@ -851,7 +851,10 @@ impl<P: Product> Lane<P> {
         {
             self.errors.push(format!("scene producer: {error}"));
         }
-        let outcome = self.outcome.as_ref().expect("completion requested");
+        let outcome = self.outcome.as_mut().expect("completion requested");
+        if !outcome.ok || !self.errors.is_empty() {
+            outcome.log.extend(crate::scenario::last_steps(ctx.history));
+        }
         let completion = Outcome {
             ok: outcome.ok && self.errors.is_empty() && self.exit_code.get() == 0,
             log: outcome

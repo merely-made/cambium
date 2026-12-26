@@ -5,15 +5,18 @@ use std::rc::Rc;
 
 use layout_dom_api::LayoutDom as _;
 use paint_list_api::{ColorF, PaintCmd};
+use sprigging::RenderedLeaves;
 pub use uxtree::conformance::{
     Contrast, Excused, Facts, Finding, Report, Rule, Seen, Target, Waiver, Written,
 };
+pub use uxtree::envelope::TreeAddress;
 
 use crate::meristem_bounds::RootView;
-use crate::owned_layout::Content;
-use crate::{AppCtx, Host, HostTree, WindowDom, project_semantics};
+use crate::{AppCtx, Host, HostTree, OwnedLayout, WindowDom, project_semantics};
 
+mod around;
 mod canvas;
+mod focus;
 mod markup;
 mod reach;
 mod seen;
@@ -22,6 +25,7 @@ mod tests;
 mod window;
 
 use canvas::Canvas;
+use seen::{Stretches, Text};
 use window::Window;
 
 /// Where the answer to `AppCtx::check_conformance` arrives, once the window is laid out.
@@ -36,15 +40,17 @@ impl ConformanceReceipt {
 }
 
 pub(crate) struct QueuedCheck {
+    part: Option<TreeAddress>,
     waivers: Vec<Waiver>,
     receipt: ConformanceReceipt,
 }
 
-/// What was painted, and where in it the content of each element is.
+/// What was painted, and where in it each element and each line of text is.
 struct Painted {
     commands: Vec<PaintCmd>,
-    marks: Vec<Content>,
     canvas: Canvas,
+    stretches: Stretches,
+    texts: Vec<Text>,
 }
 
 impl<State, Logic, V, T> AppCtx<'_, State, Logic, V, T>
@@ -53,10 +59,15 @@ where
     Logic: FnMut(&State) -> V,
     V: RootView<State>,
 {
-    /// Has the window checked as soon as the hook is done.
-    pub fn check_conformance(&mut self, waivers: Vec<Waiver>) -> ConformanceReceipt {
+    /// Has the window or a `part` of it checked as soon as the hook is done.
+    pub fn check_conformance(
+        &mut self,
+        part: Option<TreeAddress>,
+        waivers: Vec<Waiver>,
+    ) -> ConformanceReceipt {
         let receipt = ConformanceReceipt::default();
         self.checks.push(QueuedCheck {
+            part,
             waivers,
             receipt: receipt.clone(),
         });
@@ -71,8 +82,9 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    /// Checks the window as it is now. None as long as it hasn't been laid out.
-    pub fn conformance(&mut self, waivers: &[Waiver]) -> Option<Report> {
+    /// Checks the window as it is now, or a `part` of it with all that is in that. None as long
+    /// as the window hasn't been laid out. What has gone has no nodes in its report.
+    pub fn conformance(&mut self, part: Option<TreeAddress>, waivers: &[Waiver]) -> Option<Report> {
         self.s.layout.as_ref()?;
         let (width, height) = self.s.layout_size;
         self.relayout(width, height);
@@ -85,11 +97,17 @@ where
         let focus = runner.focus().map(|node| dom.opaque_id(node));
         let (leaves, producers) = (&self.s.shared.leaves, &self.s.shared.producers);
         let said = project_semantics(&dom, layout, leaves, producers, focus);
-        let window = Window::new(&dom, layout, &said);
+        let element = |(_, id): TreeAddress| said.dom_node(id.0).or(said.producer_of(id.0));
+        let part_element = part.and_then(element);
+        if part.is_some() && part_element.is_none() {
+            return Some(Report::default());
+        }
+        let window = Window::new(&dom, layout, &said, part_element);
 
-        let (stretches, texts) = seen::stretches(&painted);
         let stops = runner.tab_stops();
         let (published, lost) = window.split(&stops);
+        let mut still = self.still_layout(&window);
+        let (contrasts, targets) = self.look_around(&window, &painted, &mut still, runner)?;
         let mut facts = Facts {
             keys: markup::keys(&window),
             shown: Some(markup::shown(&window)),
@@ -97,36 +115,59 @@ where
             tab_stops: Some(published),
             lost_stops: lost,
             unrouted: Some(reach::unrouted(&window, runner, leaves)),
-            covered: Some(reach::covered(&window, &painted.canvas, &stretches, &stops)),
-            targets: Some(reach::targets(&window, runner)),
+            targets: Some(targets.found(&window)),
             ..Facts::default()
         };
-        let (contrasts, all) = seen::contrasts(&window, &painted, &stretches, texts);
-        facts.contrasts = Some(contrasts);
-        if !all {
+        if contrasts.in_part {
             facts.in_part.push(Rule::Contrast);
         }
+        let stops: Vec<_> = stops
+            .into_iter()
+            .filter(|stop| window.asks_for(*stop))
+            .collect();
+        let mut contrasts = contrasts.found();
+        if let Some(marks) = self.focus_marks(&window, &mut still, &stops) {
+            contrasts.extend(marks.contrasts);
+            facts.covered = Some(marks.covered);
+            facts.unmarked = Some(marks.unmarked);
+            if marks.in_part {
+                facts.in_part.push(Rule::FocusVisible);
+            }
+        }
+        facts.contrasts = Some(contrasts);
         let trees = std::slice::from_ref(&said.tree);
         Some(uxtree::conformance::inspect(
             said.tree.tree_id,
             trees,
+            part,
             &facts,
             waivers,
         ))
     }
 
     fn painted(&mut self) -> Option<Painted> {
-        let (commands, marks) = self.marked_commands()?;
+        let mut layout = self.s.layout.take()?;
+        let painted = self.painted_with(&mut layout, &RenderedLeaves::new());
+        self.s.layout = Some(layout);
+        painted
+    }
+
+    /// What a layout of this window paints. Leaves are as they are on the screen, but for those
+    /// that were `drawn` for this layout.
+    fn painted_with(&self, layout: &mut OwnedLayout, drawn: &RenderedLeaves) -> Option<Painted> {
+        let (commands, marks) = self.commands_with(layout, drawn)?;
         let (width, height) = self.s.layout_size;
         let clear = match self.options.app_frame_is_transparent() {
             true => ColorF::TRANSPARENT,
             false => ColorF::BLACK,
         };
         let canvas = Canvas::new(&commands, [width, height], clear);
+        let (stretches, texts) = seen::stretches(&commands, &marks);
         Some(Painted {
             commands,
-            marks,
             canvas,
+            stretches,
+            texts,
         })
     }
 
@@ -136,7 +177,7 @@ where
             return;
         }
         for asked in std::mem::take(&mut self.s.pending_checks) {
-            *asked.receipt.0.borrow_mut() = self.conformance(&asked.waivers);
+            *asked.receipt.0.borrow_mut() = self.conformance(asked.part, &asked.waivers);
         }
     }
 }

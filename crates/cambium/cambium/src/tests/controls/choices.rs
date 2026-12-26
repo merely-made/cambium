@@ -328,13 +328,13 @@ fn checkbox_mark_is_a_child_and_disabled_is_inert() {
         attr(&dom.borrow(), cb, "class").as_deref(),
         Some("checkbox checked")
     );
-    let mark = dom.borrow().dom_children(cb).next().expect("mark");
-    assert_eq!(
-        attr(&dom.borrow(), mark, "class").as_deref(),
-        Some("control-mark")
-    );
+    let mut drawn = cb;
+    for class in ["control-frame", "control-mark"] {
+        drawn = dom.borrow().dom_children(drawn).next().expect(class);
+        assert_eq!(attr(&dom.borrow(), drawn, "class").as_deref(), Some(class));
+    }
     assert!(
-        dom.borrow().dom_children(mark).next().is_none(),
+        dom.borrow().dom_children(drawn).next().is_none(),
         "no glyph text"
     );
     assert_eq!(attr(&dom.borrow(), cb, "tabindex"), None);

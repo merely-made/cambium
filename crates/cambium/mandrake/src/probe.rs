@@ -199,7 +199,7 @@ impl<P: Product> Driveable for Probe<'_, '_, P> {
         }
         if let Some(events) = input_text_events(line) {
             for event in events {
-                self.ctx.runner.dispatch_key(event);
+                self.ctx.press_key(event);
             }
             return Ok(());
         }

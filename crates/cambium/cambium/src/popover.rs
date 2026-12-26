@@ -1,8 +1,8 @@
 use meristem::AnyView;
 
 use crate::{
-    BESIDE_MODAL_ATTRIBUTE, FocusScope, GenetCtx, GenetElement, OverlayDismiss, PointerClick, el,
-    focus_scope, on_click, on_dismiss, part, request_focus, with_ids,
+    BESIDE_MODAL_ATTRIBUTE, FocusScope, GenetCtx, GenetElement, OverlayDismiss, PointerClick,
+    Tooltip, el, focus_scope, on_click, on_dismiss, part, request_focus, tooltip, with_ids,
 };
 
 pub type PopoverView<State, Action> = Box<dyn AnyView<State, Action, GenetCtx, GenetElement>>;
@@ -71,6 +71,8 @@ pub struct Popover<'a> {
     pub placement: PopoverPlacement,
     pub open: bool,
     pub return_focus: bool,
+    /// Shows an icon's name in a [`Tooltip`](crate::Tooltip), instead of a title bar's hint.
+    pub tooltip: bool,
     pub trigger_attrs: Vec<(&'static str, String)>,
 }
 
@@ -81,6 +83,7 @@ impl<'a> Popover<'a> {
             placement: PopoverPlacement::default(),
             open: state.open,
             return_focus: state.return_focus,
+            tooltip: false,
             trigger_attrs: Vec::new(),
         }
     }
@@ -88,6 +91,12 @@ impl<'a> Popover<'a> {
     #[must_use]
     pub fn with_placement(mut self, placement: PopoverPlacement) -> Self {
         self.placement = placement;
+        self
+    }
+
+    #[must_use]
+    pub fn with_tooltip(mut self) -> Self {
+        self.tooltip = true;
         self
     }
 
@@ -128,7 +137,8 @@ where
     let open = body.is_some();
 
     let toggle = on_change.clone();
-    let hint = mark.map(|_| {
+    let has_hint = mark.is_some() && !popover.tooltip;
+    let hint = has_hint.then(|| {
         el("span", popover.label.to_owned())
             .attr("class", "title-command-hint")
             .attr("aria-hidden", "true")
@@ -140,8 +150,11 @@ where
     .attr("aria-haspopup", "dialog")
     .attr("aria-expanded", if open { "true" } else { "false" });
     if mark.is_some() {
+        trigger = trigger.attr("data-icon-button", "true");
+    }
+    if has_hint {
         trigger = trigger
-            .attr("data-icon-button", "true")
+            .attr(crate::TIP_ATTRIBUTE, "")
             .attr("aria-label", popover.label.to_owned())
             .attr("title", popover.label.to_owned());
     }
@@ -152,6 +165,11 @@ where
         trigger = trigger.attr(name, value);
     }
     let trigger = request_focus(trigger, popover.return_focus);
+    let trigger: PopoverView<State, Action> = if mark.is_some() && popover.tooltip {
+        Box::new(tooltip(Tooltip::new(popover.label).naming(), trigger))
+    } else {
+        Box::new(trigger)
+    };
 
     let panel = body.map(|body| {
         let outside = on_change.clone();
@@ -192,6 +210,7 @@ mod tests {
     use layout_dom_api::{LayoutDom, LocalName, Namespace};
 
     use super::*;
+    use crate::test_page::Page;
     use crate::{DomHandle, GenetAppRunner, Key, KeyEvent, NamedKey, button};
 
     #[derive(Default)]
@@ -252,6 +271,32 @@ mod tests {
         assert_eq!(attr(&dom, trigger, "aria-haspopup"), Some("dialog"));
         assert_eq!(attr(&dom, trigger, "aria-expanded"), Some("false"));
         assert!(find(&dom, root, "role", "dialog").is_none());
+    }
+
+    fn icons(_: &State) -> PopoverView<State, ()> {
+        let closed = PopoverState::default();
+        let icon = |tooltip| {
+            let mut popover = Popover::new("Choose", &closed);
+            popover.tooltip = tooltip;
+            popover_with_icon(popover, Some("v"), |_: &mut State, _| (), || None)
+        };
+        Box::new(el("div", vec![icon(false), icon(true)]))
+    }
+
+    #[test]
+    fn an_icon_has_its_name_in_a_title_bars_hint_or_in_a_tooltip() {
+        let page = Page::new(State::default(), icons);
+        let told = page.all("button").into_iter().map(|button| {
+            let title = page.attr(button, "title");
+            (page.name(button), page.text(button), title.is_some())
+        });
+        assert_eq!(
+            told.collect::<Vec<_>>(),
+            [
+                ("Choose".to_owned(), "vChoose".to_owned(), true),
+                ("Choose".to_owned(), "v".to_owned(), false),
+            ]
+        );
     }
 
     #[test]

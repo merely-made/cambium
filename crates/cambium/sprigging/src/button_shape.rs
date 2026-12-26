@@ -84,6 +84,15 @@ impl ButtonColors {
         let mut kept = steps.filter(|part| contrast(self.accent, mix(*part)) >= 4.5);
         kept.next().unwrap_or(0.0)
     }
+
+    /// How much darker a held `fill` gets, as far as the label on it keeps its contrast of 4.5.
+    fn most_shade(&self) -> f32 {
+        let black = ColorF::new(0.0, 0.0, 0.0, 1.0);
+        let shaded = |part: f32| mixed(self.fill, black, part);
+        let mut steps = (0..=14).rev().map(|step| step as f32 * 0.02);
+        let kept = steps.find(|part| contrast(self.on_fill, shaded(*part)) >= 4.5);
+        kept.unwrap_or(0.0)
+    }
 }
 
 /// `color`, taken towards black or white only as far as it needs to stand out on `ground` by `least`.
@@ -341,7 +350,7 @@ fn draw_form(
     if shades {
         let black = ColorF::new(0.0, 0.0, 0.0, 1.0);
         let shade = match form.press {
-            _ if solid => Some(faded(black, press * 0.28 * alpha)),
+            _ if solid => Some(faded(black, press * paint.colors.most_shade() * alpha)),
             ButtonPress::Flood => Some(faded(colors.fill, press * paint.colors.most_flood())),
             _ => None,
         };

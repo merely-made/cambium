@@ -84,13 +84,13 @@ type Named<'a> = HashMap<&'a str, bool>;
 
 pub(super) fn written(window: &Window<'_>) -> Vec<(TreeAddress, Written)> {
     let mut named = Named::new();
-    for node in &window.order {
+    for node in window.order.iter() {
         if let Some(id) = window.attr(*node, "id") {
             *named.entry(id).or_default() |= window.said(*node).is_some();
         }
     }
     let mut written = Vec::new();
-    for node in &window.order {
+    for node in window.order.iter() {
         let speaker = |node: &NodeId| window.said(*node).is_some();
         let Some(speaker) = window.chain(*node).find(speaker) else {
             continue;

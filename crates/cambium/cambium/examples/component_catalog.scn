@@ -1,4 +1,6 @@
-# The component catalog, used by role and name alone, the way a person uses it.
+# The component catalog, used by role and name alone, the way a person uses it. What opens or
+# changes on the way is checked against WCAG 2.2 and ARIA there; tests/catalog_conformance.rs
+# checks the whole window as it starts.
 # cambium-desktop's tests/catalog_by_name.rs runs it in a window of 900 by 700 pixels.
 patience 60
 
@@ -15,12 +17,15 @@ expect 4 checkbox [checked] in group "Layers"
 click checkbox "Rivers"
 expect checkbox "All layers" [checked=mixed]
 expect checkbox "Satellite" [disabled]
+conforms in group "Layers"
 click button "Tags" in toolbar "Visible node kinds"
 expect 2 button [pressed] in toolbar "Visible node kinds"
 
 # Select boxes and sliders
 click combobox "Rendering mode"
 expect combobox "Rendering mode" [expanded]
+conforms in combobox "Rendering mode"
+conforms in listbox "Rendering mode"
 click option "Detailed" in listbox "Rendering mode"
 expect combobox "Rendering mode" [expanded=false] [value="Detailed"]
 expect no listbox "Rendering mode"
@@ -33,6 +38,8 @@ expect slider "Consultation strength" [value="50"]
 click tab "Links" in tablist "Related panel"
 expect tab "Links" [selected]
 expect tabpanel "Links"
+conforms in tablist "Related panel"
+conforms in tabpanel "Links"
 expect no tabpanel "Overview"
 click button "Close Letters"
 expect no tab "Letters"
@@ -42,6 +49,7 @@ expect tab "Plan" [selected]
 request focus listitem "Notes, position 1 of 3"
 key Space
 key ArrowDown
+conforms in group "Related panel order"
 key Space
 expect listitem "Notes, position 2 of 3"
 expect listitem "People, position 1 of 3"
@@ -52,16 +60,94 @@ expect button "Node details" [expanded]
 click button "Activity" in heading "Activity"
 expect region "Activity"
 expect no region "Identity"
+conforms in region "Activity"
 request expand treeitem "People"
 expect treeitem "Authors" [level=3]
+conforms in tree "Workspace outline"
 
 # Text
 fill textbox "Single line" with graphshell
 expect textbox "Single line" [value="graphshell"] [focused]
 expect alert "Add the part after the @."
+conforms in textbox "Email"
+conforms in alert "Add the part after the @."
 fill textbox "Email" with ada@example.org
 expect no alert "Add the part after the @."
 expect textbox "Region" [disabled]
+
+# Numbers, a search and a passphrase
+request increment spinbutton "Column width"
+expect spinbutton "Column width" [value="125"]
+click button "Increase Column width"
+expect spinbutton "Column width" [value="130"]
+fill spinbutton "Tries" with 4
+expect spinbutton "Tries" [value="4"]
+expect spinbutton "Copies" [disabled]
+fill searchbox "Search the notes" with ferns
+expect searchbox "Search the notes" [value="ferns"] [focused]
+click button "Clear Search the notes"
+expect searchbox "Search the notes" [value=""]
+click button "Show Passphrase"
+expect button "Show Passphrase" [pressed]
+
+# What finds or picks something
+expect option "Frogs" [selected] in listbox "Topics"
+click option "Ferns" in listbox "Topics"
+expect option "Ferns" [selected] in listbox "Topics"
+expect option "Frogs" [selected=false] in listbox "Topics"
+fill combobox "Place" with haar
+expect 1 option in listbox "Place"
+conforms in combobox "Place"
+conforms in listbox "Place"
+click option "Haarlem, Netherlands" in listbox "Place"
+expect combobox "Place" [value="Haarlem"] [expanded=false]
+request increment spinbutton "Day"
+expect spinbutton "Day" [value="26"]
+click button "Choose Day"
+expect dialog "Choose Day"
+conforms in dialog "Choose Day"
+click gridcell "Monday 14 December 2026"
+expect no dialog "Choose Day"
+expect spinbutton "Day" [value="14"]
+click button "Find a command"
+fill combobox "Commands" with json
+expect 1 option in listbox "Commands"
+conforms in dialog "Commands"
+key Enter
+expect no dialog "Commands"
+expect button "Find a command" [focused]
+click link "About picking"
+
+# What tells or asks something
+expect progressbar "Copying" [value="3 of 10 files"]
+expect meter "Storage"
+click button "Save the note"
+expect region "Notifications"
+conforms in region "Notifications"
+click button "Close" in region "Notifications"
+expect no region "Notifications"
+click button "Rename the note"
+conforms in dialog "A new name"
+fill textbox "Name of the note" with Lichen
+click button "Rename" in dialog "A new name"
+expect no dialog "A new name"
+click button "Delete the note"
+expect alertdialog "Delete the note?"
+expect button "Keep it" [focused]
+conforms in alertdialog "Delete the note?"
+key Escape
+expect no alertdialog
+expect button "Delete the note" [focused]
+
+# What was done to a window
+expect columnheader "Result" in table "Interaction history"
+click button "Keep details"
+expect status "Details are being kept: where the pointer is, each of its moves, and the letters of shortcuts."
+conforms in table "Interaction history"
+click button "Stop keeping details"
+click button "Clear"
+expect button "Clear" [disabled]
+expect no table "Interaction history"
 
 # Menus
 expect menuitem "View" [expanded] in menubar "Page commands"
@@ -82,14 +168,15 @@ click button "Open detail surface"
 expect dialog "Catalog detail"
 key Escape
 click button "Marker details"
+conforms in dialog "Marker detail"
 click button "Use marker" in dialog "Marker detail"
 key Escape
 expect no dialog
 
 # Lists of commands
-click option "Close tab" in combobox "Catalog actions"
 click option "Close tab" in listbox "Open mode"
 request expand menuitem "Export" in menu "Canvas commands"
+conforms in menu "Canvas commands"
 click menuitem "JSON" in menu "Canvas commands"
 
 # A component with a state of its own
@@ -103,8 +190,11 @@ expect status "1 reports"
 click button "Unmount counter"
 expect no group "Count by 5"
 
-# A grid, and controls that the page paints itself
-click columnheader "Name"
+# Grids, and controls that the page paints itself
+request expand rowheader "photos" in treegrid "Files"
+expect rowheader "river.png" in treegrid "Files"
+conforms in treegrid "Files"
+click columnheader "Name" in table
 expect gridcell "Node 9999"
 click button "Related person" in group "Related nodes"
 click button "Open graph"
@@ -114,3 +204,6 @@ expect button "Selected" [pressed] in group "Primary buttons"
 expect button "Disabled" [disabled] in group "Toolbar buttons"
 click button "At rest" in group "Ordinary buttons"
 expect button "At rest" [focused] in group "Ordinary buttons"
+# The solid look goes to the button with the focus
+click button "Open" in group "A group"
+conforms in group "A group"

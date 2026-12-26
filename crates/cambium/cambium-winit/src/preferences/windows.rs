@@ -2,6 +2,9 @@ use std::ptr::{null, null_mut};
 use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+use windows_sys::Win32::Globalization::{
+    GetLocaleInfoEx, GetUserDefaultLocaleName, LOCALE_IFIRSTDAYOFWEEK, LOCALE_RETURN_NUMBER,
+};
 use windows_sys::Win32::Graphics::Gdi::{COLOR_WINDOW, GetSysColor};
 use windows_sys::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, KEY_NOTIFY, REG_NOTIFY_CHANGE_LAST_SET, REG_NOTIFY_CHANGE_NAME,
@@ -51,6 +54,31 @@ pub(super) fn read() -> Preferences {
         scheme: Some(scheme),
         text_scale: text_scale(number(TEXT_SIZE, w!("TextScaleFactor"))),
     }
+}
+
+pub(super) fn region() -> Option<String> {
+    // The longest name that there can be, with the zero at its end.
+    let mut name = [0_u16; 85];
+    // SAFETY: the length is that of the buffer.
+    let length = unsafe { GetUserDefaultLocaleName(name.as_mut_ptr(), name.len() as i32) };
+    let length = usize::try_from(length).ok()?.checked_sub(1)?;
+    let mut tag = String::from_utf16(&name[..length]).ok()?;
+    if let Some(day) = first_day() {
+        tag.push_str("-u-fw-");
+        tag.push_str(day);
+    }
+    Some(tag)
+}
+
+/// The day that a week begins with, which can be set apart from the region.
+fn first_day() -> Option<&'static str> {
+    let mut day = 0_u32;
+    let kind = LOCALE_IFIRSTDAYOFWEEK | LOCALE_RETURN_NUMBER;
+    let length = (size_of::<u32>() / size_of::<u16>()) as i32;
+    // SAFETY: a number is as long as two characters, and no name means the person's own region.
+    let read = unsafe { GetLocaleInfoEx(null(), kind, (&raw mut day).cast(), length) };
+    let days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    days.get(day as usize).copied().filter(|_| read > 0)
 }
 
 fn animates() -> bool {

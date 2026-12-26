@@ -11,12 +11,12 @@ use cambium::{
     PointerClick, PointerEvent, PointerPhase, RadioGroup, RangeScrubber, RangeScrubberEvent,
     RangeScrubberPin, ReorderItem, ReorderMove, ReorderState, SelectState, SelectionItem,
     SelectionState, Slider, StyleRange, SummaryBody, TabActivation, TextInput, TreeItem, TreeState,
-    accordion_with, button, button_with, checkbox, command_menu, command_palette, command_picker,
-    component, custom_leaf, data_grid, detail_popover, disclosure, el, filter_chips, focusable,
-    frisket, graph_canvas_swatch, graph_canvas_swatch_with_focus, lens, map_action, on_hover,
-    on_leaf, on_pointer, overlay_surface, radio_group, range_scrubber, reorderable_list,
-    segmented_control, select, setting_row, slider, styled_textarea, summary_body, tab_bar,
-    text_field_typed, textarea_typed, toggle, tree_view,
+    accordion_with, button, button_with, checkbox, command_menu, command_picker, component,
+    custom_leaf, data_grid, detail_popover, disclosure, el, filter_chips, focusable, frisket,
+    graph_canvas_swatch, graph_canvas_swatch_with_focus, lens, map_action, on_hover, on_leaf,
+    on_pointer, overlay_surface, radio_group, range_scrubber, reorderable_list, segmented_control,
+    select, setting_row, slider, styled_textarea, summary_body, tab_bar, text_field_typed,
+    textarea_typed, toggle, tree_view,
 };
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
@@ -34,16 +34,24 @@ use workbench::{
 
 #[path = "support/choices.rs"]
 mod choices;
+#[path = "support/entries.rs"]
+mod entries;
 #[path = "support/form_fields.rs"]
 mod form_fields;
 #[path = "support/grids.rs"]
 mod grids;
+#[path = "support/history.rs"]
+mod history;
 #[path = "support/menus.rs"]
 mod menus;
+#[path = "support/messages.rs"]
+mod messages;
 #[path = "support/moving.rs"]
 mod moving;
 #[path = "support/outlines.rs"]
 mod outlines;
+#[path = "support/pickers.rs"]
+mod pickers;
 #[path = "support/preferences.rs"]
 mod preferences;
 #[path = "support/ranges.rs"]
@@ -58,6 +66,7 @@ pub(crate) fn theme() -> String {
         cambium::SHAPED_BUTTON_CSS,
         cambium::COMMAND_MENU_BAR_CSS,
         cambium::FRISKET_CSS,
+        cambium::GRAPH_CANVAS_SWATCH_CSS,
         cambium::projection_table::PROJECTION_TABLE_CSS,
         cambium::RESIZE_HANDLE_CSS,
         include_str!("component_catalog.css"),
@@ -152,13 +161,15 @@ pub(crate) struct CatalogState {
     ranges: ranges::Ranges,
     menus: menus::Menus,
     forms: form_fields::Forms,
+    entries: entries::Entries,
+    messages: messages::Messages,
+    history: history::Shown,
     shaped: shaped_buttons::ShapedButtons,
-    pub(crate) looks: preferences::Looks,
+    pub(crate) looks: cambium::preferences::AppPreferences,
     settings_saves: usize,
     settings_last: String,
     pane_events: Vec<TileEvent>,
-    actions: CommandState,
-    last_action: String,
+    pickers: pickers::Pickers,
     picker_commands: CommandState,
     last_picker: String,
     menu_commands: CommandState,
@@ -230,15 +241,15 @@ impl Default for CatalogState {
             ranges: ranges::Ranges::default(),
             menus: menus::Menus::default(),
             forms: form_fields::Forms::default(),
+            entries: entries::Entries::default(),
+            messages: messages::Messages::default(),
+            history: history::Shown::default(),
             shaped: shaped_buttons::ShapedButtons::default(),
-            looks: preferences::Looks::default(),
+            looks: Default::default(),
             settings_saves: 0,
             settings_last: "none".into(),
             pane_events: Vec::new(),
-            actions: CommandState::default()
-                .with_label("Catalog actions")
-                .with_id("catalog-actions"),
-            last_action: "none".into(),
+            pickers: pickers::Pickers::default(),
             picker_commands: CommandState::default()
                 .with_label("Open mode")
                 .with_id("catalog-command-picker"),
@@ -1152,15 +1163,14 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
         &mut state.forms
     });
 
-    let actions = map_action(
-        lens(
-            |command_state: &mut CommandState| command_palette(command_state, &command_items()),
-            |state: &mut CatalogState| &mut state.actions,
-        ),
-        |state: &mut CatalogState, event: CommandEvent| {
-            state.last_action = command_result(event);
-        },
-    );
+    let entries = lens(entries::view, |state: &mut CatalogState| &mut state.entries);
+    let messages = lens(messages::view, |state: &mut CatalogState| {
+        &mut state.messages
+    });
+    let history = lens(history::view, |state: &mut CatalogState| &mut state.history);
+
+    let pickers = lens(pickers::view, |state: &mut CatalogState| &mut state.pickers);
+
     let picker = map_action(
         lens(
             |command_state: &mut CommandState| command_picker(command_state, &command_items()),
@@ -1173,7 +1183,7 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
     let context_menu = map_action(
         lens(
             |command_state: &mut CommandState| {
-                command_menu(command_state, &command_items(), 12.0, 128.0)
+                command_menu(command_state, &command_items(), 12.0, 420.0)
             },
             |state: &mut CatalogState| &mut state.menu_commands,
         ),
@@ -1185,9 +1195,6 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
         "section",
         (
             el::<_, CatalogState, ()>("h2", "Actions and overlays").attr("class", "catalog-label"),
-            el("div", actions)
-                .attr("id", "catalog-action-list")
-                .attr("class", "catalog-row"),
             el("div", picker).attr("class", "catalog-row"),
             context_menu,
             button("Open detail surface", |state: &mut CatalogState, _| {
@@ -1378,10 +1385,7 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
                 ),
             )
             .attr("id", "catalog-graph-crowded")
-            .attr(
-                "class",
-                "catalog-graph-variant catalog-graph-variant-crowded",
-            ),
+            .attr("class", "catalog-graph-variant"),
             el(
                 "div",
                 custom_leaf::<CatalogState, ()>(METER_KEY, 96, 18).attr("aria-label", "Level"),
@@ -1484,6 +1488,10 @@ pub(crate) fn catalog(state: &CatalogState) -> CatalogView {
                     grids,
                     outlines,
                     form_fields,
+                    entries,
+                    pickers,
+                    messages,
+                    history,
                     menus,
                 ),
                 navigation,
@@ -1974,20 +1982,12 @@ fn assert_initial_surface(dom: &ScriptedDom, root: NodeId, width: CatalogWidth) 
     outlines::assert_semantics(dom, root);
     menus::assert_semantics(dom, root);
     form_fields::assert_semantics(dom, root);
+    entries::assert_semantics(dom, root);
+    messages::assert_semantics(dom, root);
+    history::assert_semantics(dom, root);
     shaped_buttons::assert_semantics(dom, root);
 
-    let action_root = find_id(dom, root, "catalog-action-list");
-    let action_combobox = find_where(dom, action_root, &|dom, node| {
-        attr(dom, node, "role") == Some("combobox")
-    })
-    .expect("action list semantics");
-    assert_attr(dom, action_combobox, "aria-autocomplete", "list");
-    assert_attr(
-        dom,
-        action_combobox,
-        "aria-controls",
-        "catalog-actions-options",
-    );
+    pickers::assert_semantics(dom, root);
     assert_attr(
         dom,
         find_id(dom, root, "catalog-command-picker"),
@@ -2343,17 +2343,12 @@ fn run_interactions(runner: &mut CatalogRunner) {
     outlines::run_interactions(runner, |runner| &runner.state().outlines);
     menus::run_interactions(runner, |runner| &runner.state().menus);
     form_fields::run_interactions(runner, |runner| &runner.state().forms);
+    entries::run_interactions(runner, |runner| &runner.state().entries);
+    messages::run_interactions(runner, |runner| &runner.state().messages);
+    history::run_interactions(runner, |runner| &runner.state().history);
     shaped_buttons::run_interactions(runner, |runner| &runner.state().shaped);
 
-    let actions_root = find_id(&runner.dom().borrow(), root, "catalog-action-list");
-    let actions = find_where(&runner.dom().borrow(), actions_root, &|dom, node| {
-        attr(dom, node, "role") == Some("combobox")
-    })
-    .expect("action list");
-    runner.set_focus(Some(actions));
-    runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::ArrowDown)));
-    runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::Enter)));
-    assert_eq!(runner.state().last_action, "activate:2");
+    pickers::run_interactions(runner, |runner| &runner.state().pickers);
 
     let apply = find_id(&runner.dom().borrow(), root, "catalog-apply");
     runner.dispatch_click(apply, PointerClick::at((4.0, 4.0)));
@@ -2531,7 +2526,8 @@ fn run_interactions(runner: &mut CatalogRunner) {
         runner.dispatch_wake(wake.id);
     }
     assert_eq!(runner.state().detail_popover.mode, DetailPopoverMode::Peek);
-    let tooltip = find_where(&runner.dom().borrow(), root, &|dom, node| {
+    let stage = find_id(&runner.dom().borrow(), root, "navigation-section");
+    let tooltip = find_where(&runner.dom().borrow(), stage, &|dom, node| {
         attr(dom, node, "role") == Some("tooltip")
     })
     .expect("detail tooltip");

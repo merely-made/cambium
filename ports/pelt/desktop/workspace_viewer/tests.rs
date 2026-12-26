@@ -1329,9 +1329,16 @@ fn file_appearance_store_restores_theme_after_workspace_recreation() {
         Some(baseline_history)
     );
     assert!(restored.apply_chrome_action(ChromeAction::ToggleAppearance));
+    let mut drawer = restored
+        .chrome_model()
+        .appearance
+        .expect("the drawer is open");
+    let settings = std::mem::take(&mut drawer.settings);
+    let settings: Vec<_> = settings.iter().map(|setting| &*setting.label).collect();
+    assert_eq!(settings, ["Contrast", "Text size", "Motion"]);
     assert_eq!(
-        restored.chrome_model().appearance,
-        Some(ChromeAppearance::basic(AppearanceTheme::Light, true))
+        drawer,
+        ChromeAppearance::basic(AppearanceTheme::Light, true)
     );
     let _ = std::fs::remove_file(path);
 }
@@ -3300,7 +3307,7 @@ fn native_document_keyboard_text_filters_commands_and_control_text() {
         SessionModifiers { control: true, alt: true, ..none }), Some("é".into()));
 }
 
-fn authored_appearance_app(library: &Path, store: FileThemeChoiceStore) -> WorkspaceApp {
+pub(super) fn authored_appearance_app(library: &Path, store: FileThemeChoiceStore) -> WorkspaceApp {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
@@ -3340,7 +3347,7 @@ fn authored_appearance_app(library: &Path, store: FileThemeChoiceStore) -> Works
     }
 }
 
-fn compose_authored_appearance(app: &mut WorkspaceApp) {
+pub(super) fn compose_authored_appearance(app: &mut WorkspaceApp) {
     app.refresh_chrome();
     let pane = app
         .frisket
@@ -3386,16 +3393,16 @@ fn saved_theme_pointer_controls_apply_exact_css_mode_without_replacing_the_held_
     let aperture = app.workspace.content_rect(tile);
     app.click_chrome_physical("appearance").unwrap();
     compose_authored_appearance(&mut app);
-    app.click_chrome_physical("edit-themes").unwrap();
+    app.click_appearance_control("edit-themes").unwrap();
     assert!(app.editor_requested);
     assert_eq!(
         app.appearance.store().choice(),
         &tabard::theme::choice::ThemeChoice::default()
     );
     app.editor_requested = false;
-    app.click_chrome_physical("appearance-saved-0").unwrap();
+    app.click_appearance_control("appearance-saved-0").unwrap();
     compose_authored_appearance(&mut app);
-    app.click_chrome_physical("appearance-mode-4").unwrap();
+    app.click_appearance_control("appearance-mode-4").unwrap();
     compose_authored_appearance(&mut app);
     let expected = tabard::theme::choice::ThemeChoice::new(
         &theme.id,

@@ -17,6 +17,14 @@ pub type TextField = OnKey<FieldElement, TextInput, (), fn(&mut TextInput, KeyEv
 pub type FieldElement<State = TextInput, Action = ()> =
     El<Vec<FieldChild<State, Action>>, State, Action>;
 
+/// Whether an element of this role can be a text field, as those of [`field_element`] are.
+pub fn holds_text(role: &str) -> bool {
+    let role = role.trim();
+    ["textbox", "searchbox", "spinbutton", "combobox"]
+        .iter()
+        .any(|field| role.eq_ignore_ascii_case(field))
+}
+
 /// Marks a field that shows its text masked, and holds only the mask.
 pub const SECRET_ATTRIBUTE: &str = "data-cambium-secret";
 

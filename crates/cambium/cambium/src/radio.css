@@ -1,0 +1,4 @@
+.radio { display:flex; align-items:center; box-sizing:border-box; gap:var(--cambium-radio-gap); min-height:var(--cambium-radio-min-height); cursor:pointer; }
+.radio.disabled { opacity:0.5; cursor:default; }
+.radio-indicator { position:relative; box-sizing:border-box; display:block; flex:0 0 auto; width:14px; height:14px; border:2px solid currentColor; border-radius:50%; }
+.radio.selected .radio-indicator::after { content:""; position:absolute; top:2px; left:2px; width:6px; height:6px; border-radius:50%; background:currentColor; }

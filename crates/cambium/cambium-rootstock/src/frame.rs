@@ -371,6 +371,7 @@ where
         self.s.displayed_input = None;
         self.s.displayed_presentation = Some(presented);
         self.s.presentation_sequence = presented.sequence;
+        self.s.history.presented(presented.sequence);
         let sequence = presented.sequence;
         self.s.last_redraw_presentation = Some(presented);
         trace!("presentation-recorded", "sequence={sequence}");

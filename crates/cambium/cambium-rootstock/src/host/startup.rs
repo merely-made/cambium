@@ -73,6 +73,7 @@ where
             wake,
         };
         host.s.user_zoom = host.options.ui_zoom.clamp(MIN_ZOOM, MAX_ZOOM);
+        host.s.history = cambium::history::History::new(host.options.history);
         host.settle_preferences();
         host.s.heard = [host.looks(); 4];
         host
@@ -289,7 +290,15 @@ where
         Some(disposition)
     }
 
+    /// Does what the app or a script has asked for with `AppCtx`.
     pub fn drain_pointer(&mut self) {
+        let route = self.s.route.replace(cambium::history::Route::Script);
+        self.drain_sent();
+        self.s.route = route;
+        self.check_what_was_asked();
+    }
+
+    fn drain_sent(&mut self) {
         for event in std::mem::take(&mut self.s.pending_pointer) {
             match event {
                 HostPointer::Moved(x, y) => {
@@ -344,17 +353,16 @@ where
                     )
                 });
                 let result = if !self.s.a11y_owner.get() {
-                    crate::A11yDispatch::Rejected(crate::A11yRejection::Cancelled)
+                    self.refuse_a11y_request(&queued.request, crate::A11yRejection::Cancelled)
                 } else if current {
                     self.apply_a11y_requests(std::slice::from_ref(&queued.request))[0]
                 } else {
-                    crate::A11yDispatch::Rejected(crate::A11yRejection::StaleTarget)
+                    self.refuse_a11y_request(&queued.request, crate::A11yRejection::StaleTarget)
                 };
                 queued.finish(result);
             }
             self.s.draining_a11y = false;
         }
-        self.check_what_was_asked();
     }
 
     pub fn after_dispatch(&mut self) {

@@ -27,6 +27,7 @@ pub use typography::{FontFamily, FontPreferences, FontRole, ResolvedFontRole};
 pub use appearance::{
     ResolvedThemeChoice, SystemLook, ThemeChoiceDiagnostic, ThemePresentation,
     presentation_palette, presentation_stylesheet, resolve_theme_choice, resolve_theme_choice_in,
+    resolve_theme_in,
 };
 pub use artifact::{DtcgModeDocument, DtcgModeProvenance, ModeExportError, ModePalette};
 
@@ -35,6 +36,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::theme::registry::{Harmony, Mode, ThemeSource};
+use tinct::gated::{MARK_FLOOR, TEXT_FLOOR, gate};
 use tinct::{
     GatedRoles, Palette, Seeds, Srgb, SyntaxPalette, SyntaxRole, color_to_hex, derive_gated_roles,
     derive_palette, derive_syntax_palette,
@@ -113,16 +115,38 @@ pub fn gated_roles(
     accent: Option<Srgb>,
 ) -> GatedRoles {
     let mut roles = derive_gated_roles(palette);
-    let grounds = [palette.bg, palette.surface];
-    if let Some(accent) = accent {
-        roles.accent = tinct::gated::gate(accent, &grounds, tinct::gated::TEXT_FLOOR);
-    }
+    let grounds = grounds(palette);
+    // Not on what the pointer is over, which would take a theme's own accent too far from itself.
+    let accent = accent.unwrap_or(palette.primary);
+    roles.accent = gate(accent, &grounds[..3], TEXT_FLOOR);
+    roles.focus = gate(palette.tertiary, &grounds, MARK_FLOOR);
+    roles.border_strong = gate(roles.border_strong, &grounds, MARK_FLOOR);
     for (slot, chosen) in roles.category.iter_mut().zip(overrides.0) {
         if let Some(color) = chosen {
-            *slot = tinct::gated::gate(color, &grounds, tinct::gated::MARK_FLOOR);
+            *slot = gate(color, &[palette.bg, palette.surface], MARK_FLOOR);
         }
     }
     roles
+}
+
+/// What words, edges and the ring of the focus stand on, raised surfaces too.
+fn grounds(palette: &Palette) -> [Srgb; 4] {
+    [
+        palette.bg,
+        palette.surface,
+        palette.surface_2,
+        palette.surface_hover,
+    ]
+}
+
+/// `ink`, or else black or white where it is too close to the colour it stands on.
+fn ink_on(ground: Srgb, ink: Srgb) -> Srgb {
+    let [black, white] = [0x00, 0xFF].map(|part| Srgb::rgb(part, part, part));
+    match tinct::contrast(ink, ground) >= TEXT_FLOOR {
+        true => ink,
+        false if tinct::contrast(black, ground) > tinct::contrast(white, ground) => black,
+        false => white,
+    }
 }
 
 impl Theme {
@@ -195,6 +219,10 @@ impl Theme {
 fn published(palette: Palette) -> Palette {
     let gated = derive_gated_roles(&palette);
     Palette {
+        text_dim: gate(palette.text_dim, &grounds(&palette), TEXT_FLOOR),
+        on_primary: ink_on(palette.primary, palette.on_primary),
+        on_secondary: ink_on(palette.secondary, palette.on_secondary),
+        on_tertiary: ink_on(palette.tertiary, palette.on_tertiary),
         success: gated.success,
         danger: gated.danger,
         ..palette

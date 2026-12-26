@@ -3,7 +3,17 @@ pub use control_tokens::{ControlSheet, ControlToken, ControlTokenKind};
 
 include!("control_sheets/sheets.rs");
 
-pub const CONTROLS_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/controls.css"));
+pub const CONTROLS_CSS: &str = concat!(
+    include_str!(concat!(env!("OUT_DIR"), "/setting_rows.css")),
+    include_str!(concat!(env!("OUT_DIR"), "/controls.css")),
+);
+
+/// The part of `CONTROLS_CSS` and `SHELL_CSS` that `preference_rows` needs, for an app with a
+/// look of its own.
+pub const SETTING_ROWS_CSS: &str = concat!(
+    include_str!(concat!(env!("OUT_DIR"), "/radio.css")),
+    include_str!(concat!(env!("OUT_DIR"), "/setting_rows.css")),
+);
 
 pub fn control_token(name: &str) -> Option<(&'static ControlSheet, &'static ControlToken)> {
     CONTROL_SHEETS
@@ -63,13 +73,25 @@ mod tests {
                 sheet.name
             );
         }
+        // These three are made of several.
+        let expanded = |sheet, source| expand_control_tokens(source, sheet).unwrap();
+        let shell = expanded(&SHELL, include_str!("shell.css"));
+        let radio = expanded(&RADIO, include_str!("radio.css"));
+        let rows = expanded(&SETTING_ROWS, include_str!("setting_rows.css"));
+        let controls = expanded(&CONTROLS, include_str!("controls.css"));
+        assert_eq!(crate::SHELL_CSS, format!("{shell}{radio}"));
+        assert_eq!(SETTING_ROWS_CSS, format!("{radio}{rows}"));
+        assert_eq!(CONTROLS_CSS, format!("{rows}{controls}"));
         #[cfg(feature = "highlight")]
         let highlight = crate::SYNTAX_HIGHLIGHT_CSS;
         #[cfg(not(feature = "highlight"))]
         let highlight = include_str!(concat!(env!("OUT_DIR"), "/highlight.css"));
 
         for (sheet, source, published) in [
-            (&SHELL, include_str!("shell.css"), crate::SHELL_CSS),
+            (&SHELL, include_str!("shell.css"), shell.as_str()),
+            (&RADIO, include_str!("radio.css"), &radio),
+            (&SETTING_ROWS, include_str!("setting_rows.css"), &rows),
+            (&CONTROLS, include_str!("controls.css"), &controls),
             (
                 &TITLE_BAR,
                 include_str!("title_bar.css"),
@@ -112,7 +134,6 @@ mod tests {
                 crate::projection_table::PROJECTION_TABLE_CSS,
             ),
             (&HIGHLIGHT, include_str!("highlight.css"), highlight),
-            (&CONTROLS, include_str!("controls.css"), CONTROLS_CSS),
         ] {
             assert_eq!(declared.remove(sheet.name), Some(sheet), "{}", sheet.file);
             check_control_stylesheet(source, sheet)

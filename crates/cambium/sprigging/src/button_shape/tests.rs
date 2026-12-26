@@ -137,6 +137,26 @@ fn a_still_press_shades_and_does_not_move() {
 }
 
 #[test]
+fn a_held_fill_darkens_only_as_far_as_its_label_can_be_read() {
+    let of = |r: f32, g: f32, b: f32| ColorF::new(r, g, b, 1.0);
+    let blue = ButtonColors {
+        fill: of(0.16, 0.33, 0.71),
+        on_fill: of(1.0, 1.0, 1.0),
+        ..paint().colors
+    };
+    assert_eq!(blue.most_shade(), 0.28);
+    let amber = ButtonColors {
+        fill: of(0.83, 0.61, 0.29),
+        on_fill: of(0.08, 0.08, 0.1),
+        ..blue
+    };
+    let shade = amber.most_shade();
+    assert!(shade > 0.1 && shade < 0.28, "{shade}");
+    let held = mixed(amber.fill, of(0.0, 0.0, 0.0), shade);
+    assert!(contrast(amber.on_fill, held) >= 4.5);
+}
+
+#[test]
 fn a_button_with_no_press_looks_the_same_while_held() {
     let mut resting = paint();
     resting.form.press = ButtonPress::None;

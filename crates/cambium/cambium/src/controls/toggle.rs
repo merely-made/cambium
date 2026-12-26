@@ -50,7 +50,10 @@ impl From<bool> for Checked {
     }
 }
 
-pub type CheckElement<State, Action> = El<El<(), State, Action>, State, Action>;
+pub type CheckElement<State, Action> = El<Drawn<State, Action>, State, Action>;
+
+/// The frame of a check box or a switch, smaller than what takes the press, and its mark.
+type Drawn<State, Action> = El<El<(), State, Action>, State, Action>;
 
 /// A check box or a switch. `F` answers a press.
 pub type CheckControl<State, Action, F> =
@@ -71,14 +74,13 @@ fn check_element<State: 'static, Action: 'static>(
         (_, Checked::On) => "checkbox checked",
         (_, Checked::Mixed) => "checkbox mixed",
     };
-    el::<_, State, Action>(
-        "span",
-        el::<_, State, Action>("span", ()).attr("class", "control-mark"),
-    )
-    .attr("role", role)
-    .attr("aria-label", label)
-    .attr("aria-checked", checked.as_str())
-    .attr("class", class)
+    let mark = el::<_, State, Action>("span", ()).attr("class", "control-mark");
+    let frame = el::<_, State, Action>("span", mark).attr("class", "control-frame");
+    el::<_, State, Action>("span", frame)
+        .attr("role", role)
+        .attr("aria-label", label)
+        .attr("aria-checked", checked.as_str())
+        .attr("class", class)
 }
 
 fn flip(on: &mut bool, _: PointerClick) {

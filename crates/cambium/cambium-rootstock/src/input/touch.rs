@@ -1,4 +1,5 @@
 use cambium::PointerButton;
+use cambium::history::{By, Route, Step};
 
 use super::PointerPlace;
 use crate::meristem_bounds::RootView;
@@ -151,6 +152,8 @@ where
             None
         };
         if let Some(target) = scrolled {
+            self.aim_at_scrolled(target);
+            self.handled_by(By::Scrolling);
             self.s.scrollbar_fade.note(target, crate::Instant::now());
             if let Some(window) = self.s.window.as_ref() {
                 window.request_redraw();
@@ -159,6 +162,12 @@ where
         } else {
             false
         }
+    }
+
+    fn push_page(&mut self, (x, y): (f32, f32), (dx, dy): (f32, f32)) {
+        self.recorded(Route::Pointer, Step::Drag { moves: 1 }, |host| {
+            host.apply_touch_scroll(x, y, dx, dy);
+        });
     }
 
     pub fn touch_start(&mut self, id: i32, x: f32, y: f32, timestamp_ms: f64) {
@@ -234,7 +243,7 @@ where
                     samples: vec![sample],
                 };
                 self.s.cursor = (x, y);
-                let _ = self.apply_touch_scroll(origin_copy.0, origin_copy.1, dx, dy);
+                self.push_page(origin_copy, (dx, dy));
             },
             TouchGesture::Panning {
                 id: active,
@@ -259,7 +268,7 @@ where
                 let cutoff = timestamp_ms - VELOCITY_WINDOW_MS;
                 samples.retain(|s| s.time_ms >= cutoff);
                 self.s.cursor = (x, y);
-                let _ = self.apply_touch_scroll(origin_copy.0, origin_copy.1, dx, dy);
+                self.push_page(origin_copy, (dx, dy));
             },
             _ => {},
         }

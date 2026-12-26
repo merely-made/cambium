@@ -30,7 +30,7 @@ fn a_press_on_a_cell_that_hears_none_brings_the_focus_there() {
     assert_eq!(ask(&mut host, Do::Click, "told"), D::Handled);
     assert_eq!(*host.s.runner.as_ref().unwrap().state(), 1);
 
-    let report = host.conformance(&[]).expect("laid out");
+    let report = host.conformance(None, &[]).expect("laid out");
     let routes = report.findings.iter().map(ToString::to_string);
     let routes: Vec<_> = routes.filter(|said| said.starts_with("route")).collect();
     assert_eq!(routes, Vec::<String>::new());

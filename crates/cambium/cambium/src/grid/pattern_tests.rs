@@ -10,6 +10,7 @@ use crate::{GenetAppRunner, Key, KeyEvent, NamedKey, PointerClick, SelectedItems
 
 mod selecting;
 mod tables;
+mod trees;
 
 const ROWS: usize = 20;
 const HEIGHT: f32 = 120.0;

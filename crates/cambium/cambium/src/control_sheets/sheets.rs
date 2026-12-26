@@ -16,6 +16,7 @@ pub const DRAWN_SELECTORS: [&str; 7] = [
 pub const MEASURED_SELECTORS: [&str; 0] = [];
 
 include!("shell.rs");
+include!("radio.rs");
 include!("title_bar.rs");
 include!("shaped_button.rs");
 include!("workspace.rs");
@@ -26,10 +27,12 @@ include!("frisket.rs");
 include!("graph_canvas.rs");
 include!("projection_table.rs");
 include!("highlight.rs");
+include!("setting_rows.rs");
 include!("controls.rs");
 
 pub const CONTROL_SHEETS: &[&ControlSheet] = &[
     &SHELL,
+    &RADIO,
     &TITLE_BAR,
     &SHAPED_BUTTON,
     &WORKSPACE,
@@ -40,5 +43,6 @@ pub const CONTROL_SHEETS: &[&ControlSheet] = &[
     &GRAPH_CANVAS,
     &PROJECTION_TABLE,
     &HIGHLIGHT,
+    &SETTING_ROWS,
     &CONTROLS,
 ];

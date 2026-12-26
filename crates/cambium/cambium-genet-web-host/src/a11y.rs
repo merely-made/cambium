@@ -3,7 +3,8 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use cambium_rootstock::{
-    A11yAction, A11yRequest, Accessibility, LeafRegistry, OwnedLayout, WindowDom,
+    A11yAction, A11yRequest, Accessibility, LeafRegistry, OwnedLayout, SemanticProjection,
+    WindowDom,
 };
 use wasm_bindgen::JsCast;
 use web_sys::{Document, Element, HtmlCanvasElement, HtmlElement};
@@ -280,6 +281,12 @@ impl DomAccessibility {
     }
 }
 
+fn planned(projection: &SemanticProjection, dom: &WindowDom<'_>, scale: f32) -> Vec<MirrorNode> {
+    let mut plan = mirror::plan(projection, scale);
+    mirror::say_uses(&mut plan, &|id| cambium_rootstock::field_use(dom, id));
+    plan
+}
+
 impl Accessibility for DomAccessibility {
     fn moving_interval(&self) -> std::time::Duration {
         std::time::Duration::from_millis(250)
@@ -370,7 +377,7 @@ impl Accessibility for DomAccessibility {
             None => {
                 let projection =
                     cambium_rootstock::project_semantics(dom, layout, leaves, producers, focus);
-                let plan = mirror::plan(&projection, scale);
+                let plan = planned(&projection, dom, scale);
                 fresh = (projection, plan);
                 (&fresh.0, &fresh.1)
             },

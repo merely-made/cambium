@@ -123,6 +123,9 @@ pub struct Contrast {
 /// Where the pointer can use something, in px of the window.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Target {
+    /// At which position of the scroll bars it was looked at. Only what was looked at together can
+    /// be close to it.
+    pub view: usize,
     pub x: f64,
     pub y: f64,
     pub width: f64,
@@ -130,6 +133,8 @@ pub struct Target {
     /// Whether its size doesn't count: it lies in a line of words, whose height decides its own,
     /// or it is partly out of view.
     pub is_exempt: bool,
+    /// Whether this is only the part of it that is in view, so that its middle is somewhere else.
+    pub is_cut: bool,
 }
 
 /// What a host knows of its window beyond the tree. What stays `None` it hasn't looked at.
@@ -151,6 +156,7 @@ pub struct Facts {
     /// What looks the same with the focus and without.
     pub unmarked: Option<Vec<TreeAddress>>,
     pub contrasts: Option<Vec<(TreeAddress, Contrast)>>,
+    /// The same one can be there once for each view that it is in.
     pub targets: Option<Vec<(TreeAddress, Target)>>,
     /// Rules whose facts leave something out, such as the contrast of text over a picture.
     pub in_part: Vec<Rule>,
@@ -251,7 +257,15 @@ impl fmt::Display for Report {
     }
 }
 
-pub fn inspect(root: TreeId, trees: &[TreeUpdate], facts: &Facts, waivers: &[Waiver]) -> Report {
+/// Checks a window, or only one `part` of it: a node with all that is in it. What isn't there has
+/// no nodes in its report.
+pub fn inspect(
+    root: TreeId,
+    trees: &[TreeUpdate],
+    part: Option<TreeAddress>,
+    facts: &Facts,
+    waivers: &[Waiver],
+) -> Report {
     let mut check = Check {
         reading: Reading::new(root, trees),
         facts,
@@ -266,11 +280,18 @@ pub fn inspect(root: TreeId, trees: &[TreeUpdate], facts: &Facts, waivers: &[Wai
         mut unchecked,
         ..
     } = check;
+    let part = match part {
+        None => 0..reading.len(),
+        Some(part) => reading
+            .place(part)
+            .map_or(0..0, |at| at..reading.inside(at).end),
+    };
+    found.retain(|(at, _)| part.contains(at));
     found.sort_by_key(|(at, finding)| (*at, finding.rule));
     unchecked.sort_unstable();
     unchecked.dedup();
     let mut report = Report {
-        nodes: reading.len(),
+        nodes: part.len(),
         unchecked,
         ..Report::default()
     };

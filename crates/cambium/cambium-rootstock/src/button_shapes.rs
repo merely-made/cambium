@@ -17,7 +17,9 @@ use crate::meristem_bounds::RootView;
 use crate::owned_layout::parse_css_color;
 use crate::{Host, NodeId, OwnedLayout, WindowDom};
 
+mod still;
 mod travel;
+pub(crate) use still::is_drawn;
 use travel::Travel;
 
 /// However short a press is, it shows for this long.

@@ -75,7 +75,7 @@ fn everything_in_the_catalog_can_be_drawn() {
             .borrow_mut()
             .set_inner_html(root, markup);
         page.layout_at(width, 900.0);
-        for class in ["radio-indicator", "overlay-surface-panel", "action-item"] {
+        for class in ["radio-indicator", "overlay-surface-panel", "command-item"] {
             let (_, _, width, height) = first(&page, class);
             assert!(width > 0.0 && height > 0.0, "{name}: {class} has a size");
         }

@@ -2,6 +2,7 @@ use super::super::*;
 use super::admission::Target;
 use crate::{A11yDispatch, A11yRejection, NodeId, ScrollAlign};
 use accesskit::{Action, ActionData};
+use cambium::history::By;
 use cambium::{
     ContextMenuEvent, DispatchOutcome, ExpandEvent, OperationKind, StepEvent, TextCommand,
     ValueEvent,
@@ -51,6 +52,7 @@ where
         request: &crate::A11yRequest,
         target: &Target,
     ) -> A11yDispatch {
+        self.aim(target.node);
         let said = self.route_to_element(request, target);
         if said != A11yDispatch::Unhandled || !matches!(request.target, crate::A11yTarget::Node(_))
         {
@@ -58,7 +60,11 @@ where
         }
         let taken = for_a_leaf(&request.action)
             .is_some_and(|(action, data)| self.ask_leaf(target.node, action, data));
-        if taken { A11yDispatch::Handled } else { said }
+        if !taken {
+            return said;
+        }
+        self.handled_by(By::Leaf);
+        A11yDispatch::Handled
     }
 
     fn route_to_element(&mut self, request: &crate::A11yRequest, target: &Target) -> A11yDispatch {
@@ -296,6 +302,8 @@ where
             .as_mut()
             .expect("the owner came from the runner");
         tree.dispatch_operation(owner, event);
-        tree.outcome()
+        let outcome = tree.outcome();
+        self.note_dispatch(owner, By::ContextMenu);
+        outcome
     }
 }

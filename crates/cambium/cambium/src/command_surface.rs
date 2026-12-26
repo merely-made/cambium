@@ -1,8 +1,7 @@
 use crate::menu::{HoldsMenu, Menu, MenuKey, MenuLook, MenuPlace, MenuView, menu_rows, row_id};
 use crate::{
-    Action, ElementView, ExpandEvent, FocusScope, GenetCtx, GenetElement, Key, KeyEvent,
-    ListNavigation, NamedKey, PointerClick, View, el, focus_scope, on_click, on_dismiss, on_expand,
-    on_key,
+    Action, AnyView, AttrValue, ElementView, FocusScope, GenetCtx, GenetElement, Key, KeyEvent,
+    ListNavigation, NamedKey, PointerClick, View, el, focus_scope, on_click, on_dismiss, on_key,
 };
 
 /// What choosing an item of a menu does.
@@ -125,7 +124,6 @@ impl CommandItem {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandState {
-    pub query: String,
     pub selected: usize,
     pub submenu: Option<usize>,
     pub submenu_selected: usize,
@@ -138,7 +136,6 @@ pub struct CommandState {
 impl Default for CommandState {
     fn default() -> Self {
         Self {
-            query: String::new(),
             selected: 0,
             submenu: None,
             submenu_selected: 0,
@@ -209,7 +206,6 @@ impl HoldsMenu for CommandState {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CommandSurfaceKind {
-    Palette,
     Picker,
     ContextMenu { x: f32, y: f32 },
 }
@@ -234,49 +230,19 @@ pub fn command_surface(
 + use<> {
     let (rows, active) = match kind {
         CommandSurfaceKind::ContextMenu { .. } => context_menu(state, items),
-        CommandSurfaceKind::Palette | CommandSurfaceKind::Picker => options(state, items, kind),
+        CommandSurfaceKind::Picker => options(state, items),
     };
-    let palette = kind == CommandSurfaceKind::Palette;
-    let (query_class, list_class, list_role, list_id) = if palette {
-        (
-            "command-query action-list-query",
-            "command-items action-list-options",
-            "listbox",
-            format!("{}-options", state.id),
-        )
-    } else {
-        (
-            "command-query",
-            "command-items",
-            "presentation",
-            format!("{}-items", state.id),
-        )
-    };
-    let query = (!state.query.is_empty()).then(|| {
-        el::<_, CommandState, CommandEvent>("div", format!("{}: {}", state.label, state.query))
-            .attr("class", query_class)
-            .attr("aria-hidden", "true")
-    });
-    let mut list = el::<_, CommandState, CommandEvent>("div", rows)
-        .attr("id", list_id.clone())
-        .attr("class", list_class)
-        .attr("role", list_role);
-    if palette {
-        list = list.attr("aria-label", state.label.clone());
-    }
-    let mut root = el::<_, CommandState, CommandEvent>("div", (query, list))
+    let list = el::<_, CommandState, CommandEvent>("div", rows)
+        .attr("id", format!("{}-items", state.id))
+        .attr("class", "command-items")
+        .attr("role", "presentation");
+    let mut root = el::<_, CommandState, CommandEvent>("div", list)
         .attr("id", state.id.clone())
         .attr("class", kind.root_class())
         .attr("role", kind.root_role())
         .attr("aria-label", state.label.clone())
         .attr("aria-activedescendant", active)
         .attr("tabindex", "0");
-    if palette {
-        root = root
-            .attr("aria-autocomplete", "list")
-            .attr("aria-expanded", "true")
-            .attr("aria-controls", list_id);
-    }
     if let CommandSurfaceKind::ContextMenu { x, y } = kind {
         root = root.attr(
             "style",
@@ -286,31 +252,15 @@ pub fn command_surface(
     let items = items.to_vec();
     let root = on_key(root, move |state: &mut CommandState, event| match kind {
         CommandSurfaceKind::ContextMenu { .. } => keyboard::in_menu(state, &items, &event),
-        CommandSurfaceKind::Palette | CommandSurfaceKind::Picker => {
-            keyboard::in_list(state, &items, kind, &event)
-        },
+        CommandSurfaceKind::Picker => keyboard::in_list(state, &items, &event),
     });
-    // A picker is a part of what it stands in. The others open over it.
+    // A picker is a part of what it stands in. A menu opens over it.
     let opens = kind != CommandSurfaceKind::Picker;
-    let scope = on_dismiss(
+    on_dismiss(
         focus_scope(root, opens.then(FocusScope::returning)),
         |_: &mut CommandState, _| CommandEvent::Dismiss,
     )
-    .enabled(opens);
-    // A combo box that is open says that it closes.
-    on_expand(scope, |_: &mut CommandState, event: ExpandEvent| {
-        (!event.expanded).then_some(CommandEvent::Dismiss)
-    })
-    .enabled(palette)
-}
-
-pub fn command_palette(
-    state: &CommandState,
-    items: &[CommandItem],
-) -> impl View<CommandState, CommandEvent, GenetCtx, Element = GenetElement>
-+ ElementView<CommandState, CommandEvent>
-+ use<> {
-    command_surface(state, items, CommandSurfaceKind::Palette)
+    .enabled(opens)
 }
 
 pub fn command_picker(
@@ -336,7 +286,6 @@ pub fn command_menu(
 impl CommandSurfaceKind {
     fn root_role(self) -> &'static str {
         match self {
-            Self::Palette => "combobox",
             Self::Picker => "listbox",
             Self::ContextMenu { .. } => "menu",
         }
@@ -344,7 +293,6 @@ impl CommandSurfaceKind {
 
     fn root_class(self) -> &'static str {
         match self {
-            Self::Palette => "command-surface command-palette action-list",
             Self::Picker => "command-surface command-picker",
             Self::ContextMenu { .. } => "command-surface command-menu",
         }
@@ -373,21 +321,10 @@ fn context_menu(
     (menu_rows(&menu, &[]), active)
 }
 
-/// The commands that a palette or a picker shows, each with its place among all of them.
-fn shown<'a>(
-    state: &CommandState,
-    items: &'a [CommandItem],
-    kind: CommandSurfaceKind,
-) -> Vec<(usize, &'a CommandItem)> {
-    let query = state.query.to_lowercase();
-    let found = |item: &CommandItem| {
-        kind != CommandSurfaceKind::Palette || item.label.to_lowercase().contains(&query)
-    };
-    items
-        .iter()
-        .enumerate()
-        .filter(|(_, item)| !item.is_separator() && found(item))
-        .collect()
+/// The commands that a picker shows, each with its place among all of them.
+fn shown(items: &[CommandItem]) -> Vec<(usize, &CommandItem)> {
+    let items = items.iter().enumerate();
+    items.filter(|(_, item)| !item.is_separator()).collect()
 }
 
 /// The highlighted command: the selected one, or the nearest after it that can be used, or the
@@ -399,57 +336,60 @@ fn highlighted(state: &CommandState, shown: &[(usize, &CommandItem)]) -> Option<
         .or_else(|| (0..shown.len()).find(usable))
 }
 
-/// The rows of a palette or a picker, and the id of the highlighted one.
-fn options(
-    state: &CommandState,
-    items: &[CommandItem],
-    kind: CommandSurfaceKind,
-) -> (Vec<MenuView<CommandState>>, String) {
-    let shown = shown(state, items, kind);
+/// The rows of a picker, and the id of the highlighted one.
+fn options(state: &CommandState, items: &[CommandItem]) -> (Vec<MenuView<CommandState>>, String) {
+    let shown = shown(items);
     let highlighted = highlighted(state, &shown);
-    let id = match kind {
-        CommandSurfaceKind::Palette => format!("{}-option", state.id),
-        _ => format!("{}-item", state.id),
-    };
+    let id = format!("{}-item", state.id);
     let rows = shown.iter().enumerate().map(|(position, (index, item))| {
-        option(
-            row_id(&id, &[*index]),
-            *index,
+        command_row(CommandRow {
+            id: row_id(&id, &[*index]).into(),
+            name: &item.label,
             item,
-            Some(position) == highlighted,
-            kind,
-        )
+            path: vec![*index],
+            highlighted: Some(position) == highlighted,
+        })
     });
     let active = highlighted.map_or(String::new(), |position| row_id(&id, &[shown[position].0]));
     (rows.collect(), active)
 }
 
-fn option(
-    id: String,
-    index: usize,
-    item: &CommandItem,
-    highlighted: bool,
-    kind: CommandSurfaceKind,
-) -> MenuView<CommandState> {
+/// A command in a list that commands are picked from.
+pub(crate) struct CommandRow<'a> {
+    pub(crate) id: AttrValue,
+    pub(crate) name: &'a str,
+    pub(crate) item: &'a CommandItem,
+    pub(crate) path: Vec<usize>,
+    pub(crate) highlighted: bool,
+}
+
+pub(crate) fn command_row<State>(row: CommandRow<'_>) -> Box<CommandRowView<State>>
+where
+    State: 'static,
+{
+    let CommandRow {
+        id,
+        name,
+        item,
+        path,
+        highlighted,
+    } = row;
     let unsaid = |class: &'static str, text: &str| {
-        el::<_, CommandState, CommandEvent>("span", text.to_owned())
+        el::<_, State, CommandEvent>("span", text.to_owned())
             .attr("class", class)
             .attr("aria-hidden", "true")
     };
-    let mut class = String::from("command-item");
-    if kind == CommandSurfaceKind::Palette {
-        class.push_str(" action-item");
-    }
-    if highlighted {
-        class.push_str(" selected");
-    }
+    let class = if highlighted {
+        "command-item selected"
+    } else {
+        "command-item"
+    };
     let bool = |on: bool| if on { "true" } else { "false" };
     let look = CommandState::LOOK;
-    let mut row = el::<_, CommandState, CommandEvent>(
+    let mut row = el::<_, State, CommandEvent>(
         "div",
         (
-            el::<_, CommandState, CommandEvent>("span", item.label.clone())
-                .attr("class", look.label),
+            el::<_, State, CommandEvent>("span", name.to_owned()).attr("class", look.label),
             item.disabled_reason
                 .as_deref()
                 .map(|reason| unsaid(look.reason, reason)),
@@ -472,13 +412,12 @@ fn option(
         row = row.attr("aria-description", reason.clone());
     }
     let disabled = item.disabled;
-    Box::new(on_click(
-        row,
-        move |_: &mut CommandState, _: PointerClick| {
-            (!disabled).then(|| CommandEvent::Activate(vec![index]))
-        },
-    ))
+    Box::new(on_click(row, move |_: &mut State, _: PointerClick| {
+        (!disabled).then(|| CommandEvent::Activate(path.clone()))
+    }))
 }
+
+type CommandRowView<State> = dyn AnyView<State, CommandEvent, GenetCtx, GenetElement>;
 
 #[path = "command_surface/keyboard.rs"]
 mod keyboard;

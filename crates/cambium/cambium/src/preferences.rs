@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 mod rows;
-pub use rows::{Preference, TEXT_SCALES};
+pub use rows::{Preference, TEXT_SCALES, preference_rows};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -86,6 +86,19 @@ impl PreferenceChoices {
             scheme: self.scheme.or(system.scheme),
             text_scale: scales.into_iter().flatten().find(is_a_scale).unwrap_or(1.0),
         }
+    }
+}
+
+/// What an app holds of both: the choices are its own to keep, the rest is told by its host.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct AppPreferences {
+    pub choices: PreferenceChoices,
+    pub system: Preferences,
+}
+
+impl AppPreferences {
+    pub fn now(self) -> Preferences {
+        self.choices.over(self.system)
     }
 }
 

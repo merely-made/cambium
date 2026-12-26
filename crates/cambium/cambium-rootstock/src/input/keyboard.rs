@@ -1,4 +1,4 @@
-use super::focused_text::{focus_is_secret, with_clipboard};
+use super::focused_text::with_clipboard;
 use super::*;
 
 impl<State, Logic, V, T> Host<State, Logic, V, T>
@@ -15,35 +15,21 @@ where
     }
 
     pub fn key(&mut self, press: &KeyPress) {
-        let trace = key_trace();
-        let secret = trace && self.s.runner.as_ref().is_some_and(focus_is_secret);
-        if trace {
-            let focus = self.s.runner.as_ref().and_then(|r| r.focus());
-            let mods = press.modifiers;
-            if secret {
-                eprintln!("[cambium-host] key in a secret field mods={mods:?} focus={focus:?}");
-            } else {
-                eprintln!(
-                    "[cambium-host] key {:?} text={:?} mods={mods:?} focus={focus:?}",
-                    press.key, press.text,
-                );
-            }
-        }
+        self.recorded_key(press, |host| host.press_key(press));
+    }
+
+    fn press_key(&mut self, press: &KeyPress) {
         if self.options.spatial_focus {
             if let Key::Named(NamedKey::Tab) = press.key {
                 if press.repeat {
                     return;
                 }
-                if trace {
-                    eprintln!("[cambium-host]   Tab down: spatial focus armed");
-                }
                 self.s.tab_held = true;
             } else if self.s.tab_held
                 && let Some(dir) = press.direction()
             {
-                let moved = self.input_layout_is_displayed() && self.focus_spatial(dir);
-                if trace {
-                    eprintln!("[cambium-host]   spatial {dir:?} moved={moved}");
+                if self.input_layout_is_displayed() && self.focus_spatial(dir) {
+                    self.handled_by(By::Focus);
                 }
                 return;
             }
@@ -53,26 +39,16 @@ where
                 return;
             };
             if (self.hooks.key_intercept)(runner, press) {
-                if trace {
-                    eprintln!("[cambium-host]   consumed by key_intercept");
-                }
+                self.handled_by(By::App);
                 self.after_dispatch();
                 return;
             }
         }
         if self.zoom_chord(press) {
-            if trace {
-                eprintln!(
-                    "[cambium-host]   zoom chord: ui_zoom now {}",
-                    self.ui_zoom()
-                );
-            }
+            self.handled_by(By::Zoom);
             return;
         }
         let Some(kev) = press.to_runner_key() else {
-            if trace {
-                eprintln!("[cambium-host]   dropped: no Cambium key and no text");
-            }
             return;
         };
         let kev = match self.s.runner.as_ref() {
@@ -80,22 +56,27 @@ where
             None => return,
         };
         if self.leaf_keyed(&kev) {
-            if trace {
-                eprintln!("[cambium-host]   taken by a leaf");
-            }
+            self.handled_by(By::Leaf);
             self.after_key();
             return;
-        }
-        if trace && !secret {
-            eprintln!("[cambium-host]   dispatching {:?}", kev.key);
         }
         let plan = self.plan_caret(press);
         let prevented = {
             let Some(runner) = self.s.runner.as_mut() else {
                 return;
             };
+            let before = runner.focus();
             runner.dispatch_key(kev);
-            runner.default_prevented()
+            let is_tab = press.key == Key::Named(NamedKey::Tab);
+            let by = if is_tab && runner.focus() != before {
+                By::Focus
+            } else {
+                By::View
+            };
+            let heard_by = before.unwrap_or_else(|| runner.root());
+            let prevented = runner.default_prevented();
+            self.note_dispatch(heard_by, by);
+            prevented
         };
         if press.opens_context_menu() {
             self.s.menu_taken = prevented || self.key_context_menu();
@@ -166,6 +147,8 @@ where
             None
         };
         if let Some(target) = scrolled {
+            self.aim_at_scrolled(target);
+            self.handled_by(By::Scrolling);
             self.s.touch.clear_inertia();
             self.s.scrollbar_fade.note(target, crate::Instant::now());
             if let Some(window) = self.s.window.as_ref() {
@@ -209,6 +192,7 @@ where
                         | "listbox"
                         | "option"
                         | "slider"
+                        | "spinbutton"
                         | "textbox"
                         | "searchbox"
                         | "link"

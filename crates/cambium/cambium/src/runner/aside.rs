@@ -1,4 +1,5 @@
-//! Moves what is open over the rest sideways, for a host that keeps it inside its window.
+//! Moves what is open over the rest sideways, tips included, for a host that keeps it inside its
+//! window.
 use super::*;
 use crate::attr_qual;
 
@@ -31,10 +32,18 @@ where
                 .ends_with(&aside.style)
                 .then_some(aside.by)
         };
-        self.layers
-            .iter()
-            .map(|layer| (layer.node, moved(layer.node).unwrap_or_default()))
+        let layers = self.layers.iter().map(|layer| layer.node);
+        layers
+            .chain(self.tips())
+            .map(|node| (node, moved(node).unwrap_or_default()))
             .collect()
+    }
+
+    /// A tip that is put away comes back where its styles put it.
+    pub(super) fn put_layer_back(&mut self, node: NodeId) {
+        if self.aside.contains_key(&node) {
+            self.move_layer(node, 0.0, (0.0, 0.0));
+        }
     }
 
     /// Moves an open layer to the right of where its styles put it. `margins` are the ones that it
@@ -54,9 +63,10 @@ where
             own.push_str(&style);
             self.aside.insert(node, Aside { by, margins, style });
         }
-        let layers = &self.layers;
-        self.aside
-            .retain(|node, _| layers.iter().any(|layer| layer.node == *node));
+        let (layers, tips) = (&self.layers, self.tips());
+        self.aside.retain(|node, _| {
+            tips.contains(node) || layers.iter().any(|layer| layer.node == *node)
+        });
         let mut dom = self.dom.borrow_mut();
         if own.is_empty() {
             dom.remove_attribute(node, attr_qual("style"));

@@ -6,7 +6,7 @@
 .cambium-scope-trail button.shell-control:hover:where(:not([aria-disabled=true])) { opacity:1; }
 .shell-control[aria-pressed=true] { background:var(--cambium-shell-control-pressed-background); color:var(--cambium-shell-control-pressed-text); }
 .shell-control[aria-disabled=true] { opacity:.45; }
-.shell-control:focus-visible { outline:1px solid currentColor; outline-offset:-1px; }
+.shell-control:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
 .shell-popup { --app-region:no-drag; display:flex; flex-direction:column; box-sizing:border-box; padding:var(--cambium-shell-popup-padding); gap:0; max-height:70vh; overflow-y:auto; background:var(--cambium-shell-popup-background); color:var(--cambium-shell-popup-text); border:1px solid var(--cambium-shell-popup-border); border-radius:var(--cambium-shell-popup-radius); }
 .shell-popup .shell-control { text-align:left; width:100%; min-height:var(--cambium-shell-popup-row-min-height); flex-shrink:0; }
 .cambium-source-binding { --app-region:no-drag; box-sizing:border-box; flex-shrink:0; min-width:0; padding:var(--cambium-source-binding-padding); color:var(--cambium-source-binding-text); border-bottom:1px solid var(--cambium-source-binding-border-bottom); }
@@ -81,20 +81,19 @@
 
 .read-query .field-caret { display:inline-block; width:0; height:1em; overflow:hidden; border-left:1px solid currentColor; vertical-align:text-bottom; }
 
-.checkbox, .toggle { box-sizing:border-box; display:inline-block; flex:0 0 auto; vertical-align:middle; margin:0 6px 0 0; border:2px solid currentColor; cursor:pointer; }
-.checkbox { width:16px; height:16px; border-radius:3px; }
-.toggle { width:30px; height:16px; border-radius:8px; }
-.checkbox .control-mark, .toggle .control-mark { display:block; box-sizing:border-box; border-radius:inherit; background:currentColor; }
-.checkbox .control-mark { width:8px; height:8px; margin:2px; border-radius:1px; visibility:hidden; }
+.checkbox, .toggle { box-sizing:border-box; display:inline-block; flex:0 0 auto; vertical-align:middle; width:24px; height:24px; margin:-4px 2px -4px -4px; cursor:pointer; }
+.toggle { width:38px; }
+.checkbox .control-frame, .toggle .control-frame { display:block; box-sizing:border-box; height:16px; margin:4px; border:2px solid currentColor; border-radius:3px; }
+.toggle .control-frame { border-radius:8px; }
+.checkbox:focus-visible, .toggle:focus-visible { outline-offset:-2px; }
+.checkbox .control-mark, .toggle .control-mark { display:block; box-sizing:border-box; width:8px; height:8px; margin:2px; border-radius:1px; background:currentColor; }
+.checkbox .control-mark { visibility:hidden; }
 .checkbox.checked .control-mark { visibility:visible; }
 .checkbox.mixed .control-mark { height:2px; margin:5px 2px; visibility:visible; }
-.toggle .control-mark { width:8px; height:8px; margin:2px; border-radius:4px; }
+.toggle .control-mark { border-radius:4px; }
 .toggle.checked .control-mark { margin-left:16px; }
-.toggle.checked { background:var(--cambium-toggle-checked-background); }
-.radio { display:flex; align-items:center; gap:var(--cambium-radio-gap); cursor:pointer; }
-.radio-indicator { position:relative; box-sizing:border-box; display:block; flex:0 0 auto; width:14px; height:14px; border:2px solid currentColor; border-radius:50%; }
-.radio.selected .radio-indicator::after { content:""; position:absolute; top:2px; left:2px; width:6px; height:6px; border-radius:50%; background:currentColor; }
-.checkbox[aria-disabled=true], .toggle[aria-disabled=true], .radio.disabled, .check-label.disabled .check-text { opacity:0.5; cursor:default; }
+.toggle.checked .control-frame { background:var(--cambium-toggle-checked-background); }
+.checkbox[aria-disabled=true], .toggle[aria-disabled=true], .check-label.disabled .check-text { opacity:0.5; cursor:default; }
 .check-label { display:inline-flex; align-items:center; box-sizing:border-box; min-height:var(--cambium-check-label-min-height); cursor:pointer; }
 .status-note { margin:2px 0 4px; }
 
@@ -102,10 +101,10 @@
 .range-scrubber-control { box-sizing:border-box; display:flex; height:24px; }
 .range-scrubber-track { box-sizing:border-box; height:2px; margin-top:8px; width:100%; background:var(--cambium-range-scrubber-track-background); }
 .range-scrubber-track::after { content:""; position:absolute; top:2px; left:var(--range-scrubber-thumb, 0%); width:10px; height:14px; margin-left:-5px; background:var(--cambium-range-scrubber-thumb-background); }
-.range-scrubber-pins { height:1.25em; position:relative; }
-.range-scrubber-pin { position:absolute; transform:translateX(-50%); white-space:nowrap; cursor:pointer; font-size:var(--cambium-range-scrubber-pin-font-size); }
+.range-scrubber-pins { height:24px; position:relative; }
+.range-scrubber-pin { line-height:24px; position:absolute; transform:translateX(-50%); white-space:nowrap; cursor:pointer; font-size:var(--cambium-range-scrubber-pin-font-size); }
 .range-scrubber:not(.disabled) .range-scrubber-disabled-reason { display:none; }
-.range-scrubber.disabled { opacity:0.55; }
+.range-scrubber.disabled > :not(.range-scrubber-disabled-reason) { opacity:0.55; }
 
 .cambium-read-toolbar .read-header { display:flex; align-items:center; gap:var(--cambium-read-toolbar-header-gap); min-height:var(--cambium-read-toolbar-header-min-height); flex-wrap:wrap; }
 .cambium-read-toolbar .read-header .shell-control { padding:var(--cambium-read-toolbar-header-control-padding); }
@@ -135,7 +134,7 @@
 .scope-down .scope-arrow { transform:rotate(135deg); }
 .scope-tooltip { position:absolute; top:100%; left:0; z-index:90; padding:var(--cambium-scope-tooltip-padding); width:210px; font-size:var(--cambium-scope-tooltip-font-size); white-space:normal; overflow-wrap:anywhere; background-color:var(--cambium-scope-tooltip-background); color:var(--cambium-scope-tooltip-text); border:1px solid var(--cambium-scope-tooltip-border); border-radius:var(--cambium-scope-tooltip-radius); }
 .cambium-scope-trail { display:flex; flex-direction:row; flex-wrap:nowrap; align-items:center; gap:var(--cambium-scope-trail-gap); min-width:0; color:var(--cambium-scope-trail-text); font-size:var(--cambium-scope-trail-font-size); white-space:nowrap; }
-.cambium-scope-trail button.shell-control { font-size:var(--cambium-scope-trail-button-font-size); min-height:var(--cambium-scope-trail-button-min-height); height:20px; padding:var(--cambium-scope-trail-button-padding); border-width:0px; background-color:transparent; opacity:.72; }
+.cambium-scope-trail button.shell-control { font-size:var(--cambium-scope-trail-button-font-size); min-height:var(--cambium-scope-trail-button-min-height); height:24px; padding:var(--cambium-scope-trail-button-padding); border-width:0px; background-color:transparent; opacity:.72; }
 .cambium-scope-trail > .shell-control { flex-shrink:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .cambium-scope-trail > span { flex:0 0 auto; white-space:nowrap; }
 .cambium-scope-trail [aria-current=location] { opacity:.85; flex:1 1 0; min-width:4ch; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
@@ -147,7 +146,7 @@
 .read-identity-warn { color:var(--cambium-read-identity-warn-text); border-color:currentColor; opacity:1; }
 .read-identity-title { flex:0 1 auto; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .read-identity-host { flex:0 2 auto; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; opacity:0.72; }
-.cambium-document-rail .tab-close { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; min-width:22px; min-height:var(--cambium-document-rail-tab-close-min-height); margin-left:5px; }
+.cambium-document-rail .tab-close { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; min-width:24px; min-height:var(--cambium-document-rail-tab-close-min-height); margin-left:5px; text-align:center; }
 
 .cambium-document-rail .frisket-tabbar[role=tablist] { height:26px; padding:0; background:transparent; }
 .cambium-document-rail .frisket-tab.tab { flex-grow:0; flex-basis:auto; max-width:220px; height:26px; padding:var(--cambium-document-rail-frisket-tab-padding); font-size:var(--cambium-document-rail-frisket-tab-font-size); color:var(--cambium-document-rail-frisket-tab-text); background:transparent; }

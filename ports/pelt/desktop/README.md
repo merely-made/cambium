@@ -23,6 +23,15 @@ the Appearance notice explains the failure, and a corrupt library disables
 editing until repaired. Canonical modes use Tabard's shared palette math;
 authored mode sheets enter the Chrome cascade as authored CSS.
 
+Pelt follows the contrast, text size and motion that a person has set for the
+whole system, and takes changes while it runs. The Appearance drawer has a row
+for each, whose first option leaves the matter to the system or the theme. What
+is chosen there holds for Pelt alone and is kept in `preferences.json` beside
+the appearance file; motion is part of the choice of a theme. Light or dark
+stays as chosen unless **As in the system** is picked. Larger text makes the
+whole window larger, the documents too. A receipt run leaves the system's
+preferences aside, so that its pictures don't depend on the computer.
+
 Workshop exports protect Pelt's active appearance file as well as the shared
 library and workshop preferences. Choosing an alias of those files, including
 symlinks or normalized paths, reports the protected destination and preserves

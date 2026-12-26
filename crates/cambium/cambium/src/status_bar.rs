@@ -271,6 +271,7 @@ where
             placement: PopoverPlacement::AboveEnd,
             open: state.open.as_deref() == Some(chip.key.as_str()),
             return_focus: state.return_focus.as_deref() == Some(chip.key.as_str()),
+            tooltip: false,
             trigger_attrs: vec![
                 ("class", "status-chip".to_owned()),
                 ("data-status-key", chip.key.clone()),

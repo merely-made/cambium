@@ -10,6 +10,9 @@ use meristem::{MessageCtx, MessageResult, Mut, View, ViewMarker};
 use crate::events::NativeOwner;
 use crate::{ElementView, GenetCtx, GenetElement};
 
+/// What every id begins with that was made here.
+pub const MADE_ID_PREFIX: &str = "cambium-";
+
 /// What an attribute says: a text, or the ids of parts of the view around it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AttrValue(Value);

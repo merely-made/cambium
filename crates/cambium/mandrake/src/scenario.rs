@@ -1,3 +1,4 @@
+use cambium::history::History;
 use cambium::{FileEvent, FileRequest, MemoryClipboard, OpenedFile, SharedClipboard};
 use cambium_rootstock::{FileAnswer, FileChooser};
 use std::{
@@ -5,6 +6,27 @@ use std::{
     path::{Path, PathBuf},
     rc::Rc,
 };
+
+/// How many steps a script that failed tells of.
+const LAST_STEPS: usize = 8;
+
+/// What was last done to the window. What was tried again and again is told once.
+pub(crate) fn last_steps(history: &History) -> impl Iterator<Item = String> + use<> {
+    let mut steps: Vec<(String, usize)> = Vec::new();
+    for record in history.records() {
+        let step = record.to_string();
+        match steps.last_mut() {
+            Some((last, times)) if *last == step => *times += 1,
+            _ => steps.push((step, 1)),
+        }
+    }
+    let before = steps.len().saturating_sub(LAST_STEPS);
+    let last = steps.into_iter().skip(before);
+    last.map(|(step, times)| match times {
+        1 => format!("history: {step}"),
+        _ => format!("history: {step}, {times} times"),
+    })
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LaneConfig {

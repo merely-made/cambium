@@ -8,6 +8,8 @@ use workbench::SettingsRef;
 
 pub const APPEARANCE_REFERENCE: &str = "pelt/appearance";
 pub const CHROME_THEME_SETTING: &str = "chrome.theme";
+/// The value of the theme's row that leaves light or dark to the system.
+pub(crate) const SCHEME_BY_SYSTEM: &str = "system";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AppearanceTheme {
@@ -67,12 +69,18 @@ impl AppearanceTheme {
             None => Self::Dark,
         }
     }
+
+    pub(crate) const fn of_scheme(dark: bool) -> Self {
+        if dark { Self::Dark } else { Self::Light }
+    }
 }
 
 pub struct AppearanceSettingsProvider<S> {
     store: S,
     #[cfg(feature = "livery")]
     tokens: crate::appearance_tokens::TokenOverrideFile,
+    #[cfg(feature = "livery")]
+    preferences: crate::appearance_preferences::PreferenceStore,
 }
 
 impl<S> AppearanceSettingsProvider<S> {
@@ -81,6 +89,8 @@ impl<S> AppearanceSettingsProvider<S> {
             store,
             #[cfg(feature = "livery")]
             tokens: Default::default(),
+            #[cfg(feature = "livery")]
+            preferences: Default::default(),
         }
     }
 
@@ -93,6 +103,38 @@ impl<S> AppearanceSettingsProvider<S> {
     #[cfg(feature = "livery")]
     pub fn tokens(&self) -> &crate::appearance_tokens::TokenOverrideFile {
         &self.tokens
+    }
+
+    #[cfg(feature = "livery")]
+    pub fn with_preferences(
+        mut self,
+        preferences: crate::appearance_preferences::PreferenceStore,
+    ) -> Self {
+        self.preferences = preferences;
+        self
+    }
+
+    #[cfg(feature = "livery")]
+    pub fn preferences(&self) -> &crate::appearance_preferences::PreferenceStore {
+        &self.preferences
+    }
+
+    #[cfg(feature = "livery")]
+    pub fn preferences_mut(&mut self) -> &mut crate::appearance_preferences::PreferenceStore {
+        &mut self.preferences
+    }
+
+    #[cfg(feature = "livery")]
+    fn scheme_by_system(&self) -> SettingOption {
+        self.preferences.scheme_by_system()
+    }
+
+    #[cfg(not(feature = "livery"))]
+    fn scheme_by_system(&self) -> SettingOption {
+        SettingOption {
+            value: SCHEME_BY_SYSTEM.into(),
+            label: "As in the system".into(),
+        }
     }
 
     pub fn store(&self) -> &S {
@@ -113,6 +155,12 @@ impl<S: ThemeChoiceStore> SettingsProvider for AppearanceSettingsProvider<S> {
         if reference.0 != APPEARANCE_REFERENCE {
             return Err(SettingsError::UnsupportedReference(reference.clone()));
         }
+        let choice = self.store.choice();
+        let theme = if choice.scheme_by_system {
+            SCHEME_BY_SYSTEM
+        } else {
+            AppearanceTheme::of(choice).as_str()
+        };
         let mut specs = vec![SettingSpec {
             id: CHROME_THEME_SETTING.into(),
             label: "Chrome theme".into(),
@@ -122,6 +170,7 @@ impl<S: ThemeChoiceStore> SettingsProvider for AppearanceSettingsProvider<S> {
             security: SettingSecurity::Ordinary,
             control: SettingControl::Choice {
                 options: vec![
+                    self.scheme_by_system(),
                     SettingOption {
                         value: "dark".into(),
                         label: "Dark".into(),
@@ -132,9 +181,11 @@ impl<S: ThemeChoiceStore> SettingsProvider for AppearanceSettingsProvider<S> {
                     },
                 ],
             },
-            value: SettingValue::Text(AppearanceTheme::of(self.store.choice()).as_str().into()),
+            value: SettingValue::Text(theme.into()),
         }];
-        specs.extend(crate::appearance_measures::measure_specs(&self.store.choice().measures));
+        specs.extend(crate::appearance_measures::measure_specs(&choice.measures));
+        #[cfg(feature = "livery")]
+        specs.extend(self.preferences.specs());
         Ok(specs)
     }
 
@@ -150,6 +201,10 @@ impl<S: ThemeChoiceStore> SettingsProvider for AppearanceSettingsProvider<S> {
         }
         if reference.0 != APPEARANCE_REFERENCE {
             return Err(SettingsError::UnsupportedReference(reference.clone()));
+        }
+        #[cfg(feature = "livery")]
+        if let Some(applied) = self.preferences.apply(setting_id, &value) {
+            return applied;
         }
         let mut measures = self.store.choice().measures;
         if let Some(applied) =
@@ -172,16 +227,23 @@ impl<S: ThemeChoiceStore> SettingsProvider for AppearanceSettingsProvider<S> {
                 message: "expected Text".into(),
             });
         };
-        let Some(theme) = AppearanceTheme::parse(&value) else {
-            return Err(SettingsError::InvalidValue {
-                setting_id: setting_id.into(),
-                message: "expected one of dark, light".into(),
-            });
-        };
-        let mut choice = theme.choice();
-        choice.fonts = self.store.choice().fonts.clone();
-        choice.measures = self.store.choice().measures;
-        choice.buttons = self.store.choice().buttons;
+        let mut choice = self.store.choice().clone();
+        if value.trim() == SCHEME_BY_SYSTEM {
+            choice.scheme_by_system = true;
+        } else {
+            let Some(theme) = AppearanceTheme::parse(&value) else {
+                return Err(SettingsError::InvalidValue {
+                    setting_id: setting_id.into(),
+                    message: "expected one of system, dark, light".into(),
+                });
+            };
+            choice = ThemeChoice {
+                fonts: choice.fonts,
+                measures: choice.measures,
+                buttons: choice.buttons,
+                ..theme.choice()
+            };
+        }
         self.store
             .set_choice(choice)
             .map_err(|error| SettingsError::Storage(error.to_string()))
@@ -213,6 +275,10 @@ mod tests {
             SettingControl::Choice {
                 options: vec![
                     SettingOption {
+                        value: "system".into(),
+                        label: "As in the system".into(),
+                    },
+                    SettingOption {
                         value: "dark".into(),
                         label: "Dark".into(),
                     },
@@ -223,6 +289,28 @@ mod tests {
                 ],
             }
         );
+    }
+
+    #[test]
+    fn a_theme_can_be_light_or_dark_as_in_the_system() {
+        let mut provider = AppearanceSettingsProvider::new(InMemoryThemeChoiceStore::default());
+        let mut choose = |value: &str| {
+            let value = SettingValue::Text(value.into());
+            provider
+                .apply(&reference(), CHROME_THEME_SETTING, value)
+                .unwrap();
+            let spec = provider.describe(&reference()).unwrap().swap_remove(0);
+            (spec.value, provider.store().choice().clone())
+        };
+        let text = |value: &str| SettingValue::Text(value.into());
+        let (value, choice) = choose("system");
+        let by_system = ThemeChoice {
+            scheme_by_system: true,
+            ..ThemeChoice::default()
+        };
+        assert_eq!((value, choice), (text("system"), by_system));
+        let light = AppearanceTheme::Light.choice();
+        assert_eq!(choose("light"), (text("light"), light));
     }
 
     #[test]

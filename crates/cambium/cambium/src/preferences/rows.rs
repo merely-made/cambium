@@ -6,6 +6,38 @@ use surface_api::settings::{
 };
 
 use super::*;
+use crate::{GenetCtx, GenetElement, OptionalAction, View, choice_row, el};
+
+/// A row for each of these preferences, for a settings page of the app's own. `on_choice` gets all
+/// that the person has chosen now, for the app to keep and to hand to its host.
+pub fn preference_rows<State, A, Output, F>(
+    choices: PreferenceChoices,
+    system: Preferences,
+    shown: &[Preference],
+    on_choice: F,
+) -> impl View<State, A, GenetCtx, Element = GenetElement> + use<State, A, Output, F>
+where
+    State: 'static,
+    A: 'static,
+    Output: OptionalAction<A> + 'static,
+    F: Fn(&mut State, PreferenceChoices) -> Output + Clone + 'static,
+{
+    let row = |preference: &Preference| {
+        let spec = choices.setting(*preference, system);
+        let (id, on_choice) = (spec.id.clone(), on_choice.clone());
+        choice_row(
+            &spec,
+            spec.label.clone(),
+            move |state: &mut State, value| {
+                let mut now = choices;
+                now.apply(&id, &value).expect("a row offers what it takes");
+                on_choice(state, now)
+            },
+        )
+    };
+    let rows: Vec<_> = shown.iter().map(row).collect();
+    el("div", rows).attr("class", "preference-rows")
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Preference {
@@ -98,7 +130,8 @@ impl Preference {
         Some(word.into())
     }
 
-    fn system_label(self, system: Preferences) -> String {
+    /// The words for leaving it to the system, with what that is now.
+    pub fn system_label(self, system: Preferences) -> String {
         let said = PreferenceChoices {
             motion: Some(system.motion),
             contrast: Some(system.contrast),
