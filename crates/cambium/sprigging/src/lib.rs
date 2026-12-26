@@ -9,6 +9,8 @@ use paint_list_api::{CommonPlacement, LayoutPoint, LayoutRect, RectItem};
 
 mod angle;
 mod arrange;
+mod button_shape;
+mod contour;
 mod dial;
 mod dimension;
 mod event;
@@ -19,6 +21,11 @@ mod splice;
 
 pub use angle::{AngleStrip, AngleStripMark};
 pub use arrange::{Placement, VirtualWindow};
+pub use button_shape::{
+    ButtonColors, ButtonEdge, ButtonFill, ButtonPaint, ButtonPress, ButtonShapeLeaf, ButtonState,
+    SINK_DEPTH, standing_out,
+};
+pub use contour::Contour;
 pub use dial::{Dial, DialColors, DialTurn};
 pub use dimension::{DimensionLine, DimensionLineTraversal};
 pub use event::{

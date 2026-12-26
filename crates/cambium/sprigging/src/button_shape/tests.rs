@@ -1,0 +1,206 @@
+use super::*;
+use crate::contour::Sides;
+use crate::{PaintCmd, check_splice};
+
+const CONTOURS: [&str; 8] = [
+    "rounded", "facets", "flare", "arch", "leaf", "ticket", "ribbon", "brace",
+];
+
+fn grey(level: f32) -> ColorF {
+    ColorF::new(level, level, level, 1.0)
+}
+
+fn paint() -> ButtonPaint {
+    ButtonPaint {
+        contour: Contour::Brace,
+        edge: ButtonEdge::Ends,
+        fill: ButtonFill::None,
+        press: ButtonPress::Contract,
+        strength: 0.55,
+        colors: ButtonColors {
+            accent: grey(0.1),
+            fill: grey(0.2),
+            on_fill: grey(0.9),
+            tint: grey(0.8),
+            disabled: grey(0.5),
+            focus: grey(0.4),
+        },
+        state: ButtonState::default(),
+    }
+}
+
+fn commands(paint: ButtonPaint) -> Vec<PaintCmd> {
+    let margin = 2.0 * ButtonShapeLeaf::MARGIN;
+    let mut commands = Vec::new();
+    let size = Size {
+        width: 90.0 + margin,
+        height: 28.0 + margin,
+    };
+    ButtonShapeLeaf::new(paint).paint(&mut PaintCx::new(&mut commands, size));
+    commands
+}
+
+fn span(points: &[P], axis: usize) -> (f32, f32) {
+    points.iter().fold((f32::MAX, f32::MIN), |(low, high), p| {
+        (low.min(p[axis]), high.max(p[axis]))
+    })
+}
+
+#[test]
+fn every_contour_fills_its_box_and_stays_in_it() {
+    for name in CONTOURS {
+        let contour = Contour::from_name(name).unwrap();
+        for strength in [0.0, 0.35, 0.55, 1.0] {
+            let points = Sides::all(&sides(contour, 90.0, 28.0, strength));
+            for (axis, length) in [(0, 90.0), (1, 28.0)] {
+                let (low, high) = span(&points, axis);
+                assert!(
+                    low > -0.05 && low < 0.6 && high < length + 0.05 && high > length - 0.6,
+                    "{name} at {strength}: {low} to {high} of {length}"
+                );
+            }
+        }
+    }
+    assert_eq!(Contour::from_name("blob"), None);
+}
+
+#[test]
+fn everything_a_button_draws_can_be_spliced() {
+    for contour in CONTOURS {
+        for edge in ["none", "outline", "inner", "ends", "stroke"] {
+            for fill in ["none", "tint", "solid"] {
+                for press in ["none", "contract", "sink", "flood"] {
+                    let look = ButtonPaint {
+                        contour: Contour::from_name(contour).unwrap(),
+                        edge: ButtonEdge::from_name(edge).unwrap(),
+                        fill: ButtonFill::from_name(fill).unwrap(),
+                        press: ButtonPress::from_name(press).unwrap(),
+                        state: ButtonState {
+                            press: 0.5,
+                            selected: true,
+                            shows_focus: true,
+                            ..ButtonState::default()
+                        },
+                        ..paint()
+                    };
+                    let commands = commands(look);
+                    assert!(!commands.is_empty());
+                    assert!(check_splice(&commands).is_ok(), "{look:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_leaf_paints_again_only_when_something_shows() {
+    let mut leaf = ButtonShapeLeaf::new(paint());
+    assert!(leaf.paint_dirty());
+    let size = Size {
+        width: 106.0,
+        height: 44.0,
+    };
+    leaf.paint(&mut PaintCx::new(&mut Vec::new(), size));
+    leaf.paint_as(paint());
+    assert!(!leaf.paint_dirty());
+    let mut hovered = paint();
+    hovered.state.hovered = true;
+    leaf.paint_as(hovered);
+    assert!(leaf.paint_dirty());
+}
+
+#[test]
+fn a_still_press_shades_and_does_not_move() {
+    let mut sunk = ButtonPaint {
+        press: ButtonPress::Sink,
+        ..paint()
+    };
+    sunk.state.press = 1.0;
+    assert_eq!(sunk.sink(), SINK_DEPTH);
+    sunk.state.still = true;
+    assert_eq!(sunk.sink(), 0.0);
+    assert_ne!(
+        commands(sunk),
+        commands(ButtonPaint {
+            press: ButtonPress::Sink,
+            ..paint()
+        })
+    );
+}
+
+#[test]
+fn a_button_with_no_press_looks_the_same_while_held() {
+    let resting = ButtonPaint {
+        press: ButtonPress::None,
+        ..paint()
+    };
+    let mut held = resting;
+    held.state.press = 1.0;
+    assert_eq!(commands(held), commands(resting));
+}
+
+#[test]
+fn states_change_more_than_the_fill() {
+    let resting = commands(paint());
+    for change in [
+        |state: &mut ButtonState| state.hovered = true,
+        |state: &mut ButtonState| state.selected = true,
+    ] {
+        let mut other = paint();
+        change(&mut other.state);
+        let other = commands(other);
+        assert!(other.len() > resting.len());
+        assert_ne!(other.last(), resting.last(), "the edge is stronger");
+    }
+}
+
+#[test]
+fn a_line_around_a_contour_keeps_its_distance() {
+    let away = |p: P, points: &[P]| {
+        let closest = (0..points.len()).map(|i| {
+            let (a, b) = (points[i], points[(i + 1) % points.len()]);
+            let along = [b[0] - a[0], b[1] - a[1]];
+            let length = (along[0] * along[0] + along[1] * along[1]).max(f32::EPSILON);
+            let part = ((p[0] - a[0]) * along[0] + (p[1] - a[1]) * along[1]) / length;
+            let part = part.clamp(0.0, 1.0);
+            (p[0] - a[0] - along[0] * part).hypot(p[1] - a[1] - along[1] * part)
+        });
+        closest.fold(f32::MAX, f32::min)
+    };
+    for name in CONTOURS {
+        let points = sides(Contour::from_name(name).unwrap(), 90.0, 28.0, 0.65).all();
+        for distance in [4.0, -3.0] {
+            let line = offset(&points, distance);
+            assert!(line.len() > 5, "{name}");
+            for p in &line {
+                let away = away(*p, &points);
+                assert!((away - distance.abs()).abs() < 0.1, "{name}: {away}");
+            }
+            let (low, high) = span(&line, 1);
+            // Inside, a pointed corner has no room for the line.
+            assert!(
+                distance < 0.0 || (high - low - 36.0).abs() < 0.9,
+                "{name}: {low} to {high}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_flood_leaves_the_label_its_contrast() {
+    let mut colors = paint().colors;
+    // Merely in the dark: vermilion on its tint, flooded with its deep red.
+    let hex = |rgb: [u8; 3]| {
+        let [r, g, b] = rgb.map(|part| f32::from(part) / 255.0);
+        ColorF::new(r, g, b, 1.0)
+    };
+    colors.accent = hex([0xE7, 0x62, 0x4B]);
+    colors.tint = hex([0x28, 0x24, 0x19]);
+    colors.fill = hex([0x6E, 0x16, 0x12]);
+    assert!(colors.most_flood() > 0.1, "{}", colors.most_flood());
+    colors.fill = colors.accent;
+    assert!(
+        colors.most_flood() < 0.1,
+        "a flood of the label's own colour hides it"
+    );
+}
