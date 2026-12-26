@@ -53,6 +53,7 @@ pub const WORKSPACE: ControlSheet = ControlSheet {
         Color "workspace-tabbar-border-bottom" ["--workspace-rule"] => "var(--tabard-color-surface-2)";
         Color "workspace-tab-text" ["--workspace-ink"] => "var(--tabard-color-text)";
         Color "workspace-tab-background" ["--workspace-surface"] => "var(--tabard-color-surface)";
+        Color "workspace-tab-hover-background" [] => "var(--tabard-color-surface-hover)";
         Color "workspace-tab-active-text" ["--workspace-selected-ink"] => "var(--tabard-color-on-tertiary)";
         Color "workspace-tab-active-background" ["--workspace-selected"] => "var(--tabard-color-tertiary)";
         Color "workspace-content-text" ["--workspace-ink"] => "var(--tabard-color-text)";

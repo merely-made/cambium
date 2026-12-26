@@ -46,6 +46,7 @@ fn envelope() -> PaintEnvelope {
             key: FontInstanceKey(IdNamespace(3), 9),
             data: Arc::new(vec![0, 1, 2, 3]),
             index: 0,
+            axes: Vec::new(),
         }],
         images: vec![ImageResource {
             key: ImageKey(IdNamespace(3), 10),

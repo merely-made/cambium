@@ -14,6 +14,7 @@
 .form-field-error { color:var(--cambium-form-field-error-text); font-size:var(--cambium-form-field-error-font-size); }
 [role="textbox"][aria-multiline="true"] { min-height:var(--cambium-text-field-multiline-min-height); box-sizing:border-box; max-width:100%; width:30rem; }
 .select-box:hover, .select-option:hover, .action-item:hover { background-color:var(--cambium-list-row-hover-background); }
+.command-item:hover:where(:not([aria-disabled="true"])), .selection-item:hover:where(:not([aria-disabled="true"])), .radio:hover:where(:not([aria-disabled="true"])), .tree-label:hover:where(:not([aria-disabled="true"])), .disclosure-trigger:hover:where(:not([aria-disabled="true"])), .accordion-trigger:hover:where(:not([aria-disabled="true"])), .detail-popover-trigger:hover:where(:not([aria-disabled="true"])), .tab:hover:where(:not(.frisket-tab):not([aria-disabled="true"])) { background-color:var(--cambium-list-row-hover-background); }
 .check-label, .radio { color:var(--cambium-choice-row-text); }
 .radio { display:block; padding:var(--cambium-choice-row-padding); }
 .checked, .selected { font-weight:700; }
