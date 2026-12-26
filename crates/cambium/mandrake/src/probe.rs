@@ -174,7 +174,10 @@ impl<P: Product> Driveable for Probe<'_, '_, P> {
     fn capture(&mut self, name: &str) -> bool {
         let path = self.lane.named_capture(name);
         match self.lane.arm_capture(self.ctx, name.to_owned(), path) {
-            Ok(()) => true,
+            Ok(()) => {
+                self.lane.conformance.survey::<P>(self.ctx, name);
+                true
+            },
             Err(why) => {
                 self.lane.errors.push(why);
                 false

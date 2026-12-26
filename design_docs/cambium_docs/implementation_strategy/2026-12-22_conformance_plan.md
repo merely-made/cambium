@@ -476,6 +476,7 @@ Still to come:
 | What has the focus looks different from when it has not | 2.4.7 |
 | A state shows to someone who can't tell colours apart | 1.4.1 |
 | All of a control can be scrolled to, and a window that scrolls down doesn't scroll sideways | 1.4.10 |
+| Words show to their end, and no others lie over them, also with more space between letters and lines | 1.4.4, 1.4.12 |
 | The tree says which language it is in | 3.1.1 |
 
 A finding names the rule, node, authored key, role, name and measured value. A waiver names the rule and node, and carries a reason.
@@ -483,9 +484,11 @@ A finding names the rule, node, authored key, role, name and measured value. A w
 - The rules that need only the tree are in `uxtree::conformance`. What has to be measured in a window comes from Rootstock's `conformance`: contrast, the size of targets, what covers a control, and which offered action nothing takes. `Host::conformance` and the desktop harness's `conformance` give the report.
 - Contrast is worked out from the paint list, letter by letter and edge by edge, against what is painted below. A picture, a gradient or a filter leaves that open, and the report says how much was left out.
 - In a script `conforms` checks the window as it stands, and `conforms in <control>` one control with all that is in it, such as a dialog that has opened. `waive <rule> <control> because <reason>` before it excuses one fault, for the next check only, and a waiver that excuses nothing fails. The report is in the lane's receipt.
-- The component catalog passes at both widths, and its script checks each state that it brings up. It is allowed one thing, with its reason: ARIA has no place for the buttons that close a tab. From right to left in a narrow window it is allowed a second one: the last column of its task table lies where Genet doesn't scroll to yet.
+- With `MANDRAKE_SURVEY=1` a script checks the window at each `capture` as well. The receipt has what that finds, and nothing fails by it, so the scripts that the apps have already tell how their windows stand.
+- The component catalog passes at both widths, and its script checks each state that it brings up. It is allowed one thing, with its reason: ARIA has no place for the buttons that close a tab. In a narrow window it is allowed the names of pane tabs that are cut off, until Genet draws the dots that their sheet asks for (`text-overflow`), and from right to left the last column of its tables, which lies where Genet doesn't scroll to yet.
 - All of a window is looked at, also what has to be scrolled to. For that the checker scrolls a layout of its own, so nothing moves on the screen. A small target is compared with what was in view together with it, and with a part of something only where that part is.
 - What no scrolling shows is worked out from the boxes around a control: what each of them cuts off, and how far it scrolls. Where an app takes the wheel itself, as a grid does for its rows, what its boxes cut off counts as shown, unless they scroll by their style. Of controls that lie in each other only the outermost is named. A window narrower than 320 px may scroll both ways, and of any other the parts that are too wide are named.
+- Words are cut off where a box that doesn't scroll ends before their last letter, or takes a part of their height. Dots at the end of a line (`text-overflow`) excuse that, as W3C's explanation of 1.4.12 does. So does a field, whose words move with its caret, and a box that its own style makes no more than 2 px wide or high, which hides them on purpose. Two lines lie over each other when letters share a third of their place and nothing opaque is painted between them.
 - Each stop of the Tab key gets the focus in that layout, is brought into view, and is painted with its ring and without. A button with a drawn shape draws its ring itself, so the checker draws it again with the focus and without. No difference is a fault (2.4.7), and so are a ring under 3 to 1 (1.4.11) and a stop that lies altogether under something else (2.4.11). A text field is excused from the first two: it shows a caret.
 - A tab, option, row, button or field that is selected, pressed, checked, current or invalid is held against the nearest one beside it that isn't, along both edges and through the middle. They have to differ by 3 to 1 somewhere (WCAG's G183), or by a sign or the weight of their words. A field that says in words what is wrong with it is excused.
 - A ring outside a control has the theme's focus colour. One inside a filled or clipping part lies inside it (`outline-offset: inset`) and has the colour of its text.
@@ -726,6 +729,12 @@ Found by building CF6 and by the checker in the whole window, 2026-12-26:
 - An icon that opens a popover showed its name beside it wherever the title bar's sheet was missing. `Popover::with_tooltip` puts the name in a tooltip, for everywhere but a title bar.
 - Genet takes a cell's padding off the width of its words, which don't have it, so the columns of a table that is no wider than its words touch. Its standards session has corrected that on its branch. The interaction history is as wide as its place, which leaves the columns room.
 
+Found by the rule for words, 2026-12-26:
+
+- With the spacing that a reader may set (WCAG 1.4.12) the words under a range scrubber lay over each other and reached past its end, and a pin was 17 px high, because its height came from its line. A pin is 24 px high and wide now, and its words stay within the track.
+- From right to left the columns of the interaction history lay over each other. Genet keeps a table that is wider than its box as narrow as the box there, and puts the first column on the left. Cambium's sheet gives the table the width of its words. The order of the columns waits for Genet.
+- Genet counts a box for scrolling where it was before `transform` moved it. A centred label at the end of a track could make a window scroll sideways by it. The pins start from the nearer end of the track for that reason.
+
 Found by operating the catalog from outside, 2026-12-26:
 
 - Genet refused a frame that took longer than five seconds, the app's own drawing included, and then every frame after it. A window that met this once, as on a busy machine, kept its last picture or none until it was closed. Genet waits for a late frame now and shows it when it comes. Its path for pages with WebGPU (`browser_frame.rs`) still gives up for good; only Genet's own Ortet uses that one.
@@ -768,6 +777,7 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-26: The checker finds words that are cut off and words that lie over each other (WCAG 1.4.4 and 1.4.12), also with the wider spacing that a reader may set. A slider's pins and the interaction history are corrected by it. With `MANDRAKE_SURVEY=1` any script of an app checks the window at each of its pictures and tells what it finds.
 - 2026-12-26: CF13 and the rest of CF7 and CF8 landed on main. Scripts work the catalog from outside on Windows, Linux and macOS and in Chromium, and what they found is corrected: a screen reader on Linux and macOS hears where the focus is, and a window on macOS says that it has the keyboard only when it does. Everything reads from right to left as well. A list or menu at the edge of the window opens where it can be seen. Two new rules look for states that only colour shows and for what no scrolling reaches. Pelt's toolbar, tabs, dividers and drawers take the keyboard.
 - 2026-12-26: CF6, CF10 and the rest of CF8 landed on main. The new controls are number, search, password and date fields, a combo box, list boxes, progress bars and meters, notices, dialogs, tooltips, links, tree grids, and a command palette with a real text field, which Knot uses. The checker goes through the whole window and measures the focus ring, and the catalog passes in each state that its script brings up. A history of what was done in a window says how it was done and what came of it, and never what was typed.
 - 2026-12-26: Pelt, Knot, Cleromancy, Turnstone, Woodshed, Hocket and Redshank follow the system's contrast, text size and motion. All but Turnstone have a row for each in their settings. An app needs two calls for it, `follow_preferences` and `preference_rows`.

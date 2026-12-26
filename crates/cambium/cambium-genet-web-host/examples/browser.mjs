@@ -32,6 +32,7 @@ export async function drive(name, checks) {
   const gone = new Promise((done) => child.on("exit", done));
   const portFile = join(profile, "DevToolsActivePort");
   for (let i = 0; i < 200 && !existsSync(portFile); i++) await pause(50);
+  if (!existsSync(portFile)) throw new Error("The browser did not start. Does it know all the flags?");
   await pause(100);
   const [port, path] = readFileSync(portFile, "utf8").trim().split("\n");
   const socket = new WebSocket(`ws://127.0.0.1:${port}${path.trim()}`);

@@ -193,7 +193,7 @@ fn scrubber(props: &RangeScrubber) -> ComponentView<Held, RangeScrubberEvent> {
             .attr("class", "range-scrubber-pin")
             .attr("role", "button")
             .attr("data-value", number(value))
-            .attr("style", format!("inset-inline-start: {}%;", track.percent(value)))
+            .attr("style", pin_style(track.percent(value)))
             // The slider's keys reach the same values, so Tab stops there alone.
             .attr("tabindex", "-1")
             .attr(FOCUS_FOR_ATTRIBUTE, part("control"));
@@ -217,6 +217,18 @@ fn scrubber(props: &RangeScrubber) -> ComponentView<Held, RangeScrubberEvent> {
     Box::new(with_ids(
         el("div", (track.on(control), marks, reason)).attr("class", class),
     ))
+}
+
+/// Puts a pin where its value is. The sheet moves it back by the same part of its own width, so the
+/// words of the first and the last one end with the track. It starts from the nearer end, because a
+/// box counts for scrolling where it was before it is moved.
+fn pin_style(at: f64) -> String {
+    let (side, at) = match at > 50.0 {
+        true => ("end", ((at - 100.0) * 1e6).round() / 1e6),
+        false => ("start", at),
+    };
+    let from = at.abs();
+    format!("inset-inline-{side}: {from}%; --range-scrubber-pin: {at}%;")
 }
 
 #[cfg(test)]

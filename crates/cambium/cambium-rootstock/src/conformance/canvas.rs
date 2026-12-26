@@ -291,6 +291,20 @@ impl Canvas {
         is_shown.then_some(at)
     }
 
+    /// Where a rectangle of a command is in the window. None if its middle is clipped away.
+    pub(super) fn shown_rect(&self, command: usize, local: [f32; 4]) -> Option<[f32; 4]> {
+        let [left, top, right, bottom] = local;
+        self.shown(command, [(left + right) / 2.0, (top + bottom) / 2.0])?;
+        let window = [0.0, 0.0, self.size[0], self.size[1]];
+        let out = &self.transforms[self.places[command].transform].out;
+        out.projected_bounds(local, window)
+    }
+
+    /// How opaque the layers let a command be.
+    pub(super) fn strength(&self, command: usize) -> f32 {
+        self.opacity(self.places[command].layer)
+    }
+
     fn is_through(&self, mut clip: Option<usize>, at: At) -> bool {
         while let Some(index) = clip {
             let around = &self.clips[index];

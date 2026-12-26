@@ -1,6 +1,7 @@
 use cambium::{
-    AnyView, GenetCtx, GenetElement, PointerClick, PointerEvent, PointerPhase, TextInput,
-    clickable, el, map_state, on_pointer, text, text_field,
+    AnyView, GRAPH_CANVAS_SWATCH_CSS, GenetCtx, GenetElement, GraphCanvasNode, GraphCanvasSubgraph,
+    GraphCanvasSwatch, PointerClick, PointerEvent, PointerPhase, TextInput, clickable, el,
+    graph_canvas_swatch, map_state, on_pointer, text, text_field,
 };
 use cambium_genet_winit_host::{
     Harness, Key, KeyPress, Modifiers, Motion, NamedKey, Preferences, ScrollAxis, ScrollTarget,
@@ -278,4 +279,65 @@ fn keyboard_scrolls_container_when_unclaimed_and_respects_interactive_focus() {
     let before_space = h.viewport_scroll().1;
     h.press_key(&KeyPress::new(Key::Named(NamedKey::Space)));
     assert_eq!(h.viewport_scroll().1, before_space);
+}
+
+/// A graph 300 px wide, in a place of its own in a row that scrolls.
+fn graph_in(place: &f32) -> Box<dyn AnyView<f32, (), GenetCtx, GenetElement>> {
+    let nodes = [0.1, 0.9]
+        .into_iter()
+        .enumerate()
+        .map(|(id, x)| GraphCanvasNode {
+            id,
+            kind: (),
+            position: (x, 0.5),
+            label: format!("Node {id}"),
+            key: Some(format!("node-{id}")),
+        });
+    let graph = GraphCanvasSubgraph {
+        nodes: nodes.collect(),
+        edges: Vec::new(),
+    };
+    let swatch = GraphCanvasSwatch::new(1, graph).with_size(300, 120);
+    let graph = graph_canvas_swatch(&swatch, |_: &mut f32, _: usize| {}, |_, _| {}, |_| {});
+    let place = el("div", graph).attr("style", format!("flex:none;width:{place}px"));
+    let row = el("div", place).attr("style", "display:flex;width:200px;overflow-x:auto");
+    // The window takes over how its outermost box scrolls, so the row stands in one.
+    Box::new(el("div", row.attr("class", "row")))
+}
+
+#[test]
+fn a_graph_scrolls_only_where_its_place_is_narrower_than_its_drawing() {
+    let view = graph_in as fn(&f32) -> _;
+    for (place, row_scrolls, graph_scrolls) in
+        [(310.0, 40.0, 0.0), (300.0, 40.0, 0.0), (160.0, 0.0, 40.0)]
+    {
+        let mut h = Harness::new(GRAPH_CANVAS_SWATCH_CSS, place, view);
+        h.layout_at(400.0, 300.0);
+        let find = |h: &Harness<f32, _, _>, selector: Selector| {
+            h.with_dom(|dom| taproot::matching_classes(dom, &selector)[0])
+        };
+        let row = find(&h, Selector::class("row"));
+        let graph = find(&h, Selector::class("graph-canvas-swatch-view"));
+        let button = find(&h, Selector::class("graph-canvas-swatch-expand"));
+        let last = Selector::class("graph-canvas-swatch-node").with_attr("data-key", "node-1");
+        let last = find(&h, last);
+        let button_at = h.painted_rect(button);
+
+        h.wheel_at(100.0, 60.0, 40.0, 0.0);
+        let scrolled = (h.element_scroll(row).0, h.element_scroll(graph).0);
+        assert_eq!(scrolled, (row_scrolls, graph_scrolls), "in {place} px");
+        if graph_scrolls > 0.0 {
+            h.wheel_at(100.0, 60.0, 1000.0, 0.0);
+            assert_eq!(
+                h.visible_rect(last),
+                h.painted_rect(last),
+                "the last node is in view"
+            );
+            assert_eq!(
+                h.painted_rect(button),
+                button_at,
+                "the button stays in its corner"
+            );
+        }
+    }
 }

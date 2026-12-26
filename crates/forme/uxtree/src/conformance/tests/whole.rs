@@ -23,6 +23,7 @@ fn a_rule_without_facts_is_named() {
         Rule::StateVisible,
         Rule::TargetSize,
         Rule::Reflow,
+        Rule::Words,
     ];
     assert_eq!(look(&Facts::default()), unknown);
     assert_eq!(look(&fine()), [Rule::TabStop]);

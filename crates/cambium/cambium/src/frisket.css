@@ -7,7 +7,7 @@
 .frisket-tab.active { color: var(--cambium-frisket-tab-active-text); background: var(--cambium-frisket-tab-active-background); }
 .frisket-tab :focus-visible { outline-color: currentColor; }
 .frisket-tab .tab-main { display: flex; align-items: center; flex-grow: 1; flex-shrink: 1; flex-basis: auto; min-width: 0; gap: inherit; }
-.frisket-label { flex-grow: 1; flex-shrink: 1; flex-basis: 0px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.frisket-label { flex-grow: 1; flex-shrink: 1; flex-basis: 0px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .frisket-close { flex-grow: 0; flex-shrink: 0; flex-basis: 28px; width: 28px; height: 28px; margin-inline-start: 4px; padding: var(--cambium-frisket-close-padding); text-align: center; font-size: var(--cambium-frisket-close-font-size); color: var(--cambium-frisket-close-text); }
 .frisket-close:hover { color: var(--cambium-frisket-close-hover-text); background: var(--cambium-frisket-close-hover-background); }
 .frisket-content { flex-grow: 1; flex-shrink: 1; flex-basis: 0px; min-height: 0; background: var(--cambium-frisket-content-background); }

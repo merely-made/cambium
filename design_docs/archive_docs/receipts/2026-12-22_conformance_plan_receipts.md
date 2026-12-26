@@ -385,3 +385,28 @@ it says otherwise:
   compiler.
 - The actions page in Chromium: 126 of 126 with WebGPU, with the portable renderer and with WebGL.
   The actions program on Windows through UI Automation: 32 of 32.
+
+The rule for words (CF8) and the survey at each picture of a script, on the commit that adds this
+section, with Genet 0cc5ea12ae0 and Netrender 5296b447, Windows, debug build:
+
+- The catalog with all 21 rules in its 24 themes at 1180 px, at compact and roomy density, 320 px,
+  with text at 200%, with the spacing of WCAG 1.4.12 at 1180 and 320 px, and from right to left at
+  420 and 1180 px: no faults but the waived ones, and each waiver excuses something. The first run
+  had found the names of three pane tabs cut off by 21 to 37 px, the words under a range scrubber
+  over each other and past its end, its pins 17 px high, and the columns of the interaction history
+  over each other from right to left.
+- About 100 more of its first findings from right to left were its own mistake: it guessed how wide
+  the last letter of a run is. A run ends where the next one on its line begins now.
+- The test programs of `cargo test --workspace`, one after another: 2,518 passed, 34 ignored, in
+  127 programs, and the same 1 failed.
+- The apps on 17de7c45, the landing before this one, each on the newest mains, Windows, debug build:
+  Turnstone 2,437 passed, 25 ignored, and 1 failed that failed before (`capture_conflict_fixture`,
+  whose JSON file has Windows line ends). Knot 884 passed, 7 ignored, and 2 failed that failed
+  before (`store_bytes`, line ends). Woodshed's libraries 1,835 passed, 1 ignored, and 5 failed
+  that failed before (`ringdown-session` `patterns::tests`). Its desktop app 282 passed, 10 ignored,
+  and 6 failed: 5 that failed before, and `narrow_stage_preserves_graph_width_and_horizontal_scroll`,
+  which was right.
+- That one: since 4696ac4f a graph swatch scrolled itself, so that in a place exactly as wide as its
+  drawing (520 px in Woodshed) it scrolled by the 2 px of its border, and took the first turn of the
+  wheel. A part inside its border scrolls now, and nothing does where the drawing fits. A test in
+  `touch_and_scroll.rs` has a drawing of 300 px in places of 310, 300 and 160 px.

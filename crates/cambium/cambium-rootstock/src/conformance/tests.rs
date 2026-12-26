@@ -9,6 +9,8 @@ use cambium::{
 use super::*;
 use crate::{HostHooks, HostOptions, HostState, HostWake, Runner, ScriptedDom};
 
+mod words;
+
 type Built = Box<dyn AnyView<TextInput, (), GenetCtx, GenetElement>>;
 type Make = fn(&TextInput) -> Built;
 type Shown = Host<TextInput, Make, Built>;

@@ -176,7 +176,7 @@ pub(super) fn stretches(commands: &[PaintCmd], marks: &[Content]) -> (Stretches,
     (stretches, texts)
 }
 
-fn texts(window: &Window<'_>, owner: NodeId) -> impl Iterator<Item = NodeId> {
+pub(super) fn texts(window: &Window<'_>, owner: NodeId) -> impl Iterator<Item = NodeId> {
     let children = window.dom.dom_children(owner);
     children.filter(|node| window.is_text(*node))
 }
@@ -198,12 +198,15 @@ fn words(window: &Window<'_>, owner: u64, run: &TextRunItem) -> Option<(NodeId, 
     } else {
         Seen::Text
     };
-    let own = texts(window, owner).find(|text| window.said(*text).is_some());
-    let around = || {
-        let is_said = |node: &NodeId| window.said(*node).is_some_and(|said| !is_plain(said));
-        window.chain(owner).find(is_said)
-    };
-    Some((own.or_else(around)?, of))
+    Some((sayer(window, owner)?, of))
+}
+
+/// What says the words of an element in the published tree.
+pub(super) fn sayer(window: &Window<'_>, owner: NodeId) -> Option<NodeId> {
+    let is_said = |node: &NodeId| window.said(*node).is_some_and(|said| !is_plain(said));
+    let mut own = texts(window, owner);
+    let own = own.find(|text| window.said(*text).is_some());
+    own.or_else(|| window.chain(owner).find(is_said))
 }
 
 pub(super) fn is_bold(window: &Window<'_>, node: NodeId) -> bool {

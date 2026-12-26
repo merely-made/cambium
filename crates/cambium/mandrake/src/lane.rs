@@ -144,7 +144,7 @@ impl<P: Product> Lane<P> {
             misses: RefCell::new(Vec::new()),
             clicks: crate::Clicks::default(),
             asked: None,
-            conformance: Default::default(),
+            conformance: crate::conform::Conformance::from_env(),
             exit_code,
             frame_limit: None,
             frames: 0,
@@ -780,7 +780,12 @@ impl<P: Product> Lane<P> {
                 .iter()
                 .cloned(),
         );
-        lines.extend(self.conformance.checks.iter().map(|check| check.line()));
+        lines.extend(
+            self.conformance
+                .checks
+                .iter()
+                .flat_map(|check| check.lines()),
+        );
         for c in &self.records {
             lines.push(format!(
                 "capture {} {}x{} digest={:016x}{}{}",
