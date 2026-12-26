@@ -86,6 +86,7 @@
 .instrument-workspace .workspace-pane-state[data-state=selected] { color: var(--cambium-workspace-pane-state-selected-text); }
 .instrument-workspace .frisket-tabbar { background: var(--cambium-workspace-tabbar-background); border-bottom: 1px solid var(--cambium-workspace-tabbar-border-bottom); }
 .instrument-workspace .frisket-tab { border-radius: 0; color: var(--cambium-workspace-tab-text); background: var(--cambium-workspace-tab-background); }
+.instrument-workspace .frisket-tab:hover { background: var(--cambium-workspace-tab-hover-background); }
 .instrument-workspace .frisket-tab.active { color: var(--cambium-workspace-tab-active-text); background: var(--cambium-workspace-tab-active-background); }
 .instrument-workspace .frisket-content { color: var(--cambium-workspace-content-text); background: var(--cambium-workspace-content-background); }
 .instrument-workspace .frisket-divider, .instrument-workspace .split-divider { background: var(--cambium-workspace-divider-background); }

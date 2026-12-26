@@ -2,6 +2,8 @@
 .shell-leading, .shell-trailing, .shell-projections { display:flex; align-items:center; flex:0 0 auto; gap:var(--cambium-shell-toolbar-group-gap); }
 .shell-location { display:flex; flex:1 1 0; min-width:0; }
 .shell-control { --app-region:no-drag; box-sizing:border-box; background:transparent; color:inherit; border:0; border-radius:var(--cambium-shell-control-radius); font-family:var(--cambium-shell-control-font); font-size:var(--cambium-shell-control-font-size); line-height:var(--cambium-shell-control-line-height); min-height:var(--cambium-shell-control-min-height); padding:var(--cambium-shell-control-padding); white-space:nowrap; }
+.shell-control:hover:where(:not([aria-disabled=true])), .cambium-read-toolbar .read-header .shell-control:hover:where(:not([aria-disabled=true])), .cambium-scope-controls button.shell-control:hover:where(:not([aria-disabled=true])), .cambium-scope-trail button.shell-control:hover:where(:not([aria-disabled=true])) { background-color:var(--cambium-shell-control-hover-background); }
+.cambium-scope-trail button.shell-control:hover:where(:not([aria-disabled=true])) { opacity:1; }
 .shell-control[aria-pressed=true] { background:var(--cambium-shell-control-pressed-background); color:var(--cambium-shell-control-pressed-text); }
 .shell-control[aria-disabled=true] { opacity:.45; }
 .shell-control:focus-visible { outline:1px solid currentColor; outline-offset:-1px; }
@@ -149,6 +151,7 @@
 
 .cambium-document-rail .frisket-tabbar[role=tablist] { height:26px; padding:0; background:transparent; }
 .cambium-document-rail .frisket-tab.tab { flex-grow:0; flex-basis:auto; max-width:220px; height:26px; padding:var(--cambium-document-rail-frisket-tab-padding); font-size:var(--cambium-document-rail-frisket-tab-font-size); color:var(--cambium-document-rail-frisket-tab-text); background:transparent; }
+.cambium-document-rail .frisket-tab.tab:hover { background:var(--cambium-document-rail-frisket-tab-hover-background); }
 .cambium-document-rail .frisket-tab.active.selected { color:var(--cambium-document-rail-frisket-tab-active-text); background:var(--cambium-document-rail-frisket-tab-active-background); border-bottom:1px solid var(--cambium-document-rail-frisket-tab-active-border-bottom); }
 
 .cambium-document-rail .tab { display:flex; flex:0 1 auto; min-width:0; max-width:220px; overflow:hidden; }
