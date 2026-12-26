@@ -181,6 +181,7 @@ impl<S: ThemeChoiceStore> SettingsProvider for AppearanceSettingsProvider<S> {
         let mut choice = theme.choice();
         choice.fonts = self.store.choice().fonts.clone();
         choice.measures = self.store.choice().measures;
+        choice.buttons = self.store.choice().buttons;
         self.store
             .set_choice(choice)
             .map_err(|error| SettingsError::Storage(error.to_string()))

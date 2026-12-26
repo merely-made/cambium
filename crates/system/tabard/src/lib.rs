@@ -4,6 +4,7 @@
 pub mod appearance;
 pub mod artifact;
 pub mod library;
+pub mod look;
 pub mod measures;
 mod paper;
 pub use paper::PaperInk;
@@ -14,6 +15,10 @@ pub mod theme_styles;
 pub mod typography;
 pub mod workshop;
 pub use measures::{Density, MeasureChoice, Measures, Motion, Roundness};
+pub use look::{
+    ButtonKind, ButtonLook, ButtonLookChoice, ButtonShape, ButtonShapeChoice, Contour, Edge, Fill,
+    NamedLook, Press, Strength,
+};
 pub use theme_styles::{ThemeFontStyle, Typography};
 mod reading;
 pub use reading::{ReadingAnchor, ReadingPreferences, ReadingProjections, ReadingTrail};
@@ -63,8 +68,12 @@ pub struct Theme {
     pub typography: Typography,
     #[serde(default, skip_serializing_if = "CategoryOverrides::is_empty")]
     pub categories: CategoryOverrides,
+    #[serde(default, skip_serializing_if = "AccentOverrides::is_empty")]
+    pub accents: AccentOverrides,
     #[serde(default, skip_serializing_if = "Measures::is_default")]
     pub measures: Measures,
+    #[serde(default, skip_serializing_if = "ButtonLook::is_default")]
+    pub buttons: ButtonLook,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,9 +85,38 @@ impl CategoryOverrides {
     }
 }
 
-pub fn gated_roles(palette: &Palette, overrides: &CategoryOverrides) -> GatedRoles {
+/// An accent that a theme names itself, where the one derived from its seeds isn't the colour it
+/// wants. High contrast keeps the derived one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AccentOverrides {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub light: Option<Srgb>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dark: Option<Srgb>,
+}
+
+impl AccentOverrides {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub fn in_mode(&self, dark: bool, high_contrast: bool) -> Option<Srgb> {
+        let named = if dark { self.dark } else { self.light };
+        named.filter(|_| !high_contrast)
+    }
+}
+
+pub fn gated_roles(
+    palette: &Palette,
+    overrides: &CategoryOverrides,
+    accent: Option<Srgb>,
+) -> GatedRoles {
     let mut roles = derive_gated_roles(palette);
     let grounds = [palette.bg, palette.surface];
+    if let Some(accent) = accent {
+        roles.accent = tinct::gated::gate(accent, &grounds, tinct::gated::TEXT_FLOOR);
+    }
     for (slot, chosen) in roles.category.iter_mut().zip(overrides.0) {
         if let Some(color) = chosen {
             *slot = tinct::gated::gate(color, &grounds, tinct::gated::MARK_FLOOR);
@@ -99,7 +137,9 @@ impl Theme {
             mode_sheets: BTreeMap::new(),
             typography: Typography::default(),
             categories: CategoryOverrides::default(),
+            accents: AccentOverrides::default(),
             measures: Measures::default(),
+            buttons: ButtonLook::default(),
         }
     }
 
@@ -107,6 +147,10 @@ impl Theme {
         self.mode_sheets
             .get(&mode.as_key())
             .filter(|rules| !rules.is_empty())
+    }
+
+    fn own_accent(&self) -> Option<Srgb> {
+        self.accents.in_mode(self.seeds.dark, self.high_contrast)
     }
 
     pub fn palette(&self) -> Palette {
@@ -130,10 +174,16 @@ impl Theme {
 
     pub fn css_custom_properties(&self) -> String {
         format!(
-            "{}{}{}",
-            custom_properties(self.palette(), self.syntax_palette(), &self.categories),
+            "{}{}{}{}",
+            custom_properties(
+                self.palette(),
+                self.syntax_palette(),
+                &self.categories,
+                self.own_accent(),
+            ),
             self.typography.css_custom_properties(),
-            self.measures.css_custom_properties()
+            self.measures.css_custom_properties(),
+            self.buttons.css_custom_properties()
         )
     }
 
@@ -313,10 +363,10 @@ pub struct DtcgGatedGroup {
 }
 
 impl DtcgGatedGroup {
-    fn new(palette: Palette, categories: &CategoryOverrides) -> Self {
+    fn new(palette: Palette, categories: &CategoryOverrides, accent: Option<Srgb>) -> Self {
         Self {
             description: "Tinct-derived roles gated against bg and surface (derive_gated_roles): 4.5:1 for accent, 3:1 for focus, border-strong and category marks; border is decorative.".to_owned(),
-            roles: gated_roles(&palette, categories)
+            roles: gated_roles(&palette, categories, accent)
                 .named()
                 .into_iter()
                 .map(|(name, value)| (name.to_owned(), value.into()))

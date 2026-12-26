@@ -543,6 +543,7 @@ impl WorkshopState {
             let mut appearance = appearance.clone();
             appearance.typography = self.draft_theme().typography.clone();
             appearance.categories = self.draft_theme().categories;
+            appearance.buttons = self.draft_theme().buttons;
             return appearance;
         }
         let mut theme = source.clone();

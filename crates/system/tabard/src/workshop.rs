@@ -145,7 +145,12 @@ impl ThemeDraft {
         match edit {
             Edit::Name(name) => next.name = name,
             Edit::Typography(typography) => next.typography = typography,
-            Edit::Seeds(seeds) => next.seeds = seeds,
+            Edit::Seeds(seeds) => {
+                if seeds.primary != next.seeds.primary {
+                    next.accents = Default::default();
+                }
+                next.seeds = seeds;
+            },
             Edit::Harmony(harmony) => next.harmony = harmony,
             Edit::HighContrast(high_contrast) => next.high_contrast = high_contrast,
             Edit::DefaultMode(mode) => {
@@ -206,6 +211,9 @@ impl ThemeDraft {
             }
             if !self.draft.measures.is_default() {
                 sheets.push(self.draft.measures.css_custom_properties());
+            }
+            if !self.draft.buttons.is_default() {
+                sheets.push(self.draft.buttons.css_custom_properties());
             }
             sheets.extend(rules.clone());
             return Ok(Preview::Stylesheet(sheets));

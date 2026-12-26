@@ -6,6 +6,7 @@ impl DtcgColorGroup {
             theme,
             palette,
             theme.syntax_palette(),
+            theme.own_accent(),
             DtcgDerivation {
                 crate_name: "tinct".to_owned(),
                 function: "derive_palette".to_owned(),
@@ -18,6 +19,7 @@ impl DtcgColorGroup {
         theme: &Theme,
         palette: Palette,
         syntax: SyntaxPalette,
+        accent: Option<Srgb>,
         derivation: DtcgDerivation,
     ) -> Self {
         let pair = PaperInk::from(palette);
@@ -54,7 +56,7 @@ impl DtcgColorGroup {
             on_tertiary: palette.on_tertiary.into(),
             success: published(palette).success.into(),
             danger: published(palette).danger.into(),
-            gated: DtcgGatedGroup::new(palette, &theme.categories),
+            gated: DtcgGatedGroup::new(palette, &theme.categories, accent),
             syntax: syntax.into(),
         }
     }

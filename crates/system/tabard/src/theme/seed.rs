@@ -2,7 +2,7 @@ use crate::theme::data::ThemeData;
 use tinct::oklch::Oklch;
 use tinct::{ModeProfile, Seeds, Srgb, best_on, contrast, derive_palette_with, mix};
 
-use crate::Theme;
+use crate::{AccentOverrides, Theme};
 use crate::theme::chrome::ChromeTheme;
 use crate::theme::edge_style::{
     EdgeAccessibilityMode, ThemeAccessibilitySupport, ThemeContract, ThemeEdgeTokens,
@@ -308,6 +308,12 @@ pub fn builtin_token_sets() -> Vec<ThemeTokenSet> {
     builtin_defs().iter().map(derive_from_def).collect()
 }
 
+/// Merely's maroon derives a dusty rose in the dark, so dark mode has a vermilion of its own.
+const MERELY_ACCENTS: AccentOverrides = AccentOverrides {
+    light: None,
+    dark: Some(Srgb::rgb(0xE7, 0x62, 0x4B)),
+};
+
 pub fn builtin_defs() -> Vec<Theme> {
     let (pr, se, te, ok, no) = slate_triad();
     vec![
@@ -331,7 +337,9 @@ pub fn builtin_defs() -> Vec<Theme> {
             mode_sheets: Default::default(),
             typography: Default::default(),
             categories: Default::default(),
+            accents: Default::default(),
             measures: Default::default(),
+            buttons: Default::default(),
         },
         Theme {
             id: THEME_ID_DARK.to_string(),
@@ -353,7 +361,9 @@ pub fn builtin_defs() -> Vec<Theme> {
             mode_sheets: Default::default(),
             typography: Default::default(),
             categories: Default::default(),
+            accents: Default::default(),
             measures: Default::default(),
+            buttons: Default::default(),
         },
         Theme {
             id: THEME_ID_LIGHT.to_string(),
@@ -375,7 +385,9 @@ pub fn builtin_defs() -> Vec<Theme> {
             mode_sheets: Default::default(),
             typography: Default::default(),
             categories: Default::default(),
+            accents: Default::default(),
             measures: Default::default(),
+            buttons: Default::default(),
         },
         Theme {
             id: THEME_ID_HIGH_CONTRAST.to_string(),
@@ -397,7 +409,9 @@ pub fn builtin_defs() -> Vec<Theme> {
             mode_sheets: Default::default(),
             typography: Default::default(),
             categories: Default::default(),
+            accents: Default::default(),
             measures: Default::default(),
+            buttons: Default::default(),
         },
         Theme {
             id: THEME_ID_MERELY.to_string(),
@@ -419,7 +433,9 @@ pub fn builtin_defs() -> Vec<Theme> {
             mode_sheets: Default::default(),
             typography: Default::default(),
             categories: Default::default(),
+            accents: MERELY_ACCENTS,
             measures: Default::default(),
+            buttons: Default::default(),
         },
         Theme {
             id: THEME_ID_GRAPHSHELL_NIGHT.to_string(),
@@ -441,7 +457,9 @@ pub fn builtin_defs() -> Vec<Theme> {
             mode_sheets: Default::default(),
             typography: Default::default(),
             categories: Default::default(),
+            accents: Default::default(),
             measures: Default::default(),
+            buttons: Default::default(),
         },
     ]
 }

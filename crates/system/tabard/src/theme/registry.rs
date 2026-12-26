@@ -292,7 +292,9 @@ impl ThemeRegistry {
             mode_sheets: src.mode_sheets,
             typography: src.typography,
             categories: src.categories,
+            accents: src.accents,
             measures: src.measures,
+            buttons: src.buttons,
         };
         self.add_user_theme(def.clone()).ok()?;
         Some(def)

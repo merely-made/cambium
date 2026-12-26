@@ -4,6 +4,7 @@ pub(super) fn custom_properties(
     palette: Palette,
     syntax: SyntaxPalette,
     categories: &CategoryOverrides,
+    accent: Option<Srgb>,
 ) -> String {
     let mut stylesheet = String::from(":root {\n");
     for role in color_roles(published(palette)) {
@@ -13,7 +14,7 @@ pub(super) fn custom_properties(
         stylesheet.push_str(&css_color(role.value));
         stylesheet.push_str(";\n");
     }
-    for (name, value) in gated_roles(&palette, categories).named() {
+    for (name, value) in gated_roles(&palette, categories, accent).named() {
         stylesheet.push_str("  --tabard-color-");
         stylesheet.push_str(name);
         stylesheet.push_str(": ");

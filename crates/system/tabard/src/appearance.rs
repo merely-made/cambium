@@ -52,19 +52,21 @@ pub struct ResolvedThemeChoice {
     pub resolved: ThemeChoice,
     pub theme: Theme,
     pub measures: crate::Measures,
+    pub buttons: crate::ButtonLook,
     pub presentation: ThemePresentation,
     pub diagnostics: Vec<ThemeChoiceDiagnostic>,
 }
 
 impl Theme {
     pub fn presentation_for_mode(&self, mode: &Mode) -> Result<ThemePresentation, ModeExportError> {
-        self.presentation_with_measures(mode, self.measures)
+        self.presentation_with(mode, self.measures, self.buttons)
     }
 
-    pub fn presentation_with_measures(
+    pub fn presentation_with(
         &self,
         mode: &Mode,
         measures: crate::Measures,
+        buttons: crate::ButtonLook,
     ) -> Result<ThemePresentation, ModeExportError> {
         if let Some(rules) = self.mode_sheet(mode) {
             validate_definition(self).map_err(ModeExportError::InvalidTheme)?;
@@ -76,6 +78,9 @@ impl Theme {
             if !measures.is_default() {
                 sheets.push(measures.css_custom_properties());
             }
+            if !buttons.is_default() {
+                sheets.push(buttons.css_custom_properties());
+            }
             sheets.extend(rules.clone());
             return Ok(ThemePresentation::AuthoredStylesheet(sheets));
         }
@@ -83,7 +88,7 @@ impl Theme {
             validate_definition(self).map_err(ModeExportError::InvalidTheme)?;
         }
         self.palette_for_mode(mode)
-            .map(|palette| ThemePresentation::Derived(ModePalette { measures, ..palette }))
+            .map(|palette| ThemePresentation::Derived(ModePalette { measures, buttons, ..palette }))
     }
 }
 
@@ -120,16 +125,19 @@ pub fn resolve_theme_choice(
         mode = default;
     }
     let measures = choice.measures.over(theme.measures);
-    let presentation = theme.presentation_with_measures(&mode, measures)?;
+    let buttons = choice.buttons.over(theme.buttons);
+    let presentation = theme.presentation_with(&mode, measures, buttons)?;
     Ok(ResolvedThemeChoice {
         requested: choice.clone(),
         resolved: ThemeChoice {
             fonts: choice.fonts.clone(),
             measures: choice.measures,
+            buttons: choice.buttons,
             ..ThemeChoice::new(theme.id.clone(), Some(mode))
         },
         theme,
         measures,
+        buttons,
         presentation,
         diagnostics,
     })

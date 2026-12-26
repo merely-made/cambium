@@ -2147,6 +2147,7 @@ impl WorkspaceApp {
         let choice = self.appearance.store().choice();
         let application_fonts = choice.fonts.clone();
         let application_measures = choice.measures;
+        let application_buttons = choice.buttons;
         let mut choice = if mode {
             let Some(selected) = self.theme_catalog.modes(choice).get(index).cloned() else {
                 return false;
@@ -2163,6 +2164,7 @@ impl WorkspaceApp {
         };
         choice.fonts = application_fonts;
         choice.measures = application_measures;
+        choice.buttons = application_buttons;
         match self
             .theme_catalog
             .apply_choice(self.appearance.store_mut().as_mut(), choice)

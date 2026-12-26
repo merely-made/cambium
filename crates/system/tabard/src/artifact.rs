@@ -19,21 +19,25 @@ pub struct ModePalette {
     pub syntax: SyntaxPalette,
     pub typography: crate::Typography,
     pub categories: crate::CategoryOverrides,
+    /// The accent the theme names for this mode, if it does.
+    pub accent: Option<tinct::Srgb>,
     pub measures: crate::Measures,
+    pub buttons: crate::ButtonLook,
 }
 
 impl ModePalette {
     pub fn gated_roles(&self) -> crate::GatedRoles {
-        crate::gated_roles(&self.palette, &self.categories)
+        crate::gated_roles(&self.palette, &self.categories, self.accent)
     }
 
     pub fn css_custom_properties(&self) -> String {
         format!(
-            "/* Tabard derived mode: {}; harmony applied; Tinct explicit-mode base and syntax palettes. */\n{}{}{}",
+            "/* Tabard derived mode: {}; harmony applied; Tinct explicit-mode base and syntax palettes. */\n{}{}{}{}",
             self.mode.as_key(),
-            custom_properties(self.palette, self.syntax, &self.categories),
+            custom_properties(self.palette, self.syntax, &self.categories, self.accent),
             self.typography.css_custom_properties(),
             self.measures.css_custom_properties(),
+            self.buttons.css_custom_properties(),
         )
     }
 }
@@ -104,7 +108,9 @@ impl Theme {
             syntax: tinct::derive_syntax_palette_with(&effective_seeds, profile),
             typography: self.typography.clone(),
             categories: self.categories,
+            accent: self.accents.in_mode(mode.dark(), mode.high_contrast()),
             measures: self.measures,
+            buttons: self.buttons,
         })
     }
 
@@ -129,6 +135,7 @@ impl Theme {
             self,
             derived.palette,
             derived.syntax,
+            derived.accent,
             derivation.clone(),
         );
         color.syntax.description =

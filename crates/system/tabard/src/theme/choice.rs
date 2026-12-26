@@ -19,6 +19,8 @@ pub struct ThemeChoice {
     pub fonts: crate::typography::FontPreferences,
     #[serde(default, skip_serializing_if = "crate::MeasureChoice::is_empty")]
     pub measures: crate::MeasureChoice,
+    #[serde(default, skip_serializing_if = "crate::ButtonLookChoice::is_empty")]
+    pub buttons: crate::ButtonLookChoice,
 }
 
 impl ThemeChoice {
@@ -28,6 +30,7 @@ impl ThemeChoice {
             theme_mode,
             fonts: Default::default(),
             measures: Default::default(),
+            buttons: Default::default(),
         }
     }
 
