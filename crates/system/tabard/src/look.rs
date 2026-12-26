@@ -76,6 +76,7 @@ steps! {
 
 steps! {
     NamedLook {
+        Facets "facets" "Facets",
         Braces "braces" "Braces",
         // A working name: markik is to choose the real one.
         Mixed "mixed" "Mixed",
@@ -185,13 +186,19 @@ pub struct ButtonLook {
 
 impl Default for ButtonLook {
     fn default() -> Self {
-        NamedLook::Braces.look()
+        NamedLook::Facets.look()
     }
 }
 
 impl NamedLook {
     pub const fn look(self) -> ButtonLook {
         match self {
+            Self::Facets => ButtonLook {
+                ordinary: shape(Contour::Facets, Edge::Ends, Fill::None, Press::Contract),
+                primary: shape(Contour::Facets, Edge::Inner, Fill::Solid, Press::Sink),
+                toolbar: shape(Contour::Facets, Edge::None, Fill::None, Press::Flood),
+                strength: Strength(55),
+            },
             Self::Braces => ButtonLook {
                 ordinary: shape(Contour::Brace, Edge::Ends, Fill::None, Press::Contract),
                 primary: shape(Contour::Leaf, Edge::Inner, Fill::Solid, Press::Contract),

@@ -10,13 +10,13 @@ pub(crate) type P = [f32; 2];
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Contour {
     Rounded,
+    #[default]
     Facets,
     Flare,
     Arch,
     Leaf,
     Ticket,
     Ribbon,
-    #[default]
     Brace,
 }
 
@@ -221,13 +221,15 @@ pub(crate) fn taper(points: &[P], width: impl Fn(f32) -> f32) -> Vec<P> {
     near
 }
 
-/// The strokes along both ends, thick in the middle and thin at the tips. `weight` scales them.
+/// The strokes along both ends, thicker in the middle than at the tips. `weight` scales them.
 pub(crate) fn end_strokes(contour: Contour, sides: &Sides, h: f32, weight: f32) -> [Vec<P>; 2] {
     use std::f32::consts::PI;
     let m = h / 34.0 * weight;
     sides.ends(contour).map(|end| {
         taper(&end, |t| match contour {
             Contour::Brace => m * (0.7 + 2.9 * (2.0 * PI * t).sin().abs()),
+            // An angle is straight, so its stroke is nearly even and stays clear at the tips.
+            Contour::Facets => m * (1.7 + 0.6 * (PI * t).sin()),
             _ => m * (0.6 + 2.2 * (PI * t).sin()),
         })
     })

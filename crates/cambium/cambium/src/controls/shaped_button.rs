@@ -44,6 +44,8 @@ type Shape<State, Action> = WithIds<El<(), State, Action>>;
 type Parts<Seq, State, Action> = (Shape<State, Action>, El<Seq, State, Action>);
 
 /// A button with a drawn shape. It takes the same states as any other: `disabled` and `pressed`.
+///
+/// Leave at least 12px between two of them, since pointed ends run together when they are closer.
 pub type ShapedButton<Seq, State, Action, F> =
     Focusable<OnClick<El<Parts<Seq, State, Action>, State, Action>, State, Action, F>>;
 

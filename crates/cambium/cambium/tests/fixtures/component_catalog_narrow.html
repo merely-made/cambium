@@ -322,31 +322,31 @@ custom-leaf { display:inline-block; }
     cursor: pointer;
 }
 .shaped-button-ordinary {
-    --shape-contour: var(--tabard-button-ordinary-contour, brace);
+    --shape-contour: var(--tabard-button-ordinary-contour, facets);
     --shape-edge: var(--tabard-button-ordinary-edge, ends);
     --shape-fill: var(--tabard-button-ordinary-fill, none);
     --shape-press: var(--tabard-button-ordinary-press, contract);
     --shape-strength: var(--tabard-button-ordinary-strength, 0.55);
     color: var(--cambium-shaped-button-ordinary-text, var(--tabard-button-ordinary-text, var(--tabard-color-accent, inherit)));
-    padding: 0 var(--cambium-shaped-button-ordinary-padding, calc(var(--tabard-space-5, 12px) + var(--tabard-control-2, 28px) * var(--tabard-button-ordinary-room, 0.298)));
+    padding: 0 var(--cambium-shaped-button-ordinary-padding, calc(var(--tabard-space-5, 12px) + var(--tabard-control-2, 28px) * var(--tabard-button-ordinary-room, 0.198)));
 }
 .shaped-button-primary {
-    --shape-contour: var(--tabard-button-primary-contour, leaf);
+    --shape-contour: var(--tabard-button-primary-contour, facets);
     --shape-edge: var(--tabard-button-primary-edge, inner);
     --shape-fill: var(--tabard-button-primary-fill, solid);
-    --shape-press: var(--tabard-button-primary-press, contract);
+    --shape-press: var(--tabard-button-primary-press, sink);
     --shape-strength: var(--tabard-button-primary-strength, 0.55);
     color: var(--cambium-shaped-button-primary-text, var(--tabard-button-primary-text, var(--tabard-color-on-primary, #ffffff)));
-    padding: 0 var(--cambium-shaped-button-primary-padding, calc(var(--tabard-space-5, 12px) + var(--tabard-control-2, 28px) * var(--tabard-button-primary-room, 0.435)));
+    padding: 0 var(--cambium-shaped-button-primary-padding, calc(var(--tabard-space-5, 12px) + var(--tabard-control-2, 28px) * var(--tabard-button-primary-room, 0.358)));
 }
 .shaped-button-toolbar {
-    --shape-contour: var(--tabard-button-toolbar-contour, leaf);
+    --shape-contour: var(--tabard-button-toolbar-contour, facets);
     --shape-edge: var(--tabard-button-toolbar-edge, none);
     --shape-fill: var(--tabard-button-toolbar-fill, none);
     --shape-press: var(--tabard-button-toolbar-press, flood);
     --shape-strength: var(--tabard-button-toolbar-strength, 0.55);
     color: var(--cambium-shaped-button-toolbar-text, var(--tabard-button-toolbar-text, var(--tabard-color-accent, inherit)));
-    padding: 0 var(--cambium-shaped-button-toolbar-padding, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-button-toolbar-room, 0.275)));
+    padding: 0 var(--cambium-shaped-button-toolbar-padding, calc(var(--tabard-space-4, 8px) + var(--tabard-control-2, 28px) * var(--tabard-button-toolbar-room, 0.198)));
 }
 .shaped-button[aria-disabled=true] {
     color: var(--cambium-shaped-button-disabled, var(--tabard-color-text-disabled, #808080));

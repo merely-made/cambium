@@ -21,12 +21,12 @@ fn palette(theme: &Theme, mode: Mode) -> ModePalette {
 }
 
 #[test]
-fn a_theme_file_without_a_look_has_braces_and_writes_none() {
+fn a_theme_file_without_a_look_has_facets_and_writes_none() {
     let stock = theme(THEME_ID_DEFAULT);
     let json = serde_json::to_string(&stock).unwrap();
     assert!(!json.contains("buttons") && !json.contains("accents"));
     let back: Theme = serde_json::from_str(&json).unwrap();
-    assert_eq!(back.buttons, NamedLook::Braces.look());
+    assert_eq!(back.buttons, NamedLook::Facets.look());
     assert_eq!(back, stock);
 
     let mixed = mixed_theme();
@@ -35,6 +35,18 @@ fn a_theme_file_without_a_look_has_braces_and_writes_none() {
         r#""primary":{"contour":"ticket","edge":"outline","fill":"solid","press":"sink"}"#
     ));
     assert_eq!(serde_json::from_str::<Theme>(&json).unwrap(), mixed);
+}
+
+#[test]
+fn a_choice_file_without_a_look_has_the_one_of_its_theme() {
+    let registry = ThemeRegistry::default();
+    for theme in registry.list() {
+        let old = serde_json::to_string(&ThemeChoice::new(&theme.id, None)).unwrap();
+        assert!(!old.contains("buttons"));
+        let choice = ThemeChoice::parse(&old).unwrap();
+        let resolved = resolve_theme_choice(&registry, &choice).unwrap();
+        assert_eq!(resolved.buttons, NamedLook::Facets.look(), "{}", theme.id);
+    }
 }
 
 #[test]
@@ -89,9 +101,9 @@ fn an_authored_stylesheet_gets_a_changed_look_ahead_of_its_rules() {
 #[test]
 fn every_theme_publishes_its_look() {
     let css = theme(THEME_ID_MERELY).css_custom_properties();
-    assert!(css.contains("--tabard-button-ordinary-contour: brace;"));
+    assert!(css.contains("--tabard-button-ordinary-contour: facets;"));
     assert!(css.contains("--tabard-button-primary-text: var(--tabard-color-on-primary);"));
-    assert_eq!(Contour::Brace.key(), "brace");
+    assert_eq!(Contour::Facets.key(), "facets");
 }
 
 #[test]

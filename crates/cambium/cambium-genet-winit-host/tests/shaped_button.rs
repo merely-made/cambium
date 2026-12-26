@@ -54,7 +54,7 @@ struct Setup {
 impl Default for Setup {
     fn default() -> Self {
         Self {
-            look: NamedLook::Braces.look(),
+            look: ButtonLook::default(),
             mode: Mode::Light,
             density: Density::Regular,
             motion: Motion::Full,
@@ -141,7 +141,7 @@ fn every_name_a_theme_publishes_is_one_the_shape_knows() {
 }
 
 #[test]
-fn a_theme_sets_the_look_and_without_one_it_is_braces() {
+fn a_theme_sets_the_look_and_without_one_it_is_facets() {
     let mut mixed = Setup {
         look: NamedLook::Mixed.look(),
         ..Setup::default()
@@ -158,11 +158,11 @@ fn a_theme_sets_the_look_and_without_one_it_is_braces() {
     );
     assert!((shown(&mut mixed, 0).strength - 0.35).abs() < 0.001);
 
-    let mut braces = Setup::default().open();
+    let mut facets = Setup::default().open();
     let mut bare = Page::new(SHAPED_BUTTON_CSS, App::default(), page as fn(&App) -> Child);
     bare.layout_at(500.0, 200.0);
     for at in 0..3 {
-        let (themed, bare) = (shown(&mut braces, at), shown(&mut bare, at));
+        let (themed, bare) = (shown(&mut facets, at), shown(&mut bare, at));
         assert_eq!(
             (
                 themed.contour,
@@ -199,7 +199,7 @@ fn height_and_padding_follow_density_and_the_contour() {
         "{sizes:?}"
     );
 
-    let mut look = NamedLook::Braces.look();
+    let mut look = NamedLook::Facets.look();
     look.ordinary.contour = Contour::Arch;
     let arch = Setup {
         look,
@@ -553,6 +553,8 @@ fn the_focus_ring_stands_out_in_every_theme_on_every_ground() {
         for mode in [Mode::Light, Mode::Dark, Mode::HcLight, Mode::HcDark] {
             for ground in ["bg", "surface", "surface-2", "surface-hover"] {
                 for (look, density) in [
+                    (NamedLook::Facets, Density::Compact),
+                    (NamedLook::Facets, Density::Regular),
                     (NamedLook::Braces, Density::Compact),
                     (NamedLook::Mixed, Density::Compact),
                     (NamedLook::Braces, Density::Regular),
@@ -589,7 +591,10 @@ fn the_ring_is_for_the_keyboard() {
     let (x, y) = middle(&page, 1);
     page.click_at(x, y);
     page.relayout();
-    assert!(!shown(&mut page, 1).state.shows_focus, "a press gives focus, and no ring");
+    assert!(
+        !shown(&mut page, 1).state.shows_focus,
+        "a press gives focus, and no ring"
+    );
     page.tab(true);
     page.relayout();
     assert!(!shown(&mut page, 1).state.shows_focus);
