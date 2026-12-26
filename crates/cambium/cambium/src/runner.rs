@@ -96,6 +96,7 @@ where
     marked_modal: Vec<NodeId>,
     aside: std::collections::HashMap<NodeId, aside::Aside>,
     hover_contents: hover_contents::HoverContents,
+    waits: Vec<waits::Wait>,
     /// A key is being answered.
     at_keys: bool,
     foreign: Option<Box<dyn Invoker>>,
@@ -422,6 +423,8 @@ mod focus_within;
 
 #[path = "runner/hover_contents.rs"]
 mod hover_contents;
+#[path = "runner/waits.rs"]
+mod waits;
 
 #[path = "runner/keyboard.rs"]
 mod keyboard;

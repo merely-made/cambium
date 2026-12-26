@@ -61,6 +61,7 @@ use tabard::theme::choice::{InMemoryThemeChoiceStore, ThemeChoiceStore};
 mod accessibility;
 mod appearance_native;
 mod controls;
+mod preferences;
 mod raster;
 mod receipts;
 #[cfg(test)]
@@ -70,6 +71,7 @@ use accessibility::{
     DocumentA11yActionTarget, WorkspaceA11yActionTarget, WorkspaceA11yFocus,
     WorkspaceAccessibility, secondary_accessibility_projection,
 };
+use preferences::drawn_setting;
 
 const RECEIPT_STEPS: u8 = 8;
 const WORKSPACE_RECEIPT_STAGE_TIMEOUT: Duration = Duration::from_secs(20);
@@ -1162,6 +1164,8 @@ struct WorkspaceApp {
     token_only_stylesheet: bool,
     theme_catalog: ThemeCatalog,
     applied_theme: Result<tabard::ResolvedThemeChoice, String>,
+    preferences_stale: Arc<AtomicBool>,
+    preference_watch: Option<cambium_winit::preferences::Watch>,
     editor_requested: bool,
     browser_redraw_owed: bool,
     editor: Option<crate::appearance_editor::EditorWindow>,
@@ -1213,6 +1217,7 @@ struct TearoutWindow {
     width: u32,
     height: u32,
     scale_factor: f32,
+    text_scale: f32,
     cursor: (f32, f32),
     modifiers: SessionModifiers,
     native_focus_observed: bool,
@@ -1488,6 +1493,19 @@ impl WorkspaceApp {
             },
             None => appearance,
         };
+        let appearance = match config
+            .appearance_store_path
+            .as_deref()
+            .map(crate::appearance_preferences::preference_store_path)
+            .map(crate::appearance_preferences::PreferenceStore::load)
+        {
+            Some(Ok(preferences)) => appearance.with_preferences(preferences),
+            Some(Err(error)) => {
+                eprintln!("[pelt-appearance] preferences not loaded: {error}");
+                appearance
+            },
+            None => appearance,
+        };
         let theme_catalog = ThemeCatalog::new(config.theme_library.clone());
         let applied_theme =
             tabard::resolve_theme_choice(&theme_catalog.registry, appearance.store().choice())
@@ -1536,6 +1554,8 @@ impl WorkspaceApp {
             token_only_stylesheet: false,
             theme_catalog,
             applied_theme,
+            preferences_stale: Default::default(),
+            preference_watch: None,
             editor_requested: false,
             browser_redraw_owed: false,
             editor: None,
@@ -1562,7 +1582,9 @@ impl WorkspaceApp {
     }
 
     fn chrome_theme(&self) -> AppearanceTheme {
-        AppearanceTheme::of(self.appearance.store().choice())
+        let choice = self.appearance.store().choice();
+        let dark = self.appearance.preferences().dark(choice);
+        dark.map_or_else(|| AppearanceTheme::of(choice), AppearanceTheme::of_scheme)
     }
 
     fn chrome_appearance(&self) -> ChromeAppearance {
@@ -1571,11 +1593,16 @@ impl WorkspaceApp {
             ChromeAppearance::basic(self.chrome_theme(), self.appearance.store().is_persistent());
         view.notice = self.config.appearance_error.clone();
         view.controls = self.chrome_controls.view(self.appearance.tokens());
+        view.builtin_selected = !choice.scheme_by_system;
+        view.scheme_by_system = (
+            self.appearance.preferences().scheme_by_system().label,
+            choice.scheme_by_system,
+        );
+        view.settings = self.drawer_settings().iter().map(drawn_setting).collect();
         if self.theme_catalog.path.is_some() {
-            view.builtin_selected = self
-                .applied_theme
-                .as_ref()
-                .is_ok_and(|resolved| resolved.resolved == view.theme.choice());
+            let builtin = view.theme.choice();
+            view.builtin_selected &= choice.theme_id == builtin.theme_id
+                && (choice.theme_mode.is_none() || choice.theme_mode == builtin.theme_mode);
             view.saved_themes = self
                 .theme_catalog
                 .user_themes()
@@ -1669,7 +1696,10 @@ impl WorkspaceApp {
         self.dismiss_chrome_engine_menu_if_focus_changed();
         let chrome = self.config.chrome.then(|| self.chrome_model());
         self.frisket.set_chrome(chrome);
-        if self.theme_catalog.path.is_some() {
+        // Pelt's own two palettes know no higher contrast, Tabard's do.
+        let is_high_contrast = self.preferences().contrast.is_high();
+        if self.theme_catalog.path.is_some() || is_high_contrast {
+            self.token_only_stylesheet = self.theme_catalog.path.is_none();
             match &self.applied_theme {
                 Ok(resolved) => {
                     let sheet = match &resolved.presentation {
@@ -2147,6 +2177,8 @@ impl WorkspaceApp {
         let choice = self.appearance.store().choice();
         let application_fonts = choice.fonts.clone();
         let application_measures = choice.measures;
+        // A mode is light or dark by itself.
+        let scheme_by_system = choice.scheme_by_system && !mode;
         let application_buttons = choice.buttons;
         let mut choice = if mode {
             let Some(selected) = self.theme_catalog.modes(choice).get(index).cloned() else {
@@ -2164,6 +2196,7 @@ impl WorkspaceApp {
         };
         choice.fonts = application_fonts;
         choice.measures = application_measures;
+        choice.scheme_by_system = scheme_by_system;
         choice.buttons = application_buttons;
         match self
             .theme_catalog
@@ -2179,34 +2212,19 @@ impl WorkspaceApp {
     }
 
     fn choose_chrome_theme(&mut self, theme: AppearanceTheme) -> bool {
-        if !self.chrome_appearance_open {
-            return false;
-        }
-        let reference = SettingsRef(APPEARANCE_REFERENCE.into());
-        if let Err(error) = self.appearance.apply(
-            &reference,
+        self.choose_setting(
+            "Chrome theme",
             CHROME_THEME_SETTING,
-            SettingValue::Text(theme.as_str().to_owned()),
-        ) {
-            self.chrome_status =
-                ChromeStatus::Error(format!("Could not save Chrome theme: {error:?}"));
-            return true;
-        }
-        let persistence = if self.appearance.store().is_persistent() {
-            "saved"
-        } else {
-            "session only"
-        };
-        self.update_applied_theme();
-        self.chrome_status =
-            ChromeStatus::Message(format!("Chrome theme: {} ({persistence})", theme.label()));
-        true
+            theme.as_str(),
+            theme.label(),
+        )
     }
 
     fn update_applied_theme(&mut self) {
-        self.applied_theme = tabard::resolve_theme_choice(
+        self.applied_theme = tabard::resolve_theme_choice_in(
             &self.theme_catalog.registry,
             self.appearance.store().choice(),
+            tabard_workshop::system_look(self.preferences()),
         )
         .map_err(|error| error.to_string());
     }
@@ -2230,6 +2248,8 @@ impl WorkspaceApp {
                 | ChromeAction::ChooseTheme(_)
                 | ChromeAction::ChooseSavedTheme(_)
                 | ChromeAction::ChooseThemeMode(_)
+                | ChromeAction::SchemeBySystem
+                | ChromeAction::ChooseSetting { .. }
                 | ChromeAction::EditThemes
         ) && !controls::is_controls_action(action)
         {
@@ -2282,6 +2302,10 @@ impl WorkspaceApp {
             ChromeAction::ChooseTheme(theme) => self.choose_chrome_theme(theme),
             ChromeAction::ChooseSavedTheme(index) => self.choose_saved_appearance(index, false),
             ChromeAction::ChooseThemeMode(index) => self.choose_saved_appearance(index, true),
+            ChromeAction::SchemeBySystem => self.leave_the_scheme_to_the_system(),
+            ChromeAction::ChooseSetting { setting, option } => {
+                self.choose_drawer_setting(setting, option)
+            },
             ChromeAction::ToggleControls
             | ChromeAction::ControlSheet(_)
             | ChromeAction::ControlSearch
@@ -2947,7 +2971,12 @@ impl WorkspaceApp {
                     self.appearance.store().choice(),
                     wake,
                 ) {
-                    Ok(editor) => self.editor = Some(editor),
+                    Ok(mut editor) => {
+                        editor
+                            .host
+                            .set_preference_choices(self.preference_choices());
+                        self.editor = Some(editor);
+                    },
                     Err(error) => {
                         self.chrome_status = ChromeStatus::Error(error.clone());
                         if self.appearance_native.is_some() {
@@ -3379,7 +3408,7 @@ impl WorkspaceApp {
         let size = window.surface_size();
         let width = size.width.max(1);
         let height = size.height.max(1);
-        let scale_factor = window.scale_factor() as f32;
+        let scale_factor = self.scale_on(window.as_ref());
         let surface = match core.create_surface(Arc::clone(&window), width, height) {
             Ok(surface) => surface,
             Err(error) => {
@@ -4484,7 +4513,7 @@ impl TearoutWindow {
                 TearoutEvent::Keep { redraw: true }
             },
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
-                self.scale_factor = scale_factor as f32;
+                self.scale_factor = scale_factor as f32 * self.text_scale;
                 let size = self.window.surface_size();
                 self.width = size.width.max(1);
                 self.height = size.height.max(1);
@@ -4757,7 +4786,8 @@ impl WorkspaceApp {
             surface_import: pending.surface_import,
             width: pending.width,
             height: pending.height,
-            scale_factor: pending.scale_factor,
+            scale_factor: self.scale_on(pending.window.as_ref()),
+            text_scale: self.preferences().text_scale,
             cursor: (0.0, 0.0),
             modifiers: SessionModifiers::default(),
             native_focus_observed: false,
@@ -4909,7 +4939,7 @@ impl WorkspaceApp {
                     }
                 },
                 WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
-                    pending.scale_factor = scale_factor as f32;
+                    pending.scale_factor = scale_factor as f32 * self.preferences().text_scale;
                     let size = pending.window.surface_size();
                     pending.width = size.width.max(1);
                     pending.height = size.height.max(1);
@@ -5095,7 +5125,8 @@ impl ApplicationHandler for WorkspaceApp {
         let size = window.surface_size();
         self.width = size.width.max(1);
         self.height = size.height.max(1);
-        self.scale_factor = window.scale_factor() as f32;
+        self.follow_system_preferences(&window);
+        self.scale_factor = self.scale_on(window.as_ref());
         self.window = Some(Arc::clone(&window));
         if self.config.tearout_receipt || self.config.tearout_cancellation_receipt {
             self.tearout_receipt_started = Some(Instant::now());
@@ -5198,6 +5229,7 @@ impl ApplicationHandler for WorkspaceApp {
     }
 
     fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
+        self.catch_up_with_preferences();
         self.service_editor(event_loop);
         if self.browser_redraw_owed && !self.editor_owns_frame() {
             self.browser_redraw_owed = false;
@@ -5348,7 +5380,7 @@ impl ApplicationHandler for WorkspaceApp {
                 self.request_redraw();
             },
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
-                self.scale_factor = scale_factor as f32;
+                self.scale_factor = scale_factor as f32 * self.preferences().text_scale;
                 if let Some(window) = &self.window {
                     let size = window.surface_size();
                     self.width = size.width.max(1);
@@ -5406,10 +5438,13 @@ impl ApplicationHandler for WorkspaceApp {
                     Some(FrisketHit::Chrome)
                 ) && let Some(window) = self.window.as_deref()
                 {
-                    window.show_window_menu(winit::dpi::LogicalPosition::new(
-                        f64::from(self.cursor.0),
-                        f64::from(self.cursor.1),
-                    ).into());
+                    window.show_window_menu(
+                        winit::dpi::PhysicalPosition::new(
+                            f64::from(self.cursor.0 * self.scale_factor),
+                            f64::from(self.cursor.1 * self.scale_factor),
+                        )
+                        .into(),
+                    );
                 } else {
                     let effect = self.workspace.input(SessionInput::PointerButton {
                         x: self.cursor.0,
@@ -5543,7 +5578,8 @@ fn nearest_edge(point: (f32, f32), rect: WorkspaceRect) -> Edge {
 }
 
 fn physical_extent(logical: f32, scale_factor: f32) -> u32 {
-    ((logical.max(1.0) * scale_factor.max(1.0)).round() as u32).max(1)
+    let scale = static_viewer::valid_scale(scale_factor);
+    ((logical.max(1.0) * scale).round() as u32).max(1)
 }
 
 fn rect_fits_viewport(rect: WorkspaceRect, viewport: (u32, u32)) -> bool {

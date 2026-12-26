@@ -134,7 +134,7 @@ impl RetainedSemantics {
             facts: &facts,
         };
         let batch = journal.filter(|journal| {
-            facts.modal == self.modal && !journal.mutations.iter().any(blocks_a_subtree)
+            facts.modal == self.modal && !journal.mutations.iter().any(reaches_a_subtree)
         });
         let mutations = batch.as_ref().map_or(&[][..], |journal| &journal.mutations);
         style_queries!(style, &inputs);
@@ -448,10 +448,12 @@ impl<D: LayoutDom<NodeId = NodeId>> Inputs<'_, D> {
     }
 }
 
-fn blocks_a_subtree(mutation: &DomMutation<NodeId>) -> bool {
+/// Whether a change says something of more than the node that it is on.
+fn reaches_a_subtree(mutation: &DomMutation<NodeId>) -> bool {
+    use cambium::{BESIDE_MODAL_ATTRIBUTE, BLOCKING_ATTRIBUTES, MODAL_ATTRIBUTE};
     matches!(mutation, DomMutation::AttributeChanged { name, .. }
-        if cambium::BLOCKING_ATTRIBUTES.contains(&&*name.local)
-            || [cambium::BESIDE_MODAL_ATTRIBUTE, cambium::MODAL_ATTRIBUTE].contains(&&*name.local))
+        if BLOCKING_ATTRIBUTES.contains(&&*name.local)
+            || [BESIDE_MODAL_ATTRIBUTE, MODAL_ATTRIBUTE, "lang"].contains(&&*name.local))
 }
 
 fn compose<D: LayoutDom<NodeId = NodeId>>(

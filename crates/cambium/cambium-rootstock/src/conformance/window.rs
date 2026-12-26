@@ -1,5 +1,6 @@
 //! A window as it is laid out and published.
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use accesskit::{Node, NodeId as A11yNodeId, Role, TreeId};
 use layout_dom_api::{LayoutDom, LocalName, Namespace, NodeKind};
@@ -7,14 +8,21 @@ use uxtree::envelope::TreeAddress;
 
 use crate::{NodeId, OwnedLayout, SemanticProjection, WindowDom, cover};
 
+/// How much wider the widest borders make something, in px.
+const BORDERS: f32 = 8.0;
+/// What is out of view by less than this only got there by rounding, in px.
+pub(super) const ROUNDING: f32 = 0.5;
+
 pub(super) struct Window<'a> {
     pub(super) dom: &'a WindowDom<'a>,
     pub(super) layout: &'a OwnedLayout,
     tree: TreeId,
     /// What is published of the document's own nodes.
-    said: HashMap<NodeId, &'a Node>,
+    said: Rc<HashMap<NodeId, &'a Node>>,
     /// Everything in the window, in the order of the document.
-    pub(super) order: Vec<NodeId>,
+    pub(super) order: Rc<[NodeId]>,
+    /// The element that is asked about, when it isn't the whole window.
+    part: Option<NodeId>,
 }
 
 impl<'a> Window<'a> {
@@ -22,6 +30,7 @@ impl<'a> Window<'a> {
         dom: &'a WindowDom<'a>,
         layout: &'a OwnedLayout,
         published: &'a SemanticProjection,
+        part: Option<NodeId>,
     ) -> Self {
         let nodes: HashMap<A11yNodeId, &Node> = published
             .tree
@@ -35,9 +44,27 @@ impl<'a> Window<'a> {
             dom,
             layout,
             tree: published.tree.tree_id,
-            said: said.collect(),
+            said: Rc::new(said.collect()),
             order: dom.members().map(|member| member.node()).collect(),
+            part,
         }
+    }
+
+    /// The same window as another layout of it shows it.
+    pub(super) fn through<'b>(&'b self, layout: &'b OwnedLayout) -> Window<'b> {
+        Window {
+            dom: self.dom,
+            layout,
+            tree: self.tree,
+            said: self.said.clone(),
+            order: self.order.clone(),
+            part: self.part,
+        }
+    }
+
+    pub(super) fn asks_for(&self, node: NodeId) -> bool {
+        let is_part = |part| self.chain(node).any(|around| around == part);
+        self.part.is_none_or(is_part)
     }
 
     pub(super) fn said(&self, node: NodeId) -> Option<&'a Node> {
@@ -69,6 +96,31 @@ impl<'a> Window<'a> {
                 .or_else(|| self.dom.shadow_host(*node))
         };
         std::iter::successors(Some(node), around)
+    }
+
+    /// How much of an element's width and height is out of view.
+    pub(super) fn out_of_view(&self, node: NodeId) -> Option<[f32; 2]> {
+        let size = |(_, _, width, height)| [width, height];
+        let all: [f32; 2] = size(self.layout.painted_rect(self.dom, node)?);
+        let seen = self.layout.visible_rect(self.dom, node);
+        let seen = seen.map_or([0.0; 2], size);
+        Some([0, 1].map(|side| (all[side] - seen[side]).max(0.0)))
+    }
+
+    pub(super) fn is_whole(&self, node: NodeId) -> bool {
+        let out = self.out_of_view(node);
+        out.is_some_and(|out| out.into_iter().all(|side| side <= ROUNDING))
+    }
+
+    /// Whether one element has the place of another, but for a border.
+    pub(super) fn is_as_large_as(&self, one: NodeId, other: NodeId) -> bool {
+        let place = |node| self.layout.painted_rect(self.dom, node);
+        let Some((one, other)) = place(one).zip(place(other)) else {
+            return false;
+        };
+        let sides = |(x, y, width, height)| [x, y, width, height];
+        let mut sides = sides(one).into_iter().zip::<[f32; 4]>(sides(other));
+        sides.all(|(one, other)| (one - other).abs() <= BORDERS)
     }
 
     pub(super) fn is_text(&self, node: NodeId) -> bool {

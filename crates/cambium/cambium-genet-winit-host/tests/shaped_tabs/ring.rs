@@ -151,3 +151,68 @@ fn a_key_shows_one_ring_and_a_press_shows_none() {
         assert_eq!(outline.as_deref(), Some("none"));
     }
 }
+
+/// The page with more of a sheet, which sets the ring that all controls have.
+fn with_ring(more: &str) -> Page {
+    let app = App {
+        closable: true,
+        ..App::default()
+    };
+    with_more(more, app)
+}
+
+pub(super) fn with_more(more: &str, app: App) -> Page {
+    let setup = Setup::default();
+    let sheet = format!(
+        "{}\n{SHAPED_TABS_CSS}\nmain {{ padding:20px; width:460px; font:13px sans-serif; \
+         background:var(--tabard-color-bg); color:var(--tabard-color-text); }}\n{more}",
+        setup
+            .theme()
+            .css_custom_properties_for_mode(&Mode::Light)
+            .unwrap()
+    );
+    let mut page = Page::new(sheet, app, view as fn(&App) -> Child);
+    page.set_press_clock(0.0);
+    page.layout_at(500.0, 200.0);
+    page
+}
+
+#[test]
+fn the_ring_has_the_colour_and_the_width_that_all_rings_have() {
+    let mut page = with_ring(
+        ":root { --cambium-focus-ring-color: #0000ff; --cambium-focus-ring-width: 3px; }",
+    );
+    page.tab(true);
+    let paint = shown(&mut page);
+    let color = paint.colors.focus;
+    assert_eq!([color.r, color.g, color.b], [0.0, 0.0, 1.0]);
+    assert_eq!(paint.focus_width, 3.0);
+}
+
+/// Without a ring there is a fault, so the checker does look at the drawn one.
+#[test]
+fn the_checker_measures_the_drawn_ring() {
+    let unmarked = |more| {
+        let report = with_ring(more).conformance(&[]);
+        let mut found = report.findings.iter();
+        found.any(|found| found.rule == Rule::FocusVisible)
+    };
+    assert!(!unmarked(""));
+    assert!(unmarked(":root { --cambium-focus-ring-width: 0px; }"));
+}
+
+#[test]
+fn without_a_theme_the_names_can_be_read_and_a_clear_fill_stays_clear() {
+    let open = |more: &str| {
+        let sheet = format!("{SHAPED_TABS_CSS}\nmain {{ background:#fff; }}\n{more}");
+        let mut page = Page::new(sheet, App::default(), view as fn(&App) -> Child);
+        page.layout_at(500.0, 200.0);
+        page
+    };
+    let mut page = open("");
+    let report = page.conformance(&[]);
+    let mut found = report.findings.iter();
+    assert!(!found.any(|found| found.rule == Rule::Contrast), "{report}");
+    let mut page = open(":root { --cambium-shaped-tabs-fill: transparent; }");
+    assert_eq!(shown(&mut page).colors.fill.a, 0.0);
+}

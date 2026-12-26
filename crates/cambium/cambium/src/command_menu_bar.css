@@ -2,7 +2,8 @@
 .command-menu-bar-title { display: flex; position: relative; }
 .command-menu-bar-item { --app-region: no-drag; position: relative; padding: var(--cambium-menu-bar-item-padding); cursor: default; }
 .command-menu-bar-item:hover { background: var(--cambium-menu-bar-item-hover-background); }
-.command-menu-bar-item:focus-visible, .command-menu-bar-item.open { outline: 2px solid currentColor; outline-offset: -2px; }
+.command-menu-bar-item:focus-visible { outline-color: currentColor; outline-offset: inset; }
+.command-menu-bar-item.open { background: var(--cambium-menu-bar-row-selected-background); color: var(--cambium-menu-bar-menu-text); }
 .command-menu-bar-menu { --app-region: no-drag; position: absolute; z-index: 100; left: 0; top: 100%; min-width: 190px; padding: var(--cambium-menu-bar-menu-padding); background: var(--cambium-menu-bar-menu-background); color: var(--cambium-menu-bar-menu-text); box-shadow: var(--cambium-menu-bar-menu-shadow); }
 .command-menu-bar-row { --app-region: no-drag; position: relative; display: flex; gap: var(--cambium-menu-bar-row-gap); align-items: center; min-height: var(--cambium-menu-bar-row-min-height); padding: var(--cambium-menu-bar-row-padding); white-space: nowrap; cursor: default; }
 .command-menu-bar-row:hover:where(:not([aria-disabled="true"])) { background: var(--cambium-menu-bar-row-hover-background); }

@@ -141,6 +141,11 @@ impl KeyEvent {
         self.edit.is_some()
     }
 
+    /// Whether a request puts another text in place of all there is.
+    pub(crate) fn replaces_all(&self) -> bool {
+        matches!(self.edit.as_deref(), Some(TextCommand::ReplaceAll(_)))
+    }
+
     pub(crate) fn take_edit(&self) -> Option<TextCommand> {
         let edit = self.edit.as_deref()?;
         (self.prop.edit() == EditProgress::Offered).then(|| {

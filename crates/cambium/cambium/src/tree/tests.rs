@@ -20,7 +20,7 @@ fn outline() -> Vec<TreeItem<Id>> {
     ]
 }
 
-fn state(selection_mode: TreeSelectionMode) -> TreeState<Id> {
+fn state(selection_mode: SelectionMode) -> TreeState<Id> {
     TreeState::new()
         .with_id("outline")
         .with_expanded(["work"])
@@ -31,7 +31,7 @@ struct App {
     tree: TreeState<Id>,
 }
 
-type AppView = Box<dyn AnyView<App, TreeEvent<Id>, GenetCtx, GenetElement>>;
+type AppView = Box<dyn AnyView<App, ItemEvent<Id>, GenetCtx, GenetElement>>;
 
 fn view(_: &App) -> AppView {
     Box::new(lens(
@@ -40,7 +40,7 @@ fn view(_: &App) -> AppView {
     ))
 }
 
-fn runner(tree: TreeState<Id>) -> GenetAppRunner<App, fn(&App) -> AppView, AppView, TreeEvent<Id>> {
+fn runner(tree: TreeState<Id>) -> GenetAppRunner<App, fn(&App) -> AppView, AppView, ItemEvent<Id>> {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
     GenetAppRunner::new(dom, view, App { tree })
 }
@@ -140,7 +140,7 @@ fn tree_view_pattern_keys() {
         ("Enter Enter", "work", "work"),
     ];
     for (keys, active, open) in table {
-        let mut runner = runner(state(TreeSelectionMode::Explicit));
+        let mut runner = runner(state(SelectionMode::Explicit));
         let first = with_id(&runner.dom().borrow(), runner.root(), "outline-item-work");
         runner.set_focus(first);
         press(keys, |key| drop(runner.dispatch_key(key)));
@@ -158,7 +158,7 @@ fn tree_view_pattern_keys() {
 
 #[test]
 fn tree_items_are_selected() {
-    use TreeSelectionMode::{Explicit, FollowsFocus, Several};
+    use SelectionMode::{Explicit, FollowsFocus, Several};
     let table = [
         (Explicit, "Down", ""),
         (Explicit, "Down Space", "notes"),
@@ -192,7 +192,7 @@ fn tree_items_are_selected() {
 
 #[test]
 fn a_press_picks_and_opens_the_item_it_is_on() {
-    let mut runner = runner(state(TreeSelectionMode::Several));
+    let mut runner = runner(state(SelectionMode::Several));
     let mut told = Vec::new();
     let presses = [
         ("people", Modifiers::default()),
@@ -224,9 +224,9 @@ fn a_press_picks_and_opens_the_item_it_is_on() {
     assert_eq!(
         told,
         [
-            TreeEvent::Pressed("people"),
-            TreeEvent::Pressed("grace"),
-            TreeEvent::Pressed("archive"),
+            ItemEvent::Pressed("people"),
+            ItemEvent::Pressed("grace"),
+            ItemEvent::Pressed("archive"),
         ],
         "the items around it hear nothing of a press"
     );
@@ -244,7 +244,7 @@ fn a_press_picks_and_opens_the_item_it_is_on() {
 
 #[test]
 fn enter_is_heard_by_the_app() {
-    let mut runner = runner(state(TreeSelectionMode::FollowsFocus));
+    let mut runner = runner(state(SelectionMode::FollowsFocus));
     let stop = runner.tab_stops();
     runner.set_focus(stop.first().copied());
     let mut told = Vec::new();
@@ -253,13 +253,13 @@ fn enter_is_heard_by_the_app() {
     });
     assert_eq!(
         told,
-        [TreeEvent::Entered("people"), TreeEvent::Entered("ada")]
+        [ItemEvent::Entered("people"), ItemEvent::Entered("ada")]
     );
 }
 
 #[test]
 fn tree_view_pattern_attributes() {
-    let runner = runner(state(TreeSelectionMode::Several).with_selected("people"));
+    let runner = runner(state(SelectionMode::Several).with_selected("people"));
     let dom = runner.dom();
     let dom = dom.borrow();
     let tree = runner.root();
@@ -319,7 +319,7 @@ fn tree_view_pattern_attributes() {
 
 #[test]
 fn an_item_that_goes_leaves_the_focus_to_the_one_around_it() {
-    let mut runner = runner(state(TreeSelectionMode::Explicit).with_selected("people"));
+    let mut runner = runner(state(SelectionMode::Explicit).with_selected("people"));
     let people = with_id(&runner.dom().borrow(), runner.root(), "outline-item-people");
     runner.set_focus(people);
     runner.update(|app| app.tree.set_expanded(&"work", false));

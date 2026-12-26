@@ -49,9 +49,10 @@ Any crate that owns stylesheets can declare sheets and use it.
 
 Cambium's sheets are `cambium::CONTROL_SHEETS`, declared under
 `crates/cambium/cambium/src/control_sheets/`: `sheets.rs` lists them, and
-each sheet has its own table file (`shell.rs`, `title_bar.rs`, `workspace.rs`, `command_menu_bar.rs`,
-`status_bar.rs`, `backdrop_scene.rs`, `frisket.rs`, `graph_canvas.rs`,
-`projection_table.rs`, `highlight.rs`, `controls.rs`),
+each sheet has its own table file (`shell.rs`, `radio.rs`, `title_bar.rs`,
+`shaped_button.rs`, `workspace.rs`, `command_menu_bar.rs`, `status_bar.rs`,
+`backdrop_scene.rs`, `frisket.rs`, `graph_canvas.rs`, `projection_table.rs`,
+`highlight.rs`, `setting_rows.rs`, `controls.rs`),
 one line per token:
 
 ```text
@@ -70,7 +71,7 @@ A token carries its owner's prefix. Cambium's controls use `--cambium-`. A
 sheet owned by an app or a port uses that owner's name, for example
 `--turnstone-<control>-<part>`. The prefix is a field of the sheet.
 
-Owners so far: `--cambium-` (Cambium, eleven sheets), `--mere-view-` (mere-view),
+Owners so far: `--cambium-` (Cambium, fourteen sheets), `--mere-view-` (mere-view),
 `--dramatis-pane-` (the Dramatis pane), `--mere-panel-` (the Mere panel port)
 and `--workshop-` (the Tabard workshop port; a prefix may not begin with
 `--tabard-`, which is reserved for theme values). Each owner has its own
@@ -129,6 +130,34 @@ dependency, and a `build.rs` that calls `build_sheets`.
 Names are plain: the control as its users call it, then the part (`text`,
 `background`, `border`, `radius`, `padding`, `gap`, `font-size`, `min-height`).
 A state goes before the part (`shell-control-pressed-background`).
+
+## Sheets for an app with a look of its own
+
+An app that takes all of Cambium's look loads `cambium::CONTROLS_CSS` and
+`cambium::SHELL_CSS`. Knot, Woodshed and Cleromancy style their own text fields
+and lists, so they leave out `CONTROLS_CSS`. What they show with
+`cambium::preferences::preference_rows` gets its look from
+`cambium::SETTING_ROWS_CSS`: the rows and the radio buttons in them. Both parts
+are also in the two big sheets, so an app loads either.
+
+## The focus ring
+
+`controls.css` gives whatever shows the focus (`:focus-visible`) a ring of
+`--cambium-focus-ring-width` in `--cambium-focus-ring-color`, which is the
+theme's focus colour. A theme promises that colour 3 to 1 against its
+background and its surface, and against nothing else. So where the ring lies
+decides which colour it has:
+
+- outside a control, on the page: the focus colour;
+- inside a part that is filled or that clips what sticks out, such as a grid
+  cell, a menu bar item or a shell control: inside it (`outline-offset: inset`,
+  or minus the ring's width) and in the colour of that part's text
+  (`currentColor`).
+
+A control that shows the focus in another way sets `outline` to 0 and has to
+stand out as much. The conformance checker gives each stop of the Tab key the
+focus and measures what changes: nothing is a fault, and so is less than 3 to 1
+(CF8 of the conformance plan).
 
 ## Theme measures
 

@@ -30,6 +30,8 @@ pub struct HostOptions {
     pub netrender: Box<dyn Fn() -> NetrenderOptions>,
     pub spatial_focus: bool,
     pub preferences: PreferenceChoices,
+    /// How much a window remembers of what was done to it.
+    pub history: cambium::history::HistoryLimits,
     pub ui_zoom: f32,
     pub fit_design: Option<(f32, f32)>,
     pub vector_images: Option<VectorImageSource>,
@@ -95,6 +97,7 @@ impl Default for HostOptions {
             }),
             spatial_focus: true,
             preferences: PreferenceChoices::default(),
+            history: Default::default(),
             ui_zoom: 1.0,
             fit_design: None,
             vector_images: None,

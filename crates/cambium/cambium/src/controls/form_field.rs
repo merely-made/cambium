@@ -1,5 +1,8 @@
 //! A text field with what a form says about it: a label, a hint, an error.
-use super::field::{field_element, listening};
+use meristem::ViewSequence;
+
+use super::field::{FieldElement, field_element, listening};
+use super::field_purpose::{FieldPurpose, PURPOSE_ATTRIBUTE};
 use super::text_input::{TextFieldMode, TextInput};
 use super::{SINGLE_LINE_FIELD_STYLE, TextField};
 use crate::pod::GenetElement;
@@ -19,6 +22,9 @@ pub struct FieldSpec {
     pub required: bool,
     pub disabled: bool,
     pub mode: TextFieldMode,
+    pub purpose: Option<FieldPurpose>,
+    /// Only the field, where a label or a note has no room. Screen readers still speak both.
+    pub bare: bool,
 }
 
 impl FieldSpec {
@@ -65,7 +71,25 @@ impl FieldSpec {
         self
     }
 
-    fn field(&self, input: &TextInput) -> TextField {
+    /// Lets it be filled in for a person, by what is known of them.
+    #[must_use]
+    pub fn for_purpose(mut self, purpose: FieldPurpose) -> Self {
+        self.purpose = Some(purpose);
+        self
+    }
+
+    /// Leaves the label and the notes to screen readers.
+    #[must_use]
+    pub fn bare(mut self) -> Self {
+        self.bare = true;
+        self
+    }
+
+    /// The field by itself: what it holds, and whether it is required, out of use or wrong.
+    pub(crate) fn field<State: 'static, Action: 'static>(
+        &self,
+        input: &TextInput,
+    ) -> FieldElement<State, Action> {
         let look = FieldLook {
             placeholder: self.placeholder.as_deref(),
             ..FieldLook::default()
@@ -77,6 +101,17 @@ impl FieldSpec {
         if let Some(placeholder) = &self.placeholder {
             field = field.attr("aria-placeholder", placeholder.clone());
         }
+        if let Some(purpose) = self.purpose {
+            field = field.attr(PURPOSE_ATTRIBUTE, purpose.token());
+        }
+        self.marked(field)
+    }
+
+    /// Says of any control whether it is required, out of use or wrong.
+    pub(crate) fn marked<Seq, State, Action>(
+        &self,
+        mut control: El<Seq, State, Action>,
+    ) -> El<Seq, State, Action> {
         for (name, value, on) in [
             ("aria-required", "true", self.required),
             ("aria-disabled", "true", self.disabled),
@@ -84,10 +119,10 @@ impl FieldSpec {
             ("aria-invalid", "true", self.error.is_some()),
         ] {
             if on {
-                field = field.attr(name, value);
+                control = control.attr(name, value);
             }
         }
-        listening(field, self.mode)
+        control
     }
 
     fn notes(&self) -> impl Iterator<Item = (&'static str, &str)> {
@@ -95,16 +130,76 @@ impl FieldSpec {
             .into_iter()
             .filter_map(|(part, note)| Some((part, note.as_deref()?)))
     }
+
+    /// Ties a control to the label and the notes that [`framed`](Self::framed) puts around it.
+    /// `own` is a note that the control itself shows, by the name of its part and its text.
+    pub(crate) fn tied<Seq, State, Action>(
+        &self,
+        field: El<Seq, State, Action>,
+        own: Option<(&'static str, &str)>,
+    ) -> El<Seq, State, Action> {
+        self.called(field.attr("id", part("field")), own)
+    }
+
+    fn called<Seq, State, Action>(
+        &self,
+        field: El<Seq, State, Action>,
+        own: Option<(&'static str, &str)>,
+    ) -> El<Seq, State, Action> {
+        let notes = own.into_iter().chain(self.notes());
+        if self.bare {
+            let field = field.attr("aria-label", self.label.clone());
+            let notes: Vec<_> = notes.map(|(_, note)| note).collect();
+            return match notes.is_empty() {
+                true => field,
+                false => field.attr("aria-description", notes.join(" ")),
+            };
+        }
+        field
+            .attr("aria-labelledby", part("label"))
+            .attr("aria-describedby", parts(notes.map(|(name, _)| name)))
+    }
+
+    /// Puts the label above the field, and the hint and the error below it.
+    pub(crate) fn framed<State, Action, Seq>(
+        &self,
+        content: Seq,
+    ) -> impl View<State, Action, GenetCtx, Element = GenetElement> + use<State, Action, Seq>
+    where
+        State: 'static,
+        Action: 'static,
+        Seq: ViewSequence<State, Action, GenetCtx, GenetElement>,
+    {
+        let shown = |text: &Option<String>| text.clone().filter(|_| !self.bare);
+        let note = |name: &'static str| {
+            let class = format!("form-field-{name}");
+            move |text: String| -> El<String, State, Action> {
+                el("div", text).attr("class", class).attr("id", part(name))
+            }
+        };
+        // The field says that it is required, so the mark is only for the eye.
+        let mark = self.required.then(|| {
+            el::<_, State, Action>("span", "*")
+                .attr("class", "form-field-required")
+                .attr("aria-hidden", "true")
+        });
+        let label = (!self.bare).then(|| {
+            el::<_, State, Action>("div", (self.label.clone(), mark))
+                .attr("class", "form-field-label")
+                .attr("id", part("label"))
+                .attr(FOCUS_FOR_ATTRIBUTE, part("field"))
+        });
+        let hint = shown(&self.hint).map(note("hint"));
+        let error = shown(&self.error).map(note("error"));
+        let error = error.map(|error| error.attr("role", "alert"));
+        with_ids(el("div", (label, content, hint, error)).attr("class", "form-field"))
+    }
 }
 
 /// Only the field, where a label or a note has no room. Screen readers still speak both.
 pub fn text_field_with(input: &TextInput, spec: &FieldSpec) -> TextField {
-    let field = spec.field(input).attr("aria-label", spec.label.clone());
-    let notes: Vec<_> = spec.notes().map(|(_, note)| note).collect();
-    if notes.is_empty() {
-        return field;
-    }
-    field.attr("aria-description", notes.join(" "))
+    let spec = spec.clone().bare();
+    listening(spec.called(spec.field(input), None), spec.mode)
 }
 
 /// The label, the field, its hint and its error, tied together.
@@ -112,34 +207,7 @@ pub fn form_field(
     input: &TextInput,
     spec: &FieldSpec,
 ) -> impl View<TextInput, (), GenetCtx, Element = GenetElement> + use<> {
-    let note = |name: &'static str| {
-        let class = format!("form-field-{name}");
-        move |text: String| -> El<String, TextInput, ()> {
-            el("div", text).attr("class", class).attr("id", part(name))
-        }
-    };
-    let field = spec
-        .field(input)
-        .attr("id", part("field"))
-        .attr("aria-labelledby", part("label"))
-        .attr(
-            "aria-describedby",
-            parts(spec.notes().map(|(name, _)| name)),
-        );
-    // The field says that it is required, so the mark is only for the eye.
-    let mark = spec.required.then(|| {
-        el::<_, TextInput, ()>("span", "*")
-            .attr("class", "form-field-required")
-            .attr("aria-hidden", "true")
-    });
-    let label = el::<_, TextInput, ()>("div", (spec.label.clone(), mark))
-        .attr("class", "form-field-label")
-        .attr("id", part("label"))
-        .attr(FOCUS_FOR_ATTRIBUTE, part("field"));
-    let hint = spec.hint.clone().map(note("hint"));
-    let error = spec.error.clone().map(note("error"));
-    let error = error.map(|error| error.attr("role", "alert"));
-    with_ids(el("div", (label, field, hint, error)).attr("class", "form-field"))
+    spec.framed(listening(spec.tied(spec.field(input), None), spec.mode))
 }
 
 #[cfg(test)]

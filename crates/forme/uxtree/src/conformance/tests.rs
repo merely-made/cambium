@@ -78,7 +78,7 @@ fn fine() -> Facts {
 }
 
 fn found(tree: &TreeUpdate, facts: &Facts) -> Vec<String> {
-    let report = inspect(TreeId::ROOT, std::slice::from_ref(tree), facts, &[]);
+    let report = inspect(TreeId::ROOT, std::slice::from_ref(tree), None, facts, &[]);
     report.findings.iter().map(ToString::to_string).collect()
 }
 
@@ -314,6 +314,8 @@ fn what_the_host_found_is_reported_where_it_is() {
         width,
         height,
         is_exempt: false,
+        is_cut: false,
+        view: 0,
     };
     let text = |ratio| Contrast {
         of: Seen::Text,
@@ -389,6 +391,45 @@ fn what_the_host_found_is_reported_where_it_is() {
         },
         r#"target-size: Button "Save as" is 20 by 30 px and close to Button "Close" (WCAG 2.5.8)"#,
     );
+    // Of one that is partly out of view, the middle isn't where its part is.
+    for (is_cut, wanted) in [
+        (true, ""),
+        (
+            false,
+            r#"target-size: Button "Save as" is 20 by 30 px and close to Button "Close" (WCAG 2.5.8)"#,
+        ),
+    ] {
+        case(
+            &|facts| {
+                let part = Target {
+                    is_exempt: true,
+                    is_cut,
+                    ..place(26.0, 4.0, 30.0)
+                };
+                facts.targets = Some(vec![(at(2), place(0.0, 20.0, 30.0)), (at(3), part)]);
+            },
+            wanted,
+        );
+    }
+    // What was looked at elsewhere isn't close, and what was looked at twice is found once.
+    case(
+        &|facts| {
+            let (one, next) = (place(0.0, 20.0, 30.0), place(20.0, 40.0, 30.0));
+            let further = Target { view: 1, ..next };
+            facts.targets = Some(vec![(at(2), one), (at(3), further)]);
+        },
+        "",
+    );
+    case(
+        &|facts| {
+            let (one, next) = (place(0.0, 20.0, 30.0), place(20.0, 40.0, 30.0));
+            let again = |target| Target { view: 1, ..target };
+            let targets = [(at(2), one), (at(3), next)];
+            let again = targets.map(|(at, target)| (at, again(target)));
+            facts.targets = Some(targets.into_iter().chain(again).collect());
+        },
+        r#"target-size: Button "Save as" is 20 by 30 px and close to Button "Close" (WCAG 2.5.8)"#,
+    );
     for (facts, wanted) in cases {
         let wanted: Vec<&str> = Some(wanted)
             .filter(|line| !line.is_empty())
@@ -396,14 +437,27 @@ fn what_the_host_found_is_reported_where_it_is() {
             .collect();
         assert_eq!(found(&tree, &facts), wanted);
     }
-    // What is out of use may be faint.
+    // What is out of use may be faint, and its label too.
     let mut off = window([part(Role::Group, "Page", [button("Next")])]);
     off.nodes[1].1.set_disabled();
-    let facts = Facts {
-        contrasts: Some(vec![(at(3), text(1.5))]),
+    let faint = |node| Facts {
+        contrasts: Some(vec![(at(node), text(1.5))]),
         ..fine()
     };
-    assert_eq!(found(&off, &facts), Vec::<String>::new());
+    assert_eq!(found(&off, &faint(3)), Vec::<String>::new());
+    let labelled = |is_off: bool| {
+        part(Role::Switch, "", []).used().with(move |node| {
+            node.set_labelled_by([NodeId(2)]);
+            node.set_toggled(Toggled::False);
+            if is_off {
+                node.set_disabled();
+            }
+        })
+    };
+    let off = window([words("Wrap"), labelled(true)]);
+    assert_eq!(found(&off, &faint(2)), Vec::<String>::new());
+    let one_on = window([words("Wrap"), labelled(true), labelled(false)]);
+    assert_eq!(found(&one_on, &faint(2)).len(), 1);
 }
 
 #[test]
@@ -416,7 +470,13 @@ fn a_waiver_names_a_rule_a_node_and_a_reason() {
     let key = || Excused::Key("toolbar.pin".into());
     let wrap = || Excused::Named(Role::Switch, "Wrap".into());
     let look = |waivers: &[Waiver]| {
-        let report = inspect(TreeId::ROOT, std::slice::from_ref(&tree), &facts, waivers);
+        let report = inspect(
+            TreeId::ROOT,
+            std::slice::from_ref(&tree),
+            None,
+            &facts,
+            waivers,
+        );
         let findings: Vec<Rule> = report.findings.iter().map(|one| one.rule).collect();
         let waived: Vec<Rule> = report.waived.iter().map(|(one, _)| one.rule).collect();
         (findings, waived, report.unused.len())
@@ -439,10 +499,33 @@ fn a_waiver_names_a_rule_a_node_and_a_reason() {
 }
 
 #[test]
+fn a_part_of_a_window_is_checked_alone() {
+    let nameless = || vec![button("")];
+    let tree = window([
+        part(Role::Group, "Page", nameless()),
+        part(Role::Group, "Notes", nameless()),
+        button(""),
+    ]);
+    let waivers = [Waiver::new(Rule::Name, Excused::At(at(3)), "known")];
+    let look = |part: Option<TreeAddress>| {
+        let trees = std::slice::from_ref(&tree);
+        let report = inspect(TreeId::ROOT, trees, part, &fine(), &waivers);
+        let findings: Vec<u64> = report.findings.iter().map(|one| one.node.0).collect();
+        let excused = (report.waived.len(), report.unused.len());
+        (report.nodes, findings, excused)
+    };
+    assert_eq!(look(None), (6, vec![5, 6], (1, 0)));
+    assert_eq!(look(Some(at(2))), (2, vec![], (1, 0)));
+    assert_eq!(look(Some(at(4))), (2, vec![5], (0, 1)));
+    assert_eq!(look(Some(at(6))), (1, vec![6], (0, 1)));
+    assert_eq!(look(Some(at(9))), (0, vec![], (0, 1)));
+}
+
+#[test]
 fn a_rule_without_facts_is_named() {
     let tree = window([button("Save")]);
     let look = |facts: &Facts| {
-        let report = inspect(TreeId::ROOT, std::slice::from_ref(&tree), facts, &[]);
+        let report = inspect(TreeId::ROOT, std::slice::from_ref(&tree), None, facts, &[]);
         assert!(report.findings.is_empty(), "{:?}", report.findings);
         assert_eq!(report.nodes, 2);
         report.unchecked
@@ -469,9 +552,15 @@ fn an_unsound_tree_is_read_once() {
     tree.nodes[2]
         .1
         .set_children(vec![NodeId(1), NodeId(2), NodeId(4), NodeId(9)]);
-    let report = inspect(TreeId::ROOT, std::slice::from_ref(&tree), &fine(), &[]);
+    let report = inspect(
+        TreeId::ROOT,
+        std::slice::from_ref(&tree),
+        None,
+        &fine(),
+        &[],
+    );
     assert_eq!((report.nodes, report.findings.len()), (4, 0));
-    let empty = inspect(TreeId::ROOT, &[], &fine(), &[]);
+    let empty = inspect(TreeId::ROOT, &[], None, &fine(), &[]);
     assert_eq!((empty.nodes, empty.findings.len()), (0, 0));
 }
 
@@ -487,7 +576,7 @@ fn a_guest_is_read_where_it_is_grafted() {
         part(Role::Switch, "Wrap", []).with(|node| node.set_toggled(Toggled::True)),
     ]);
     host.focus = NodeId(2);
-    let report = inspect(TreeId::ROOT, &[host, guest], &fine(), &[]);
+    let report = inspect(TreeId::ROOT, &[host, guest], None, &fine(), &[]);
     let found: Vec<(Rule, TreeId, NodeId)> = report
         .findings
         .iter()

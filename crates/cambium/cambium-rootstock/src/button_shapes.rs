@@ -18,8 +18,10 @@ use crate::meristem_bounds::RootView;
 use crate::owned_layout::parse_css_color;
 use crate::{Host, NodeId, OwnedLayout, WindowDom};
 
+mod still;
 mod tabs;
 mod travel;
+pub(crate) use still::is_drawn;
 use tabs::TabShapes;
 use travel::Travel;
 
@@ -129,7 +131,11 @@ impl Properties<'_> {
 
     /// A colour that can't be read, `currentColor` for one, is that of the button's text.
     fn color(&self, name: &str) -> ColorF {
-        let named = self.text(name).and_then(|text| parse_css_color(&text));
+        let read = |text: String| match text.trim() {
+            "transparent" => Some(ColorF::TRANSPARENT),
+            text => parse_css_color(text),
+        };
+        let named = self.text(name).and_then(read);
         named
             .or_else(|| parse_css_color(&self.layout.computed_value(self.button, "color")?))
             .unwrap_or(ColorF::new(0.5, 0.5, 0.5, 1.0))

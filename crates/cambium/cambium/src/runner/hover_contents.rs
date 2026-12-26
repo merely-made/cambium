@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use super::*;
 use crate::hover_content::{HoverContent, HoverDelays, PointerRest, Wake};
+use crate::tooltip::{SHOWS_ATTRIBUTE, TIP_ATTRIBUTE};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {
@@ -66,6 +67,20 @@ pub(super) struct HoverContents {
 impl HoverContents {
     pub(super) fn any_shown(&self) -> bool {
         self.anchors.iter().any(Anchor::shows)
+    }
+
+    /// Everything whose content shows.
+    pub(super) fn shown(&self) -> impl Iterator<Item = NodeId> + '_ {
+        let shown = self.anchors.iter().filter(|anchor| anchor.shows());
+        shown.map(|anchor| anchor.node)
+    }
+
+    pub(super) fn ask(&mut self, after: Duration) -> u64 {
+        self.wakes.ask(after)
+    }
+
+    pub(super) fn take_asked(&mut self) -> Vec<Wake> {
+        std::mem::take(&mut self.wakes.asked)
     }
 
     fn at(&mut self, node: NodeId) -> &mut Anchor {
@@ -187,7 +202,44 @@ where
     V: View<State, Action, GenetCtx, Element = GenetElement>,
 {
     fn has_hover_content(&self, node: NodeId) -> bool {
-        self.takes_operation(node, HoverContent::KIND)
+        self.has_tip(node) || self.takes_operation(node, HoverContent::KIND)
+    }
+
+    fn has_tip(&self, node: NodeId) -> bool {
+        let dom = self.dom.borrow();
+        dom.is_live(node) && attr(&dom, node, TIP_ATTRIBUTE).is_some()
+    }
+
+    /// The tips that show now.
+    pub(super) fn tips(&self) -> Vec<NodeId> {
+        let shown = self.hover_contents.shown();
+        shown.flat_map(|node| self.tips_of(node)).collect()
+    }
+
+    fn tips_of(&self, node: NodeId) -> Vec<NodeId> {
+        if !self.has_tip(node) {
+            return Vec::new();
+        }
+        let dom = self.dom.borrow();
+        let mut parts = dom.dom_children(node).into_iter().collect::<Vec<_>>();
+        parts.retain(|&part| attr(&dom, part, "role") == Some("tooltip"));
+        parts
+    }
+
+    /// Styles show the tip of an element that has this mark.
+    fn mark_tip(&mut self, node: NodeId, shown: bool) {
+        if !shown {
+            for tip in self.tips_of(node) {
+                self.put_layer_back(tip);
+            }
+        }
+        let mark = crate::attr_qual(SHOWS_ATTRIBUTE);
+        let mut dom = self.dom.borrow_mut();
+        if shown {
+            dom.set_attribute(node, mark, "");
+        } else {
+            dom.remove_attribute(node, mark);
+        }
     }
 
     /// What has content of its own among a node and everything around it.
@@ -207,6 +259,9 @@ where
         let mut heard = false;
         let outcome = self.last_outcome;
         for (node, shown) in told {
+            if self.has_tip(node) {
+                self.mark_tip(node, shown);
+            }
             let path = self.ctx.operation_handler(node, HoverContent::KIND);
             if let Some(path) = path.map(<[ViewId]>::to_vec) {
                 actions.extend(self.deliver(state, path, DynMessage::new(HoverContent { shown })));
@@ -262,12 +317,7 @@ where
         self.hover_contents.delays = delays;
     }
 
-    pub(crate) fn take_wakes(&mut self) -> Vec<Wake> {
-        std::mem::take(&mut self.hover_contents.wakes.asked)
-    }
-
-    /// The time asked for with this wake is over. One that is no longer wanted does nothing.
-    pub(crate) fn dispatch_wake(
+    pub(super) fn wake_hover_content(
         &mut self,
         logic: &mut impl FnMut(&State) -> V,
         state: &mut State,

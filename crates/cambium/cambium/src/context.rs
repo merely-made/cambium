@@ -4,10 +4,12 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::rc::Rc;
+use std::time::Duration;
 
 use crate::DomHandle;
 use crate::FocusScope;
 use crate::events::{Kind, Listeners, NativeOwner};
+use crate::ids::MADE_ID_PREFIX;
 use crate::operation::OperationKind;
 use crate::pod::{GenetElement, GenetElementMut};
 use genet_events::Registry;
@@ -38,12 +40,16 @@ pub struct GenetCtx {
     operation_handlers: HashMap<(NodeId, OperationKind), Vec<ViewId>>,
     /// What opens over the rest, with its focus scope if it is one.
     layers: HashMap<NodeId, Option<FocusScope>>,
+    /// What is to hear when a while has passed.
+    waits: Vec<(NodeId, Duration)>,
     focus_request: Option<FocusRequest>,
     file_request: Option<crate::FileRequest>,
     nursery: HashMap<TypeId, Box<dyn NurseryBucket>>,
     id_seed: u64,
     id_bases: u64,
     id_base: Rc<str>,
+    /// Those around it, the nearest last.
+    outer_id_bases: Vec<Rc<str>>,
 }
 
 struct ParkedChild<V, VS> {
@@ -127,12 +133,14 @@ impl GenetCtx {
             wheel_handlers: HashMap::new(),
             operation_handlers: HashMap::new(),
             layers: HashMap::new(),
+            waits: Vec::new(),
             focus_request: None,
             file_request: None,
             nursery: HashMap::new(),
             id_seed,
             id_bases: 0,
-            id_base: format!("cambium-{id_seed}-0").into(),
+            id_base: format!("{MADE_ID_PREFIX}{id_seed}-0").into(),
+            outer_id_bases: Vec::new(),
         }
     }
 
@@ -140,13 +148,26 @@ impl GenetCtx {
     /// before this context came to it, which tells apart those that share it.
     pub(crate) fn new_id_base(&mut self) -> Rc<str> {
         self.id_bases += 1;
-        format!("cambium-{}-{}", self.id_seed, self.id_bases).into()
+        format!("{MADE_ID_PREFIX}{}-{}", self.id_seed, self.id_bases).into()
     }
 
     pub(crate) fn with_id_base<R>(&mut self, base: &Rc<str>, f: impl FnOnce(&mut Self) -> R) -> R {
         let outer = std::mem::replace(&mut self.id_base, base.clone());
+        self.outer_id_bases.push(outer);
         let result = f(self);
-        self.id_base = outer;
+        self.id_base = self.outer_id_bases.pop().expect("the one from before");
+        result
+    }
+
+    /// Names parts of the view around the one whose ids count here, for content that was handed in.
+    pub(crate) fn with_outer_ids<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        let Some(outer) = self.outer_id_bases.pop() else {
+            return f(self);
+        };
+        let inner = std::mem::replace(&mut self.id_base, outer);
+        let result = f(self);
+        self.outer_id_bases
+            .push(std::mem::replace(&mut self.id_base, inner));
         result
     }
 
@@ -464,6 +485,15 @@ impl GenetCtx {
         } else {
             self.layers.remove(&node);
         }
+    }
+
+    pub(crate) fn set_wait(&mut self, node: NodeId, after: Option<Duration>) {
+        self.waits.retain(|(waits, _)| *waits != node);
+        self.waits.extend(after.map(|after| (node, after)));
+    }
+
+    pub(crate) fn waits(&self) -> &[(NodeId, Duration)] {
+        &self.waits
     }
 
     pub(crate) fn layers(&self) -> impl Iterator<Item = NodeId> + '_ {

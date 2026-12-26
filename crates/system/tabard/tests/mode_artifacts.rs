@@ -1,4 +1,4 @@
-use tabard::theme::registry::{Harmony, Mode};
+use tabard::theme::registry::{Harmony, Mode, ThemeRegistry};
 use tabard::theme::seed::harmonized_seeds;
 use tabard::{DtcgDocument, DtcgModeDocument, ModeExportError, TABARD_EXTENSION_KEY, Theme};
 use tinct::{ModeProfile, Palette, Seeds, Srgb, SyntaxRole, color_to_hex, contrast};
@@ -22,6 +22,7 @@ fn theme() -> Theme {
 }
 
 fn base_roles(p: Palette) -> [(&'static str, Srgb); 18] {
+    let grounds = [p.bg, p.surface, p.surface_2, p.surface_hover];
     [
         ("paper", p.surface),
         ("ink", p.text),
@@ -31,7 +32,7 @@ fn base_roles(p: Palette) -> [(&'static str, Srgb); 18] {
         ("surface-hover", p.surface_hover),
         ("text-header", p.text_header),
         ("text", p.text),
-        ("text-dim", p.text_dim),
+        ("text-dim", tinct::gated::gate(p.text_dim, &grounds, 4.5)),
         ("text-disabled", p.text_disabled),
         ("primary", p.primary),
         ("on-primary", p.on_primary),
@@ -141,7 +142,10 @@ fn canonical_artifacts_export_the_exact_harmonized_mode_and_all_roles() {
         for (name, color) in base_roles(expected) {
             let hex = color_to_hex(color);
             assert_eq!(colors[name]["$value"]["hex"], hex, "{mode:?} {name}");
-            assert!(css.contains(&format!("--tabard-color-{name}: {hex};")));
+            assert!(
+                css.contains(&format!("--tabard-color-{name}: {hex};")),
+                "{mode:?} {name}"
+            );
         }
         let minimum = if mode.high_contrast() { 7.0 } else { 4.5 };
         if mode.high_contrast() {
@@ -367,4 +371,45 @@ fn no_argument_exports_keep_legacy_raw_seed_behavior_and_document_shape() {
             .unwrap(),
         legacy_css
     );
+}
+
+/// Every colour that is written with, and every one that marks something, on whatever it stands on.
+#[test]
+fn a_themes_colours_keep_their_contrast_on_every_surface() {
+    let mut low = Vec::new();
+    for theme in ThemeRegistry::default().list() {
+        for mode in [Mode::Light, Mode::Dark, Mode::HcLight, Mode::HcDark] {
+            let css = theme.css_custom_properties_for_mode(&mode).unwrap();
+            let color = |role: &str| {
+                let start = format!("--tabard-color-{role}: ");
+                let value = css.split_once(start.as_str()).unwrap().1;
+                tinct::color_from_hex(value.split(';').next().unwrap()).unwrap()
+            };
+            let mut hold = |role: &str, ground: &str, least: f64| {
+                let ratio = contrast(color(role), color(ground));
+                if ratio < least {
+                    low.push(format!(
+                        "{} in {}: {role} on {ground} {ratio:.2}",
+                        theme.name,
+                        mode.as_key()
+                    ));
+                }
+            };
+            for ground in ["bg", "surface", "surface-2", "surface-hover"] {
+                for words in ["text", "text-header", "text-dim"] {
+                    hold(words, ground, 4.5);
+                }
+                if ground != "surface-hover" {
+                    hold("accent", ground, 4.5);
+                }
+                for mark in ["focus", "border-strong"] {
+                    hold(mark, ground, 3.0);
+                }
+            }
+            for fill in ["primary", "secondary", "tertiary"] {
+                hold(&format!("on-{fill}"), fill, 4.5);
+            }
+        }
+    }
+    assert!(low.is_empty(), "{}", low.join("\n"));
 }

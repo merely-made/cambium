@@ -36,9 +36,17 @@ where
             attr(&dom, node, FOCUS_FOR_ATTRIBUTE).and_then(|id| nearest_with_id(&dom, node, id))
         };
         named
-            .filter(|control| self.can_take_focus(*control))
+            .and_then(|control| self.stop_at(control))
             .or_else(|| self.ctx.is_focusable(node).then_some(node))
             .or_else(|| self.labelled(node))
+    }
+
+    /// The control itself, or where Tab stops in a list.
+    fn stop_at(&self, control: NodeId) -> Option<NodeId> {
+        if tab_order::is_composite(&self.dom.borrow(), control) {
+            return self.tab_stops_in(control).first().copied();
+        }
+        self.can_take_focus(control).then_some(control)
     }
 
     fn can_take_focus(&self, node: NodeId) -> bool {

@@ -1,4 +1,6 @@
 //! The rules that need more than the tree: words as painted, places, contrast and routes.
+use std::collections::HashSet;
+
 use super::roles::shows_its_name;
 use super::{Check, Contrast, Rule, Seen, Target};
 
@@ -45,8 +47,9 @@ impl Target {
     fn is_crowded_by(&self, other: &Self) -> bool {
         let (x, y) = self.middle();
         let (other_x, other_y) = other.middle();
+        let has_circle = other.is_small() && !other.is_cut;
         other.distance((x, y)) < LEAST_TARGET * 0.5
-            || other.is_small() && (x - other_x).hypot(y - other_y) < LEAST_TARGET
+            || has_circle && (x - other_x).hypot(y - other_y) < LEAST_TARGET
     }
 }
 
@@ -128,11 +131,18 @@ impl Check<'_> {
             self.unchecked.push(Rule::Contrast);
             return;
         };
+        let idle = self.reading.labels_out_of_use();
         for (address, contrast) in contrasts {
             let Some(at) = self.reading.place(*address) else {
                 continue;
             };
-            if contrast.ratio < contrast.needed() && !self.reading.is_off(at) {
+            let is_idle = self.reading.is_off(at)
+                || idle.contains(&at)
+                || self
+                    .reading
+                    .holders(at)
+                    .any(|holder| idle.contains(&holder));
+            if contrast.ratio < contrast.needed() && !is_idle {
                 let (what, needed) = (contrast.what(), contrast.needed());
                 let measured = format!("has {what} at {:.2} to 1, under {needed}", contrast.ratio);
                 self.find(Rule::Contrast, at, measured);
@@ -145,12 +155,15 @@ impl Check<'_> {
             self.unchecked.push(Rule::TargetSize);
             return;
         };
+        let mut found = HashSet::new();
         for (address, target) in targets {
-            if target.is_exempt || !target.is_small() {
+            if target.is_exempt || !target.is_small() || found.contains(address) {
                 continue;
             }
-            let others = targets.iter().filter(|(other, _)| other != address);
-            let mut crowding = others.filter(|(_, other)| target.is_crowded_by(other));
+            let beside = targets
+                .iter()
+                .filter(|(other, place)| other != address && place.view == target.view);
+            let mut crowding = beside.filter(|(_, other)| target.is_crowded_by(other));
             let Some((next, _)) = crowding.next() else {
                 continue;
             };
@@ -158,6 +171,7 @@ impl Check<'_> {
             let next = next.unwrap_or_else(|| "something".into());
             let (width, height) = (target.width, target.height);
             let measured = format!("is {width:.0} by {height:.0} px and close to {next}");
+            found.insert(*address);
             self.find_at(Rule::TargetSize, *address, measured);
         }
     }

@@ -3,7 +3,8 @@ use paint_list_api::{
     BorderRadius, BoxShadowClipMode, ColorF, LayoutPoint, LayoutRect, LayoutSize, ShadowItem,
 };
 
-use super::{At, is_in_round};
+use super::At;
+use super::round::{fitted, is_in_round};
 
 /// In how many rows the blurred shape is added up.
 const ROWS: usize = 24;
@@ -30,8 +31,8 @@ impl Shadow {
         );
         let is_left = shape.max.x > shape.min.x && shape.max.y > shape.min.y;
         Self {
-            around: (rect, item.border_radius),
-            shape: is_left.then(|| (shape, spread(&item.border_radius, by))),
+            around: (rect, fitted(&rect, &item.border_radius)),
+            shape: is_left.then(|| (shape, fitted(&shape, &spread(&item.border_radius, by)))),
             deviation: item.blur_radius / 2.0,
             is_inset,
             color: item.color,

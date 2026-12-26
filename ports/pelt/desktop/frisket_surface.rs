@@ -298,6 +298,13 @@ pub(crate) enum ChromeAction {
     ChooseTheme(AppearanceTheme),
     ChooseSavedTheme(usize),
     ChooseThemeMode(usize),
+    /// Light or dark as in the system.
+    SchemeBySystem,
+    /// An option of one of the drawer's settings, both by their place.
+    ChooseSetting {
+        setting: usize,
+        option: usize,
+    },
     EditThemes,
     ToggleControls,
     ControlSheet(usize),
@@ -377,6 +384,9 @@ fn engine_choice_view(choice: ChromeEngineChoice, selected: bool) -> FrameView {
 pub(crate) struct ChromeAppearance {
     pub theme: AppearanceTheme,
     pub builtin_selected: bool,
+    /// The words for light or dark as in the system, and whether that is chosen.
+    pub scheme_by_system: (String, bool),
+    pub settings: Vec<ChromeSetting>,
     pub persistent: bool,
     pub saved_themes: Vec<(String, bool)>,
     pub modes: Vec<(String, bool)>,
@@ -385,11 +395,20 @@ pub(crate) struct ChromeAppearance {
     pub notice: Option<String>,
 }
 
+/// A setting of the drawer: its options, and which one holds.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ChromeSetting {
+    pub label: String,
+    pub options: Vec<(String, bool)>,
+}
+
 impl ChromeAppearance {
     pub fn basic(theme: AppearanceTheme, persistent: bool) -> Self {
         Self {
             theme,
             builtin_selected: true,
+            scheme_by_system: ("As in the system".into(), false),
+            settings: Vec::new(),
             persistent,
             saved_themes: Vec::new(),
             modes: Vec::new(),
@@ -435,10 +454,23 @@ fn appearance_view(appearance: &ChromeAppearance) -> FrameView {
             el::<_, FrameState, ()>("div", "Chrome theme").attr("class", "pelt-appearance-label"),
         ),
         Box::new(
-            el::<_, FrameState, ()>("div", options)
-                .attr("class", "pelt-appearance-options")
-                .attr("role", "radiogroup")
-                .attr("aria-label", "Chrome theme"),
+            el::<_, FrameState, ()>(
+                "div",
+                (
+                    el::<_, FrameState, ()>("div", options)
+                        .attr("class", "pelt-appearance-options"),
+                    controls::option(
+                        &appearance.scheme_by_system.0,
+                        "appearance-system".into(),
+                        appearance.scheme_by_system.1,
+                        "radio",
+                        "pelt-saved-theme",
+                    ),
+                ),
+            )
+            .attr("class", "pelt-appearance-group")
+            .attr("role", "radiogroup")
+            .attr("aria-label", "Chrome theme"),
         ),
         Box::new(
             el::<_, FrameState, ()>(
@@ -502,6 +534,9 @@ fn appearance_view(appearance: &ChromeAppearance) -> FrameView {
         rows.push(Box::new(
             el::<_, FrameState, ()>("div", modes).attr("class", "pelt-appearance-modes"),
         ));
+    }
+    for (index, setting) in appearance.settings.iter().enumerate() {
+        rows.extend(controls::setting_rows(index, setting));
     }
     if appearance.editor_available {
         rows.push(Box::new(
@@ -1109,8 +1144,10 @@ fn chrome_action(dom: &ScriptedDom, hit: NodeId) -> Option<ChromeAction> {
                 "appearance" => Some(ChromeAction::ToggleAppearance),
                 "appearance-dark" => Some(ChromeAction::ChooseTheme(AppearanceTheme::Dark)),
                 "appearance-light" => Some(ChromeAction::ChooseTheme(AppearanceTheme::Light)),
+                "appearance-system" => Some(ChromeAction::SchemeBySystem),
                 "edit-themes" => Some(ChromeAction::EditThemes),
                 value if value.starts_with("controls") => controls::controls_action(value),
+                value if value.starts_with("appearance-set-") => controls::setting_action(value),
                 value if value.starts_with("appearance-saved-") => value
                     ["appearance-saved-".len()..]
                     .parse()
@@ -1209,6 +1246,8 @@ const PELT_CHROME_CSS: &str = "\
     .pelt-saved-theme, .pelt-theme-editor { flex: none; min-height: 32px; margin-top: 8px; } \
     .pelt-appearance-modes { display: flex; flex-wrap: wrap; flex: none; gap: 4px; margin-top: 6px; } \
     .pelt-appearance-modes .pelt-appearance-option { flex: 1 0 calc(50% - 4px); font-size: 11px; } \
+    .pelt-appearance-modes .pelt-by-system { flex-basis: 100%; } \
+    .pelt-appearance-group { display: flex; flex-direction: column; flex: none; min-width: 0; } \
     .pelt-appearance-heading { flex-grow: 0; flex-shrink: 0; color: var(--pelt-chrome-heading); font-size: 16px; font-weight: bold; } \
     .pelt-appearance-label { flex-grow: 0; flex-shrink: 0; margin-top: 16px; color: var(--pelt-chrome-route); font-size: 13px; } \
     .pelt-appearance-options { display: flex; flex-direction: row; flex-grow: 0; flex-shrink: 0; flex-basis: 32px; min-width: 0; margin-top: 6px; } \

@@ -254,12 +254,21 @@ pub(crate) fn pelt_frame_attributes(
     attributes
 }
 
+/// Text that a person wants smaller than usual makes it less than one.
+pub(crate) fn valid_scale(scale: f32) -> f32 {
+    if scale.is_finite() && scale > 0.0 {
+        scale
+    } else {
+        1.0
+    }
+}
+
 pub(crate) fn logical_extent(physical: u32, scale_factor: f32) -> u32 {
-    ((physical.max(1) as f32 / scale_factor.max(1.0)).round() as u32).max(1)
+    ((physical.max(1) as f32 / valid_scale(scale_factor)).round() as u32).max(1)
 }
 
 pub(crate) fn logical_position(physical: f32, scale_factor: f32) -> f32 {
-    physical / scale_factor.max(1.0)
+    physical / valid_scale(scale_factor)
 }
 
 #[cfg(any(feature = "livery", feature = "reader"))]
@@ -287,6 +296,7 @@ mod dpi_tests {
     fn physical_window_space_maps_to_one_logical_scene_space() {
         assert_eq!(logical_extent(1600, 2.0), 800);
         assert_eq!(logical_extent(900, 1.5), 600);
+        assert_eq!(logical_extent(850, 0.85), 1000);
         assert!((logical_position(640.0, 2.0) - 320.0).abs() < f32::EPSILON);
     }
 }

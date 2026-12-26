@@ -3,6 +3,7 @@ use super::*;
 use crate::WindowDom;
 use crate::input_types::Modifiers;
 use crate::owned_layout::{CaretStep, PlacedText, PressUnit};
+use cambium::history::TypedInto;
 use cambium::{CaretMove, KeyEvent, SharedClipboard, TextInput};
 use layout_dom_api::LayoutDom as _;
 use std::borrow::Cow;
@@ -109,6 +110,23 @@ pub(super) fn focus_is_secret<State>(runner: &impl crate::HostTree<State>) -> bo
             "type" => attribute.value.eq_ignore_ascii_case("password"),
             _ => false,
         })
+}
+
+/// What is typed goes into this now.
+pub(super) fn typed_into<State>(runner: &impl crate::HostTree<State>) -> TypedInto {
+    let Some(node) = runner.focus() else {
+        return TypedInto::Nothing;
+    };
+    if focus_is_secret(runner) {
+        return TypedInto::Secret;
+    }
+    let dom = runner.dom();
+    let role = genet_render::a11y::document_role(&*dom.borrow(), node).aria_token();
+    if role.is_some_and(cambium::holds_text) {
+        TypedInto::Field
+    } else {
+        TypedInto::Nothing
+    }
 }
 
 /// Lets a key reach the clipboard. From a field that hides its text nothing gets there: an app
@@ -246,6 +264,8 @@ where
         let Some(reached) = reached else {
             return;
         };
+        self.aim(drag.node);
+        self.handled_by(By::Caret);
         self.select_text(&slot, drag.to(reached));
         self.after_dispatch();
     }
@@ -342,6 +362,9 @@ where
         let stayed = (slot.get)(runner.state()).caret_selection() == plan.from;
         if stayed && !plan.at_an_end {
             return;
+        }
+        if let Some(draft) = self.s.draft.as_mut() {
+            draft.moved_caret();
         }
         runner.update(|state| {
             let input = (slot.get_mut)(state);

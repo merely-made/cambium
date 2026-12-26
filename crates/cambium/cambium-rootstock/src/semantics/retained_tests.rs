@@ -341,6 +341,24 @@ fn while_a_dialog_is_open_the_tree_holds_nothing_else() {
 }
 
 #[test]
+fn a_dialog_keeps_the_language_of_what_it_lies_in() {
+    let html = "<main lang=de><p>Seite</p><div role=dialog aria-label=Frage MODAL=true>\
+        <button>Ja</button></div></main>";
+    let html = html.replace("MODAL", cambium::MODAL_ATTRIBUTE);
+    let mut table = Table::page(&html, "main, div, p { display: block; }");
+    let language = |table: &Table| {
+        let mut nodes = table.retained.projection.tree.nodes.iter();
+        let dialog = nodes.find(|(_, node)| node.role() == Role::Dialog);
+        dialog.expect("a dialog").1.language().map(str::to_owned)
+    };
+    assert_eq!(language(&table).as_deref(), Some("de"));
+    let main = table.dom.dom_children(table.strip).next().unwrap();
+    table.dom.set_attribute(main, name("lang"), "fr");
+    table.frame();
+    assert_eq!(language(&table).as_deref(), Some("fr"));
+}
+
+#[test]
 fn a_focus_move_changes_the_two_rows() {
     let mut table = Table::new(6);
     for row in table.rows.clone() {

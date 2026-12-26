@@ -28,7 +28,7 @@ livery = [
     "dep:genet-render", "dep:accesskit", "dep:layout-dom-api", "dep:paint_list_render", "dep:url",
     "dep:windows", "dep:dpi", "dep:scrying-engine", "dep:uxtree",
     "dep:tabard-workshop", "dep:cambium-rootstock", "dep:mandrake", "dep:taproot", "dep:dirs",
-    "dep:document-session-api",
+    "dep:document-session-api", "dep:cambium-winit", "dep:serde_json",
 ]
 tabard-preview = ["livery", "dep:tinct"]
 tabard-reader-preview = ["livery", "reader", "dep:tinct"]
@@ -69,11 +69,13 @@ linux-present = [
 uxtree = { workspace = true, optional = true }
 cambium = { workspace = true, optional = true }
 cambium-desktop = { workspace = true, optional = true }
+cambium-winit = { version = ">=0.4.0", path = "../../../crates/cambium/cambium-winit", optional = true }
 cambium-rootstock = { workspace = true, optional = true }
 tabard-workshop = { workspace = true, optional = true, features = ["native-host"] }
 mandrake = { workspace = true, optional = true }
 taproot = { workspace = true, optional = true }
 dirs = { version = "7", optional = true }
+serde_json = { workspace = true, optional = true }
 netrender = { workspace = true, optional = true, features = ["classic-vello"] }
 image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 paint = { workspace = true, optional = true }

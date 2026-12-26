@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use accesskit::Action;
+use accesskit::{Action, Role};
 use cambium::{
     DISABLED_ATTRIBUTE, FOCUSABLE_ATTRIBUTE, MODAL_ATTRIBUTE, OperationKind, SECRET_ATTRIBUTE,
 };
@@ -8,7 +8,7 @@ use document_session_api::{
     DocumentA11yAction, DocumentA11yBounds, DocumentA11yNode, DocumentA11yProjection,
     DocumentA11yRole,
 };
-use layout_dom_api::{LayoutDom, NodeKind};
+use layout_dom_api::{LayoutDom, LocalName, Namespace, NodeKind};
 
 use crate::{NodeId, OwnedLayout};
 
@@ -59,6 +59,8 @@ pub(crate) struct PaintedFacts<'a> {
     pub focused: Option<NodeId>,
     /// The open dialog that everything around it has to wait for, and its id.
     pub modal: Option<(NodeId, u64)>,
+    /// The language of what an open dialog leaves in use, when it comes from what it leaves out.
+    languages: HashMap<u64, String>,
     styled: HashMap<NodeId, (bool, (&'a str, &'a str))>,
     /// How far scrolling and transforms move what is laid out.
     moved_by: HashMap<u64, (f32, f32)>,
@@ -98,6 +100,7 @@ impl<'a> PaintedFacts<'a> {
             order: Vec::new(),
             focused: None,
             modal: None,
+            languages: HashMap::new(),
             styled: HashMap::new(),
             moved_by: HashMap::new(),
             markers: HashMap::new(),
@@ -147,12 +150,15 @@ impl<'a> PaintedFacts<'a> {
             return;
         };
         let mut in_use = HashSet::new();
-        for WalkedNode { node, .. } in self.order.iter().skip(1) {
+        for WalkedNode { node, opaque, .. } in self.order.iter().skip(1) {
             let inside = dom
                 .parent(*node)
                 .is_some_and(|parent| in_use.contains(&parent));
             if inside || *node == modal || cambium::stays_beside(dom, *node, modal) {
                 in_use.insert(*node);
+                if !inside && let Some(language) = language_around(dom, *node) {
+                    self.languages.insert(*opaque, language);
+                }
             } else if let Some((rendered, _)) = self.styled.get_mut(node) {
                 *rendered = false;
             }
@@ -183,12 +189,12 @@ impl<'a> PaintedFacts<'a> {
         if dom.kind(node) != NodeKind::Element {
             return;
         }
-        let (mut textbox, mut multiline, mut secret, mut text) = (false, false, false, None);
+        let (mut field, mut multiline, mut secret, mut text) = (false, false, false, None);
         let mut offers = Offers::default();
         for attribute in dom.attributes(node) {
             let value = attribute.value;
             match &*attribute.name.local {
-                ROLE_ATTRIBUTE => textbox = value.trim().eq_ignore_ascii_case("textbox"),
+                ROLE_ATTRIBUTE => field = cambium::holds_text(value),
                 MULTILINE_ATTRIBUTE => multiline = value == "true",
                 SECRET_ATTRIBUTE => secret = true,
                 TEXT_VALUE_ATTRIBUTE => text = Some(value),
@@ -218,7 +224,7 @@ impl<'a> PaintedFacts<'a> {
                 _ => {},
             }
         }
-        if let Some(value) = text.filter(|_| textbox) {
+        if let Some(value) = text.filter(|_| field) {
             let marker = FieldMarker {
                 node,
                 value: value.to_owned(),
@@ -295,6 +301,9 @@ impl<'a> PaintedFacts<'a> {
             DocumentA11yRole::Dialog | DocumentA11yRole::AlertDialog
         );
         node.state.modal |= is_dialog && self.modal.is_some_and(|(_, modal)| modal == id);
+        if node.language.is_none() {
+            node.language = self.languages.get(&id).cloned();
+        }
         if let Some(offers) = self.offers.get(&id) {
             node.numeric_step = offers.step.or(node.numeric_step);
             node.numeric_jump = offers.page_step.or(node.numeric_jump);
@@ -334,6 +343,9 @@ impl PaintedFacts<'_> {
         if self.order.first().is_none_or(|root| root.opaque != id) {
             node.add_action(Action::ScrollIntoView);
         }
+        if node.role() == Role::ComboBox && self.markers.contains_key(&id) {
+            node.set_role(Role::EditableComboBox);
+        }
         if node.is_disabled() {
             return;
         }
@@ -363,6 +375,13 @@ impl PaintedFacts<'_> {
             }
         }
     }
+}
+
+fn language_around<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: NodeId) -> Option<String> {
+    let (space, name) = (Namespace::default(), LocalName::from("lang"));
+    let mut around = std::iter::successors(dom.parent(node), |node| dom.parent(*node));
+    let language = around.find_map(|node| dom.attribute(node, &space, &name))?;
+    Some(language.trim().to_owned()).filter(|language| !language.is_empty())
 }
 
 const OPERATIONS: [Action; 10] = [

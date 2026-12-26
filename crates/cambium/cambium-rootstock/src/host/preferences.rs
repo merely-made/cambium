@@ -99,6 +99,27 @@ where
     }
 }
 
+impl<State, Logic, V, T> AppCtx<'_, State, Logic, V, T>
+where
+    T: HostTree<State>,
+    Logic: FnMut(&State) -> V,
+    V: RootView<State>,
+{
+    /// Tells the app what the system says and the host what was chosen for the app. For `frame` and
+    /// `after_dispatch`.
+    pub fn follow_preferences(
+        &mut self,
+        held: impl Fn(&State) -> AppPreferences,
+        hear: impl FnOnce(&mut State, Preferences),
+    ) {
+        let system = self.system_preferences;
+        if held(self.runner.state()).system != system {
+            self.runner.update(|state| hear(state, system));
+        }
+        *self.set_preferences = Some(held(self.runner.state()).choices);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,3 +1,4 @@
+use cambium::history::{By, Outcome, Route, Step, Stop};
 use cambium::{
     CaretPosition, CaretSelection, PointerButton, PointerClick, PointerEvent, PointerPhase,
     TextCommand, WheelEvent,
@@ -16,16 +17,17 @@ mod leaf;
 mod platform_text;
 mod presented;
 mod press;
+mod record;
 mod resting;
 mod scrollbars;
 mod touch;
-mod trace;
 
 pub use cadence::PressCadence;
 pub(crate) use focused_text::{TextDrag, TextGoal, with_clipboard};
 pub(crate) use platform_text::Composing;
-pub use platform_text::{FocusedField, TextPurpose};
+pub use platform_text::{FieldUse, FocusedField, TextPurpose, field_use};
 pub(crate) use press::Pressed;
+pub(crate) use record::{Draft, record_sent_key};
 pub(crate) use resting::PointerPlace;
 pub(crate) use scrollbars::ScrollbarDrag;
 pub(crate) use touch::TouchState;
@@ -64,14 +66,6 @@ fn from_visual_selection(selection: VisualSelection) -> CaretSelection {
     }
 }
 
-fn key_trace() -> bool {
-    use std::sync::OnceLock;
-    static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| {
-        std::env::var("CAMBIUM_HOST_KEY_TRACE").is_ok_and(|v| v != "0" && !v.is_empty())
-    })
-}
-
 impl<State, Logic, V, T> Host<State, Logic, V, T>
 where
     T: crate::HostTree<State>,
@@ -87,7 +81,11 @@ where
     }
 
     pub fn pointer_moved(&mut self, x: f32, y: f32) {
-        let _trace = trace::InputSpan::start("pointer-move");
+        let step = self.step_of_move();
+        self.recorded(Route::Pointer, step, |host| host.move_pointer(x, y));
+    }
+
+    fn move_pointer(&mut self, x: f32, y: f32) {
         if self.drag_scrollbar(x, y) {
             return;
         }
@@ -108,6 +106,9 @@ where
         }
         self.pointer_move();
         self.drag_text_selection();
+        if let Some(hit) = self.s.rests_on {
+            self.aim(hit);
+        }
     }
 
     pub fn cursor(&self) -> (f32, f32) {
@@ -123,16 +124,25 @@ where
     }
 
     pub fn pointer_press(&mut self, button: PointerButton) {
+        let step = Step::Press { button, count: 1 };
+        self.recorded(Route::Pointer, step, |host| host.press_other(button));
+    }
+
+    fn press_other(&mut self, button: PointerButton) {
         self.s.menu_taken = false;
         self.s.touch.clear_inertia();
         self.s.touch.call_off_tap();
         let Some(node) = self.hit_at_cursor() else {
+            self.stopped(Stop::NothingThere);
             return;
         };
+        self.aim(node);
         if !self.producer_admits_pointer(node) {
+            self.stopped(Stop::NotShown);
             return;
         }
         if self.leaf_pressed(node, button) {
+            self.handled_by(By::Leaf);
             self.s.menu_taken = true;
             return;
         }
@@ -142,12 +152,14 @@ where
             .as_ref()
             .and_then(|runner| runner.pointer_target(node));
         let Some(event) = self.pointer_event(PointerPhase::Down, target.unwrap_or(node)) else {
+            self.stopped(Stop::NotShown);
             return;
         };
         if let Some(runner) = self.s.runner.as_mut() {
             runner.dispatch_pointer_down(node, event.with_button(button));
             self.s.menu_taken = runner.default_prevented();
         }
+        self.note_dispatch(node, By::View);
         if button == PointerButton::Secondary && !self.s.menu_taken {
             self.s.menu_taken = self.context_menu(node, true).was_taken();
         }
@@ -163,7 +175,9 @@ where
         else {
             return;
         };
+        self.aim(target);
         let Some(event) = self.pointer_event(PointerPhase::Move, target) else {
+            self.stopped(Stop::NotShown);
             return;
         };
         if let Some(runner) = self.s.runner.as_mut() {
@@ -172,6 +186,7 @@ where
                 .map_or(PointerButton::Primary, |(_, button)| button);
             runner.dispatch_pointer_move(event.with_button(button));
         }
+        self.note_dispatch(target, By::View);
         self.after_dispatch();
     }
 
@@ -190,6 +205,17 @@ where
     }
 
     pub fn cancel_pointer(&mut self) {
+        self.recorded_end(Step::Cancel, |host| {
+            let pressed = host.s.pressed.as_ref().map(Pressed::on);
+            if let Some(node) = pressed {
+                host.aim(node);
+            }
+            host.let_all_go();
+            host.note(Outcome::Cancelled);
+        });
+    }
+
+    fn let_all_go(&mut self) {
         self.call_off_click();
         self.s.touch.clear_inertia();
         let _ = self.release_scrollbar();
@@ -199,6 +225,9 @@ where
             .runner
             .as_ref()
             .and_then(|r| r.pointer_capture().zip(r.pointer_capture_owner()));
+        if let Some((target, _)) = capture {
+            self.aim(target);
+        }
         if let Some((target, (pointer_id, button))) = capture
             && let Some(event) = self.pointer_event(PointerPhase::Cancel, target)
         {

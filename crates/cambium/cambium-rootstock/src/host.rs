@@ -122,6 +122,11 @@ where
     pub geometry: Option<WindowGeometry>,
     pub frame_profile: Option<FrameProfile>,
     pub presentation: Option<PresentedFrame>,
+    /// What was done to this window lately. It is kept there and nowhere else.
+    pub history: &'a mut cambium::history::History,
+    /// Whether something is being answered now, which what is done here then belongs to.
+    pub(crate) is_answering: bool,
+    pub(crate) since: crate::Instant,
 }
 
 pub struct Init<State, Logic> {
@@ -262,6 +267,11 @@ where
     pub(crate) rests_in: Option<crate::SemanticStamp>,
     pub(crate) wakes: Vec<(crate::Instant, u64)>,
     pub anim_base: crate::Instant,
+    pub(crate) history: cambium::history::History,
+    /// The record of what is being answered now.
+    pub(crate) draft: Option<crate::input::Draft>,
+    /// Where what is done now comes from, if not from where it seems to.
+    pub(crate) route: Option<cambium::history::Route>,
     pub a11y: Option<Box<dyn Accessibility>>,
     pub a11y_publication_observer: Option<Box<dyn FnMut(crate::A11yPublicationSnapshot)>>,
     pub(crate) a11y_publication: crate::A11yPublication,
@@ -375,7 +385,9 @@ pub(crate) use context::{Looks, News};
 #[path = "host/preferences.rs"]
 mod preferences;
 
-pub use cambium::preferences::{Contrast, Motion, PreferenceChoices, Preferences, Scheme};
+pub use cambium::preferences::{
+    AppPreferences, Contrast, Motion, PreferenceChoices, Preferences, Scheme,
+};
 pub(crate) use preferences::device_with;
 
 #[path = "host/state_ops.rs"]

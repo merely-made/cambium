@@ -10,6 +10,7 @@
     --tabs-tab-left: var(--cambium-shaped-tabs-tab-start);
     --tabs-tab-right: var(--cambium-shaped-tabs-tab-end);
     --shape-focus: var(--cambium-shaped-tabs-focus);
+    --tabs-focus-width: var(--cambium-shaped-tabs-focus-width);
     --shape-motion: var(--tabard-motion-1, 120ms);
     --shape-slow-motion: var(--tabard-motion-2, 240ms);
     position: relative;
@@ -51,6 +52,7 @@
 }
 .shaped-tabs > .tablist {
     display: flex;
+    flex-wrap: nowrap;
     flex: none;
     gap: 0;
     box-sizing: border-box;
@@ -79,6 +81,10 @@
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
+}
+/* In a small window the tabs give way further before the strip scrolls. */
+@media (max-width: 480px) {
+    .shaped-tabs > .tablist > .tab { min-width: var(--cambium-shaped-tabs-narrow-min-width); }
 }
 .shaped-tabs > .tablist > .tab:hover { color: var(--cambium-shaped-tabs-hover-text); }
 /* The host marks a tab until the raised part has come or gone. */

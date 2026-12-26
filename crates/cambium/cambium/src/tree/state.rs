@@ -13,10 +13,7 @@ impl<Id> TreeState<Id> {
             id: "cambium-tree".into(),
             label: "Tree".into(),
             expanded: Vec::new(),
-            selection_mode: TreeSelectionMode::default(),
-            active: None,
-            selected: SelectedItems::default(),
-            type_ahead: TypeAhead::default(),
+            list: ListFocus::new(),
         }
     }
 
@@ -30,14 +27,14 @@ impl<Id> TreeState<Id> {
         self
     }
 
-    pub fn with_selection_mode(mut self, selection_mode: TreeSelectionMode) -> Self {
-        self.selection_mode = selection_mode;
+    pub fn with_selection_mode(mut self, mode: SelectionMode) -> Self {
+        self.list.mode = mode;
         self
     }
 
     /// The item that has the focus, or that Tab stops at.
     pub fn active(&self) -> Option<&Id> {
-        self.active.as_ref()
+        self.list.active.as_ref()
     }
 }
 
@@ -51,18 +48,17 @@ impl<Id: Clone + Ord> TreeState<Id> {
     }
 
     pub fn with_selected(mut self, selected: Id) -> Self {
-        self.active = Some(selected.clone());
-        self.selected.select(Pick::Only, selected, []);
+        self.list.select_only(selected);
         self
     }
 
     /// The selected item. If there are several, the first by name.
     pub fn selected(&self) -> Option<&Id> {
-        self.selected.ids().next()
+        self.all_selected().next()
     }
 
     pub fn all_selected(&self) -> impl ExactSizeIterator<Item = &Id> {
-        self.selected.ids()
+        self.list.selected.ids()
     }
 
     pub fn is_expanded(&self, id: &Id) -> bool {
@@ -87,26 +83,18 @@ impl<Id: Clone + Ord> TreeState<Id> {
         let mut all = BTreeSet::new();
         gather(items, &mut all);
         self.expanded.retain(|id| all.contains(id));
-        self.selected.retain(|id| all.contains(id));
+        self.list.selected.retain(|id| all.contains(id));
         let open: BTreeSet<&Id> = self.expanded.iter().collect();
         let in_sight = |id: Option<&Id>| shown_with(items, &open, id?);
         // An item that is out of sight leaves the focus to the closed one that holds it.
-        let active = in_sight(self.active.as_ref())
-            .or_else(|| in_sight(self.selected.ids().next()))
+        let active = in_sight(self.active())
+            .or_else(|| in_sight(self.selected()))
             .or_else(|| items.first().map(|item| &item.id));
         let active = active.cloned();
         let mut shown = Vec::new();
         show(items, &open, None, &mut shown);
-        self.active = active;
+        self.list.active = active;
         shown
-    }
-
-    /// The focus has come to an item.
-    pub(super) fn has_focus(&mut self, id: &Id) {
-        self.active = Some(id.clone());
-        if self.selection_mode == TreeSelectionMode::FollowsFocus {
-            self.selected.select(Pick::Only, id.clone(), []);
-        }
     }
 
     pub(super) fn press(
@@ -114,39 +102,24 @@ impl<Id: Clone + Ord> TreeState<Id> {
         shown: &[Shown<Id>],
         at: usize,
         mods: Modifiers,
-    ) -> Option<TreeEvent<Id>> {
-        let item = &shown[at];
-        self.active = Some(item.id.clone());
-        let how = if self.selection_mode == TreeSelectionMode::Several {
-            Pick::by_press(mods)
-        } else {
-            Pick::Only
-        };
-        self.select(how, shown, at);
-        if item.open.is_some() && how == Pick::Only {
-            self.toggle(item.id.clone());
+    ) -> Option<ItemEvent<Id>> {
+        let id = shown[at].id.clone();
+        let how = self.list.press(shown, at, mods);
+        if shown[at].open.is_some() && how == Pick::Only {
+            self.toggle(id.clone());
         }
-        Some(TreeEvent::Pressed(item.id.clone()))
-    }
-
-    fn select(&mut self, how: Pick, shown: &[Shown<Id>], at: usize) {
-        let all = shown.iter().map(|item| item.id.clone());
-        self.selected.select(how, shown[at].id.clone(), all);
+        Some(ItemEvent::Pressed(id))
     }
 
     pub(super) fn answer(
         &mut self,
         shown: &[Shown<Id>],
         event: &KeyEvent,
-    ) -> Option<TreeEvent<Id>> {
+    ) -> Option<ItemEvent<Id>> {
         if event.prop.default_prevented() {
             return None;
         }
-        let at = shown
-            .iter()
-            .position(|item| Some(&item.id) == self.active.as_ref())?;
-        let several = self.selection_mode == TreeSelectionMode::Several;
-        let mut told = None;
+        let at = shown.place(self.active()?)?;
         let to = match &event.key {
             Key::Named(way @ (NamedKey::ArrowLeft | NamedKey::ArrowRight))
                 if !event.is_shortcut() =>
@@ -160,45 +133,19 @@ impl<Id: Clone + Ord> TreeState<Id> {
                 }
                 at
             },
-            _ if several && Pick::is_all(event) => {
-                self.selected
-                    .select_all(shown.iter().map(|item| item.id.clone()));
-                at
-            },
-            _ if self.type_ahead.take(event) => {
-                let label = |index: usize| Some(shown[index].label.as_str());
-                self.type_ahead
-                    .find(Some(at), shown.len(), label)
-                    .unwrap_or(at)
-            },
-            Key::Named(NamedKey::Enter) if event.presses() => {
-                self.select(Pick::Only, shown, at);
-                if shown[at].open.is_some() {
-                    self.toggle(shown[at].id.clone());
-                }
-                told = Some(TreeEvent::Entered(shown[at].id.clone()));
-                at
-            },
-            Key::Named(NamedKey::Space) if !event.mods.alt && !event.mods.meta => {
-                let how = if several {
-                    Pick::by_space(event.mods)
-                } else {
-                    Pick::Only
+            _ => {
+                let Went::Into(at) = self.list.answer(shown, event)? else {
+                    return None;
                 };
-                self.select(how, shown, at);
-                at
+                let id = shown[at].id.clone();
+                if shown[at].open.is_some() {
+                    self.toggle(id.clone());
+                }
+                return Some(ItemEvent::Entered(id));
             },
-            _ => ListNavigation::new(shown.len()).go(event, Some(at), |_| true)?,
         };
-        event.prevent_default();
-        if to != at {
-            self.has_focus(&shown[to].id);
-            if several && event.mods.shift {
-                self.select(Pick::Through, shown, to);
-            }
-            event.prop.request_item_focus(ItemFocus::At("treeitem", to));
-        }
-        told
+        self.list.go(shown, at, to, event);
+        None
     }
 
     /// Right opens an item and then goes into it. Left closes it, or goes to the one that holds
@@ -212,6 +159,23 @@ impl<Id: Clone + Ord> TreeState<Id> {
             _ => {},
         }
         at
+    }
+}
+
+impl<Id: Clone + Ord> Items for [Shown<Id>] {
+    type Id = Id;
+    const ROLE: &'static str = "treeitem";
+
+    fn count(&self) -> usize {
+        self.len()
+    }
+
+    fn id(&self, at: usize) -> &Id {
+        &self[at].id
+    }
+
+    fn name(&self, at: usize) -> Option<&str> {
+        Some(&self[at].label)
     }
 }
 

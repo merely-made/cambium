@@ -17,6 +17,7 @@ pub enum OperationKind {
     HoverContent,
     FocusWithin,
     PointerRest,
+    Elapsed,
 }
 
 impl OperationKind {
@@ -30,6 +31,7 @@ impl OperationKind {
             Self::HoverContent => "data-cambium-on-hover-content",
             Self::FocusWithin => "data-cambium-on-focus-within",
             Self::PointerRest => "data-cambium-on-pointer-rest",
+            Self::Elapsed => "data-cambium-on-elapsed",
         }
     }
 
@@ -43,6 +45,7 @@ impl OperationKind {
             Self::HoverContent => 0x484F_5643,
             Self::FocusWithin => 0x464F_5749,
             Self::PointerRest => 0x5054_5253,
+            Self::Elapsed => 0x454C_4150,
         })
     }
 }

@@ -19,6 +19,7 @@ fn paint(contour: &str) -> TabsPaint {
         raised: Some([100.0, 180.0]),
         touched: Vec::new(),
         focus: None,
+        focus_width: 2.0,
         colors: TabsColors {
             line: grey(0.1),
             fill: grey(0.9),
@@ -117,7 +118,7 @@ fn a_narrow_tab_does_not_cross_itself() {
 fn the_ring_keeps_its_distance_inside_the_outline() {
     for name in CONTOURS {
         let paint = paint(name);
-        let away = paint.contour.ring();
+        let away = paint.contour.ring() + 1.0;
         let ring = offset(&paint.climb([100.0, 180.0]), -away);
         assert!(ring.len() > 2, "{name}");
         for [x, y] in ring {
@@ -153,7 +154,7 @@ fn the_ring_of_another_tab_is_whole_and_keeps_clear_of_the_raised_one() {
                     };
                     let what = format!("{name} {strength} {strip} {mirrored} {focus:?}");
                     let ring = paint.ring().expect("a ring");
-                    let edge = offset(&paint.climb(raised), APART - 0.1);
+                    let edge = offset(&paint.climb(raised), APART + 0.9);
                     for [x, y] in &ring {
                         let [left, right] = row(&edge, *y).unwrap();
                         assert!(*x < left || *x > right, "{what}: {x} {y}");
@@ -174,6 +175,26 @@ fn the_ring_of_another_tab_is_whole_and_keeps_clear_of_the_raised_one() {
             }
         }
     }
+}
+
+#[test]
+fn a_wider_ring_starts_at_the_same_place_and_none_is_drawn_without_a_width() {
+    let ring = |focus_width| {
+        let focus = Some([100.0, 180.0]);
+        let paint = TabsPaint {
+            focus,
+            focus_width,
+            ..paint("facets")
+        };
+        paint.ring()
+    };
+    let top = |width: f32| {
+        let ring = ring(width).unwrap();
+        ring.iter().fold(f32::MAX, |top, p| top.min(p[1])) - width / 2.0
+    };
+    assert!((top(1.0) - top(3.0)).abs() < 0.1);
+    assert_eq!(ring(9.0), ring(MOST_RING_WIDTH));
+    assert_eq!(ring(0.0), None);
 }
 
 #[test]

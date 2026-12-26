@@ -34,12 +34,13 @@ fn themed(now: Preferences) -> (Mode, String) {
 /// What an app does with its preferences: it shows them, themes itself by them, and hands on what
 /// the person has chosen in its rows.
 fn follow(ctx: &mut AppCtx<'_, CatalogState, CatalogLogic, CatalogView>) {
+    ctx.follow_preferences(
+        |state| state.looks,
+        |state, system| state.looks.system = system,
+    );
     if ctx.preferences_changed {
-        let system = ctx.system_preferences;
-        ctx.runner.update(|state| state.looks.system = system);
         *ctx.set_sheet = Some(themed(ctx.preferences).1);
     }
-    *ctx.set_preferences = Some(ctx.runner.state().looks.choices);
 }
 
 fn open() -> Catalog {

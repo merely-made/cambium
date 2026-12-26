@@ -311,10 +311,12 @@ where
     .attr("class", "graph-canvas-swatch")
     .attr("role", "group")
     .attr("aria-label", swatch.label.clone())
+    // Where there is less room than the drawing takes, it scrolls, so that every node can be reached.
+    // Its border lies around the drawing, whatever box an app's sheet sizes by.
     .attr(
         "style",
         format!(
-            "position:relative;display:block;overflow:hidden;width:{}px;height:{}px;max-width:100%;",
+            "position:relative;display:block;box-sizing:content-box;overflow-x:auto;overflow-y:hidden;width:{}px;height:{}px;max-width:calc(100% - 2px);",
             swatch.width, swatch.height
         ),
     );

@@ -76,6 +76,9 @@ where
             geometry: s.geometry,
             frame_profile: s.last_frame_profile,
             presentation: s.last_redraw_presentation,
+            history: &mut s.history,
+            is_answering: s.draft.is_some(),
+            since: s.anim_base,
         })
     }
 }
@@ -160,7 +163,11 @@ where
             None => event.with_time(crate::input_types::key_time()),
         };
         let event = crate::input::with_clipboard(event, self.clipboard.as_ref(), self.runner);
-        self.runner.dispatch_key(event);
+        if self.is_answering {
+            self.runner.dispatch_key(event);
+        } else {
+            crate::input::record_sent_key(self.runner, self.history, self.since, event);
+        }
     }
 
     pub fn text_position_at(&self, node: NodeId, point: (f32, f32)) -> Option<usize> {

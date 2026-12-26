@@ -23,6 +23,8 @@ impl DtcgColorGroup {
         derivation: DtcgDerivation,
     ) -> Self {
         let pair = PaperInk::from(palette);
+        let gated = DtcgGatedGroup::new(palette, &theme.categories, accent);
+        let palette = published(palette);
         let mut extensions = BTreeMap::new();
         extensions.insert(
             TABARD_EXTENSION_KEY.to_owned(),
@@ -54,9 +56,9 @@ impl DtcgColorGroup {
             on_secondary: palette.on_secondary.into(),
             tertiary: palette.tertiary.into(),
             on_tertiary: palette.on_tertiary.into(),
-            success: published(palette).success.into(),
-            danger: published(palette).danger.into(),
-            gated: DtcgGatedGroup::new(palette, &theme.categories, accent),
+            success: palette.success.into(),
+            danger: palette.danger.into(),
+            gated,
             syntax: syntax.into(),
         }
     }

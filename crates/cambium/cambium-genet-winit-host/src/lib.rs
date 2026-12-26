@@ -37,15 +37,15 @@ pub use windows_snap::SnapLayoutBridge;
 mod x11_frame;
 
 pub use cambium_rootstock::{
-    AppCtx, AppFrameInsets, AppHook, AppRegion, CaptureFn, CaptureFrame, CloseDisposition,
-    CloseRequest, CloseRequestHook, Contrast, Direction, FocusedTextHook, FocusedTextSlot, Frame,
-    FrameHook, FrameProfile, HOST_WHEEL_LINE_PX, Host, HostFont, HostHooks, HostImage, HostOptions,
-    HostPointer, HostWake, HostWindow, IdlePolicy, Init, Key, KeyInterceptHook, KeyPress,
-    Modifiers, Motion, NamedKey, PaintCaptureFn, PreferenceChoices, Preferences,
-    PreparedPresentationObserver, RelayoutCause, RelayoutProfile, RelayoutWork, Runner, Scheme,
-    ScrollAlign, ScrollAxis, ScrollIntoView, ScrollTarget, ScrollbarGeometry, Surface, VectorImage,
-    VectorImageSource, WheelUnit, WindowCommand, WindowCommands, WindowFrame, WindowGeometry,
-    WindowTree, ZOOM_LADDER, fit_zoom, ladder_step, read_frame,
+    AppCtx, AppFrameInsets, AppHook, AppPreferences, AppRegion, CaptureFn, CaptureFrame,
+    CloseDisposition, CloseRequest, CloseRequestHook, Contrast, Direction, FocusedTextHook,
+    FocusedTextSlot, Frame, FrameHook, FrameProfile, HOST_WHEEL_LINE_PX, Host, HostFont, HostHooks,
+    HostImage, HostOptions, HostPointer, HostWake, HostWindow, IdlePolicy, Init, Key,
+    KeyInterceptHook, KeyPress, Modifiers, Motion, NamedKey, PaintCaptureFn, PreferenceChoices,
+    Preferences, PreparedPresentationObserver, RelayoutCause, RelayoutProfile, RelayoutWork,
+    Runner, Scheme, ScrollAlign, ScrollAxis, ScrollIntoView, ScrollTarget, ScrollbarGeometry,
+    Surface, VectorImage, VectorImageSource, WheelUnit, WindowCommand, WindowCommands, WindowFrame,
+    WindowGeometry, WindowTree, ZOOM_LADDER, fit_zoom, ladder_step, read_frame,
 };
 pub use caption_controls::{
     CaptionLabels, caption_controls_for_frame, desktop_window, platform_caption_controls,

@@ -385,7 +385,10 @@ where
     )
 }
 
-pub const SHELL_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/shell.css"));
+pub const SHELL_CSS: &str = concat!(
+    include_str!(concat!(env!("OUT_DIR"), "/shell.css")),
+    include_str!(concat!(env!("OUT_DIR"), "/radio.css")),
+);
 
 #[cfg(test)]
 mod tests;

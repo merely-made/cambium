@@ -3,12 +3,13 @@ use std::rc::Rc;
 
 use meristem::ViewSequence;
 
+use super::branch::{Branch, Leads};
 use super::{GridAct, GridEvent, GridFocus, GridNavigation, GridPart, GridSelection, GridView};
 use crate::optional_action::Given;
 use crate::runner::{InCell, ItemFocus};
 use crate::{
-    El, ElementView, FocusWithin, GenetCtx, GenetElement, Key, KeyEvent, Modifiers, NamedKey, Pick,
-    PointerClick, on_click, on_focus_within, on_key, request_focus,
+    El, ElementView, ExpandEvent, FocusWithin, GenetCtx, GenetElement, Key, KeyEvent, Modifiers,
+    NamedKey, Pick, PointerClick, on_click, on_expand, on_focus_within, on_key, request_focus,
 };
 
 /// Tells the app what someone did in its grid, and brings its answer.
@@ -18,6 +19,8 @@ pub(super) type Tell<State, Action> = Rc<dyn Fn(&mut State, GridEvent) -> Option
 pub(super) enum CellKind {
     Header,
     Body,
+    /// One that shows where its row lies in a tree.
+    Branch(Branch),
     /// The one cell of a row that others lie under.
     Heading {
         expanded: bool,
@@ -107,7 +110,14 @@ impl CellKeys {
         Seq: ViewSequence<State, Action, GenetCtx, GenetElement>,
     {
         let stop = stop.filter(|stop| (stop.cell.row, stop.cell.col) == (at.row, at.col));
-        let cell = cell.attr("tabindex", if stop.is_some() { "0" } else { "-1" });
+        let mut cell = cell.attr("tabindex", if stop.is_some() { "0" } else { "-1" });
+        if let CellKind::Branch(Branch {
+            expanded: Some(open),
+            ..
+        }) = kind
+        {
+            cell = cell.attr("aria-expanded", open.to_string());
+        }
         let pressed = move |mods| self.pressed(kind, mods);
         if pressed(Modifiers::default()).is_some() {
             let cell = pressable(cell, at, pressed, Rc::clone(tell));
@@ -129,6 +139,17 @@ impl CellKeys {
             let told = self.answer(&event, at, kind);
             Given(told.and_then(|told| answers(state, told)))
         });
+        let folds = Rc::clone(tell);
+        let open = match kind {
+            CellKind::Branch(branch) => branch.expanded,
+            CellKind::Header | CellKind::Body | CellKind::Heading { .. } => None,
+        };
+        let cell = on_expand(cell, move |state: &mut State, wants: ExpandEvent| {
+            let act = GridAct::Fold;
+            let changes = (Some(wants.expanded) != open).then_some(GridEvent { at, act });
+            Given(changes.and_then(|change| folds(state, change)))
+        })
+        .enabled(open.is_some());
         let cell = on_focus_within(cell, move |state: &mut State, focus: FocusWithin| {
             let act = GridAct::Go;
             let came = focus.within.then_some(GridEvent { at, act });
@@ -146,9 +167,9 @@ impl CellKeys {
         let part = match (kind, self.selection) {
             (CellKind::Header, _) => return self.sorts.then_some(GridAct::Sort(mods)),
             (CellKind::Heading { .. }, _) => return Some(GridAct::Fold),
-            (CellKind::Body, GridSelection::Nothing) => return None,
-            (CellKind::Body, GridSelection::Cells) => GridPart::Cell,
-            (CellKind::Body, GridSelection::Row | GridSelection::Rows) => GridPart::Row,
+            (_, GridSelection::Nothing) => return None,
+            (_, GridSelection::Cells) => GridPart::Cell,
+            (_, GridSelection::Row | GridSelection::Rows) => GridPart::Row,
         };
         let how = if self.selection.takes_several() {
             Pick::by_press(mods)
@@ -196,6 +217,22 @@ impl CellKeys {
     ) -> Option<Option<GridEvent>> {
         let here = |act| Some(Some(GridEvent { at, act }));
         let mods = event.mods;
+        if let (CellKind::Branch(branch), Key::Named(key)) = (kind, &event.key) {
+            let opens = (*key == NamedKey::ArrowRight) != self.ways.right_to_left;
+            let leads = branch.leads(*key, opens, at.col == 0);
+            match leads.filter(|_| !event.is_shortcut() && !mods.shift) {
+                Some(Leads::Fold) => return here(GridAct::Fold),
+                Some(Leads::To(row)) => {
+                    let at = GridFocus::at(Some(row), at.col);
+                    return Some(Some(GridEvent {
+                        at,
+                        act: GridAct::Go,
+                    }));
+                },
+                None => {},
+            }
+        }
+        let is_body = matches!(kind, CellKind::Body | CellKind::Branch(_));
         match (kind, &event.key) {
             (CellKind::Header, _) if event.presses() && self.sorts => here(GridAct::Sort(mods)),
             (CellKind::Heading { .. }, _) if event.presses() => here(GridAct::Fold),
@@ -207,8 +244,8 @@ impl CellKeys {
                 let act = GridAct::Fold;
                 Some((opens != expanded).then_some(GridEvent { at, act }))
             },
-            (CellKind::Body, Key::Named(NamedKey::Enter)) if event.presses() => here(GridAct::Open),
-            (CellKind::Body, Key::Named(NamedKey::Space)) if !mods.alt && !mods.meta => {
+            (_, Key::Named(NamedKey::Enter)) if is_body && event.presses() => here(GridAct::Open),
+            (_, Key::Named(NamedKey::Space)) if is_body && !mods.alt && !mods.meta => {
                 let (part, how) = self.by_space(mods)?;
                 here(GridAct::Select(part, how))
             },

@@ -51,7 +51,10 @@ The first implementation is deliberately portable and library-only:
   Lagrange export). After the sixteen base roles it emits Tinct's
   contrast-gated roles (accent, focus, border, border-strong, category-1 to
   category-5, from tinct::derive_gated_roles); the DTCG document carries them
-  under color.gated.
+  under color.gated. The accent keeps 4.5:1 on bg, surface and surface-2.
+  Text-dim keeps that on surface-hover as well, and focus and border-strong
+  keep 3:1 on all four. On-primary, on-secondary and on-tertiary are black or
+  white where Tinct's own ink stays under 4.5:1.
 - Theme::lagrange_palette_txt emits a deterministic `palette.txt` for
   Lagrange's application UI. It writes the documented `# Dark` and `# Light`
   sections in Lagrange's neutral, accent, and status-label order using

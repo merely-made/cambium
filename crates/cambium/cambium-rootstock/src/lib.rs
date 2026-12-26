@@ -387,14 +387,14 @@ pub use capture::{
 };
 pub use genet_livery::{BorrowedLayoutRoute, BoxSpliceRefusal};
 pub use host::{
-    AppCtx, AppFrameInsets, AppHook, AppShared, CaptureFn, CaptureFrame, CaptureRefusal,
-    CloseDisposition, CloseRequest, CloseRequestHook, Contrast, FocusedTextHook, FocusedTextSlot,
-    FrameHook, FrameProfile, HOST_WHEEL_LINE_PX, Hook, Host, HostDisposal, HostFont, HostHooks,
-    HostImage, HostOptions, HostPointer, HostState, IdlePolicy, Init, KeyInterceptHook, Motion,
-    PaintCaptureFn, PreferenceChoices, Preferences, PresentationObserver, PresentedFrame,
-    RelayoutCause, RelayoutProfile, RelayoutWork, Runner, Scheme, ScrollIntoView, ScrollRequest,
-    StampedCaptureFn, StampedCaptureFrame, VectorImageSource, WheelUnit, WindowFrame, ZOOM_LADDER,
-    env_size, fit_zoom, ladder_step,
+    AppCtx, AppFrameInsets, AppHook, AppPreferences, AppShared, CaptureFn, CaptureFrame,
+    CaptureRefusal, CloseDisposition, CloseRequest, CloseRequestHook, Contrast, FocusedTextHook,
+    FocusedTextSlot, FrameHook, FrameProfile, HOST_WHEEL_LINE_PX, Hook, Host, HostDisposal,
+    HostFont, HostHooks, HostImage, HostOptions, HostPointer, HostState, IdlePolicy, Init,
+    KeyInterceptHook, Motion, PaintCaptureFn, PreferenceChoices, Preferences, PresentationObserver,
+    PresentedFrame, RelayoutCause, RelayoutProfile, RelayoutWork, Runner, Scheme, ScrollIntoView,
+    ScrollRequest, StampedCaptureFn, StampedCaptureFrame, VectorImageSource, WheelUnit,
+    WindowFrame, ZOOM_LADDER, env_size, fit_zoom, ladder_step,
 };
 pub use multi_host::{MultiHost, MultiRunner, WindowRequests, WindowSlot, WindowTree};
 pub use tree::HostTree;
@@ -405,7 +405,7 @@ pub use window_verbs::{AppRegion, WindowCommand, WindowCommands, WindowGeometry}
 #[path = "input_types.rs"]
 mod input_types;
 
-pub use input::{FocusedField, PressCadence, TextPurpose};
+pub use input::{FieldUse, FocusedField, PressCadence, TextPurpose, field_use};
 pub use input_types::{Box2, Direction, Key, KeyPress, Modifiers, NamedKey};
 
 #[path = "a11y_request.rs"]

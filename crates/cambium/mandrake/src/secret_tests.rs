@@ -94,5 +94,8 @@ fn a_typed_password_is_in_no_receipt() {
         std::fs::remove_file(path).unwrap();
         assert!(written.contains(&MASK.to_string().repeat(7)), "{written}");
         assert!(!written.contains("hunter2"), "{written}");
+        // This run fails, so it tells what was last done.
+        let typed = "history: script: type in secret on textbox";
+        assert!(written.contains(typed), "{written}");
     }
 }

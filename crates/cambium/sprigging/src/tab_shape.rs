@@ -56,18 +56,22 @@ pub struct TabsPaint {
     pub raised: Option<TabSpan>,
     pub touched: Vec<TabTouch>,
     pub focus: Option<TabSpan>,
+    /// How thick the focus ring is, in px. There is none at 0.
+    pub focus_width: f32,
     pub colors: TabsColors,
 }
 
 /// How wide the outline is, in px.
 pub const TAB_LINE: f32 = 1.5;
 const LINE: f32 = TAB_LINE;
-/// How far inside the outline the middle of the focus ring runs.
-const RING: f32 = 3.5;
+/// How far inside the middle of the outline the focus ring starts.
+const RING: f32 = 2.5;
 /// The same under the point of a brace, which already takes some of the room above the word.
-const RING_IN_BRACE: f32 = 2.5;
-/// How far the ring of another tab stays from the raised one.
-const APART: f32 = 3.0;
+const RING_IN_BRACE: f32 = 1.5;
+/// The same for the ring of another tab beside the raised one.
+const APART: f32 = 2.0;
+/// A ring that is wider would lie on the name in a strip of the least height.
+const MOST_RING_WIDTH: f32 = 4.0;
 
 impl TabContour {
     fn ring(self) -> f32 {
@@ -105,7 +109,13 @@ impl TabsPaint {
     /// The closed line of the focus ring. Beside the raised tab it goes along that one's slope.
     pub fn ring(&self) -> Option<Vec<P>> {
         let span = self.focus.filter(|span| self.is_seen(*span))?;
-        let ring = offset(&self.climb(span), -self.contour.ring());
+        if self.ring_width() <= 0.0 {
+            return None;
+        }
+        let ring = offset(
+            &self.climb(span),
+            -self.contour.ring() - self.ring_width() / 2.0,
+        );
         if ring.len() < 3 {
             return None;
         }
@@ -116,9 +126,13 @@ impl TabsPaint {
         })
     }
 
+    fn ring_width(&self) -> f32 {
+        self.focus_width.clamp(0.0, MOST_RING_WIDTH)
+    }
+
     fn kept_apart(&self, ring: Vec<P>, raised: TabSpan) -> Vec<P> {
         let is_after = |[a, b]: [f32; 2], [c, d]: [f32; 2]| c + d > a + b;
-        let edge = offset(&self.climb(raised), APART);
+        let edge = offset(&self.climb(raised), APART + self.ring_width() / 2.0);
         let own = width(&ring);
         let after = is_after([own[0], own[1]], raised);
         let kept: Vec<P> = spread(&ring, 0.5)
@@ -327,7 +341,10 @@ fn draw(cx: &mut PaintCx<'_>, [width, height]: P, paint: &TabsPaint) {
     cx.fill_path(outline.clone(), colors.fill);
     cx.stroke_path(outline, round_stroke(colors.line, LINE));
     if let Some(ring) = paint.ring() {
-        cx.stroke_path(closed(&ring, here), round_stroke(colors.focus, 2.0));
+        cx.stroke_path(
+            closed(&ring, here),
+            round_stroke(colors.focus, paint.ring_width()),
+        );
     }
 }
 

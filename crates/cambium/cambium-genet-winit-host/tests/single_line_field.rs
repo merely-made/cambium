@@ -1,6 +1,6 @@
 use cambium::{
-    AnyView, CaretPosition, CaretSelection, GenetCtx, GenetElement, TextCommand, TextInput, el,
-    lens, text_field,
+    AnyView, CONTROLS_CSS, CaretPosition, CaretSelection, GenetCtx, GenetElement, TextCommand,
+    TextInput, el, lens, text_field,
 };
 use cambium_genet_winit_host::{FocusedTextSlot, Harness, HostHooks, Init, Modifiers, inert_hooks};
 use genet_scripted_dom::{NodeId, ScriptedDom};
@@ -236,6 +236,12 @@ fn an_empty_field_paints_its_caret_at_the_start_of_its_content() {
     let (x, _, _, height) = host.caret_rect().expect("the caret paints");
     assert_eq!(x, 19.0, "10px in, past the 1px border and 8px of padding");
     assert!(height > 0.0, "a line tall");
+}
+
+#[test]
+fn a_field_is_as_high_when_it_is_empty() {
+    let [empty, full] = ["", "x"].map(|text| size(&host(text, CONTROLS_CSS)));
+    assert_eq!(empty, full);
 }
 
 #[test]

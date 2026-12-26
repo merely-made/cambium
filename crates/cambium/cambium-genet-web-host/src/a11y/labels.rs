@@ -7,8 +7,8 @@ use cambium_rootstock::{
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
-use super::{DomAccessibility, update};
-use crate::mirror::{self, MirrorNode};
+use super::{DomAccessibility, planned, update};
+use crate::mirror::MirrorNode;
 
 pub(super) struct SyncInputs<'a, 'd> {
     pub owner: &'a cambium_rootstock::A11yOwner,
@@ -302,7 +302,7 @@ impl DomAccessibility {
         {
             return None;
         }
-        let plan = mirror::plan(&projection, scale);
+        let plan = planned(&projection, dom, scale);
         find_mirror(&plan, current.slot_id())?;
         let transform = if geometry.is_some() {
             let plane = list.plane.as_ref()?;

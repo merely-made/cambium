@@ -67,6 +67,7 @@ where
             marked_modal: Vec::new(),
             aside: Default::default(),
             hover_contents: Default::default(),
+            waits: Vec::new(),
             at_keys: false,
             foreign: None,
             phantom: PhantomData,

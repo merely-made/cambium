@@ -25,6 +25,19 @@ pub fn of_the_system() -> Preferences {
     platform::read()
 }
 
+/// The language and the place that a person wants dates written for, as a tag of BCP 47 such as
+/// `de-CH`. `DateFormat::of_locale` takes it. None where the system doesn't say.
+pub fn region() -> Option<String> {
+    platform::region().filter(|tag| !tag.is_empty())
+}
+
+/// The tag for a name such as `de_CH.UTF-8`.
+#[cfg(any(target_os = "linux", target_os = "macos", test))]
+fn tag_of(name: &str) -> Option<String> {
+    let name = name.split(['.', '@']).next()?;
+    (!matches!(name, "" | "C" | "POSIX")).then(|| name.replace('_', "-"))
+}
+
 type Notify = Arc<dyn Fn() + Send + Sync>;
 
 static WATCHES: Mutex<Vec<(u64, Notify)>> = Mutex::new(Vec::new());
@@ -74,6 +87,20 @@ fn changed() {
 mod tests {
     use super::*;
     use std::sync::atomic::AtomicUsize;
+
+    #[test]
+    fn the_region_is_a_tag() {
+        assert_eq!(tag_of("de_CH.UTF-8@euro").as_deref(), Some("de-CH"));
+        assert_eq!(tag_of("en_US@rg=dezzzz").as_deref(), Some("en-US"));
+        assert_eq!(tag_of("fr").as_deref(), Some("fr"));
+        for nothing in ["", "C", "C.UTF-8", "POSIX"] {
+            assert_eq!(tag_of(nothing), None, "{nothing:?}");
+        }
+        if let Some(region) = region() {
+            let mut parts = region.split('-');
+            assert!(parts.all(|part| !part.is_empty()), "{region}");
+        }
+    }
 
     #[test]
     fn a_watch_ends_when_it_is_dropped() {

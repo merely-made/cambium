@@ -1,7 +1,7 @@
 //! A tree in which several items can be selected, a toolbar along a line, and an upright one.
 use cambium::{
-    AnyView, FieldSpec, GenetCtx, GenetElement, Key, KeyEvent, NamedKey, ShellControl, TextInput,
-    TreeEvent, TreeItem, TreeSelectionMode, TreeState, View, clickable, el, lens, map_action,
+    AnyView, FieldSpec, GenetCtx, GenetElement, ItemEvent, Key, KeyEvent, NamedKey, SelectionMode,
+    ShellControl, TextInput, TreeItem, TreeState, View, clickable, el, lens, map_action,
     shell_control, text_field_with, toolbar, tree_view,
 };
 use genet_scripted_dom::{NodeId, ScriptedDom};
@@ -28,7 +28,7 @@ impl Default for Outlines {
                 .with_id("catalog-beds")
                 .with_label("Beds")
                 .with_expanded(["herbs", "roots"])
-                .with_selection_mode(TreeSelectionMode::Several)
+                .with_selection_mode(SelectionMode::Several)
                 .with_selected("sage"),
             opened: None,
             styles: [true, false, false],
@@ -70,7 +70,7 @@ pub fn view(
             |state: &mut Outlines| &mut state.beds,
         ),
         |state: &mut Outlines, event| {
-            if let TreeEvent::Entered(id) = event {
+            if let ItemEvent::Entered(id) = event {
                 state.opened = Some(id);
             }
         },

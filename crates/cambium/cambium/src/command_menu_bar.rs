@@ -258,6 +258,9 @@ fn title(
             .attr("tabindex", if active { "0" } else { "-1" })
             .attr("aria-disabled", bool(item.disabled))
             .attr("data-key", item.id.clone());
+    if mark.is_some() {
+        title = title.attr(crate::TIP_ATTRIBUTE, "");
+    }
     if !item.children.is_empty() {
         title = title
             .attr("aria-haspopup", "menu")

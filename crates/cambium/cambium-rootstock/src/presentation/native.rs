@@ -433,6 +433,7 @@ where
         }
         self.s.displayed_presentation = Some(presented);
         self.s.presentation_sequence = presented.sequence;
+        self.s.history.presented(presented.sequence);
         self.s.last_redraw_presentation = Some(presented);
         self.s.last_presentation_failure = None;
         self.s.last_raster_failure = None;

@@ -3,7 +3,7 @@ use meristem::ViewSequence;
 use sprigging::{GridSpec, Placement};
 
 use super::keys::{CellKind, RowKeys, Tell, button_in};
-use super::{GridAct, GridFocus, GridView};
+use super::{GridAct, GridBranch, GridFocus, GridView};
 use crate::arrangement::placed_with;
 use crate::{El, GenetCtx, GenetElement, el};
 
@@ -13,6 +13,8 @@ pub enum GridBand {
     Row(usize),
     Id(String),
     Heading(GridHeading),
+    /// One of a tree. Unlike a heading it has a cell in every column.
+    Branch(GridBranch),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

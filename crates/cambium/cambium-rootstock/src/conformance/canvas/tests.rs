@@ -1,7 +1,8 @@
 use netrender::vello_backends::{CpuSession, SparseResourceLimits};
 use paint_list_api::{
-    BorderSide, BoxShadowClipMode, ClipSpec, CommonPlacement, DeviceIntSize, EngineId, LayoutPoint,
-    LayoutSideOffsets, LayoutVector2D, PaintEnvelope, PathItem, RectItem, ShadowItem, StrokeItem,
+    BorderSide, BorderStyle, BoxShadowClipMode, ClipSpec, CommonPlacement, DeviceIntSize, EngineId,
+    LayoutPoint, LayoutSideOffsets, LayoutSize, LayoutVector2D, PaintEnvelope, PathCommand,
+    PathItem, RectItem, ShadowItem, StrokeCap, StrokeItem, StrokeJoin,
 };
 use paint_list_render::bundle::{CheckedCapture, PortablePaintCapture};
 
@@ -39,6 +40,25 @@ fn clip(kind: ClipKind) -> PaintCmd {
     PaintCmd::PushClip(ClipSpec { kind })
 }
 
+fn border(bounds: LayoutRect, width: f32, radius: f32) -> PaintCmd {
+    let side = BorderSide {
+        color: BLUE,
+        style: BorderStyle::Solid,
+    };
+    PaintCmd::DrawBorder(BorderItem {
+        placement: CommonPlacement::new(bounds),
+        widths: LayoutSideOffsets::new(width, width, width, width),
+        details: BorderDetails::Normal(NormalBorder {
+            left: side,
+            right: side,
+            top: side,
+            bottom: side,
+            radius: round(radius),
+            do_aa: true,
+        }),
+    })
+}
+
 fn see_through(color: ColorF, a: f32) -> ColorF {
     ColorF { a, ..color }
 }
@@ -56,10 +76,6 @@ fn triangle() -> PathData {
 
 /// Everything the canvas knows, one over the other.
 fn page() -> Vec<PaintCmd> {
-    let side = |color| BorderSide {
-        color,
-        style: BorderStyle::Solid,
-    };
     let layer = LayerSpec {
         opacity: 0.5,
         ..LayerSpec::default()
@@ -74,18 +90,9 @@ fn page() -> Vec<PaintCmd> {
         }),
         fill(rect(0.0, 0.0, 100.0, 100.0), see_through(BLUE, 0.4)),
         PaintCmd::PopClip,
-        PaintCmd::DrawBorder(BorderItem {
-            placement: CommonPlacement::new(rect(50.0, 5.0, 40.0, 40.0)),
-            widths: LayoutSideOffsets::new(8.0, 8.0, 8.0, 8.0),
-            details: BorderDetails::Normal(NormalBorder {
-                left: side(BLUE),
-                right: side(BLUE),
-                top: side(BLUE),
-                bottom: side(BLUE),
-                radius: round(12.0),
-                do_aa: true,
-            }),
-        }),
+        border(rect(50.0, 5.0, 40.0, 40.0), 8.0, 12.0),
+        // Far too round for its box, as a chip is.
+        border(rect(64.0, 14.0, 34.0, 18.0), 4.0, 999.0),
         PaintCmd::PushTransform(TransformSpec {
             origin: LayoutPoint::new(10.0, 50.0),
             transform: LayoutTransform::scale(2.0, 1.5, 1.0),

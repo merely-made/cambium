@@ -3,7 +3,13 @@ use crate::appearance_controls::{ControlRowView, ControlsView, UNSET_HINT};
 
 const SEARCH_HINT: &str = "Label or id";
 
-fn option(label: &str, action: String, selected: bool, role: &str, extra: &str) -> FrameView {
+pub(super) fn option(
+    label: &str,
+    action: String,
+    selected: bool,
+    role: &str,
+    extra: &str,
+) -> FrameView {
     let mut class = String::from("pelt-appearance-option");
     if !extra.is_empty() {
         class.push(' ');
@@ -126,6 +132,40 @@ pub(super) fn controls_rows(controls: Option<&ControlsView>) -> Vec<FrameView> {
         ));
     }
     rows
+}
+
+/// The first option leaves the matter to the system or the theme, and has a line of its own.
+pub(super) fn setting_rows(index: usize, setting: &ChromeSetting) -> [FrameView; 2] {
+    let options: Vec<FrameView> = setting
+        .options
+        .iter()
+        .enumerate()
+        .map(|(place, (label, selected))| {
+            let extra = if place == 0 { "pelt-by-system" } else { "" };
+            let action = format!("appearance-set-{index}-{place}");
+            option(label, action, *selected, "radio", extra)
+        })
+        .collect();
+    [
+        Box::new(
+            el::<_, FrameState, ()>("div", setting.label.clone())
+                .attr("class", "pelt-appearance-label"),
+        ),
+        Box::new(
+            el::<_, FrameState, ()>("div", options)
+                .attr("class", "pelt-appearance-modes")
+                .attr("role", "radiogroup")
+                .attr("aria-label", setting.label.clone()),
+        ),
+    ]
+}
+
+pub(super) fn setting_action(value: &str) -> Option<ChromeAction> {
+    let (setting, option) = value.strip_prefix("appearance-set-")?.split_once('-')?;
+    Some(ChromeAction::ChooseSetting {
+        setting: setting.parse().ok()?,
+        option: option.parse().ok()?,
+    })
 }
 
 pub(super) fn controls_action(value: &str) -> Option<ChromeAction> {

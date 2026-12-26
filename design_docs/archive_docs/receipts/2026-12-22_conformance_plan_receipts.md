@@ -302,3 +302,56 @@ What builds on it, against this tree, Windows, debug build:
 - `cargo check --all-targets`, no errors: Knot and its `knot-document`, Woodshed, Hocket, Redshank,
   Ringdown, Cleromancy, Graphshell's `host`, Isocosm with its Cosmograph host, Mesocosm, Eponym,
   `isomere`, `isometer`, Turnstone's `ports/graphshell/web`.
+- The tests of three more apps: Knot 880 passed, 1 failed, 7 ignored; Cleromancy 335 passed, 1
+  failed, 3 ignored; Woodshed 1,805 passed, 11 failed. Knot's test had counted on the click coming
+  with the press. Cleromancy's own sheet gave the slider's new box no height. Both follow on their
+  mains, 91cacd1 and 3b03cd0. Woodshed's eleven don't come from this. Four are of the app and fail
+  the same against a7a2c21b: its search results lie under the fretboard's labels, and three tests
+  expect parts or a font size that it no longer has. Seven are of Ringdown's storage, five of them
+  because Windows refuses `File::open(path)?.sync_all()` in `usb.rs`.
+
+## 2026-12-26
+
+- 36711564 on Linux (T-PC), debug build: 2,264 passed, the same 3 failed, 32 ignored.
+- Turnstone's follow-up, 75f7e6ba, on the newest mains of the whole family, Windows, debug build: its
+  tests of the roster, the pointer, the focus ring, the controls and the title bar, 127 passed; its
+  port's retained content, 20 passed, 1 ignored.
+
+The checker over the whole window (CF8), the new controls (CF6), the history (CF10) and the rows for
+the system's preferences (CF7), on 9c3e4353 with Genet 6bca3c620bc and Netrender 5296b447, Windows,
+debug build:
+
+- The catalog as it starts, at 420 and at 1180 px: no faults. The first whole measurement had found 81
+  at each width, about half of them mistakes of the checker. A page takes the checker 106 seconds in
+  a debug build and at most 180 MB.
+- After the merge with the shaped buttons it had two more. A slider half out of view was judged by
+  the half in view, which was the checker's mistake. The words of the graph's "Expand" button lay
+  over a line of the drawing, 2.82 to 1, so it has a ground of its own now.
+- A step with the Tab key laid out part of the page again: 49 ms, and 1.5 s in a table of 40 rows.
+  With Genet 6bca3c620bc the ring is only painted again, in under 3 ms.
+- The catalog in each of Tabard's six built-in themes, light, dark and both high contrasts, had 5 to
+  39 faults, all of contrast. After Tabard's and the controls' corrections it has none in all 24
+  looks, at 1180 px.
+- The catalog at compact and roomy density, with text at 200%, and from right to left at 420 and at
+  1180 px: no faults. At 320 px a graph wider than its place hid three nodes that the Tab key
+  reached. It scrolls now, and there are no faults left there either. All of these sizes take the
+  checker 152 seconds in a debug build.
+- The test programs of `cargo test --workspace`, one after another: 2,469 passed, the same 3 failed,
+  34 ignored, in 126 programs. Two of the ignored ones are the catalog in every look and every size,
+  which ran by themselves as above. The same on Genet eecd4e588b9, whose shadows and corners are new.
+- `cargo check --all-targets` from Windows for `x86_64-unknown-linux-gnu` and
+  `aarch64-apple-darwin`, with Pelt and Tabard's workshop: no errors, with the stand-in for the C
+  compiler.
+- The actions page in Chromium, built for wasm: 126 of 126 with WebGPU, with the portable renderer
+  and with WebGL.
+- The actions page on Windows, operated through UI Automation from a process of its own: 32 of 32.
+- The apps on it, each in a worktree of its own on the newest mains, Windows, debug build. Pelt: 111
+  passed, 1 ignored. Turnstone: 1,988 passed, 17 ignored, and one that counts tokens, corrected.
+  Cleromancy: 338 passed, 3 ignored, and two of its new tests, corrected; its 158 unit tests pass
+  since. Woodshed: its core 379 and its views 356 passed; its desktop app 283 passed, 10 ignored, and
+  the same 5 failed as before. Hocket: 105 passed, 3 ignored. Redshank: 108 passed, 1 ignored. Knot,
+  its whole workspace: 889 passed, 8 ignored, and 2 failed (`store_bytes`), which compare a JSON file
+  that Git gives Windows line ends.
+- `cargo check --all-targets` against it on the newest mains: Isocosm, Mesocosm, Eponym, the
+  Cosmograph host, isomere, isometer, Graphshell's host, `knot-document`, Ringdown and Turnstone's web
+  workspace. No errors.

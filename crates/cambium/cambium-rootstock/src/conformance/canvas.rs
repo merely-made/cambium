@@ -1,16 +1,22 @@
 //! What colour a window is at a point, worked out from its paint list. A picture, a gradient or a
 //! filter leaves that open, and so does a window that can be seen through.
-use kurbo::{BezPath, Cap, Join, Shape as _, Stroke, StrokeOpts};
+use std::ops::Range;
+
+use kurbo::{BezPath, Shape as _};
 use paint_list_api::{
-    BorderDetails, BorderItem, BorderRadius, BorderStyle, ClipKind, ColorF, DashPattern, FilterOp,
-    LayerSpec, LayoutRect, LayoutSize, LayoutTransform, MixBlendMode, NormalBorder, PaintCmd,
-    PathCommand, PathData, PlaneTransform, StrokeCap, StrokeJoin, TransformSpec,
+    BorderDetails, BorderItem, BorderRadius, ClipKind, ColorF, DashPattern, FilterOp, LayerSpec,
+    LayoutRect, LayoutTransform, MixBlendMode, NormalBorder, PaintCmd, PathData, PlaneTransform,
+    TransformSpec,
 };
 
+mod path;
+mod round;
 mod shadow;
 #[cfg(test)]
 mod tests;
 
+use path::{closed, stroked};
+use round::{border_at, fitted, is_in, is_in_round};
 use shadow::Shadow;
 
 /// A point, across and down.
@@ -190,7 +196,9 @@ impl Canvas {
                 PaintCmd::PushClip(spec) => {
                     let area = match &spec.kind {
                         ClipKind::Rect(rect) => Area::Rect(*rect),
-                        ClipKind::RoundedRect { rect, radius, .. } => Area::Round(*rect, *radius),
+                        ClipKind::RoundedRect { rect, radius, .. } => {
+                            Area::Round(*rect, fitted(rect, radius))
+                        },
                         ClipKind::Path(path) => Area::Path(closed(path)),
                     };
                     let clip = canvas.clips.len();
@@ -252,6 +260,24 @@ impl Canvas {
                 .map(|(at, _)| at)
                 .collect(),
         )
+    }
+
+    /// Where some of the commands draw, in the window.
+    pub(super) fn places(&self, commands: Range<usize>) -> impl Iterator<Item = [f32; 4]> + '_ {
+        let [across, down] = self.size;
+        let draws = self
+            .draws
+            .iter()
+            .filter(move |draw| commands.contains(&draw.command));
+        draws.map(move |draw| {
+            let [left, top, right, bottom] = draw.bounds;
+            [
+                left.max(0.0),
+                top.max(0.0),
+                right.min(across),
+                bottom.min(down),
+            ]
+        })
     }
 
     /// Where a point of a command is in the window. None if it is clipped away there.
@@ -458,7 +484,13 @@ fn fills(painted: &PaintCmd) -> Vec<Fill> {
             filled.into_iter().chain(edge).collect()
         },
         PaintCmd::DrawBorder(border) => match &border.details {
-            BorderDetails::Normal(sides) => vec![Fill::Border(border.clone(), *sides)],
+            BorderDetails::Normal(sides) => {
+                let radius = fitted(&border.placement.bounds, &sides.radius);
+                vec![Fill::Border(
+                    border.clone(),
+                    NormalBorder { radius, ..*sides },
+                )]
+            },
             BorderDetails::NinePatch(_) => unknown(border.placement.bounds),
         },
         PaintCmd::DrawLinearGradient(item) => unknown(item.placement.bounds),
@@ -471,127 +503,4 @@ fn fills(painted: &PaintCmd) -> Vec<Fill> {
         PaintCmd::DrawBackdropBlur(item) => unknown(item.bounds),
         _ => Vec::new(),
     }
-}
-
-/// The colour of a border at a point. None where it is not.
-fn border_at(border: &BorderItem, sides: &NormalBorder, at: At) -> Option<ColorF> {
-    let (outer, widths) = (&border.placement.bounds, &border.widths);
-    if !is_in_round(outer, &sides.radius, at) {
-        return None;
-    }
-    let inner = outer.inner_box(*widths);
-    let inside = |corner: LayoutSize, across: f32, down: f32| {
-        LayoutSize::new(
-            (corner.width - across).max(0.0),
-            (corner.height - down).max(0.0),
-        )
-    };
-    let radius = BorderRadius {
-        top_left: inside(sides.radius.top_left, widths.left, widths.top),
-        top_right: inside(sides.radius.top_right, widths.right, widths.top),
-        bottom_left: inside(sides.radius.bottom_left, widths.left, widths.bottom),
-        bottom_right: inside(sides.radius.bottom_right, widths.right, widths.bottom),
-    };
-    if is_in_round(&inner, &radius, at) {
-        return None;
-    }
-    let [x, y] = at;
-    [
-        (x - outer.min.x, widths.left, &sides.left),
-        (outer.max.x - x, widths.right, &sides.right),
-        (y - outer.min.y, widths.top, &sides.top),
-        (outer.max.y - y, widths.bottom, &sides.bottom),
-    ]
-    .into_iter()
-    .filter(|(_, width, side)| {
-        *width > 0.0 && !matches!(side.style, BorderStyle::None | BorderStyle::Hidden)
-    })
-    .min_by(|(near, width, _), (other, wide, _)| (near / width).total_cmp(&(other / wide)))
-    .map(|(.., side)| side.color)
-}
-
-fn is_in(rect: &LayoutRect, [x, y]: At) -> bool {
-    (rect.min.x..rect.max.x).contains(&x) && (rect.min.y..rect.max.y).contains(&y)
-}
-
-fn is_in_round(rect: &LayoutRect, radius: &BorderRadius, at: At) -> bool {
-    if !is_in(rect, at) {
-        return false;
-    }
-    let [x, y] = at;
-    let (left, right) = (x - rect.min.x, rect.max.x - x);
-    let (top, bottom) = (y - rect.min.y, rect.max.y - y);
-    [
-        (left, top, radius.top_left),
-        (right, top, radius.top_right),
-        (left, bottom, radius.bottom_left),
-        (right, bottom, radius.bottom_right),
-    ]
-    .into_iter()
-    .all(|(across, down, corner)| {
-        if across >= corner.width || down >= corner.height {
-            return true;
-        }
-        let across = 1.0 - across / corner.width;
-        let down = 1.0 - down / corner.height;
-        across.hypot(down) <= 1.0
-    })
-}
-
-fn traced(path: &PathData, closes: bool) -> BezPath {
-    let point = |at: paint_list_api::LayoutPoint| kurbo::Point::new(at.x.into(), at.y.into());
-    let mut traced = BezPath::new();
-    for command in &path.commands {
-        let is_started = !traced.elements().is_empty();
-        match *command {
-            PathCommand::MoveTo(to) => {
-                if is_started && closes {
-                    traced.close_path();
-                }
-                traced.move_to(point(to));
-            },
-            _ if !is_started => {},
-            PathCommand::LineTo(to) => traced.line_to(point(to)),
-            PathCommand::QuadTo { control, to } => traced.quad_to(point(control), point(to)),
-            PathCommand::CurveTo {
-                control1,
-                control2,
-                to,
-            } => traced.curve_to(point(control1), point(control2), point(to)),
-            PathCommand::Close => traced.close_path(),
-        }
-    }
-    if closes && !traced.elements().is_empty() {
-        traced.close_path();
-    }
-    traced
-}
-
-fn closed(path: &PathData) -> BezPath {
-    traced(path, true)
-}
-
-fn stroked(
-    path: &PathData,
-    width: f32,
-    cap: StrokeCap,
-    join: StrokeJoin,
-    dash: Option<&DashPattern>,
-) -> BezPath {
-    let cap = match cap {
-        StrokeCap::Butt => Cap::Butt,
-        StrokeCap::Round => Cap::Round,
-        StrokeCap::Square => Cap::Square,
-    };
-    let join = match join {
-        StrokeJoin::Bevel => Join::Bevel,
-        StrokeJoin::Miter => Join::Miter,
-        StrokeJoin::Round => Join::Round,
-    };
-    let mut style = Stroke::new(width.into()).with_caps(cap).with_join(join);
-    if let Some(dash) = dash {
-        let intervals = dash.intervals.iter().map(|length| f64::from(*length));
-        style = style.with_dashes(dash.offset.into(), intervals);
-    }
-    kurbo::stroke(traced(path, false), &style, &StrokeOpts::default(), 0.05)
 }

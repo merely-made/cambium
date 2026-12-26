@@ -3,6 +3,10 @@ mod appearance_measures;
 #[cfg(feature = "livery")]
 mod appearance_controls;
 #[cfg(feature = "livery")]
+mod appearance_preferences;
+#[cfg(feature = "livery")]
+pub use appearance_preferences::{PreferenceStore, preference_store_path};
+#[cfg(feature = "livery")]
 mod appearance_tokens;
 #[cfg(feature = "livery")]
 pub use appearance_tokens::{

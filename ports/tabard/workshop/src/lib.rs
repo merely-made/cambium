@@ -4,17 +4,21 @@ pub mod native_host;
 #[cfg(feature = "host-previews")]
 pub mod preview_bindings;
 
+mod app_look;
 pub mod control_sheets;
 pub mod fonts;
 mod graph;
 mod interchange;
+mod preference_file;
 mod reader;
 mod state;
 mod stylesheet;
 mod surface;
 mod typography;
 
+pub use app_look::AppLook;
 pub use interchange::{ExportArtifact, ExportFormat};
+pub use preference_file::{PREFERENCE_FILE, read_preferences, write_preferences};
 pub use reader::{READER_LEAF_KEY, ReaderSpecimen};
 pub use state::{SeedRole, WorkshopState};
 pub use stylesheet::{APPLICATION_SOURCE, PreviewScene, STYLESHEET_LEAF_KEY, StylesheetSpecimen};

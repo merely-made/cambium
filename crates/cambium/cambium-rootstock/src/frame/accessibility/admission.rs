@@ -53,8 +53,10 @@ fn offered(access: &accesskit::Node, action: &A11yAction) -> bool {
         A11yAction::Increment => one_of(&[Action::Increment]),
         A11yAction::Decrement => one_of(&[Action::Decrement]),
         A11yAction::Expand | A11yAction::Collapse => one_of(&[Action::Expand, Action::Collapse]),
+        // A number field takes a number as well as a text.
         A11yAction::SetValue(_) => {
-            one_of(&[Action::SetValue]) && !access.supports_action(Action::SetTextSelection)
+            let is_text = access.supports_action(Action::SetTextSelection);
+            one_of(&[Action::SetValue]) && (!is_text || access.role() == Role::SpinButton)
         },
         A11yAction::SetText(_) => {
             one_of(&[Action::SetValue]) && access.supports_action(Action::SetTextSelection)
@@ -63,7 +65,12 @@ fn offered(access: &accesskit::Node, action: &A11yAction) -> bool {
         A11yAction::SetTextSelection(_) => one_of(&[Action::SetTextSelection]),
         A11yAction::ScrollTextIntoView { .. } => matches!(
             access.role(),
-            Role::TextInput | Role::MultilineTextInput | Role::PasswordInput
+            Role::TextInput
+                | Role::MultilineTextInput
+                | Role::PasswordInput
+                | Role::SearchInput
+                | Role::SpinButton
+                | Role::EditableComboBox
         ),
         A11yAction::ScrollIntoView(_) => one_of(&[Action::ScrollIntoView]),
         A11yAction::ShowContextMenu => one_of(&[Action::ShowContextMenu]),

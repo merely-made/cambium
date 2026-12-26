@@ -1,7 +1,8 @@
 //! How much words and controls stand out from what is painted behind them.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use accesskit::{Node, Role};
+use genet_livery::{BoxOrigin, PositioningScheme};
 use layout_dom_api::LayoutDom as _;
 use paint_list_api::{ColorF, PaintCmd, TextRunItem};
 use uxtree::conformance::{Contrast, Seen};
@@ -11,12 +12,16 @@ use super::Painted;
 use super::canvas::At;
 use super::window::{Window, is_plain};
 use crate::NodeId;
-use crate::owned_layout::Content;
+use crate::owned_layout::{Content, custom_leaf_key};
 
 /// WCAG 1.4.3, in px: from 18 pt on, or from 14 pt when bold.
 const LARGE: f32 = 24.0;
 const LARGE_IN_BOLD: f32 = 18.66;
 const BOLD: f32 = 700.0;
+/// WCAG 1.4.11.
+pub(super) const ENOUGH: f64 = 3.0;
+/// Less than this nobody sees.
+pub(super) const SEEN: f64 = 1.01;
 /// How many letters of a line are looked at.
 const LETTERS: usize = 7;
 
@@ -28,56 +33,94 @@ pub(super) struct Stretch {
 }
 
 pub(super) type Stretches = HashMap<u64, Stretch>;
-/// A line of text, its command, and the element it lies in.
-type Text<'a> = (usize, &'a TextRunItem, u64);
+/// The command of a line of text, and the element it lies in.
+pub(super) type Text = (usize, u64);
 
-/// What was measured, and whether that is all there is.
-pub(super) fn contrasts(
-    window: &Window<'_>,
-    painted: &Painted,
-    stretches: &Stretches,
-    texts: Vec<Text<'_>>,
-) -> (Vec<(TreeAddress, Contrast)>, bool) {
-    let mut least: HashMap<(TreeAddress, bool), Contrast> = HashMap::new();
-    let mut order = Vec::new();
-    let mut all = true;
-    for (command, run, owner) in texts {
-        let Some((node, of)) = words(window, owner, run) else {
-            continue;
-        };
-        let ratio = match text_ratio(painted, command, run) {
-            Measured::Ratio(ratio) => ratio,
-            Measured::Hidden => continue,
-            Measured::Unknown => {
-                all = false;
+/// What was measured, in as many views as it took.
+#[derive(Default)]
+pub(super) struct Contrasts {
+    least: HashMap<(TreeAddress, bool), Contrast>,
+    order: Vec<(TreeAddress, bool)>,
+    /// The most of each control: its mark may be out of view where only a part of it is seen.
+    edges: Vec<(TreeAddress, Contrast)>,
+    /// The elements whose words were in view.
+    read: HashSet<u64>,
+    /// The controls whose edge was found, or was in view as a whole.
+    met: HashSet<NodeId>,
+    /// Whether some lie over a picture, or something else that the commands don't tell.
+    pub(super) in_part: bool,
+}
+
+impl Contrasts {
+    pub(super) fn look(&mut self, window: &Window<'_>, painted: &Painted) {
+        for (command, owner) in &painted.texts {
+            let PaintCmd::DrawText(run) = &painted.commands[*command] else {
                 continue;
-            },
-        };
-        let key = (window.address(node), of == Seen::Mark);
-        let here = Contrast { of, ratio };
-        let known = least.entry(key).or_insert_with(|| {
-            order.push(key);
-            here
-        });
-        if is_worse(&here, known) {
-            *known = here;
+            };
+            let Some((node, of)) = words(window, *owner, run) else {
+                continue;
+            };
+            let ratio = match text_ratio(painted, *command, run) {
+                Measured::Hidden => continue,
+                Measured::Ratio(ratio) => Some(ratio),
+                Measured::Unknown => None,
+            };
+            self.read.insert(*owner);
+            let Some(ratio) = ratio else {
+                self.in_part = true;
+                continue;
+            };
+            let key = (window.address(node), of == Seen::Mark);
+            let here = Contrast { of, ratio };
+            let known = self.least.entry(key).or_insert_with(|| {
+                self.order.push(key);
+                here
+            });
+            if is_worse(&here, known) {
+                *known = here;
+            }
+        }
+        for (node, said) in window.published().filter(|(_, said)| has_an_edge(said)) {
+            if self.met.contains(&node) {
+                continue;
+            }
+            let of = Seen::Edge;
+            let ratio = match edge_ratio(window, painted, node, said) {
+                Measured::Hidden => continue,
+                Measured::Ratio(ratio) => ratio,
+                Measured::Unknown => {
+                    self.in_part = true;
+                    self.met.insert(node);
+                    continue;
+                },
+            };
+            let address = window.address(node);
+            match self.edges.iter_mut().find(|(known, _)| *known == address) {
+                Some((_, known)) => known.ratio = known.ratio.max(ratio),
+                None => self.edges.push((address, Contrast { of, ratio })),
+            }
+            if ratio >= ENOUGH || window.is_whole(node) {
+                self.met.insert(node);
+            }
         }
     }
-    let texts = order.iter().map(|key| (key.0, least[key]));
-    let mut found: Vec<(TreeAddress, Contrast)> = texts.collect();
-    for (node, _) in window.published().filter(|(_, said)| has_an_edge(said)) {
-        let stretch = stretches.get(&window.dom.opaque_id(node));
-        let Some(stretch) = stretch else { continue };
-        match edge_ratio(window, painted, node, *stretch) {
-            Measured::Ratio(ratio) => {
-                let of = Seen::Edge;
-                found.push((window.address(node), Contrast { of, ratio }));
-            },
-            Measured::Hidden => {},
-            Measured::Unknown => all = false,
+
+    /// Whether this has words or an edge that weren't in view yet.
+    pub(super) fn lacks(&self, window: &Window<'_>, node: NodeId) -> bool {
+        if window.is_text(node) {
+            let text = window.dom.text(node).unwrap_or_default();
+            let owner = window.dom.parent(node);
+            let is_read =
+                owner.is_none_or(|owner| self.read.contains(&window.dom.opaque_id(owner)));
+            return !text.trim().is_empty() && !is_read;
         }
+        window.said(node).is_some_and(has_an_edge) && !self.met.contains(&node)
     }
-    (found, all)
+
+    pub(super) fn found(self) -> Vec<(TreeAddress, Contrast)> {
+        let texts = self.order.iter().map(|key| (key.0, self.least[key]));
+        texts.chain(self.edges.iter().copied()).collect()
+    }
 }
 
 enum Measured {
@@ -98,15 +141,15 @@ fn is_worse(one: &Contrast, other: &Contrast) -> bool {
 }
 
 /// Where each element is painted, and each line of text with the element it lies in.
-pub(super) fn stretches(painted: &Painted) -> (Stretches, Vec<Text<'_>>) {
+pub(super) fn stretches(commands: &[PaintCmd], marks: &[Content]) -> (Stretches, Vec<Text>) {
     let mut stretches = HashMap::new();
     let mut texts = Vec::new();
     let mut open: Vec<u64> = Vec::new();
     let mut next = 0;
-    for (command, item) in painted.commands.iter().enumerate() {
+    for (command, item) in commands.iter().enumerate() {
         match item {
             PaintCmd::HitTest(item) => {
-                match painted.marks[item.tag as usize] {
+                match marks[item.tag as usize] {
                     Content::Begins(node) => {
                         let stretch = Stretch {
                             from: next,
@@ -125,7 +168,7 @@ pub(super) fn stretches(painted: &Painted) -> (Stretches, Vec<Text<'_>>) {
                 next = command + 1;
             },
             PaintCmd::DrawText(run) if !run.glyphs.is_empty() => {
-                texts.extend(open.last().map(|owner| (command, run, *owner)));
+                texts.extend(open.last().map(|owner| (command, *owner)));
             },
             _ => {},
         }
@@ -203,39 +246,98 @@ fn around(points: &[At]) -> Option<[f32; 4]> {
 /// Controls that a person finds by their shape and not by their words.
 fn has_an_edge(said: &Node) -> bool {
     use Role::*;
-    matches!(
+    let is_field = matches!(
         said.role(),
-        CheckBox
-            | ComboBox
+        ComboBox
             | EditableComboBox
             | MultilineTextInput
             | PasswordInput
-            | RadioButton
             | SearchInput
-            | Slider
             | SpinButton
-            | Switch
             | TextInput
-    )
+    );
+    is_field || is_known_by_its_mark(said)
+}
+
+/// The words of these don't show what they are and how they stand.
+fn is_known_by_its_mark(said: &Node) -> bool {
+    use Role::*;
+    matches!(said.role(), CheckBox | RadioButton | Slider | Switch)
 }
 
 /// How much what paints a control changes what was there before, where it does so the most.
-fn edge_ratio(window: &Window<'_>, painted: &Painted, node: NodeId, stretch: Stretch) -> Measured {
-    let Some((x, y, width, height)) = window.layout.visible_rect(window.dom, node) else {
+fn edge_ratio(window: &Window<'_>, painted: &Painted, node: NodeId, said: &Node) -> Measured {
+    let stretch = |node| painted.stretches.get(&window.dom.opaque_id(node)).copied();
+    let (Some(own), Some(rect)) = (stretch(node), window.layout.visible_rect(window.dom, node))
+    else {
         return Measured::Hidden;
     };
+    let mut most = change(painted, own, rect);
+    let mut is_told = true;
+    let mut parts = vec![node];
+    while let Some(part) = parts.pop() {
+        parts.extend(window.dom.dom_children(part));
+        is_told &= custom_leaf_key(window.dom, part).is_none();
+        is_told &= !has_a_positioned_pseudo(window, part);
+        // What is positioned gets painted after what it lies in.
+        let later = stretch(part).filter(|later| later.from < own.from || later.to > own.to);
+        let rect = window.layout.visible_rect(window.dom, part);
+        if let Some((later, rect)) = later.zip(rect) {
+            most = most
+                .into_iter()
+                .chain(change(painted, later, rect))
+                .reduce(f64::max);
+        }
+    }
+    let Some(most) = most.filter(|most| *most >= ENOUGH || is_told) else {
+        return Measured::Unknown;
+    };
+    if most > SEEN {
+        return Measured::Ratio(most);
+    }
+    let is_on_it = |command: &usize| (own.from..own.to).contains(command);
+    let has_words = painted.texts.iter().any(|(command, _)| is_on_it(command));
+    if has_words && !is_known_by_its_mark(said) {
+        return Measured::Hidden;
+    }
+    // One of several controls that share what is painted, as the two of a corner to resize do.
+    let around = window.dom.parent(node);
+    match around.filter(|around| window.is_as_large_as(*around, node)) {
+        Some(around) => edge_ratio(window, painted, around, said),
+        None => Measured::Ratio(most),
+    }
+}
+
+/// Whether a `::before` or an `::after` is positioned. The commands don't tell which are its own.
+fn has_a_positioned_pseudo(window: &Window<'_>, node: NodeId) -> bool {
+    use PositioningScheme::{Absolute, Fixed};
+    let boxes = window.layout.fragments().boxes();
+    let mut own = boxes.boxes_for_node(node).iter().map(|id| &boxes[*id]);
+    own.any(|one| {
+        let is_pseudo = matches!(one.origin, BoxOrigin::Pseudo { .. });
+        is_pseudo && matches!(one.positioning, Absolute | Fixed)
+    })
+}
+
+/// How much some of the commands change a part of the window, where they do so the most.
+fn change(painted: &Painted, stretch: Stretch, rect: (f32, f32, f32, f32)) -> Option<f64> {
+    let (x, y, width, height) = rect;
     let canvas = &painted.canvas;
     let part = canvas.part([x, y, x + width, y + height]);
     let mut most: Option<f64> = None;
-    let mut look = |at: At| {
+    look_over(rect, |at: At| {
         let before = canvas.before(&part, stretch.from, at);
         let after = canvas.before(&part, stretch.to, at);
-        if let (Some(before), Some(after)) = (before, after) {
+        if let Some((before, after)) = before.zip(after) {
             let ratio = ratio(before, after);
             most = Some(most.map_or(ratio, |most| most.max(ratio)));
         }
-    };
-    // Three lines across and three down, at the middle of each pixel.
+    });
+    most
+}
+
+/// Goes over a rectangle in three lines across and three down, at the middle of each pixel.
+pub(super) fn look_over((x, y, width, height): (f32, f32, f32, f32), mut look: impl FnMut(At)) {
     let steps = |from: f32, length: f32| {
         let first = from.floor() + 0.5;
         (0..length.ceil() as usize).map(move |step| first + step as f32)
@@ -244,7 +346,6 @@ fn edge_ratio(window: &Window<'_>, painted: &Painted, node: NodeId, stretch: Str
         steps(x, width).for_each(|at| look([at, y + height * share]));
         steps(y, height).for_each(|at| look([x + width * share, at]));
     }
-    most.map_or(Measured::Unknown, Measured::Ratio)
 }
 
 /// WCAG's contrast ratio of two colours.

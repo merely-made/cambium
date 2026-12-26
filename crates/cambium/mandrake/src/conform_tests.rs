@@ -97,6 +97,28 @@ fn a_fault_fails_the_script_unless_it_is_excused() {
 }
 
 #[test]
+fn a_part_is_checked_alone() {
+    let (failed, receipt) = run("conforms in button \"Save\"\n");
+    assert!(failed.is_empty(), "{failed:?}");
+    let step = &receipt["conformance"][0]["step"];
+    assert_eq!(step, "conforms in button \"Save\"");
+    for (line, why) in [
+        ("conforms in button \"Later\"", "contrast: Button \"Later\""),
+        ("conforms in main", "contrast: Button \"Later\""),
+        ("conforms in button \"Open\"", "nothing fits"),
+        ("conforms in button \"Save\" today", "\"today\" is too much"),
+    ] {
+        let (failed, _) = run(line);
+        assert!(
+            failed.len() == 1
+                && failed[0].contains(&format!("{line}: "))
+                && failed[0].contains(why),
+            "{line}: {failed:?}"
+        );
+    }
+}
+
+#[test]
 fn a_waiver_has_to_excuse_something() {
     let (failed, _) = run("waive name button \"Save\" because it had none\nconforms\n");
     let unused = "waive name: it excuses nothing (it had none)";

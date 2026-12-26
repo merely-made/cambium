@@ -12,6 +12,7 @@ use crate::{
     memoize,
 };
 
+mod branch;
 mod header;
 mod heading;
 mod keys;
@@ -19,6 +20,8 @@ mod navigation;
 mod rows;
 mod selection;
 
+use branch::Branch;
+pub use branch::GridBranch;
 pub use heading::{GridBand, GridHeading};
 use keys::{CellKeys, Stop, Tell};
 pub use navigation::GridNavigation;
@@ -74,6 +77,8 @@ pub struct GridOptions {
     pub sort_keys: Vec<(usize, bool)>,
     /// The columns that the headings come from, outermost first. They make the grid a tree.
     pub group_keys: Vec<(usize, bool)>,
+    /// The column that shows the tree which [`GridBand::Branch`] rows make. It needs a `focus`.
+    pub tree: Option<usize>,
     /// Where Tab stops in the grid.
     pub focus: Option<GridFocus>,
     pub label: Option<String>,
@@ -236,6 +241,7 @@ impl<'a> DataGrid<'a> {
         let drawn = spec.window(count, height, scroll).range();
         let focused = stop.and_then(|stop| stop.cell.row);
         let column = stop.map_or(0, |stop| stop.cell.col);
+        let is_tree = options.tree.is_some() || !options.group_keys.is_empty();
         let above = focused.filter(|row| *row < drawn.start);
         let below = focused.filter(|row| *row >= drawn.end);
         let columns: Rc<[(f32, f32)]> = (0..spec.columns.len())
@@ -248,6 +254,8 @@ impl<'a> DataGrid<'a> {
             .map(|at| {
                 let extra = self.class.and_then(|class| class(at));
                 let stop = stop.map(|stop| Some(stop).filter(|stop| stop.cell.row == Some(at)));
+                let mut level = options.group_keys.len();
+                let mut in_tree = None;
                 let key = match self.band.map_or(GridBand::Row(at), |band| band(at)) {
                     GridBand::Heading(heading) => {
                         let key = RowKey::Heading(heading.key.clone());
@@ -257,6 +265,20 @@ impl<'a> DataGrid<'a> {
                     },
                     GridBand::Row(row) => RowKey::Row(row),
                     GridBand::Id(id) => RowKey::Id(id),
+                    GridBand::Branch(branch) => {
+                        level = branch.level;
+                        in_tree = options.tree.map(|column| {
+                            let has_keys = stop.is_some_and(|stop| stop.is_some());
+                            let branch = Branch {
+                                level,
+                                expanded: branch.expanded,
+                                place: branch.place,
+                                parent: has_keys.then(|| self.above(at, level)).flatten(),
+                            };
+                            (column, branch)
+                        });
+                        RowKey::Id(branch.key)
+                    },
                 };
                 let shape = RowShape {
                     row: at,
@@ -264,7 +286,8 @@ impl<'a> DataGrid<'a> {
                     width,
                     columns: Rc::clone(&columns),
                     extra,
-                    level: options.group_keys.len(),
+                    level,
+                    in_tree,
                     names: options.row_header,
                     selected: match self.selected {
                         Selected::Nothing => RowSelected::Unsaid,
@@ -296,8 +319,8 @@ impl<'a> DataGrid<'a> {
         let header = header::row(spec, options, stop.map(|stop| (keys, stop)), tell);
         let role = match stop {
             None => "table",
-            Some(_) if options.group_keys.is_empty() => "grid",
-            Some(_) => "treegrid",
+            Some(_) if is_tree => "treegrid",
+            Some(_) => "grid",
         };
         let mut grid = el::<_, State, Action>("div", (header, body))
             .attr("class", "grid")
@@ -312,6 +335,15 @@ impl<'a> DataGrid<'a> {
             grid = grid.attr("aria-label", label.clone());
         }
         Box::new(grid)
+    }
+
+    /// The row of the tree that a row at this level lies under.
+    fn above(&self, row: usize, level: usize) -> Option<usize> {
+        let band = self.band?;
+        (0..row).rev().find(|above| match band(*above) {
+            GridBand::Branch(branch) => branch.level < level,
+            GridBand::Row(_) | GridBand::Id(_) | GridBand::Heading(_) => false,
+        })
     }
 }
 

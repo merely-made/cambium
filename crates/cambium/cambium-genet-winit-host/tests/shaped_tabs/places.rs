@@ -168,6 +168,23 @@ fn long_names_get_shorter_before_the_strip_scrolls() {
     assert!(last[0] > strip[0] + strip[2], "these don't fit");
 }
 
+/// Ordinary tabs may wrap; these have a panel to stand on.
+#[test]
+fn in_a_narrow_window_the_tabs_stay_on_one_row_where_others_wrap() {
+    let app = || App {
+        names: MANY.to_vec(),
+        ..App::default()
+    };
+    let rows = |more: &str| {
+        let page = ring::with_more(&format!("main {{ width:240px; }} {more}"), app());
+        let tops = (0..MANY.len()).map(|at| rect(&page, "tab", at)[1] as i32);
+        tops.collect::<std::collections::BTreeSet<_>>().len()
+    };
+    assert_eq!(rows(".tablist { flex-wrap: wrap; }"), 1);
+    let stronger = ".shaped-tabs.shaped-tabs > .tablist { flex-wrap: wrap; }";
+    assert!(rows(stronger) > 1, "the test can tell rows apart");
+}
+
 #[test]
 fn a_tab_that_is_scrolled_partly_out_is_cut_off_with_the_strip() {
     let mut page = Setup::default().open(App {

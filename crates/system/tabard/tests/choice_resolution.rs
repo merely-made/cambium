@@ -2,7 +2,7 @@ use tabard::theme::choice::ThemeChoice;
 use tabard::theme::registry::{Harmony, Mode, THEME_ID_DEFAULT, ThemeRegistry};
 use tabard::{
     Measures, ModeExportError, Motion, SystemLook, Theme, ThemeChoiceDiagnostic, ThemePresentation,
-    resolve_theme_choice, resolve_theme_choice_in,
+    resolve_theme_choice, resolve_theme_choice_in, resolve_theme_in,
 };
 
 fn authored() -> Theme {
@@ -120,6 +120,31 @@ fn a_system_that_wants_less_motion_gets_it_unless_the_choice_says_otherwise() {
         choice.measures.motion = Some(chosen);
         assert_eq!(shown_in(calm, &choice).1, chosen);
     }
+}
+
+#[test]
+fn an_apps_own_theme_is_resolved_as_one_in_the_registry() {
+    let mut registry = ThemeRegistry::default();
+    registry.add_user_theme(authored()).unwrap();
+    let system = SystemLook {
+        high_contrast: true,
+        dark: Some(false),
+        reduced_motion: true,
+    };
+    let mut choice = ThemeChoice::new("theme:authored", None);
+    choice.scheme_by_system = true;
+    let own = resolve_theme_in(authored(), &choice, system).unwrap();
+    assert_eq!(own.resolved.theme_mode, Some(Mode::HcLight));
+    assert_eq!(
+        own,
+        resolve_theme_choice_in(&registry, &choice, system).unwrap()
+    );
+    choice.theme_mode = Some(Mode::Custom("gone".into()));
+    let own = resolve_theme_in(authored(), &choice, system).unwrap();
+    assert!(matches!(
+        own.diagnostics[..],
+        [ThemeChoiceDiagnostic::MissingMode { .. }]
+    ));
 }
 
 #[test]

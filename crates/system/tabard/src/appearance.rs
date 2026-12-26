@@ -153,13 +153,25 @@ pub fn resolve_theme_choice_in(
                 "the registry's fallback definition is unavailable".into(),
             )
         })?;
-    let mut diagnostics = Vec::new();
+    let resolved_id = theme.id.clone();
+    let mut resolved = resolve_theme_in(theme, choice, system)?;
     if !resolution.matched {
-        diagnostics.push(ThemeChoiceDiagnostic::MissingTheme {
+        let missing = ThemeChoiceDiagnostic::MissingTheme {
             requested_id: choice.theme_id.clone(),
-            resolved_id: theme.id.clone(),
-        });
+            resolved_id,
+        };
+        resolved.diagnostics.insert(0, missing);
     }
+    Ok(resolved)
+}
+
+/// Resolves a choice for this theme, which is an app's own where no registry has it.
+pub fn resolve_theme_in(
+    theme: Theme,
+    choice: &ThemeChoice,
+    system: SystemLook,
+) -> Result<ResolvedThemeChoice, ModeExportError> {
+    let mut diagnostics = Vec::new();
     let mut mode = choice
         .theme_mode
         .clone()

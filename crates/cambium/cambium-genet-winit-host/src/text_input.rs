@@ -7,12 +7,14 @@ use winit::window::{
 
 pub(crate) fn set(window: &dyn Window, purpose: Option<TextPurpose>) {
     let request = match purpose {
-        Some(TextPurpose::Plain) => enable(ImeHint::NONE, ImePurpose::Normal),
-        Some(TextPurpose::Password) if keeps_passwords(window) => enable(
-            ImeHint::HIDDEN_TEXT | ImeHint::SENSITIVE_DATA,
-            ImePurpose::Password,
-        ),
-        _ => None,
+        None => None,
+        Some(TextPurpose::Password) => keeps_passwords(window)
+            .then(|| {
+                let hints = ImeHint::HIDDEN_TEXT | ImeHint::SENSITIVE_DATA;
+                enable(hints, ImePurpose::Password)
+            })
+            .flatten(),
+        Some(purpose) => enable(ImeHint::NONE, ime_purpose(purpose)),
     };
     #[cfg(target_os = "windows")]
     if request.is_none() {
@@ -20,6 +22,17 @@ pub(crate) fn set(window: &dyn Window, purpose: Option<TextPurpose>) {
     }
     // An error says that the input method is on already.
     let _ = window.request_ime_update(request.unwrap_or(ImeRequest::Disable));
+}
+
+fn ime_purpose(purpose: TextPurpose) -> ImePurpose {
+    match purpose {
+        TextPurpose::Plain | TextPurpose::Search => ImePurpose::Normal,
+        TextPurpose::Password => ImePurpose::Password,
+        TextPurpose::Number | TextPurpose::Digits => ImePurpose::Number,
+        TextPurpose::Phone => ImePurpose::Phone,
+        TextPurpose::Email => ImePurpose::Email,
+        TextPurpose::Url => ImePurpose::Url,
+    }
 }
 
 fn enable(hint: ImeHint, purpose: ImePurpose) -> Option<ImeRequest> {
