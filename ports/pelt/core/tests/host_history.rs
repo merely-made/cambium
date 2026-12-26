@@ -1,6 +1,7 @@
 use std::any::Any;
 use std::sync::{Arc, Mutex};
 
+use genet_host_api::Asker;
 use inker::{
     DocumentSession, SessionButtonState, SessionClick, SessionEngine, SessionError,
     SessionFormMethod, SessionFormSubmission, SessionInput, SessionModifiers,
@@ -74,6 +75,10 @@ impl DocumentSession<String> for Page {
         }
     }
 
+    fn take_asker(&mut self) -> Option<Asker> {
+        Some(asker())
+    }
+
     fn links(&self) -> Vec<inker::SessionLink> {
         Vec::new()
     }
@@ -84,6 +89,14 @@ impl DocumentSession<String> for Page {
 
     fn as_any(&mut self) -> &mut dyn Any {
         self
+    }
+}
+
+fn asker() -> Asker {
+    Asker {
+        origin: "https://site.test".to_owned(),
+        referrer: "https://site.test/docs".to_owned(),
+        ..Asker::person()
     }
 }
 
@@ -137,11 +150,13 @@ fn links_and_forms_become_requests_for_the_host() {
     assert_eq!(navigation.request.address, "docs/next.html");
     assert_eq!(navigation.request.viewport, (640, 480));
     assert_eq!(navigation.cause, PeltNavigationCause::Link { modifiers });
+    assert_eq!(navigation.request.asker, asker());
 
     let form = controller.input(press(20.0, SessionModifiers::default()));
     let navigation = form.navigation.expect("the GET form is handed to the host");
     assert_eq!(navigation.request.address, "docs/search.html?q=cedar");
     assert_eq!(navigation.cause, PeltNavigationCause::FormGet);
+    assert_eq!(navigation.request.asker, asker());
 
     assert_eq!(controller.address(), "docs/index.html", "nothing loaded");
     assert_eq!(controller.session_generation(), generation);
@@ -164,6 +179,7 @@ fn back_and_forward_belong_to_the_host_and_open_replaces_in_place() {
 
     controller.command(SessionNavigationCommand::Address("third.html".to_owned()));
     assert_eq!(controller.address(), "docs/third.html");
+    assert_eq!(controller.request().asker, Asker::person());
     assert!(!controller.can_go_back());
     assert_eq!(
         spawns.lock().unwrap().last().unwrap().viewport,
