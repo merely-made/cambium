@@ -460,6 +460,8 @@
     padding: 0.25rem 0;
 }
 
+.catalog-shaped-tabs { max-width: 32rem; }
+
 .catalog-shaped-kind {
     color: var(--tabard-color-text-dim, #5d6879);
     font-size: 0.85rem;

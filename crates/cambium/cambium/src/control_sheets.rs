@@ -81,6 +81,11 @@ mod tests {
                 crate::SHAPED_BUTTON_CSS,
             ),
             (
+                &SHAPED_TABS,
+                include_str!("shaped_tabs.css"),
+                crate::SHAPED_TABS_CSS,
+            ),
+            (
                 &WORKSPACE,
                 include_str!("instrument.css"),
                 crate::INSTRUMENT_CSS,

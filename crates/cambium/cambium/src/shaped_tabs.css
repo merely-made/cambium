@@ -1,0 +1,111 @@
+/* What the panel's edge is drawn from. A theme sets the contour; the host reads these. */
+.shaped-tabs {
+    --tabs-contour: var(--tabard-tab-contour, uneven);
+    --tabs-strength: var(--tabard-tab-strength, 0.55);
+    --tabs-line: var(--cambium-shaped-tabs-line);
+    --tabs-fill: var(--cambium-shaped-tabs-fill);
+    --tabs-tint: var(--cambium-shaped-tabs-tint);
+    --tabs-foot-left: var(--cambium-shaped-tabs-foot-start);
+    --tabs-foot-right: var(--cambium-shaped-tabs-foot-end);
+    --tabs-tab-left: var(--cambium-shaped-tabs-tab-start);
+    --tabs-tab-right: var(--cambium-shaped-tabs-tab-end);
+    --shape-focus: var(--cambium-shaped-tabs-focus);
+    --shape-motion: var(--tabard-motion-1, 120ms);
+    --shape-slow-motion: var(--tabard-motion-2, 240ms);
+    position: relative;
+    z-index: 0;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+/* The engine has no padding at the start or end of a line, so the sides are swapped here. */
+[dir=rtl] .shaped-tabs {
+    --tabs-foot-left: var(--cambium-shaped-tabs-foot-end);
+    --tabs-foot-right: var(--cambium-shaped-tabs-foot-start);
+    --tabs-tab-left: var(--cambium-shaped-tabs-tab-end);
+    --tabs-tab-right: var(--cambium-shaped-tabs-tab-start);
+}
+[dir=rtl] [dir=ltr] .shaped-tabs {
+    --tabs-foot-left: var(--cambium-shaped-tabs-foot-start);
+    --tabs-foot-right: var(--cambium-shaped-tabs-foot-end);
+    --tabs-tab-left: var(--cambium-shaped-tabs-tab-start);
+    --tabs-tab-right: var(--cambium-shaped-tabs-tab-end);
+}
+.shaped-tabs-shape {
+    position: absolute;
+    z-index: -1;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+.shaped-tabs > .tablist {
+    display: flex;
+    flex: none;
+    gap: 0;
+    box-sizing: border-box;
+    height: var(--cambium-shaped-tabs-height);
+    padding: 0 var(--tabs-foot-right) 0 var(--tabs-foot-left);
+    border: 0;
+    background: transparent;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+/* Each side has room for the tab's own slope, or for that of the tab beside it. */
+.shaped-tabs > .tablist > .tab {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: var(--cambium-shaped-tabs-gap);
+    box-sizing: border-box;
+    min-width: var(--cambium-shaped-tabs-min-width);
+    margin: 0;
+    padding: 0 var(--tabs-tab-right) 0 var(--tabs-tab-left);
+    border: 0;
+    box-shadow: none;
+    outline: none;
+    background: transparent;
+    color: var(--cambium-shaped-tabs-text);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.shaped-tabs > .tablist > .tab:hover { color: var(--cambium-shaped-tabs-hover-text); }
+.shaped-tabs > .tablist > .tab.selected { color: var(--cambium-shaped-tabs-selected-text); }
+.shaped-tabs > .tablist > .tab[aria-disabled=true], .shaped-tabs .tab-main[aria-disabled=true] {
+    color: var(--cambium-shaped-tabs-disabled-text);
+    cursor: default;
+}
+.shaped-tabs > .tablist .tab-main {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--cambium-shaped-tabs-gap);
+    min-width: 0;
+}
+.shaped-tabs > .tablist .shaped-tab-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.2;
+}
+.shaped-tabs > .tablist .tab-mark { flex: none; }
+.shaped-tabs > .tablist .tab-close {
+    display: flex;
+    flex: none;
+    align-items: center;
+    align-self: stretch;
+    justify-content: center;
+    width: 24px;
+    margin: 0 -4px;
+    line-height: 1;
+}
+/* The ring is drawn along the contour. The class is doubled to win over an app's own `.app :focus-visible`. */
+.shaped-tabs.shaped-tabs > .tablist [role=tab]:focus-visible { outline: none; }
+.shaped-tabs-panel { flex: 1 1 auto; min-width: 0; min-height: 0; padding: var(--cambium-shaped-tabs-panel-padding); }
+.shaped-tabs-beside { display: flex; min-width: 0; }
+.shaped-tabs-beside > .tablist { flex: none; }

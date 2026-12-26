@@ -17,6 +17,7 @@ macro_rules! named {
         }
     };
 }
+pub(crate) use named;
 
 named! { ButtonEdge {
     #[default] None "none",
@@ -234,7 +235,7 @@ fn traced(points: &[P], [x, y]: P) -> Path {
     path
 }
 
-fn closed(points: &[P], at: P) -> PathData {
+pub(crate) fn closed(points: &[P], at: P) -> PathData {
     traced(points, at).close().build()
 }
 
@@ -245,7 +246,7 @@ fn open(points: &[P], at: P) -> PathData {
 /// How far inside the contour an inner line runs, in px.
 const INSET: f32 = 2.5;
 
-fn faded(color: ColorF, alpha: f32) -> ColorF {
+pub(crate) fn faded(color: ColorF, alpha: f32) -> ColorF {
     ColorF {
         a: color.a * alpha,
         ..color

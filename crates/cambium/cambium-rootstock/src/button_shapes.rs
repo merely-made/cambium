@@ -1,6 +1,7 @@
-//! The drawn shapes behind buttons: one leaf for each `BUTTON_SHAPE_ATTRIBUTE`, painted from the
-//! button's `--shape-*` properties and from what the button is doing. A press is paint alone. The
-//! shape is drawn again and the label is offset, and nothing is laid out.
+//! The drawn shapes behind buttons, and in `tabs` those of panels with tabs. For buttons: one leaf for
+//! each `BUTTON_SHAPE_ATTRIBUTE`, painted from the button's `--shape-*` properties and from what the
+//! button is doing. A press is paint alone. The shape is drawn again and the label is offset, and
+//! nothing is laid out.
 use std::collections::HashMap;
 
 use cambium::{
@@ -17,7 +18,9 @@ use crate::meristem_bounds::RootView;
 use crate::owned_layout::parse_css_color;
 use crate::{Host, NodeId, OwnedLayout, WindowDom};
 
+mod tabs;
 mod travel;
+use tabs::TabShapes;
 use travel::Travel;
 
 /// However short a press is, it shows for this long.
@@ -29,6 +32,7 @@ const LEAST_RING_CONTRAST: f32 = 3.05;
 #[derive(Default)]
 pub(crate) struct ButtonShapes {
     shown: HashMap<NodeId, Shown>,
+    tabs: TabShapes,
     /// A test or a capture holds the time still here.
     pub(crate) clock_ms: Option<f64>,
 }
@@ -94,6 +98,17 @@ impl Press {
     }
 }
 
+/// `over` as it looks on `under`.
+fn blended(over: ColorF, under: ColorF) -> ColorF {
+    let of = |over_part: f32, under: f32| under + (over_part - under) * over.a;
+    ColorF::new(
+        of(over.r, under.r),
+        of(over.g, under.g),
+        of(over.b, under.b),
+        1.0,
+    )
+}
+
 struct Properties<'a> {
     layout: &'a OwnedLayout,
     button: NodeId,
@@ -139,13 +154,7 @@ impl Properties<'_> {
             (color.a >= 1.0).then_some(color)
         })?;
         for color in over.into_iter().rev() {
-            let of = |over: f32, under: f32| under + (over - under) * color.a;
-            ground = ColorF::new(
-                of(color.r, ground.r),
-                of(color.g, ground.g),
-                of(color.b, ground.b),
-                1.0,
-            );
+            ground = blended(color, ground);
         }
         Some(ground)
     }
@@ -198,7 +207,7 @@ fn is_within(dom: &WindowDom<'_>, node: Option<NodeId>, button: NodeId) -> bool 
 
 impl ButtonShapes {
     pub(crate) fn is_empty(&self) -> bool {
-        self.shown.is_empty()
+        self.shown.is_empty() && self.tabs.is_empty()
     }
 
     /// Brings the leaves up to what their buttons are doing. True while any of them is moving.
@@ -216,6 +225,8 @@ impl ButtonShapes {
         let mut before = std::mem::take(&mut self.shown);
         let mut moving = false;
         let mut offsets = HashMap::new();
+        let elements: Vec<NodeId> = elements.collect();
+        moving |= self.tabs.update(dom, layout, leaves, &elements, &moment);
         for leaf in elements {
             if attribute(dom, leaf, BUTTON_SHAPE_ATTRIBUTE).is_none() {
                 continue;

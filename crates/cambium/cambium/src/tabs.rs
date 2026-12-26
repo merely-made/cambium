@@ -149,6 +149,8 @@ pub struct TabItem {
     /// The tab's own id, for its panel to name it by.
     pub id: Option<String>,
     pub panel_id: Option<String>,
+    /// It can't be selected, and the arrow keys pass over it.
+    pub disabled: bool,
 }
 
 impl TabItem {
@@ -161,6 +163,7 @@ impl TabItem {
             face: None,
             id: None,
             panel_id: None,
+            disabled: false,
         }
     }
 
@@ -171,6 +174,11 @@ impl TabItem {
 
     pub fn controls(mut self, panel_id: impl Into<String>) -> Self {
         self.panel_id = Some(panel_id.into());
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
         self
     }
 
@@ -315,8 +323,11 @@ where
     )
 }
 
+#[path = "tabs/shaped.rs"]
+mod shaped;
 #[path = "tabs/view.rs"]
 mod view;
+pub use shaped::{SHAPED_TABS_CSS, TABS_SHAPE_ATTRIBUTE, shaped_tabs};
 pub use view::tab_bar_view;
 pub(crate) use view::{TAB_PANEL_PART, tab_bar_with_panel, tab_part};
 

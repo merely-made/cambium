@@ -1,0 +1,174 @@
+//! Where the raised part is: near the corners, among many tabs, scrolled and from right to left.
+use super::*;
+
+const MANY: [&str; 14] = [
+    "Notes", "Sources", "History", "Links", "Drafts", "People", "Places", "Dates", "Letters",
+    "Maps", "Recordings", "Photographs", "Bills", "Bin",
+];
+const LONG: [&str; 4] = [
+    "Notes on the long way round",
+    "Sources that were hard to find",
+    "History of the whole undertaking",
+    "Links to everything else there is",
+];
+
+fn setups() -> impl Iterator<Item = (String, Setup)> {
+    TabContour::ALL.iter().flat_map(|contour| {
+        [0, 55, 100].into_iter().flat_map(move |strength| {
+            [Density::Compact, Density::Regular].map(|density| {
+                let what = format!("{contour:?} {strength} {density:?}");
+                let setup = Setup {
+                    density,
+                    // Wide enough for four tabs with any slope.
+                    width: 560.0,
+                    ..Setup::of(*contour, strength)
+                };
+                (what, setup)
+            })
+        })
+    })
+}
+
+/// The part of the row at `y` that is inside the outline of a tab.
+fn inside(paint: &TabsPaint, span: [f32; 2], y: f32) -> [f32; 2] {
+    let line = paint.climb(span);
+    let crossings: Vec<f32> = (line.windows(2))
+        .filter(|ends| (ends[0][1] - y) * (ends[1][1] - y) <= 0.0 && ends[0][1] != ends[1][1])
+        .map(|ends| {
+            let part = (y - ends[0][1]) / (ends[1][1] - ends[0][1]);
+            ends[0][0] + (ends[1][0] - ends[0][0]) * part
+        })
+        .collect();
+    let left = crossings.iter().copied().fold(f32::MAX, f32::min);
+    [left, crossings.iter().copied().fold(f32::MIN, f32::max)]
+}
+
+#[test]
+fn heights_follow_density_and_slopes_stay_on_the_panel() {
+    for (what, setup) in setups() {
+        let height = if setup.density == Density::Compact { 24.0 } else { 28.0 };
+        for direction in ["ltr", "rtl"] {
+            for selected in [0, 3] {
+                let mut page = setup.open(App {
+                    selected,
+                    direction,
+                    ..App::default()
+                });
+                assert_eq!(rect(&page, "tablist", 0)[3], height, "{what}");
+                let paint = shown(&mut page);
+                let width = rect(&page, "shaped-tabs", 0)[2];
+                let span = paint.raised.unwrap();
+                let clamped = paint.climb(span);
+                let free = TabsPaint {
+                    seen: [f32::MIN, f32::MAX],
+                    ..paint
+                };
+                assert_eq!(free.climb(span), clamped, "{what} {direction} {selected}: cut off");
+                assert!(clamped.iter().all(|[x, _]| (0.75..=width - 0.75).contains(x)));
+            }
+        }
+    }
+}
+
+/// Also beside the raised tab, whose slopes come over the next one's side.
+#[test]
+fn no_label_is_under_a_slope() {
+    for (what, setup) in setups() {
+        for direction in ["ltr", "rtl"] {
+            for selected in 0..4 {
+                let mut page = setup.open(App {
+                    selected,
+                    direction,
+                    ..App::default()
+                });
+                let paint = shown(&mut page);
+                let [left, top, ..] = rect(&page, "shaped-tabs", 0);
+                let raised = paint.raised.unwrap();
+                for at in 0..4 {
+                    let [x, y, width, height] = rect(&page, "shaped-tab-label", at);
+                    let label = [x - left, x - left + width];
+                    for y in [y - top + 2.0, y - top + height / 2.0, y - top + height - 2.0] {
+                        let [near, far] = inside(&paint, raised, y);
+                        let what = format!("{what} {direction} {selected}: label {at} at {y}");
+                        if at == selected {
+                            assert!(label[0] > near && label[1] < far, "{what}");
+                        } else {
+                            assert!(label[1] < near || label[0] > far, "{what}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn from_right_to_left_the_contour_is_mirrored() {
+    let mut page = Setup::default().open(App {
+        direction: "rtl",
+        ..App::default()
+    });
+    assert!(rect(&page, "tab", 0)[0] > rect(&page, "tab", 1)[0]);
+    let paint = shown(&mut page);
+    assert!(paint.mirrored);
+    let span = paint.raised.unwrap();
+    let line = paint.climb(span);
+    let (left, right) = (span[0] - line[0][0], line[line.len() - 1][0] - span[1]);
+    assert!(right > left + 2.0, "it climbs at the right: {left} {right}");
+}
+
+#[test]
+fn long_names_get_shorter_before_the_strip_scrolls() {
+    let page = Setup::default().open(App {
+        names: LONG.to_vec(),
+        ..App::default()
+    });
+    let strip = rect(&page, "tablist", 0);
+    let last = rect(&page, "tab", 3);
+    assert!(last[0] + last[2] <= strip[0] + strip[2] + 0.5, "all four fit");
+    for at in 0..4 {
+        assert!(rect(&page, "shaped-tab-label", at)[2] > 30.0, "label {at}");
+    }
+    let page = Setup::default().open(App {
+        names: MANY.to_vec(),
+        ..App::default()
+    });
+    let last = rect(&page, "tab", 13);
+    assert!(last[0] > strip[0] + strip[2], "these don't fit");
+}
+
+#[test]
+fn a_tab_that_is_scrolled_partly_out_is_cut_off_with_the_strip() {
+    let mut page = Setup::default().open(App {
+        names: MANY.to_vec(),
+        selected: 0,
+        ..App::default()
+    });
+    let resting = shown(&mut page).raised.unwrap();
+    let [x, y, ..] = rect(&page, "tablist", 0);
+    for by in [30.0, 60.0, 400.0] {
+        page.set_press_clock(0.0);
+        page.wheel_at(x + 20.0, y + 10.0, by, 0.0);
+        let scrolled = page.element_scroll(find(&page, "tablist", 0)).0;
+        assert!(scrolled > 0.0);
+        let paint = shown(&mut page);
+        let raised = paint.raised.unwrap();
+        assert!(near(raised, resting.map(|x| x - scrolled)), "it goes along at once");
+        let line = paint.climb(raised);
+        assert!(line.iter().all(|[x, _]| *x >= paint.seen[0] && *x <= paint.seen[1]));
+    }
+}
+
+#[test]
+fn a_tab_that_goes_or_a_strip_without_a_selection_leaves_a_plain_panel() {
+    let mut page = Setup::default().open(App::default());
+    page.update(|app| app.selected = 99);
+    assert_eq!(shown(&mut page).raised, None);
+    page.update(|app| {
+        app.names.truncate(1);
+        app.selected = 0;
+    });
+    assert!(near(shown(&mut page).raised.unwrap(), span(&page, 0)));
+    page.update(|app| app.vertical = true);
+    assert!(page.leaves().descriptions().is_empty());
+}

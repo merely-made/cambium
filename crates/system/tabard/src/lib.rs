@@ -17,7 +17,7 @@ pub mod workshop;
 pub use measures::{Density, MeasureChoice, Measures, Motion, Roundness};
 pub use look::{
     ButtonKind, ButtonLook, ButtonLookChoice, ButtonShape, ButtonShapeChoice, Contour, Edge, Fill,
-    NamedLook, Press, Strength,
+    NamedLook, Press, Strength, TabContour, TabLook, TabLookChoice,
 };
 pub use theme_styles::{ThemeFontStyle, Typography};
 mod reading;

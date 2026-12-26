@@ -1,4 +1,6 @@
 //! How a strip of tabs is built, and what keys do on it.
+use std::rc::Rc;
+
 use super::{TabBar, TabBarNames, TabItem};
 use crate::optional_action::Maybe;
 use crate::pod::GenetElement;
@@ -33,6 +35,8 @@ struct Keys<A, C> {
     /// Whether an arrow key selects the tab that it leads to.
     selects: bool,
     was_selected: bool,
+    /// Which tabs can be selected.
+    usable: Rc<[bool]>,
     activate: A,
     close: Option<C>,
 }
@@ -42,6 +46,7 @@ impl<A: Clone, C: Clone> Clone for Keys<A, C> {
         Self {
             activate: self.activate.clone(),
             close: self.close.clone(),
+            usable: self.usable.clone(),
             ..*self
         }
     }
@@ -70,7 +75,7 @@ impl<A, C> Keys<A, C> {
         if presses {
             (self.activate)(state, self.at);
             event.prevent_default();
-        } else if let Some(next) = self.navigation.go(event, Some(self.at), |_| true) {
+        } else if let Some(next) = self.navigation.go(event, Some(self.at), |at| self.usable[at]) {
             if self.selects {
                 (self.activate)(state, next);
                 event
@@ -136,6 +141,9 @@ impl<A, C> Tab<'_, A, C> {
         if let Some(panel) = &self.item.panel_id {
             tab = tab.attr("aria-controls", panel.clone());
         }
+        if self.item.disabled {
+            tab = tab.attr("aria-disabled", "true");
+        }
         tab
     }
 
@@ -161,11 +169,22 @@ impl<A, C> Tab<'_, A, C> {
         });
         let content = (face, bare, wrapped, mark);
         let (at, activate, keys) = (self.keys.at, self.keys.activate.clone(), self.keys.clone());
-        let activate = move |state: &mut State, _: PointerClick| activate(state, at);
+        let usable = !self.item.disabled;
+        let activate = move |state: &mut State, _: PointerClick| {
+            if usable {
+                activate(state, at);
+            }
+        };
+        let controls_panel = owns_panel && self.selected && self.item.panel_id.is_none();
         let Some(close) = self.keys.close.clone() else {
             let mut tab = self.dress(self.mark(el::<_, State, Action>("div", content)));
             if let Some(id) = &self.item.id {
                 tab = tab.attr("id", id.clone());
+            } else if owns_panel {
+                tab = tab.attr("id", self.id());
+            }
+            if controls_panel {
+                tab = tab.attr("aria-controls", part(TAB_PANEL_PART));
             }
             return Box::new(on_key(
                 on_click(tab, activate),
@@ -180,7 +199,7 @@ impl<A, C> Tab<'_, A, C> {
             .mark(el::<_, State, Action>("span", content))
             .attr("class", "tab-main")
             .attr("id", self.id());
-        if owns_panel && self.selected && self.item.panel_id.is_none() {
+        if controls_panel {
             tab = tab.attr("aria-controls", part(TAB_PANEL_PART));
         }
         let button = el::<_, State, Action>("span", "\u{00d7}")
@@ -251,7 +270,13 @@ where
     C: Fn(&mut State, usize) -> Out + Clone + 'static,
 {
     let len = bar.items.len();
-    let stop = if bar.selected < len { bar.selected } else { 0 };
+    let usable: Rc<[bool]> = bar.items.iter().map(|item| !item.disabled).collect();
+    let first = usable.iter().position(|usable| *usable).unwrap_or(0);
+    let stop = if usable.get(bar.selected) == Some(&true) {
+        bar.selected
+    } else {
+        first
+    };
     let vertical = bar.orientation == Orientation::Vertical;
     let navigation = ListNavigation::new(len)
         .wrapping()
@@ -270,6 +295,7 @@ where
                 navigation,
                 selects: bar.activation == TabActivation::Automatic,
                 was_selected: at == bar.selected,
+                usable: usable.clone(),
                 activate: on_activate.clone(),
                 close: on_close.clone(),
             },

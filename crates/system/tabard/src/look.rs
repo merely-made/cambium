@@ -1,5 +1,5 @@
-//! How buttons look: a contour, an edge, a fill and a press for each kind, and how pronounced
-//! the contours are. A theme proposes a look, and a person's choice goes over it field by field.
+//! How buttons and tabs look: a contour, an edge, a fill and a press for each kind of button, a
+//! contour for the tabs, and how pronounced the contours are. A theme proposes a look, and a person's choice goes over it field by field.
 use serde::{Deserialize, Serialize};
 
 macro_rules! steps {
@@ -22,6 +22,9 @@ macro_rules! steps {
         }
     };
 }
+
+mod tabs;
+pub use tabs::{TabContour, TabLook, TabLookChoice};
 
 steps! {
     /// The line a button's shape follows.
@@ -206,6 +209,8 @@ pub struct ButtonLook {
     /// In a group, the button that has the focus looks like the primary one.
     #[serde(default = "yes")]
     pub follow_focus: bool,
+    #[serde(default)]
+    pub tabs: TabLook,
 }
 
 impl Default for ButtonLook {
@@ -223,6 +228,10 @@ impl NamedLook {
                 toolbar: shape(Contour::Facets, Edge::None, Fill::None, Press::Flood),
                 strength: Strength(55),
                 follow_focus: true,
+                tabs: TabLook {
+                    contour: TabContour::Uneven,
+                    strength: Strength(55),
+                },
             },
             Self::Braces => ButtonLook {
                 ordinary: shape(Contour::Brace, Edge::Ends, Fill::None, Press::Contract),
@@ -230,6 +239,10 @@ impl NamedLook {
                 toolbar: shape(Contour::Rhombus, Edge::None, Fill::None, Press::Flood),
                 strength: Strength(55),
                 follow_focus: true,
+                tabs: TabLook {
+                    contour: TabContour::Arch,
+                    strength: Strength(55),
+                },
             },
             Self::Mixed => ButtonLook {
                 ordinary: shape(Contour::Rounded, Edge::Ends, Fill::Tint, Press::Contract),
@@ -237,6 +250,10 @@ impl NamedLook {
                 toolbar: shape(Contour::Facets, Edge::None, Fill::Tint, Press::Flood),
                 strength: Strength(35),
                 follow_focus: true,
+                tabs: TabLook {
+                    contour: TabContour::Leaf,
+                    strength: Strength(35),
+                },
             },
         }
     }
@@ -284,6 +301,7 @@ impl ButtonLook {
         }
         let follows = if self.follow_focus { "1" } else { "0" };
         out.push(("--tabard-button-follow-focus".into(), follows.into()));
+        out.extend(self.tabs.properties());
         out
     }
 
@@ -342,6 +360,8 @@ pub struct ButtonLookChoice {
     pub strength: Option<Strength>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub follow_focus: Option<bool>,
+    #[serde(default, skip_serializing_if = "TabLookChoice::is_empty")]
+    pub tabs: TabLookChoice,
 }
 
 impl ButtonLookChoice {
@@ -357,6 +377,7 @@ impl ButtonLookChoice {
             toolbar: self.toolbar.over(below.toolbar),
             strength: self.strength.unwrap_or(below.strength),
             follow_focus: self.follow_focus.unwrap_or(below.follow_focus),
+            tabs: self.tabs.over(below.tabs),
         }
     }
 }

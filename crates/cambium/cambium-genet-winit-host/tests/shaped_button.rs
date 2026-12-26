@@ -12,8 +12,11 @@ use tabard::theme::registry::{Mode, THEME_ID_MERELY, ThemeRegistry};
 use tabard::{ButtonLook, Contour, Density, Edge, Motion, NamedLook, Press};
 use tinct::contrast;
 
+#[path = "shaped_button/picture.rs"]
+mod picture;
 #[path = "shaped_button/ring.rs"]
 mod ring;
+use picture::Picture;
 
 #[derive(Default)]
 struct App {

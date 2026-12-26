@@ -114,3 +114,9 @@ expect button "Selected" [pressed] in group "Primary buttons"
 expect button "Disabled" [disabled] in group "Toolbar buttons"
 click button "At rest" in group "Ordinary buttons"
 expect button "At rest" [focused] in group "Ordinary buttons"
+
+# Shaped tabs
+expect tab "Notes" [selected] in tablist "One can't be used"
+expect tab "History" [disabled] in tablist "One can't be used"
+click tab "Links" in tablist "One can't be used"
+expect tab "Links" [selected] in tablist "One can't be used"

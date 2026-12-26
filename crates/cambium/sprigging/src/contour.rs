@@ -53,7 +53,7 @@ pub(crate) fn cubic(p: P, a: P, b: P, q: P, steps: usize) -> Vec<P> {
         .collect()
 }
 
-fn arc(x: f32, y: f32, r: f32, from: f32, to: f32) -> Vec<P> {
+pub(crate) fn arc(x: f32, y: f32, r: f32, from: f32, to: f32) -> Vec<P> {
     (0..=10)
         .map(|step| {
             let t = (from + (to - from) * step as f32 / 10.0).to_radians();

@@ -1,0 +1,103 @@
+//! The focus ring of a tab: one, inside its outline, and clear of what is behind it.
+use super::picture::Picture;
+use super::*;
+use tinct::contrast;
+
+/// How many separate stretches of a row stand out from `ground`, and how many the middle has.
+fn stretches(row: impl Iterator<Item = tinct::Srgb>, ground: tinct::Srgb) -> usize {
+    let out: Vec<_> = row.map(|color| contrast(color, ground) >= 3.0).collect();
+    out.windows(2).filter(|pair| !pair[0] && pair[1]).count()
+}
+
+/// Straight down through a tab, beside its label: the outline of a raised one, then the ring's top
+/// and its bottom.
+#[test]
+fn the_ring_stands_out_in_every_theme() {
+    let registry = ThemeRegistry::default();
+    for theme in registry.list() {
+        for mode in [Mode::Light, Mode::Dark, Mode::HcLight, Mode::HcDark] {
+            for look in NamedLook::ALL {
+                for density in [Density::Compact, Density::Regular] {
+                    let mut theme = theme.clone();
+                    theme.buttons = look.look();
+                    theme.measures.density = density;
+                    let what = format!("{} {mode:?} {look:?} {density:?}", theme.id);
+                    let mut page = open(&theme, &mode, "bg", 500.0, App::default());
+                    let resting = Picture::of(page.capture_portable());
+                    page.tab(true);
+                    assert!(shown(&mut page).focus.is_some(), "{what}");
+                    let picture = Picture::of(page.capture_portable());
+                    let [x, y, _, height] = rect(&page, "shaped-tab-label", 1);
+                    let [_, strip, _, tall] = rect(&page, "tab", 1);
+                    let column = x as usize + 2;
+                    let changed = |from: f32, to: f32| {
+                        (from as usize..to as usize).any(|y| {
+                            contrast(picture.at(column, y), resting.at(column, y)) >= 3.0
+                        })
+                    };
+                    assert!(changed(strip, y + height / 2.0), "above, {what}");
+                    assert!(changed(y + height / 2.0, strip + tall), "below, {what}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_tab_that_is_not_selected_has_its_ring_on_the_ground_or_its_tint() {
+    let registry = ThemeRegistry::default();
+    for theme in registry.list() {
+        for mode in [Mode::Light, Mode::Dark, Mode::HcLight, Mode::HcDark] {
+            for hovered in [false, true] {
+                let what = format!("{} {mode:?} {hovered}", theme.id);
+                let mut page = open(theme, &mode, "bg", 500.0, App {
+                    disabled: Some(1),
+                    ..App::default()
+                });
+                let (x, y) = middle(&page, 0);
+                if hovered {
+                    page.move_to(x, y);
+                }
+                page.tab(true);
+                assert!(near(shown(&mut page).focus.unwrap(), span(&page, 0)), "{what}");
+                let picture = Picture::of(page.capture_portable());
+                let [x, y, _, height] = rect(&page, "tab", 0);
+                let column = (x + rect(&page, "tab", 0)[2] / 2.0) as usize;
+                let ground = picture.at(column, y as usize + 2);
+                let rows = y as usize + 2..y as usize + 7;
+                let ring = rows.map(|y| picture.at(column, y));
+                assert_eq!(stretches(ring, ground), 1, "{what}, {height}");
+            }
+        }
+    }
+}
+
+/// The drawn ring is the only one, also in a sheet that gives everything an outline.
+#[test]
+fn a_key_shows_one_ring_and_a_press_shows_none() {
+    let theme = Setup::default().theme();
+    let tokens = theme.css_custom_properties_for_mode(&Mode::Light).unwrap();
+    let catalog = include_str!("../../../cambium/examples/component_catalog.css");
+    let controls = cambium::CONTROLS_CSS;
+    for closable in [false, true] {
+        let sheet = format!("{tokens}\n{controls}\n{SHAPED_TABS_CSS}\n{catalog}");
+        let app = App {
+            closable,
+            ..App::default()
+        };
+        let mut page = Page::new(sheet, app, view as fn(&App) -> Child);
+        page.layout_at(600.0, 400.0);
+        let (x, y) = middle(&page, 1);
+        page.click_at(x - 10.0, y);
+        page.relayout();
+        assert_eq!(shown(&mut page).focus, None, "after a press");
+        page.tab(true);
+        page.tab(false);
+        page.relayout();
+        assert!(shown(&mut page).focus.is_some());
+        let tab = page.focus().expect("a tab has the focus");
+        assert_eq!(attribute(&page, tab, "role").as_deref(), Some("tab"));
+        let outline = page.computed_value(tab, "outline-style");
+        assert_eq!(outline.as_deref(), Some("none"));
+    }
+}

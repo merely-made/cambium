@@ -18,6 +18,7 @@ The ordered expansion and promotion rules live in
 | --- | --- |
 | Button, checkbox, switch | Pointer activation, keyboard activation, state rebuild, ARIA state |
 | Shaped button | Ordinary, primary and toolbar kinds at rest, hovered, held, focused, selected and disabled; pointer activation; a disabled one does nothing. `cambium-desktop`'s `tests/shaped_button.rs` covers the look a theme sets, the press, the area that can be pressed and contrast |
+| Shaped tabs | A panel whose edge climbs around the selected tab: with a disabled tab, close buttons and an unsaved mark, long names, and vertical tabs, which keep the ordinary look; pointer activation and closing. `cambium-desktop`'s `tests/shaped_tabs.rs` covers the contour a theme sets, the slide, the states, the corners, scrolling, right to left and the focus ring |
 | Hover target | Enter, Move, and Leave routing through the retained message path |
 | Radio group | One selected item, accessible group name, arrow-key selection |
 | Select | Combobox state, End selection, Escape dismissal |

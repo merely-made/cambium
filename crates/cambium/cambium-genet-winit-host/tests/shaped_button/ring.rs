@@ -1,35 +1,6 @@
 //! The focus ring: drawn once, all around, and clear of whatever is behind it.
 use super::*;
 
-struct Picture {
-    width: usize,
-    bytes: Vec<u8>,
-}
-
-impl Picture {
-    fn of(page: &mut Page) -> Self {
-        use netrender::vello_backends::{CpuSession, SparseResourceLimits};
-        let capture = page.capture_portable().expect("captured");
-        let checked = paint_list_render::bundle::CheckedCapture::new(capture).expect("checked");
-        let scene = checked.translate().expect("translated").scene;
-        let mut session = CpuSession::new(SparseResourceLimits::default());
-        let frame = session.render(&scene).expect("drawn");
-        Self {
-            width: scene.viewport_width as usize,
-            bytes: frame.data_as_u8_slice().to_vec(),
-        }
-    }
-
-    fn at(&self, x: usize, y: usize) -> tinct::Srgb {
-        let start = (y * self.width + x) * 4;
-        tinct::Srgb::rgb(
-            self.bytes[start],
-            self.bytes[start + 1],
-            self.bytes[start + 2],
-        )
-    }
-}
-
 /// The conformance checker leaves this open for every control, so it is measured here.
 #[test]
 fn the_focus_ring_goes_all_around_and_stands_out() {
@@ -41,10 +12,10 @@ fn the_focus_ring_goes_all_around_and_stands_out() {
                 ..Setup::default()
             }
             .open();
-            let resting = Picture::of(&mut page);
+            let resting = Picture::of(page.capture_portable());
             for at in 0..KINDS.len() {
                 page.tab(true);
-                let picture = Picture::of(&mut page);
+                let picture = Picture::of(page.capture_portable());
                 let (x, y, width, height) = rect(&page, at);
                 // From well outside the button, along lines towards its middle.
                 let (left, top) = (x as usize - 7, y as usize - 7);
@@ -107,7 +78,7 @@ fn the_focus_ring_stands_out_in_every_theme_on_every_ground() {
                     let mut page = open(&theme, &mode, ground);
                     for at in 0..KINDS.len() {
                         page.tab(true);
-                        let picture = Picture::of(&mut page);
+                        let picture = Picture::of(page.capture_portable());
                         let (x, y, width, _) = rect(&page, at);
                         let column = (x + width / 2.0) as usize;
                         let up: Vec<_> = (0..12)
