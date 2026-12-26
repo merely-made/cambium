@@ -62,6 +62,12 @@ impl Theme {
         self.presentation_with(mode, self.measures, self.buttons)
     }
 
+    /// This theme in `mode`, with these measures and buttons in place of its own.
+    ///
+    /// # Errors
+    ///
+    /// When the theme's definition is not valid, or `mode` is a custom one without a
+    /// stylesheet or a way to derive its colors.
     pub fn presentation_with(
         &self,
         mode: &Mode,

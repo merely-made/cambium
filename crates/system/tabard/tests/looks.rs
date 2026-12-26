@@ -93,7 +93,7 @@ fn an_authored_stylesheet_gets_a_changed_look_ahead_of_its_rules() {
     };
     let both = sheets(&mixed);
     assert!(both[0].contains("--tabard-button-ordinary-contour: rounded;"));
-    assert_eq!(both[1..], [rule.clone()]);
+    assert_eq!(&both[1..], std::slice::from_ref(&rule));
     mixed.buttons = ButtonLook::default();
     assert_eq!(sheets(&mixed), [rule]);
 }
