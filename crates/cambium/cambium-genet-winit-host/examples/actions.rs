@@ -2,17 +2,11 @@ use cambium_genet_winit_host::{HostFont, HostHooks, HostOptions, Init, run};
 
 #[path = "../../cambium-genet-web-host/examples/actions_page/page.rs"]
 mod page;
-use page::{Board, Child, DIAL, Logic};
+use page::{Board, Child, Logic};
 
 fn main() -> Result<(), winit::error::EventLoopError> {
     let mut hooks: HostHooks<Board, Logic, Child> = HostHooks::inert();
-    hooks.frame = Box::new(|ctx| {
-        let missing = !ctx.leaves.contains(&DIAL);
-        if missing {
-            ctx.leaves.insert(DIAL, Box::new(page::dial()));
-        }
-        missing
-    });
+    hooks.frame = Box::new(page::before_frame);
     hooks.focused_text = Box::new(page::focused_text);
     let options = HostOptions {
         title: "Cambium actions".into(),

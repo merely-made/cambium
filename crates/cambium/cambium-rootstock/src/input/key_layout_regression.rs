@@ -60,7 +60,7 @@ fn key_dispatch_relayouts_inserted_focused_control_before_focus_restyle() {
 }
 
 #[test]
-fn focus_set_outside_an_input_path_is_seen_as_stale_until_restyled() {
+fn focus_set_outside_an_input_path_shows_after_the_next_layout() {
     let mut state: crate::HostState<App, Logic, Child> = crate::HostState::new();
     state.shared.sheet = "main { display:block; } button { display:block; width:100px; height:30px; } button:focus { height:80px; }".into();
     state.runner = Some(crate::Runner::new(
@@ -76,7 +76,7 @@ fn focus_set_outside_an_input_path_is_seen_as_stale_until_restyled() {
     let first = host.s.runner.as_ref().unwrap().focusables()[0];
     host.s.runner.as_mut().unwrap().set_focus(Some(first));
     assert!(host.focus_style_is_stale());
-    host.hover();
+    host.relayout(320.0, 180.0);
     assert!(!host.focus_style_is_stale());
     let runner = host.s.runner.as_ref().unwrap();
     let dom = runner.dom();

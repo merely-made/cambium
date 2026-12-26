@@ -6,7 +6,7 @@ mod table_fixture;
 use std::cell::RefCell;
 
 use cambium::projection_table::{ProjectionTable, projection_table};
-use cambium::{AnyView, GenetCtx, GenetElement, Key, NamedKey, el, lens};
+use cambium::{AnyView, GenetCtx, GenetElement, el, lens};
 use cambium_genet_web_host::{mount, run_static_constructors_once};
 use cambium_rootstock::{HostFont, HostHooks, HostOptions, Init, PresentationChoice};
 use wasm_bindgen::prelude::*;
@@ -67,9 +67,7 @@ fn drive(app: &mut TableApp) -> bool {
                 run.steps.push(format!("sorted {sort:?}"));
             },
             90 => {
-                for key in [NamedKey::ArrowDown, NamedKey::ArrowRight, NamedKey::ArrowRight] {
-                    table.navigate(&Key::Named(key), false);
-                }
+                table.focus_cell(Some(0), 2);
                 run.steps.push(format!("focus {:?}", table.focus()));
             },
             120..=300 => {

@@ -59,10 +59,9 @@ impl OwnedLayout {
     pub fn interact<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
-        hovered: Option<NodeId>,
-        focused: Option<NodeId>,
+        interaction: Interaction,
     ) -> bool {
-        self.set_interaction(dom, hovered, focused)
+        self.set_interaction(dom, interaction)
     }
 
     pub fn last_update(&self) -> LayoutUpdate {

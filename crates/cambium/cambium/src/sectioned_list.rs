@@ -1,7 +1,5 @@
 use crate::pod::GenetElement;
-use crate::{
-    GenetCtx, Key, NamedKey, OptionalAction, PointerClick, View, el, focusable, on_click, on_key,
-};
+use crate::{GenetCtx, OptionalAction, PointerClick, View, clickable, el};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ListRowKind {
@@ -70,7 +68,8 @@ where
         children.push(Box::new(
             el::<_, State, Action>("div", section.title.clone())
                 .attr("class", "list-section-title")
-                .attr("role", "heading"),
+                .attr("role", "heading")
+                .attr("aria-level", "2"),
         ));
         for (ri, row) in section.rows.iter().enumerate() {
             let class = match row.kind {
@@ -84,24 +83,14 @@ where
                 ));
                 continue;
             }
-            let click_row = on_row.clone();
-            let key_row = on_row.clone();
-            children.push(Box::new(focusable(on_key(
-                on_click(
-                    el::<_, State, Action>("div", row.text.clone())
-                        .attr("class", class)
-                        .attr("role", "button")
-                        .attr("tabindex", "0"),
-                    move |state: &mut State, _click: PointerClick| click_row(state, si, ri),
-                ),
-                move |state: &mut State, event| match &event.key {
-                    Key::Named(NamedKey::Enter) | Key::Named(NamedKey::Space) => {
-                        event.prevent_default();
-                        let _ = key_row(state, si, ri);
-                    },
-                    _ => {},
-                },
-            ))));
+            let on_row = on_row.clone();
+            children.push(Box::new(clickable(
+                el::<_, State, Action>("div", row.text.clone())
+                    .attr("class", class)
+                    .attr("role", "button")
+                    .attr("tabindex", "0"),
+                move |state: &mut State, _click: PointerClick| on_row(state, si, ri),
+            )));
         }
     }
     el::<_, State, Action>("div", children).attr("class", "list")
@@ -115,7 +104,9 @@ mod tests {
     use layout_dom_api::{LayoutDom, LocalName, Namespace};
 
     use super::*;
-    use crate::{AnyView, DomHandle, GenetAppRunner, PointerClick};
+    use crate::{
+        Action, AnyView, DomHandle, GenetAppRunner, Key, KeyEvent, NamedKey, PointerClick,
+    };
 
     #[derive(Default)]
     struct S {
@@ -162,6 +153,32 @@ mod tests {
             vec![(0, 0), (1, 0)],
             "plain and action rows report (section, row); the muted row is inert"
         );
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct Picked(usize, usize);
+    impl Action for Picked {}
+
+    #[test]
+    fn a_row_tells_the_app_the_same_by_key_as_by_press() {
+        let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
+        let rows = [ListSection::new("Recent", vec![ListRow::plain("alpha")])];
+        let mut runner = GenetAppRunner::<(), _, _, Picked>::new(
+            dom,
+            move |_: &()| sectioned_list(&rows, |_: &mut (), si, ri| Picked(si, ri)),
+            (),
+        );
+        let row = runner.tab_stops()[0];
+        assert_eq!(
+            runner.dispatch_click(row, PointerClick::at((1.0, 1.0))),
+            [Picked(0, 0)]
+        );
+        for key in [NamedKey::Enter, NamedKey::Space] {
+            assert_eq!(
+                runner.dispatch_key(KeyEvent::new(Key::Named(key))),
+                [Picked(0, 0)]
+            );
+        }
     }
 
     #[test]

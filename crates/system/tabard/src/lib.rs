@@ -20,8 +20,8 @@ pub use reading::{ReadingAnchor, ReadingPreferences, ReadingProjections, Reading
 pub use typography::{FontFamily, FontPreferences, FontRole, ResolvedFontRole};
 
 pub use appearance::{
-    ResolvedThemeChoice, ThemeChoiceDiagnostic, ThemePresentation, presentation_palette,
-    presentation_stylesheet, resolve_theme_choice,
+    ResolvedThemeChoice, SystemLook, ThemeChoiceDiagnostic, ThemePresentation,
+    presentation_palette, presentation_stylesheet, resolve_theme_choice, resolve_theme_choice_in,
 };
 pub use artifact::{DtcgModeDocument, DtcgModeProvenance, ModeExportError, ModePalette};
 

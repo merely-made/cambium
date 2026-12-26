@@ -89,8 +89,16 @@ where
     pub window: Option<&'a dyn HostWindow>,
     pub logical_size: (f32, f32),
     pub ui_zoom: f32,
+    /// Each hook hears of a change once.
     pub zoom_changed: bool,
     pub set_ui_zoom: &'a mut Option<f32>,
+    /// What the system asks for, over which goes what the app has chosen.
+    pub preferences: Preferences,
+    /// What the system alone asks for, which a page of settings can say.
+    pub system_preferences: Preferences,
+    /// Each hook hears of a change to one of them once.
+    pub preferences_changed: bool,
+    pub set_preferences: &'a mut Option<PreferenceChoices>,
     pub leaves: &'a mut sprigging::LeafRegistry<u64>,
     pub files: &'a mut Option<Box<dyn crate::FileChooser>>,
     /// What copy, cut and paste in text fields use.
@@ -159,6 +167,7 @@ pub struct AppShared {
     pub leaf_fragments: std::collections::HashMap<u64, (u64, u64)>,
     pub clipboard: Option<cambium::SharedClipboard>,
     pub(crate) sheet_generation: u64,
+    pub(crate) preference_choices: Option<PreferenceChoices>,
     pub(crate) held_elsewhere: std::collections::HashSet<u64>,
 }
 
@@ -202,7 +211,6 @@ where
     pub layout_size: (f32, f32),
     pub(crate) user_zoom: f32,
     pub(crate) fit_factor: f32,
-    pub(crate) zoom_seen: f32,
     pub(crate) surface_size: Option<(f32, f32)>,
     pub(crate) last_layout_update_us: u64,
     pub(crate) last_layout_tick_us: u64,
@@ -241,7 +249,11 @@ where
     pub(crate) text_input: Option<(NodeId, crate::TextPurpose)>,
     pub last_hover: Option<u64>,
     pub last_focus: Option<u64>,
+    pub(crate) last_pressed: Option<NodeId>,
     pub(crate) placed_layers: std::collections::HashMap<NodeId, (i32, i32, i32)>,
+    pub(crate) last_focus_shows: bool,
+    /// The keyboard is with another window, or with something else on the page.
+    pub(crate) away: bool,
     pub last_hover_hit: Option<NodeId>,
     pub(crate) pointer: crate::input::PointerPlace,
     /// What the runner was told that the pointer is on, and the layout in which that was looked up.
@@ -272,10 +284,15 @@ where
     pub(crate) scrollbar_drag: Option<crate::input::ScrollbarDrag>,
     pub(crate) hovered_scroll_targets: Vec<ScrollTarget>,
     pub(crate) touch: crate::input::TouchState,
-    pub(crate) reduced_motion: bool,
+    pub(crate) system_preferences: Preferences,
+    pub(crate) preferences: Preferences,
+    /// What each hook was last given, `frame` first.
+    pub(crate) heard: [Looks; 4],
+    pub(crate) preferences_stale: Arc<AtomicBool>,
     pub close_requested: bool,
     pub pending_sheet: Option<String>,
     pub pending_ui_zoom: Option<f32>,
+    pub pending_preferences: Option<PreferenceChoices>,
     pub pending_capture: Option<CaptureFn>,
     pub capture_owner: crate::CaptureOwner,
     pub pending_presentation_observer: Option<PresentationObserver<State, Logic, V, T>>,
@@ -314,6 +331,7 @@ where
     pub wake: HostWake,
 }
 
+#[derive(Clone, Copy)]
 pub enum Hook {
     AfterDispatch,
     AfterFrame,
@@ -350,6 +368,14 @@ pub use events::{
 
 #[path = "host/context.rs"]
 mod context;
+
+pub(crate) use context::{Looks, News};
+
+#[path = "host/preferences.rs"]
+mod preferences;
+
+pub use cambium::preferences::{Contrast, Motion, PreferenceChoices, Preferences, Scheme};
+pub(crate) use preferences::device_with;
 
 #[path = "host/state_ops.rs"]
 mod state_ops;

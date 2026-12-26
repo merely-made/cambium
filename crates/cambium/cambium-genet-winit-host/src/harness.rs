@@ -5,8 +5,8 @@ use taproot::{ProbeSurface, Selector};
 use winit::keyboard::{Key as WinitKey, NamedKey};
 
 use crate::{
-    CloseRequest, Host, HostHooks, HostOptions, HostState, HostWake, Init, KeyPress, Runner,
-    ScrollAlign, ScrollIntoView, WindowCommands, WinitHost,
+    CloseRequest, Host, HostHooks, HostOptions, HostState, HostWake, Init, KeyPress,
+    PreferenceChoices, Preferences, Runner, ScrollAlign, ScrollIntoView, WindowCommands, WinitHost,
 };
 use cambium_rootstock::conformance::{Report, Waiver};
 use cambium_rootstock::{cover, meristem_bounds::RootView};
@@ -511,8 +511,19 @@ where
         active
     }
 
-    pub fn set_reduced_motion(&mut self, reduced: bool) {
-        self.host.set_reduced_motion(reduced);
+    /// Has the window say this of the system. A test never sees the preferences of whoever runs it.
+    pub fn set_system_preferences(&mut self, system: Preferences) {
+        self.host.set_system_preferences(system);
+        self.relayout();
+    }
+
+    pub fn set_preference_choices(&mut self, choices: PreferenceChoices) {
+        self.host.set_preference_choices(choices);
+        self.relayout();
+    }
+
+    pub fn preferences(&self) -> Preferences {
+        self.host.preferences()
     }
 
     pub fn scrollbars(&self) -> Vec<cambium_rootstock::ScrollbarGeometry> {

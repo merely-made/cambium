@@ -23,6 +23,7 @@ image-decode = ["cambium-rootstock/image-decode", "mandrake/image-decode"]
 [dependencies]
 cambium-rootstock = { version = ">=0.1.0", path = "../cambium-rootstock", default-features = false }
 cambium = { version = ">=0.7.0", path = "../cambium" }
+cambium-winit = { version = ">=0.4.0", path = "../cambium-winit" }
 genet-presenter = { workspace = true }
 genet-scripted-dom = { workspace = true }
 netrender = { workspace = true, features = ["wgpu"] }

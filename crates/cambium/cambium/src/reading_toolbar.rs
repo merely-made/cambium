@@ -170,10 +170,7 @@ pub fn read_toolbar_with_identity<State: 'static, Action: 'static>(
         ));
     }
     let mut rows: Vec<ShellSlot<State, Action>> = vec![Box::new(
-        el("div", header)
-            .attr("class", "read-header")
-            .attr("role", "toolbar")
-            .attr("aria-label", "Read"),
+        crate::toolbar("Read", header).attr("class", "read-header"),
     )];
     if appearance_open && text_controls {
         rows.push(Box::new(el("div", controls).attr("class", "read-controls").attr("role", "group").attr("aria-label", "Reading appearance")));

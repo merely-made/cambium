@@ -19,6 +19,7 @@ fn named_from_dom(key: &str) -> Option<NamedKey> {
         "PageUp" => NamedKey::PageUp,
         "PageDown" => NamedKey::PageDown,
         "Insert" => NamedKey::Insert,
+        "F2" => NamedKey::F2,
         "F10" => NamedKey::F10,
         "ContextMenu" => NamedKey::ContextMenu,
         _ => return None,

@@ -2,10 +2,11 @@ use meristem::{MessageResult, View, lens, map_message_result};
 use surface_api::settings::{SettingControl, SettingOption, SettingSpec, SettingValue};
 
 use crate::component::{ComponentView, component};
+use crate::setting_row_number::{number_range, number_slider};
 use crate::setting_row_typed::{UNSET_HINT, is_typed, read_typed, typed_text};
 use crate::{
-    Action, FieldSpec, GenetCtx, GenetElement, OptionalAction, PointerClick, RadioGroup, Slider,
-    TextInput, button, el, radio_group, slider, text_field_typed, text_field_with, toggle,
+    Action, FieldSpec, GenetCtx, GenetElement, OptionalAction, PointerClick, RadioGroup, TextInput,
+    button, el, radio_group, text_field_typed, text_field_with, toggle,
 };
 
 impl Action for SettingValue {}
@@ -18,29 +19,11 @@ struct RowProps {
 
 enum SettingDraft {
     Text(TextInput),
-    Number(Slider),
+    Number(f64),
     Toggle(bool),
     Choice(RadioGroup),
     Typed(TextInput),
     Unsupported,
-}
-
-fn number_range(min: Option<f64>, max: Option<f64>) -> (f64, f64) {
-    let min = min.unwrap_or(0.0);
-    let max = max
-        .filter(|max| max.is_finite() && *max > min)
-        .unwrap_or(min + 1.0);
-    (min, max)
-}
-
-fn number_fraction(value: f64, min: Option<f64>, max: Option<f64>) -> f32 {
-    let (min, max) = number_range(min, max);
-    ((value - min) / (max - min)).clamp(0.0, 1.0) as f32
-}
-
-fn number_value(fraction: f32, min: Option<f64>, max: Option<f64>) -> f64 {
-    let (min, max) = number_range(min, max);
-    min + f64::from(fraction.clamp(0.0, 1.0)) * (max - min)
 }
 
 fn draft_for(spec: &SettingSpec) -> SettingDraft {
@@ -48,15 +31,8 @@ fn draft_for(spec: &SettingSpec) -> SettingDraft {
         (SettingControl::Text, SettingValue::Text(value)) => {
             SettingDraft::Text(TextInput::new(value.clone()))
         },
-        (SettingControl::Number { min, max, step }, SettingValue::Number(value)) => {
-            let (low, high) = number_range(*min, *max);
-            let range = high - low;
-            let step_fraction = step.map(|step| (step / range) as f32).unwrap_or(0.01);
-            SettingDraft::Number(
-                Slider::new(number_fraction(*value, *min, *max))
-                    .with_label(spec.label.clone())
-                    .with_steps(step_fraction, (step_fraction * 5.0).max(0.1)),
-            )
+        (SettingControl::Number { .. }, SettingValue::Number(value)) => {
+            SettingDraft::Number(*value)
         },
         (SettingControl::Toggle, SettingValue::Boolean(checked)) => SettingDraft::Toggle(*checked),
         (SettingControl::Choice { options }, SettingValue::Text(value)) => {
@@ -139,26 +115,24 @@ fn row_body(props: &RowProps, draft: &SettingDraft) -> ComponentView<SettingDraf
             )
         },
         SettingDraft::Number(_) => {
-            let (min, max) = match &props.spec.control {
-                SettingControl::Number { min, max, .. } => (*min, *max),
-                _ => (None, None),
-            };
+            let range = number_range(&props.spec.control, false);
+            let label = props.label.clone();
             editor_row(
                 props,
                 lens(
-                    |control: &mut Slider| slider(control),
+                    move |value: &mut f64| number_slider(range, *value, label.clone()),
                     |draft: &mut SettingDraft| {
-                        let SettingDraft::Number(control) = draft else {
+                        let SettingDraft::Number(value) = draft else {
                             unreachable!("number draft routes to a slider");
                         };
-                        control
+                        value
                     },
                 ),
-                move |draft| {
-                    let SettingDraft::Number(control) = draft else {
+                |draft| {
+                    let SettingDraft::Number(value) = draft else {
                         unreachable!("number draft routes to a number apply");
                     };
-                    SettingValue::Number(number_value(control.value, min, max))
+                    SettingValue::Number(*value)
                 },
             )
         },

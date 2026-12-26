@@ -101,9 +101,6 @@ impl TestHost {
 
     fn frame(&mut self) {
         self.relayout(300.0, 200.0);
-        if self.focus_style_is_stale() {
-            self.hover();
-        }
     }
 
     fn find(&self, id: &str) -> Option<NodeId> {

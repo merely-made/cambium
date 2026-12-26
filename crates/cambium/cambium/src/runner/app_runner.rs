@@ -237,6 +237,18 @@ where
         self.tree.set_focus(&mut self.logic, &mut self.state, node);
     }
 
+    /// Whether what has the focus shows it, as `:focus-visible` has it: after a key or a request,
+    /// and always where text is typed, but not after a press.
+    pub fn focus_shows(&self) -> bool {
+        self.tree.focus_shows()
+    }
+
+    /// Lets what has the focus show it, and what gets it next, until something is pressed. For a
+    /// host, before it moves the focus for something other than a key or a press.
+    pub fn show_focus(&mut self) {
+        self.tree.show_focus();
+    }
+
     pub fn focus_traverse(&mut self, forward: bool) {
         self.tree
             .focus_traverse(&mut self.logic, &mut self.state, forward);

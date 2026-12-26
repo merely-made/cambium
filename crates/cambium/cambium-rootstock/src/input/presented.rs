@@ -66,6 +66,28 @@ where
         Some(local.unwrap_or(((0.0, 0.0), (0.0, 0.0))))
     }
 
+    /// Where the pointer is in the area that an element moves in: the nearest marked one around
+    /// it, or the window.
+    pub(crate) fn pointer_area(&self, node: NodeId) -> Option<cambium::PointerArea> {
+        let runner = self.s.runner.as_ref()?;
+        let marked = cambium::pointer_area(&runner.dom().borrow(), node);
+        let (local, size) = match marked {
+            Some(area) => self.input_local(area)?,
+            None => (self.s.cursor, self.s.layout.as_ref()?.viewport()),
+        };
+        (size.0 > 0.0 && size.1 > 0.0).then_some(cambium::PointerArea { local, size })
+    }
+
+    /// What a handler on this element hears of the pointer where it is now.
+    pub(super) fn pointer_event(&self, phase: PointerPhase, node: NodeId) -> Option<PointerEvent> {
+        let (local, size) = self.input_local(node)?;
+        let event = PointerEvent::new(phase, local, size)
+            .with_area(self.pointer_area(node))
+            .with_pointer_id(self.s.pointer_id)
+            .with_modifiers(self.s.modifiers.into());
+        Some(event)
+    }
+
     pub(super) fn producer_admits_pointer(&self, node: NodeId) -> bool {
         let Some(runner) = self.s.runner.as_ref() else {
             return false;

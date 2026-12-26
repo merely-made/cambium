@@ -6,6 +6,7 @@ use cambium::{
     on_key, on_pointer,
 };
 use layout_dom_api::LayoutDom as _;
+use paint_list_api::{PaintCmd, PaintList as _};
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 /// Rows of 200 by 20, with parts of 50 by 20 in them.
@@ -73,8 +74,12 @@ const ROW: (f32, f32) = (10.0, 50.0);
 const NOTE: (f32, f32) = (45.0, 70.0);
 
 fn open() -> TestHost {
+    open_with("")
+}
+
+fn open_with(more: &str) -> TestHost {
     let mut state: crate::HostState<App, Logic, Child> = crate::HostState::new();
-    state.shared.sheet = SHEET.into();
+    state.shared.sheet = format!("{SHEET} {more}").into();
     let font = crate::HostFont {
         family: Some("Ahem".into()),
         bytes: include_bytes!("../../../../../../ports/pelt/examples/Ahem.ttf").to_vec(),
@@ -284,4 +289,63 @@ fn a_click_can_make_a_field_of_what_was_pressed() {
     );
     host.at((85.0, 70.0)).press();
     assert_eq!(caret(&host), (true, 4), "and from then on at once");
+}
+
+#[test]
+fn a_window_without_the_keyboard_draws_no_caret() {
+    let mut host = open();
+    host.at(NOTE).press();
+    host.release();
+    let carets = |host: &mut TestHost| {
+        let list = host.emit_paint_list(300.0, 200.0, None).unwrap();
+        let caret = |command: &&PaintCmd| match command {
+            PaintCmd::DrawRect(rect) => rect.placement.bounds.width() == 2.0,
+            _ => false,
+        };
+        list.commands().iter().filter(caret).count()
+    };
+    assert_eq!(carets(&mut host), 1);
+    host.set_window_focus(false);
+    assert_eq!(carets(&mut host), 0);
+    host.set_window_focus(true);
+    assert_eq!(carets(&mut host), 1);
+}
+
+#[test]
+fn a_sheet_sees_what_is_held_down_and_what_shows_the_focus() {
+    let mut host = open_with(
+        "#card:active, #save:active { width: 150px } #one:focus-visible { width: 60px } \
+         #card:focus-within { height: 30px }",
+    );
+    let size = |host: &TestHost, id| {
+        let runner = host.s.runner.as_ref().unwrap();
+        let dom = runner.dom();
+        let dom = dom.borrow();
+        let window = crate::WindowDom::new(&dom, runner.mount());
+        let layout = host.s.layout.as_ref().unwrap();
+        let (_, _, width, height) = layout.painted_rect(&window, host.find(id)).unwrap();
+        (width, height)
+    };
+    assert_eq!(size(&host, "card"), (200.0, 20.0));
+    host.at(CARD).press();
+    assert_eq!(size(&host, "card"), (150.0, 30.0));
+    assert_eq!(size(&host, "save"), (200.0, 20.0));
+    assert_eq!(size(&host, "one"), (50.0, 20.0));
+    host.release();
+    assert_eq!(size(&host, "card"), (200.0, 30.0));
+
+    // A key that does nothing else.
+    host.key(&crate::KeyPress::named(NamedKey::ArrowDown));
+    assert_eq!(size(&host, "one"), (60.0, 20.0));
+    host.set_window_focus(false);
+    assert_eq!(
+        size(&host, "one"),
+        (50.0, 20.0),
+        "the keyboard is elsewhere"
+    );
+    host.set_window_focus(true);
+    assert_eq!(size(&host, "one"), (60.0, 20.0));
+    host.at(CARD).press();
+    host.call_off_click();
+    assert_eq!(size(&host, "card"), (200.0, 30.0));
 }

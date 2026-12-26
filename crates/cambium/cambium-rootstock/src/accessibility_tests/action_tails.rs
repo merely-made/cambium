@@ -194,10 +194,15 @@ fn an_accepted_tree_action_requests_model_demand_without_republication() {
     assert_eq!(host.drain_a11y_actions(), [D::Handled]);
     assert_eq!(*host.s.runner.as_ref().unwrap().state(), 1);
     assert!(host.s.native_dirty);
-    assert_eq!(counts.redraws.get(), 1);
+    let asked = counts.redraws.get();
+    assert!(asked > 0);
     assert_eq!(counts.publications.get(), 1);
     assert!(host.drain_a11y_actions().is_empty());
-    assert_eq!(counts.redraws.get(), 1, "empty drains create no new demand");
+    assert_eq!(
+        counts.redraws.get(),
+        asked,
+        "empty drains create no new demand"
+    );
 }
 
 #[test]

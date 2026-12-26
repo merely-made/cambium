@@ -124,6 +124,14 @@ where
         self.runner.set_focus(self.window, node);
     }
 
+    fn focus_shows(&self) -> bool {
+        self.runner.focus_shows(self.window)
+    }
+
+    fn show_focus(&mut self) {
+        self.runner.show_focus(self.window);
+    }
+
     fn focusables(&self) -> Vec<NodeId> {
         self.runner.focusables(self.window)
     }
@@ -487,12 +495,12 @@ where
         self.windows.get_mut(id.0).and_then(Option::take)
     }
 
-    pub fn behind_on_sheet(&self) -> Vec<ProjectionId> {
+    /// The windows that need a frame because the app changed its looks from another one.
+    pub fn behind_on_looks(&self) -> Vec<ProjectionId> {
         self.windows()
             .filter(|&id| {
-                self.slot(id).is_some_and(|window| {
-                    window.host().s.layout_sheet_generation != self.shared.sheet_generation
-                })
+                self.slot(id)
+                    .is_some_and(|window| window.host().is_behind_on_looks(&self.shared))
             })
             .collect()
     }
@@ -555,6 +563,7 @@ where
         self.shared.held_elsewhere = held_elsewhere;
         std::mem::swap(&mut host.s.shared, &mut self.shared);
         std::mem::swap(&mut host.hooks, &mut self.hooks);
+        host.settle_preferences();
         let result = f(window);
         let host = window.host_mut();
         std::mem::swap(&mut host.hooks, &mut self.hooks);

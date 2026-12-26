@@ -23,12 +23,7 @@ where
 {
     match node {
         TileTree::Split { axis, children } => {
-            let dir = match axis {
-                SplitAxis::Row => "row",
-                SplitAxis::Column => "column",
-            };
-            let path_attr = encode_pane_path(path);
-            let mut items: Vec<PaneView<State, AppAction>> = Vec::new();
+            let mut panes = Vec::new();
             for (index, branch) in children.iter().enumerate() {
                 let mut child_path = path.to_vec();
                 child_path.push(index);
@@ -41,39 +36,18 @@ where
                     on_event,
                     fill,
                 );
-                items.push(Box::new(
-                    el::<_, State, AppAction>("div", inner)
-                        .attr("class", "frisket-branch")
-                        .attr(
-                            "style",
-                            format!(
-                                "flex-grow: {frac}; flex-shrink: {frac}; flex-basis: 0px; min-width: 0; min-height: 0;",
-                                frac = branch.fraction
-                            ),
+                let pane = el::<_, State, AppAction>("div", inner)
+                    .attr("class", "frisket-branch")
+                    .attr(
+                        "style",
+                        format!(
+                            "flex-grow: {frac}; flex-shrink: {frac}; flex-basis: 0px; min-width: 0; min-height: 0;",
+                            frac = branch.fraction
                         ),
-                ));
-                if index + 1 < children.len() {
-                    items.push(Box::new(
-                        el::<_, State, AppAction>("div", ())
-                            .attr("class", "frisket-divider")
-                            .attr("role", "separator")
-                            .attr(
-                                "aria-orientation",
-                                match axis {
-                                    SplitAxis::Row => "vertical",
-                                    SplitAxis::Column => "horizontal",
-                                },
-                            )
-                            .attr(ATTR_DIVIDER, path_attr.clone())
-                            .attr(ATTR_DINDEX, index.to_string()),
-                    ));
-                }
+                    );
+                panes.push((Room::Part(branch.fraction), pane));
             }
-            Box::new(
-                el::<_, State, AppAction>("div", items)
-                    .attr("class", "frisket-split")
-                    .attr("style", format!("display: flex; flex-direction: {dir};")),
-            )
+            split_of(*axis, path, children, panes, on_event)
         },
         TileTree::Stack(stack) => {
             render_stack_with_tab_policy(stack, path, current, tabs, policy, on_event, fill)

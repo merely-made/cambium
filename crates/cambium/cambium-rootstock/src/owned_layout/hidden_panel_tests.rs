@@ -2,8 +2,8 @@ use std::{cell::RefCell, rc::Rc};
 
 use cambium::{
     AccordionConfig, AccordionItem, AccordionState, AnyView, DisclosureState, DomHandle,
-    GenetAppRunner, GenetCtx, GenetElement, TreeItem, TreeState, accordion, disclosure, lens,
-    tree_view,
+    GenetAppRunner, GenetCtx, GenetElement, TreeEvent, TreeItem, TreeState, accordion, disclosure,
+    lens, map_action, tree_view,
 };
 use genet_scripted_dom::ScriptedDom;
 
@@ -94,7 +94,7 @@ struct TreeApp {
 type TreeAppView = Box<dyn AnyView<TreeApp, (), GenetCtx, GenetElement>>;
 
 #[test]
-fn a_collapsed_tree_group_generates_no_box() {
+fn a_closed_branch_of_a_tree_is_not_there() {
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
     let items = vec![
         TreeItem::new("root", "Root").with_children([
@@ -107,10 +107,11 @@ fn a_collapsed_tree_group_generates_no_box() {
         dom.clone(),
         move |_: &TreeApp| -> TreeAppView {
             let items = items.clone();
-            Box::new(lens(
+            let tree = lens(
                 move |tree: &mut TreeState<&'static str>| tree_view(tree, &items),
                 |app: &mut TreeApp| &mut app.tree,
-            ))
+            );
+            Box::new(map_action(tree, |_: &mut TreeApp, _: TreeEvent<_>| ()))
         },
         TreeApp {
             tree: TreeState::new()
@@ -118,18 +119,12 @@ fn a_collapsed_tree_group_generates_no_box() {
                 .with_expanded(["root"]),
         },
     );
-    let [open, shut] = boxes(
-        &dom,
-        &[
-            "hidden-tree-item-root-group",
-            "hidden-tree-item-other-group",
-        ],
-    )[..] else {
-        unreachable!()
-    };
+    let open = boxes(&dom, &["hidden-tree-item-alpha"])[0];
     assert!(
         open.is_some_and(|height| height > 0.0),
-        "the open group has a box: {open:?}"
+        "what an open branch holds has a box: {open:?}"
     );
-    assert_eq!(shut, None, "a collapsed tree group generates no box");
+    let dom = dom.borrow();
+    let closed = find_id(&dom, dom.document(), "hidden-tree-item-gamma");
+    assert_eq!(closed, None, "a closed branch isn't built");
 }

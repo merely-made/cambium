@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use cambium_rootstock::{HostWindow, Surface};
+use cambium_rootstock::{HostWindow, Preferences, Surface};
 use genet_render_host::{RenderCore, WindowSurface};
 use netrender::NetrenderOptions;
 use web_sys::HtmlCanvasElement;
@@ -118,4 +118,8 @@ impl HostWindow for WebWindow {
     fn set_text_input(&self, _: Option<cambium_rootstock::TextPurpose>) {}
 
     fn set_ime_cursor_area(&self, _x: f64, _y: f64, _width: f64, _height: f64) {}
+
+    fn system_preferences(&self) -> Option<Preferences> {
+        Some(cambium_winit::preferences::of_the_system())
+    }
 }

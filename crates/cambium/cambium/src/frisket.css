@@ -9,3 +9,6 @@
 .frisket-close { flex-grow: 0; flex-shrink: 0; flex-basis: 28px; width: 28px; height: 28px; margin-left: 4px; padding: var(--cambium-frisket-close-padding); text-align: center; font-size: var(--cambium-frisket-close-font-size); color: var(--cambium-frisket-close-text); }
 .frisket-content { flex-grow: 1; flex-shrink: 1; flex-basis: 0px; min-height: 0; background: var(--cambium-frisket-content-background); }
 .frisket-divider { flex-grow: 0; flex-shrink: 0; flex-basis: 10px; background: var(--cambium-frisket-divider-background); }
+.frisket-divider[tabindex] { cursor: col-resize; }
+.frisket-divider[tabindex][aria-orientation=horizontal] { cursor: row-resize; }
+.frisket-divider:focus, .frisket-divider[data-cambium-held] { background: var(--cambium-frisket-divider-active-background); }

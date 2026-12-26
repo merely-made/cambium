@@ -1,5 +1,5 @@
 // The app is one part of a page: the Tab key comes into it, goes through it and leaves it again.
-export async function checkLeaving({ check, click, evaluate, key, settle }) {
+export async function checkLeaving({ check, click, colours, evaluate, key, settle }) {
   const tab = async (back) => {
     await key("Tab", "Tab", back ? 8 : 0, 9);
     await settle();
@@ -10,6 +10,11 @@ export async function checkLeaving({ check, click, evaluate, key, settle }) {
   };
   const called = "(node) => node.getAttribute('aria-label') ?? node.textContent";
   const holds = () => evaluate(`(${called})(document.activeElement)`);
+  const ring = async () => {
+    const place = "(({ x, y, height }) => [x - 1, y + height / 2])(at('button', 'Locked').getBoundingClientRect())";
+    const [[red, , blue]] = await colours([await evaluate(place)]);
+    return blue > red + 60;
+  };
   const named = (selector) =>
     evaluate(`[...document.querySelectorAll('[data-cambium-mirror] ${selector}')].map(${called})`);
 
@@ -32,8 +37,10 @@ export async function checkLeaving({ check, click, evaluate, key, settle }) {
   await tab(false);
   await tab(false);
   check("inside, the app moves the focus", "Locked", await holds());
+  check("with a ring around what has it", true, await ring());
   const place = "document.getElementById('after').getBoundingClientRect()";
   await click(await evaluate(`(({ x, y, width, height }) => [x + width / 2, y + height / 2])(${place})`));
   check("a press elsewhere on the page takes it away", "After", (await settle(), await holds()));
+  check("and the ring too", false, await ring());
   check("the browser has two stops in the whole app", [first, last], await named('[tabindex="0"]'));
 }

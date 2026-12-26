@@ -45,7 +45,7 @@ fn a_grouping_draws_a_heading_row_with_its_count_and_counts_it_in_the_grid() {
     let (dom, runner) = runner(table);
     let d = dom.borrow();
     let mut grid = Vec::new();
-    find_role(&d, runner.root(), "grid", &mut grid);
+    find_role(&d, runner.root(), "treegrid", &mut grid);
     assert_eq!(
         attr(&d, grid[0], "aria-rowcount"),
         "33",
@@ -62,16 +62,16 @@ fn a_grouping_draws_a_heading_row_with_its_count_and_counts_it_in_the_grid() {
 fn a_heading_collapses_as_view_state_and_selects_no_row() {
     let (dom, mut runner) = runner(open(30));
     runner.update(|table| table.apply_group(by_read(), 0));
-    let heading_row = {
+    let heading = {
         let d = dom.borrow();
-        let mut rows = Vec::new();
-        find_role(&d, runner.root(), "row", &mut rows);
-        *rows
+        let mut cells = Vec::new();
+        find_role(&d, runner.root(), "rowheader", &mut cells);
+        *cells
             .iter()
-            .find(|&&row| attr(&d, row, "aria-expanded") == "true")
-            .expect("a heading row")
+            .find(|&&cell| attr(&d, cell, "aria-expanded") == "true")
+            .expect("a heading")
     };
-    runner.dispatch_click(heading_row, PointerClick::at((2.0, 2.0)));
+    runner.dispatch_click(heading, PointerClick::at((2.0, 2.0)));
     let table = runner.state();
     assert!(matches!(table.band(0), Some(TableBandView::Heading(h)) if h.collapsed));
     assert!(matches!(table.band(1), Some(TableBandView::Heading(h)) if h.label == "Read: No"));
@@ -81,11 +81,12 @@ fn a_heading_collapses_as_view_state_and_selects_no_row() {
     let saved = serde_json::to_string(table.collapsed()).unwrap();
     {
         let d = dom.borrow();
-        let mut rows = Vec::new();
-        find_role(&d, runner.root(), "row", &mut rows);
+        let mut cells = Vec::new();
+        find_role(&d, runner.root(), "rowheader", &mut cells);
         assert!(
-            rows.iter()
-                .any(|&row| attr(&d, row, "aria-expanded") == "false")
+            cells
+                .iter()
+                .any(|&cell| attr(&d, cell, "aria-expanded") == "false")
         );
     }
     runner.update(|table| assert!(table.undo()));

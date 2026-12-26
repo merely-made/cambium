@@ -40,7 +40,6 @@ where
         let titlebar_moved = self.publish_titlebar_area(lw);
         let sheet_changed = self.s.layout_sheet_generation != self.s.shared.sheet_generation;
         if sheet_changed {
-            self.s.layout = None;
             self.s.layout_size = (0.0, 0.0);
             self.s.layout_sheet_generation = self.s.shared.sheet_generation;
         }
@@ -97,11 +96,10 @@ where
                         source,
                         scale: self.layout_scale() as f32,
                     });
-                let mut layout = crate::OwnedLayout::with_vectors(
+                let mut layout = crate::OwnedLayout::on_device(
                     &view,
                     &sheets,
-                    lw,
-                    lh,
+                    crate::host::device_with(self.s.preferences, lw, lh),
                     &self.s.shared.fonts,
                     &self.s.shared.images,
                     vectors,
@@ -217,6 +215,10 @@ where
         self.s.last_leaf_boxes_us = leaf_boxes_us;
         self.s.last_leaf_render_us = elapsed_us(leaf_render_started.elapsed());
         self.s.last_leaf_repaints = leaf_repaints as u64;
+        drop(dom_ref);
+        if self.focus_style_is_stale() {
+            self.hover();
+        }
         self.collect_interaction_layout_work();
         anim_active
     }

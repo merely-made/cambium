@@ -1,6 +1,32 @@
 use super::*;
 use genet_livery::StatePseudoClass;
 
+/// What a person does with a page, as far as a sheet can ask.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct Interaction {
+    /// The innermost element under the pointer. It and all that holds it match `:hover`.
+    pub hovered: Option<NodeId>,
+    /// The innermost element that is held down. It and all that holds it match `:active`.
+    pub pressed: Option<NodeId>,
+    /// What has the focus. It matches `:focus`, and with all that holds it `:focus-within`.
+    pub focused: Option<NodeId>,
+    /// Whether what has the focus shows it, and matches `:focus-visible`.
+    pub focus_shows: bool,
+}
+
+/// The states that a person puts an element in, and how a sheet asks for them.
+const STATES: [(StatePseudoClass, &str); 5] = [
+    (StatePseudoClass::Hover, ":hover"),
+    (StatePseudoClass::Active, ":active"),
+    (StatePseudoClass::Focus, ":focus"),
+    (StatePseudoClass::FocusVisible, ":focus-visible"),
+    (StatePseudoClass::FocusWithin, ":focus-within"),
+];
+
+/// The elements that now have each of [`STATES`], where a sheet asks.
+pub(super) type Marked = [Vec<NodeId>; STATES.len()];
+
+/// Where a sheet asks for a state.
 #[derive(Debug, Default, Eq, PartialEq)]
 struct Reach {
     every: bool,
@@ -14,10 +40,9 @@ struct Compound {
     nested: String,
 }
 
-pub(super) struct Dependencies {
-    hover: Reach,
-    focus: Reach,
-}
+/// Where a sheet asks for each of [`STATES`].
+#[derive(Default)]
+pub(super) struct Dependencies([Reach; STATES.len()]);
 
 fn compounds(selector: &str) -> Vec<Compound> {
     let mut found = vec![Compound::default()];
@@ -101,20 +126,17 @@ impl Reach {
 
 impl Dependencies {
     pub(super) fn new(styles: &StyleSet) -> Self {
-        let mut result = Self {
-            hover: Reach::default(),
-            focus: Reach::default(),
-        };
+        let mut result = Self::default();
         for rule in styles.rules() {
             let selector = rule.selector_text();
             if selector.contains('\\') || selector.contains("/*") {
-                result.hover.every = true;
-                result.focus.every = true;
+                result.0.iter_mut().for_each(|reach| reach.every = true);
                 continue;
             }
             for compound in compounds(&selector) {
-                result.hover.note(&compound, ":hover");
-                result.focus.note(&compound, ":focus");
+                for (reach, (_, pseudo)) in result.0.iter_mut().zip(STATES) {
+                    reach.note(&compound, pseudo);
+                }
             }
         }
         result
@@ -125,10 +147,9 @@ impl OwnedLayout {
     pub(crate) fn set_interaction<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
-        hovered: Option<NodeId>,
-        focused: Option<NodeId>,
+        interaction: Interaction,
     ) -> bool {
-        let restyle = self.note_interaction(dom, hovered, focused);
+        let restyle = self.note_interaction(dom, interaction);
         self.style_resolve_us = 0;
         self.layout_with_text_us = 0;
         self.content_extent_us = 0;
@@ -154,32 +175,36 @@ impl OwnedLayout {
     pub(crate) fn note_interaction<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
-        hovered: Option<NodeId>,
-        focused: Option<NodeId>,
+        interaction: Interaction,
     ) -> bool {
-        self.hovered = hovered;
-        self.focused = focused;
+        self.interaction = interaction;
+        let Interaction {
+            hovered,
+            pressed,
+            focused,
+            focus_shows,
+        } = interaction;
         let live = |node: Option<NodeId>| node.filter(|node| dom.is_live(*node));
-        let Dependencies { hover, focus } = &self.interaction_dependencies;
-        let over: Vec<_> = std::iter::successors(live(hovered), |node| dom.parent(*node))
-            .filter(|node| hover.covers(dom, *node))
-            .collect();
-        let holding: Vec<_> = live(focused)
-            .filter(|node| focus.covers(dom, *node))
-            .into_iter()
-            .collect();
+        let around = |node| std::iter::successors(live(node), |node| dom.parent(*node)).collect();
+        let alone = |node| live(node).into_iter().collect();
+        let having: Marked = [
+            around(hovered),
+            around(pressed),
+            alone(focused),
+            alone(focused.filter(|_| focus_shows)),
+            around(focused),
+        ];
         let mut changed = false;
-        for (held, next, pseudo) in [
-            (&mut self.marked_hovered, over, StatePseudoClass::Hover),
-            (&mut self.marked_focused, holding, StatePseudoClass::Focus),
-        ] {
-            for node in held.iter().filter(|node| !next.contains(node)) {
-                changed |= self.interactions.set(*node, pseudo, false);
+        for (at, mut next) in having.into_iter().enumerate() {
+            let (state, _) = STATES[at];
+            next.retain(|node| self.interaction_dependencies.0[at].covers(dom, *node));
+            for node in self.marked[at].iter().filter(|node| !next.contains(node)) {
+                changed |= self.interactions.set(*node, state, false);
             }
             for node in &next {
-                changed |= self.interactions.set(*node, pseudo, true);
+                changed |= self.interactions.set(*node, state, true);
             }
-            *held = next;
+            self.marked[at] = next;
         }
         changed
     }

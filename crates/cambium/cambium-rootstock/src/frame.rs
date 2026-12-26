@@ -142,58 +142,13 @@ where
     pub fn prepare_frame(&mut self) -> bool {
         let animating = {
             let logical_size = self.logical_size();
-            let (ui_zoom, zoom_changed) = self.take_zoom_edge();
-            let geometry = self.s.geometry;
-            let frame_profile = self.s.last_frame_profile;
-            let commands = self.s.commands.clone();
-            let window = self.s.window.as_deref();
-            let layout = self.s.layout.as_ref();
-            let Some(runner) = self.s.runner.as_mut() else {
+            let news = self.news_for(None);
+            let Some(mut ctx) = AppCtx::over(&mut self.s, &self.wake, logical_size, news) else {
                 return false;
-            };
-            let mut ctx = AppCtx {
-                runner,
-                layout,
-                window,
-                logical_size,
-                ui_zoom,
-                zoom_changed,
-                leaves: &mut self.s.shared.leaves,
-                files: &mut self.s.files,
-                clipboard: &mut self.s.shared.clipboard,
-                producers: &mut self.s.shared.producers,
-                set_sheet: &mut self.s.pending_sheet,
-                set_ui_zoom: &mut self.s.pending_ui_zoom,
-                close: &mut self.s.close_requested,
-                wake: &self.wake,
-                capture: &mut self.s.pending_capture,
-                presentation_observer: &mut self.s.pending_presentation_observer,
-                capture_stamped: &mut self.s.pending_stamped_capture,
-                capture_paint: &mut self.s.pending_paint_capture,
-                pointer: &mut self.s.pending_pointer,
-                a11y: &mut self.s.pending_a11y,
-                checks: &mut self.s.pending_checks,
-                a11y_owner: &self.s.a11y_owner,
-                a11y_publication: crate::A11yPublicationSnapshot {
-                    host: self.s.presentation_host,
-                    sequence: self.s.a11y_publication_sequence,
-                    publication: self.s.a11y_publication,
-                },
-                scroll: &mut self.s.pending_scroll,
-                window_commands: &commands,
-                render_core: self.s.shared.render_core.as_ref(),
-                geometry,
-                frame_profile,
-                presentation: self.s.last_redraw_presentation,
             };
             (self.hooks.frame)(&mut ctx)
         };
-        if let Some(sheet) = self.s.pending_sheet.take() {
-            self.swap_sheet(sheet);
-        }
-        if let Some(zoom) = self.s.pending_ui_zoom.take() {
-            self.set_ui_zoom(zoom);
-        }
+        self.apply_looks();
         let now_ms = self.s.anim_base.elapsed().as_secs_f64() * 1000.0;
         let inertia = self.step_touch_inertia(now_ms);
         let scrollbar_fading = self.s.scrollbar_fade.any_visible(crate::Instant::now());
@@ -206,7 +161,9 @@ where
         lh: f32,
         portable: Option<&crate::producer::registry::PortablePlan>,
     ) -> Option<genet_livery::LiveryPaintList> {
-        let focused_overlay = self.focused_overlay();
+        let focused = self
+            .focused_overlay()
+            .map(|(node, caret, selection)| (node, (!self.s.away).then_some(caret), selection));
         let runner = self.s.runner.as_ref()?;
         let layout = self.s.layout.as_mut()?;
         let dom = runner.dom();
@@ -220,19 +177,21 @@ where
         let mut list = layout.emit_paint_list_with_leaves(
             &view,
             DeviceIntSize::new(lw as i32, lh as i32),
-            focused_overlay,
+            focused,
             |key| source.leaf_commands(key),
             |_| None,
         );
         let now = crate::Instant::now();
         let fade = &self.s.scrollbar_fade;
+        let calm = self.s.preferences.motion == crate::Motion::Reduced;
         let cursor = self.s.cursor;
         let dragging = self
             .s
             .scrollbar_drag
             .map(|drag| (drag.target, drag.axis));
         layout.append_scrollbars_with_state(&view, &mut list, cursor, dragging, &|t| {
-            fade.alpha(t, now)
+            let alpha = fade.alpha(t, now);
+            if calm { alpha.ceil() } else { alpha }
         });
         Some(list)
     }
@@ -464,6 +423,7 @@ where
         let view = crate::WindowDom::new(&dom, runner.mount());
         let focused = runner.focus();
         focused.map(|n| layout_dom_api::LayoutDom::opaque_id(&view, n)) != self.s.last_focus
+            || (!self.s.away && runner.focus_shows()) != self.s.last_focus_shows
     }
 
     pub fn hover(&mut self) {
@@ -476,20 +436,31 @@ where
         let dom_ref = dom.borrow();
         let view = crate::WindowDom::new(&dom_ref, runner.mount());
         let focused_node = runner.focus();
+        let interaction = crate::Interaction {
+            hovered: hovered_node,
+            pressed: self.s.pressed.as_ref().map(crate::input::Pressed::on),
+            focused: focused_node,
+            focus_shows: !self.s.away && runner.focus_shows(),
+        };
         let hovered = hovered_node.map(|n| layout_dom_api::LayoutDom::opaque_id(&view, n));
         let focused = focused_node.map(|n| layout_dom_api::LayoutDom::opaque_id(&view, n));
-        if (hovered, focused) == (self.s.last_hover, self.s.last_focus) {
+        let same = (hovered, focused) == (self.s.last_hover, self.s.last_focus)
+            && interaction.pressed == self.s.last_pressed
+            && interaction.focus_shows == self.s.last_focus_shows;
+        if same {
             return;
         }
+        self.s.last_pressed = interaction.pressed;
+        self.s.last_focus_shows = interaction.focus_shows;
         self.s.last_hover = hovered;
         self.s.last_focus = focused;
         let now_s = self.s.anim_base.elapsed().as_secs_f64();
         let _ = layout.tick_animations(&view, now_s);
         let settled = dom_ref.pending_mutations().1.is_empty();
         let restyled = if settled {
-            layout.set_interaction(&view, hovered_node, focused_node)
+            layout.set_interaction(&view, interaction)
         } else {
-            layout.note_interaction(&view, hovered_node, focused_node)
+            layout.note_interaction(&view, interaction)
         };
         if restyled {
             if settled {
@@ -514,8 +485,10 @@ where
                     self.s.last_hover_hit = None;
                     return;
                 };
+                let event = HoverEvent::new(HoverPhase::Move, local, size)
+                    .with_area(self.pointer_area(target));
                 if let Some(runner) = self.s.runner.as_mut() {
-                    runner.dispatch_hover(target, HoverEvent::new(HoverPhase::Move, local, size));
+                    runner.dispatch_hover(target, event);
                 }
                 self.after_dispatch();
             }
@@ -546,8 +519,9 @@ where
                     }
                     continue;
                 };
+                let event = HoverEvent::new(phase, local, size).with_area(self.pointer_area(node));
                 if let Some(runner) = self.s.runner.as_mut() {
-                    runner.dispatch_hover(node, HoverEvent::new(phase, local, size));
+                    runner.dispatch_hover(node, event);
                 }
             }
         }
@@ -569,4 +543,4 @@ pub(crate) mod offscreen;
 
 #[path = "frame/accessibility.rs"]
 mod accessibility;
-pub(crate) use accessibility::{A11yInputs, Admission, RetainedPublication};
+pub(crate) use accessibility::{A11yInputs, Admission, RetainedPublication, is_in_table};

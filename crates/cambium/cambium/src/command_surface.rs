@@ -1,7 +1,8 @@
 use crate::menu::{HoldsMenu, Menu, MenuKey, MenuLook, MenuPlace, MenuView, menu_rows, row_id};
 use crate::{
-    Action, ElementView, FocusScope, GenetCtx, GenetElement, Key, KeyEvent, ListNavigation,
-    NamedKey, PointerClick, View, el, focus_scope, on_click, on_dismiss, on_key,
+    Action, ElementView, ExpandEvent, FocusScope, GenetCtx, GenetElement, Key, KeyEvent,
+    ListNavigation, NamedKey, PointerClick, View, el, focus_scope, on_click, on_dismiss, on_expand,
+    on_key,
 };
 
 /// What choosing an item of a menu does.
@@ -256,10 +257,13 @@ pub fn command_surface(
             .attr("class", query_class)
             .attr("aria-hidden", "true")
     });
-    let list = el::<_, CommandState, CommandEvent>("div", rows)
+    let mut list = el::<_, CommandState, CommandEvent>("div", rows)
         .attr("id", list_id.clone())
         .attr("class", list_class)
         .attr("role", list_role);
+    if palette {
+        list = list.attr("aria-label", state.label.clone());
+    }
     let mut root = el::<_, CommandState, CommandEvent>("div", (query, list))
         .attr("id", state.id.clone())
         .attr("class", kind.root_class())
@@ -288,11 +292,16 @@ pub fn command_surface(
     });
     // A picker is a part of what it stands in. The others open over it.
     let opens = kind != CommandSurfaceKind::Picker;
-    on_dismiss(
+    let scope = on_dismiss(
         focus_scope(root, opens.then(FocusScope::returning)),
         |_: &mut CommandState, _| CommandEvent::Dismiss,
     )
-    .enabled(opens)
+    .enabled(opens);
+    // A combo box that is open says that it closes.
+    on_expand(scope, |_: &mut CommandState, event: ExpandEvent| {
+        (!event.expanded).then_some(CommandEvent::Dismiss)
+    })
+    .enabled(palette)
 }
 
 pub fn command_palette(

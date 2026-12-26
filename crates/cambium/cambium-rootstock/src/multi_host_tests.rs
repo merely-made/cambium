@@ -489,14 +489,30 @@ fn a_sheet_one_window_swaps_from_a_hook_reaches_the_other() {
     let button_b = find(&dom.borrow(), multi.window_root(b).unwrap(), "count").unwrap();
     let width = |multi: &mut Multi| painted(multi, b, button_b).unwrap().2;
     assert_eq!(width(&mut multi), 80.0);
-    assert!(multi.behind_on_sheet().is_empty());
+    assert!(multi.behind_on_looks().is_empty());
 
     swap.set(true);
     multi.with_window(a, |h| h.after_dispatch()).unwrap();
-    assert!(multi.behind_on_sheet().contains(&b), "B knows it is behind");
+    assert!(multi.behind_on_looks().contains(&b), "B knows it is behind");
     layout_at(&mut multi, b, 300.0, 600.0);
     assert_eq!(width(&mut multi), 200.0, "B lays out under A's new sheet");
-    assert!(!multi.behind_on_sheet().contains(&b));
+    assert!(!multi.behind_on_looks().contains(&b));
+}
+
+#[test]
+fn what_one_window_chooses_holds_for_the_other() {
+    let (mut multi, a, b) = multi();
+    let twice = crate::PreferenceChoices {
+        text_scale: Some(2.0),
+        ..Default::default()
+    };
+    multi
+        .with_window(a, |window| window.set_preference_choices(twice))
+        .unwrap();
+    assert_eq!(multi.behind_on_looks(), [b]);
+    let zoom = multi.with_window(b, |window| window.ui_zoom());
+    assert_eq!(zoom, Some(4.0), "over its own zoom of 2");
+    assert!(multi.behind_on_looks().is_empty());
 }
 
 #[test]

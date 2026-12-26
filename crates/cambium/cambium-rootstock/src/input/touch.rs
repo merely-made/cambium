@@ -115,13 +115,6 @@ where
     Logic: FnMut(&State) -> V + 'static,
     V: RootView<State>,
 {
-    pub fn set_reduced_motion(&mut self, reduced: bool) {
-        self.s.reduced_motion = reduced;
-        if reduced {
-            self.s.touch.clear_inertia();
-        }
-    }
-
     pub fn has_touch_inertia(&self) -> bool {
         self.s.touch.has_inertia()
     }
@@ -294,7 +287,7 @@ where
                 samples,
                 ..
             } if active == id => {
-                if !self.s.reduced_motion {
+                if self.s.preferences.motion == crate::Motion::Full {
                     let (vx, vy) = compute_release_velocity(&samples, timestamp_ms);
                     let (vx, vy) = allowed.filter_delta(vx, vy);
                     if vx.hypot(vy) >= MIN_INERTIA_VELOCITY {
@@ -340,10 +333,6 @@ where
     }
 
     pub fn step_touch_inertia(&mut self, now_ms: f64) -> bool {
-        if self.s.reduced_motion {
-            self.s.touch.clear_inertia();
-            return false;
-        }
         let Some(mut inertia) = self.s.touch.inertia else {
             return false;
         };

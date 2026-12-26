@@ -10,21 +10,21 @@ impl OwnedLayout {
         fonts: &[crate::HostFont],
         images: &HashMap<String, Vec<u8>>,
     ) -> Self {
-        Self::with_vectors(dom, sheets, width, height, fonts, images, None)
+        let device = Device::screen(width, height);
+        Self::on_device(dom, sheets, device, fonts, images, None)
     }
 
-    pub fn with_vectors<D: LayoutDom<NodeId = NodeId>>(
+    pub fn on_device<D: LayoutDom<NodeId = NodeId>>(
         dom: &D,
         sheets: &[&str],
-        width: f32,
-        height: f32,
+        device: Device,
         fonts: &[crate::HostFont],
         images: &HashMap<String, Vec<u8>>,
         vectors: Option<HostVectors>,
     ) -> Self {
         let style_set = StyleSet::cambium(sheets);
         let interaction_dependencies = interaction::Dependencies::new(&style_set);
-        let device = Device::screen(width, height);
+        let (width, height) = (device.viewport_width, device.viewport_height);
         let interactions = InteractionStates::default();
         let phase = crate::Instant::now();
         let mut style = IncrementalStyle::new();
@@ -56,10 +56,8 @@ impl OwnedLayout {
             interaction_dependencies,
             device,
             interactions,
-            hovered: None,
-            focused: None,
-            marked_hovered: Vec::new(),
-            marked_focused: Vec::new(),
+            interaction: Default::default(),
+            marked: Default::default(),
             style,
             styles: Rc::new(styles),
             fragments: Rc::new(fragments),
@@ -97,7 +95,7 @@ impl OwnedLayout {
         let stable_viewport = self.viewport == (width, height);
         self.viewport = (width, height);
         self.device.set_viewport_size(width, height);
-        self.note_interaction(dom, self.hovered, self.focused);
+        self.note_interaction(dom, self.interaction);
         self.update_style(dom, mutations);
         self.borrowed_work = Default::default();
         let phase = crate::Instant::now();

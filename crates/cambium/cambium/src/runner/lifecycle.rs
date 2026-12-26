@@ -59,6 +59,7 @@ where
             focus_exits: false,
             focus_exit: None,
             focus_to_show: None,
+            focus_cue: FocusCue::default(),
             focus_within: Vec::new(),
             left_off: None,
             file_request: None,
@@ -149,11 +150,13 @@ where
                 _ => focus,
             };
         }
+        focus = focus.map(|node| self.focus_goes_to(node));
         let heard = self.cancel_lost_capture(state) | self.settle_hover_contents(state);
         if old == focus {
             return heard;
         }
         self.focus = focus;
+        self.focus_is_new();
         self.left_off = None;
         if show {
             self.focus_to_show = focus;

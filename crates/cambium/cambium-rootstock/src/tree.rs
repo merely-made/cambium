@@ -21,6 +21,10 @@ pub trait HostTree<State>: sealed::Sealed {
     fn update(&mut self, f: impl FnOnce(&mut State));
     fn focus(&self) -> Option<NodeId>;
     fn set_focus(&mut self, node: Option<NodeId>);
+    /// Whether what has the focus shows it.
+    fn focus_shows(&self) -> bool;
+    /// Lets what has the focus show it, and what gets it next, until something is pressed.
+    fn show_focus(&mut self);
     /// What has the focus, if it should now be scrolled into view.
     fn take_focus_to_show(&mut self) -> Option<NodeId>;
     fn focusables(&self) -> Vec<NodeId>;
@@ -126,6 +130,14 @@ where
 
     fn set_focus(&mut self, node: Option<NodeId>) {
         GenetAppRunner::set_focus(self, node);
+    }
+
+    fn focus_shows(&self) -> bool {
+        GenetAppRunner::focus_shows(self)
+    }
+
+    fn show_focus(&mut self) {
+        GenetAppRunner::show_focus(self);
     }
 
     fn focusables(&self) -> Vec<NodeId> {

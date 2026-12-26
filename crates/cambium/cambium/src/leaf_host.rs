@@ -79,6 +79,7 @@ pub fn leaf_key(key: &Key) -> Option<LeafKey> {
             NamedKey::Delete => LeafKey::Delete,
             NamedKey::Backspace => LeafKey::Backspace,
             NamedKey::Tab
+            | NamedKey::F2
             | NamedKey::F10
             | NamedKey::Insert
             | NamedKey::ContextMenu

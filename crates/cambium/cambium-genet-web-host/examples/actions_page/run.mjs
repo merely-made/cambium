@@ -7,6 +7,7 @@ import { checkDialogs } from "./dialogs.mjs";
 import { checkFields } from "./fields.mjs";
 import { checkLeaving } from "./leaving.mjs";
 import { checkLooks } from "./looks.mjs";
+import { checkPreferences } from "./preferences.mjs";
 import { checkPressing } from "./pressing.mjs";
 import { checkSaying } from "./saying.mjs";
 
@@ -195,8 +196,9 @@ try {
   await checkPressing({ check, evaluate, heard, mouse, send });
   await checkSaying({ check, click, evaluate, key, settle });
   await checkDialogs({ check, click, evaluate, heard, key, mouse, pause, picture, settle });
-  await checkLeaving({ check, click, evaluate, key, settle });
+  await checkLeaving({ check, click, colours, evaluate, key, settle });
   await checkLooks({ check, click, colours, evaluate, printed, settle, webgl: query === "?webgl" });
+  await checkPreferences({ check, evaluate, send, settle });
 
   const { nodes } = await send("Accessibility.getFullAXTree");
   const tree = nodes

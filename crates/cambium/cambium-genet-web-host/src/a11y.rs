@@ -442,7 +442,7 @@ impl Accessibility for DomAccessibility {
         let focus = focus.map(|_| projection.tree.focus.0);
         let element = |id: u64| self.elements.get(&id).map(|m| m.element.clone());
         let focused = focus.and_then(element);
-        let ends = match mirror::ends(plan, &mirror::passed_over(dom)) {
+        let ends = match mirror::ends(plan, &mirror::passed_over(dom, inputs.focus)) {
             Some(ends) => ends.into_iter().filter_map(element).collect(),
             None => vec![root],
         };

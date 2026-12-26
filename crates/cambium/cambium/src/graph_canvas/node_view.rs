@@ -261,14 +261,14 @@ where
 
     let expand = on_expand.clone();
     let expand_buttons: Vec<_> = if swatch.show_expand {
-        vec![on_click(
+        vec![focusable(on_click(
             el::<_, State, AppAction>("button", "Expand")
                 .attr("class", "graph-canvas-swatch-expand")
                 .attr("type", "button")
                 .attr("aria-label", "Expand graph")
                 .attr("style", "position:absolute;right:5px;top:5px;"),
             move |state: &mut State, _: PointerClick| expand(state),
-        )]
+        ))]
     } else {
         Vec::new()
     };

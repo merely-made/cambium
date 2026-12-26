@@ -141,17 +141,11 @@ where
             .runner
             .as_ref()
             .and_then(|runner| runner.pointer_target(node));
-        let Some((local, size)) = self.input_local(target.unwrap_or(node)) else {
+        let Some(event) = self.pointer_event(PointerPhase::Down, target.unwrap_or(node)) else {
             return;
         };
         if let Some(runner) = self.s.runner.as_mut() {
-            runner.dispatch_pointer_down(
-                node,
-                PointerEvent::new(PointerPhase::Down, local, size)
-                    .with_button(button)
-                    .with_pointer_id(self.s.pointer_id)
-                    .with_modifiers(self.s.modifiers.into()),
-            );
+            runner.dispatch_pointer_down(node, event.with_button(button));
             self.s.menu_taken = runner.default_prevented();
         }
         if button == PointerButton::Secondary && !self.s.menu_taken {
@@ -169,21 +163,30 @@ where
         else {
             return;
         };
-        let Some((local, size)) = self.input_local(target) else {
+        let Some(event) = self.pointer_event(PointerPhase::Move, target) else {
             return;
         };
         if let Some(runner) = self.s.runner.as_mut() {
             let button = runner
                 .pointer_capture_owner()
                 .map_or(PointerButton::Primary, |(_, button)| button);
-            runner.dispatch_pointer_move(
-                PointerEvent::new(PointerPhase::Move, local, size)
-                    .with_button(button)
-                    .with_pointer_id(self.s.pointer_id)
-                    .with_modifiers(self.s.modifiers.into()),
-            );
+            runner.dispatch_pointer_move(event.with_button(button));
         }
         self.after_dispatch();
+    }
+
+    /// Whether the keyboard is with this window, or with the app's part of a page. While it is
+    /// elsewhere the app keeps its own focus, and neither a ring nor a caret shows it.
+    pub fn set_window_focus(&mut self, focused: bool) {
+        if self.s.away != focused {
+            return;
+        }
+        self.s.away = !focused;
+        self.s.native_dirty = true;
+        self.hover();
+        if let Some(window) = self.s.window.as_ref() {
+            window.request_redraw();
+        }
     }
 
     pub fn cancel_pointer(&mut self) {
@@ -197,15 +200,11 @@ where
             .as_ref()
             .and_then(|r| r.pointer_capture().zip(r.pointer_capture_owner()));
         if let Some((target, (pointer_id, button))) = capture
-            && let Some((local, size)) = self.input_local(target)
+            && let Some(event) = self.pointer_event(PointerPhase::Cancel, target)
         {
             if let Some(runner) = self.s.runner.as_mut() {
-                runner.dispatch_pointer_cancel(
-                    PointerEvent::new(PointerPhase::Cancel, local, size)
-                        .with_button(button)
-                        .with_pointer_id(pointer_id)
-                        .with_modifiers(self.s.modifiers.into()),
-                );
+                runner
+                    .dispatch_pointer_cancel(event.with_button(button).with_pointer_id(pointer_id));
             }
             self.after_dispatch();
         }

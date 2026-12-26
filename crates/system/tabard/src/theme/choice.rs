@@ -12,6 +12,9 @@ pub struct ThemeChoice {
     pub theme_id: String,
     #[serde(default, with = "mode_key")]
     pub theme_mode: Option<Mode>,
+    /// Light or dark as in the system. Where that has no opinion, `theme_mode` counts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub scheme_by_system: bool,
     #[serde(
         default,
         skip_serializing_if = "crate::typography::FontPreferences::is_empty"
@@ -26,6 +29,7 @@ impl ThemeChoice {
         Self {
             theme_id: theme_id.into(),
             theme_mode,
+            scheme_by_system: false,
             fonts: Default::default(),
             measures: Default::default(),
         }

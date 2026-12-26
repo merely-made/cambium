@@ -67,8 +67,9 @@ where
         target: NodeId,
         otherwise: Option<NodeId>,
     ) -> (Vec<Action>, bool) {
-        let focus = self.focus_target(target).or(otherwise);
-        let (mut actions, heard) = self.move_focus(state, focus, false);
+        let found = self.focus_target(target);
+        self.focus_cue.press(found.is_some());
+        let (mut actions, heard) = self.move_focus(state, found.or(otherwise), false);
         if self.focus.is_none() {
             self.left_off = Some(LeftOff::At(target));
         }
@@ -176,10 +177,15 @@ where
             ClickFrom::Release => (Vec::new(), false),
             ClickFrom::Request => {
                 let focus = self.focus_target(target).or(self.focus);
+                self.show_focus();
                 self.move_focus(state, focus, true)
             },
         };
 
+        let mut heard = self.heard_from(target).into_iter();
+        event
+            .prop
+            .set_clicked(heard.find(|node| self.is_control(*node)));
         let walk = self.walk(state, target, "click", true, Some(&event.prop), &|| {
             DynMessage::new(event.clone())
         });
@@ -238,6 +244,8 @@ where
         }
         match captured {
             Some(node) => {
+                let mut event = event;
+                event.on_control = self.is_on_control(target, node);
                 let request = event.clone();
                 actions.extend(self.route_pointer(logic, state, node, event));
                 if request.button == PointerButton::Secondary
@@ -296,6 +304,18 @@ where
             Some(node) => self.route_pointer(logic, state, node, event),
             None => Vec::new(),
         }
+    }
+
+    /// Whether something between what was pressed and what hears the pointer is a control itself.
+    fn is_on_control(&self, pressed: NodeId, hears: NodeId) -> bool {
+        let inside = self.heard_from(pressed).into_iter();
+        inside
+            .take_while(|node| *node != hears)
+            .any(|node| self.is_control(node))
+    }
+
+    fn is_control(&self, node: NodeId) -> bool {
+        self.ctx.has_click(node) || self.ctx.is_focusable(node)
     }
 
     pub(crate) fn pointer_capture_owner(&self) -> Option<(i32, PointerButton)> {

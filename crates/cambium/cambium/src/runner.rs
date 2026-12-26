@@ -2,6 +2,7 @@ use core::marker::PhantomData;
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use genet_events::focus::FocusCue;
 use genet_events::{EventInit, Invoker, Registry, TargetKey, build_path};
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LayoutDomMut, LocalName, Namespace};
@@ -86,6 +87,7 @@ where
     focus_exits: bool,
     focus_exit: Option<FocusExit>,
     focus_to_show: Option<NodeId>,
+    focus_cue: FocusCue,
     /// The focused element and all that holds it, as last told.
     focus_within: Vec<NodeId>,
     left_off: Option<LeftOff>,
@@ -381,6 +383,7 @@ fn semantic_activation_matches(dom: &ScriptedDom, node: NodeId, key: &Key) -> bo
     match (role, key) {
         (Some("checkbox" | "switch"), Key::Named(NamedKey::Space)) => true,
         (Some("button"), Key::Named(NamedKey::Enter | NamedKey::Space)) => true,
+        (Some("link"), Key::Named(NamedKey::Enter)) => true,
         (None, Key::Named(NamedKey::Enter | NamedKey::Space)) => {
             dom.element_name(node)
                 .is_some_and(|name| &*name.local == "button")
@@ -403,9 +406,16 @@ mod app_runner;
 mod aside;
 pub use app_runner::PreparationPurpose;
 
+#[path = "runner/cells.rs"]
+mod cells;
+pub(crate) use cells::InCell;
+
 #[path = "runner/disabled.rs"]
 mod disabled;
 pub use disabled::DISABLED_ATTRIBUTE;
+
+#[path = "runner/focus_cue.rs"]
+mod focus_cue;
 
 #[path = "runner/focus_within.rs"]
 mod focus_within;
@@ -436,7 +446,11 @@ use pointer::ClickFrom;
 mod tab_order;
 pub(crate) use tab_order::ItemFocus;
 use tab_order::LeftOff;
-pub use tab_order::tab_passes_over;
+pub use tab_order::passed_over_by_tab;
+
+#[path = "runner/toolbar.rs"]
+mod toolbar;
+pub use toolbar::ONE_STOP_ATTRIBUTE;
 
 #[path = "runner/lifecycle.rs"]
 mod lifecycle;

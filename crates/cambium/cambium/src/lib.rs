@@ -8,6 +8,7 @@ use layout_dom_api::{LocalName, Namespace, QualName};
 mod action_list;
 mod arrangement;
 mod atlas;
+mod carry;
 mod backdrop_scene;
 mod block_editor;
 mod command_menu_bar;
@@ -34,6 +35,7 @@ pub use forme_swatch::{FormeSwatch, FormeSwatchCell, FormeSwatchTile, forme_swat
 mod scope_field;
 pub use scope_field::{ScopeField, ScopeFieldCommand, scope_field_controls};
 mod disclosure;
+mod divider;
 mod editor;
 mod element;
 mod event;
@@ -72,6 +74,7 @@ mod pod;
 mod pointer;
 mod popover;
 mod portable;
+pub mod preferences;
 pub mod projection_table;
 mod propagation;
 mod radio;
@@ -81,9 +84,11 @@ mod resize_handle;
 mod runner;
 mod sectioned_list;
 mod select;
+mod selected_items;
 mod selection_bar;
 mod setting_row;
 mod setting_row_managed;
+mod setting_row_number;
 mod setting_row_session;
 mod setting_row_typed;
 mod shell;
@@ -99,8 +104,12 @@ mod tabs;
 mod tags;
 mod text;
 mod title_bar;
+mod toolbar;
+mod tree;
 mod validation_finding;
 mod value;
+mod value_range;
+mod value_track;
 mod wheel;
 mod workspace;
 
@@ -129,9 +138,8 @@ pub use detail_popover::{
     DetailPopoverEvent, DetailPopoverMode, DetailPopoverState, detail_popover, detail_popover_panel,
 };
 pub use disclosure::{
-    AccordionConfig, AccordionItem, AccordionMode, AccordionState, DisclosureState, TreeItem,
-    TreeSelectionMode, TreeState, accordion, accordion_with, disclosure, disclosure_trigger,
-    disclosure_with, tree_view,
+    AccordionConfig, AccordionItem, AccordionMode, AccordionState, DisclosureState, accordion,
+    accordion_with, disclosure, disclosure_trigger, disclosure_with,
 };
 pub use editor::{EditHistory, History, pair_close, wrap_selection};
 pub use graph_canvas::{
@@ -144,8 +152,8 @@ pub use graph_canvas::{
     graph_canvas_with_wheel,
 };
 pub use grid::{
-    GridBand, GridCell, GridFocus, GridHeading, GridOptions, GridRowKey, GridView, data_grid,
-    data_grid_banded, data_grid_keyed, data_grid_with,
+    DataGrid, GridAct, GridBand, GridCell, GridEvent, GridFocus, GridHeading, GridNavigation,
+    GridOptions, GridPart, GridSelection, GridView, data_grid,
 };
 pub use hest::catalogue;
 pub use hest::menu::{Command, CommandChoices, CommandSet, MenuSession};
@@ -209,7 +217,10 @@ pub use optional_action::{Action, OptionalAction};
 pub use overlay::{Placement, anchor_point, anchor_point_clamped, overlay_at, overlay_rect};
 pub use overlay_surface::{OverlayDismiss, OverlayRole, OverlaySurface, overlay_surface};
 pub use pod::{GenetElement, GenetElementMut};
-pub use pointer::{OnPointer, PointerButton, PointerEvent, PointerPhase, on_pointer};
+pub use pointer::{
+    OnPointer, POINTER_AREA_ATTRIBUTE, PointerArea, PointerButton, PointerEvent, PointerPhase,
+    on_pointer, pointer_area,
+};
 pub use portable::{PortableKeyed, PortableKeyedState};
 mod retained_composition;
 mod retained_mount;
@@ -228,9 +239,11 @@ pub use retained_composition::{
 pub use retained_mount::{RetainedMount, RetainedMountView};
 pub use runner::{
     BLOCKING_ATTRIBUTES, DISABLED_ATTRIBUTE, DispatchOutcome, FOCUS_FOR_ATTRIBUTE, FocusExit,
-    GenetAppRunner, PreparationPurpose, Unavailable, blocks, stays_beside, tab_passes_over,
+    GenetAppRunner, ONE_STOP_ATTRIBUTE, PreparationPurpose, Unavailable, blocks,
+    passed_over_by_tab, stays_beside,
 };
 pub use select::{SelectOption, SelectState, select, select_options};
+pub use selected_items::{Pick, SelectedItems};
 pub use selection_bar::{
     Orientation, SelectionBarConfig, SelectionBarKind, SelectionItem, SelectionState,
     TabActivation, filter_chips, segmented_control, selection_bar, tab_bar,
@@ -291,8 +304,11 @@ pub use tabs::{
 pub use tags::*;
 pub use text::text;
 pub use title_bar::{TITLE_BAR_CSS, TitleBarSlot, icon_button, title_bar};
+pub use toolbar::toolbar;
+pub use tree::{TreeEvent, TreeItem, TreeSelectionMode, TreeState, tree_view};
 pub use validation_finding::{ValidationEvidence, ValidationFinding, validation_finding_panel};
 pub use value::{OnValue, OnValueState, ValueEvent, on_value};
+pub use value_range::{ValueRange, ValueText};
 pub use wheel::{OnWheel, WheelEvent, on_wheel};
 pub use workspace::{
     INSTRUMENT_CSS, WORKSPACE_CSS, WorkspaceModel, WorkspacePaneStatus, composited_slots,

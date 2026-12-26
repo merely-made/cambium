@@ -5,7 +5,7 @@ use cambium::{
     on_context_menu, on_dismiss, on_expand, on_hover_content, on_key, on_leaf, on_step, part,
     radio_group, select, slider, text_field_typed, textarea_typed, with_ids,
 };
-use cambium_rootstock::{FocusedTextSlot, Runner};
+use cambium_rootstock::{AppCtx, FocusedTextSlot, Preferences, Runner};
 use layout_dom_api::LayoutDom as _;
 use sprigging::{Knob, KnobValue, Size};
 
@@ -32,6 +32,7 @@ pub struct Board {
     pub asks: usize,
     pub view: RadioGroup,
     pub size: SelectState,
+    pub preferences: Preferences,
 }
 
 impl Default for Board {
@@ -55,6 +56,7 @@ impl Default for Board {
             asks: 0,
             view: RadioGroup::new(0),
             size: SelectState::new(1).with_label("Size"),
+            preferences: Preferences::default(),
         }
     }
 }
@@ -108,6 +110,11 @@ const SHEET: &str = "\
     .looks { position: absolute; left: 500px; top: 16px; } \
     .card { width: 120px; height: 20px; margin-top: 8px; border-radius: 8px; \
         background: #fff; box-shadow: 0 4px 12px #0008; } \
+    .preferences { position: absolute; left: 500px; top: 130px; width: 200px; height: 80px; } \
+    @media (prefers-reduced-motion: reduce) { .preferences { width: 210px; } } \
+    @media (prefers-contrast: more) { .preferences { height: 90px; } } \
+    @media (forced-colors: active) { .preferences { height: 100px; } } \
+    @media (prefers-color-scheme: dark) { .preferences { color: #fff; background: #1d1d1f; } } \
     [aria-multiline=\"true\"] { height: 96px; overflow-y: auto; white-space: pre-wrap; }";
 
 pub fn sheet() -> String {
@@ -127,6 +134,18 @@ impl Board {
             .collect();
         lines.join("; ")
     }
+}
+
+pub fn before_frame(ctx: &mut AppCtx<'_, Board, Logic, Child>) -> bool {
+    if ctx.preferences_changed {
+        let now = ctx.preferences;
+        ctx.runner.update(|board| board.preferences = now);
+    }
+    let missing = !ctx.leaves.contains(&DIAL);
+    if missing {
+        ctx.leaves.insert(DIAL, Box::new(dial()));
+    }
+    missing
 }
 
 pub fn dial() -> Knob {
@@ -302,6 +321,15 @@ fn size() -> Child {
     Box::new(el("div", (sizes, el("div", "Nothing is lost"))).attr("class", "size"))
 }
 
+fn preferences(now: &Preferences) -> Child {
+    Box::new(
+        el("div", format!("{now:?}"))
+            .attr("class", "preferences")
+            .attr("role", "group")
+            .attr("aria-label", "Preferences"),
+    )
+}
+
 fn looks() -> Child {
     let card = el("div", ())
         .attr("class", "card")
@@ -372,6 +400,7 @@ pub fn page(board: &Board) -> Child {
                         .attr("id", "said")
                         .attr("role", "status"),
                     looks(),
+                    preferences(&board.preferences),
                 ),
             ),
         )

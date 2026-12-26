@@ -6,8 +6,8 @@ use workbench::{SplitAxis, TabStack, Tile, TileEvent, TileId, TilePath, TileTree
 
 use crate::pod::GenetElement;
 use crate::{
-    AnyView, GenetCtx, PortableKeyed, TabAccentColors, TabBar, TabBarNames, TabItem, TabMark, View,
-    el, part, with_ids,
+    AnyView, El, GenetCtx, PortableKeyed, TabAccentColors, TabBar, TabBarNames, TabItem, TabMark,
+    View, el, part, with_ids,
 };
 
 pub type PaneView<State, AppAction> = Box<dyn AnyView<State, AppAction, GenetCtx, GenetElement>>;
@@ -392,9 +392,12 @@ pub fn tab_drop_index<D: LayoutDom>(
 #[path = "frisket/tests.rs"]
 mod tests;
 
+#[path = "frisket/dividers.rs"]
+mod dividers;
 #[path = "frisket/rendering.rs"]
 mod rendering;
 
 use rendering::render_node;
 
+pub(super) use dividers::{Room, split_of};
 pub(super) use rendering::{TabDecor, render_stack};

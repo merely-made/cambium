@@ -97,10 +97,11 @@
 .status-note { margin:2px 0 4px; }
 
 .range-scrubber { position:relative; max-width:100%; width:240px; }
-.range-scrubber-track { box-sizing:border-box; height:2px; margin:8px 0; width:100%; background:var(--cambium-range-scrubber-track-background); }
+.range-scrubber-control { box-sizing:border-box; display:flex; height:24px; }
+.range-scrubber-track { box-sizing:border-box; height:2px; margin-top:8px; width:100%; background:var(--cambium-range-scrubber-track-background); }
 .range-scrubber-track::after { content:""; position:absolute; top:2px; left:var(--range-scrubber-thumb, 0%); width:10px; height:14px; margin-left:-5px; background:var(--cambium-range-scrubber-thumb-background); }
 .range-scrubber-pins { height:1.25em; position:relative; }
-.range-scrubber-pin { position:absolute; transform:translateX(-50%); font-size:var(--cambium-range-scrubber-pin-font-size); }
+.range-scrubber-pin { position:absolute; transform:translateX(-50%); white-space:nowrap; cursor:pointer; font-size:var(--cambium-range-scrubber-pin-font-size); }
 .range-scrubber:not(.disabled) .range-scrubber-disabled-reason { display:none; }
 .range-scrubber.disabled { opacity:0.55; }
 

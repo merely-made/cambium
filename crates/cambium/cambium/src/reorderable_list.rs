@@ -2,9 +2,11 @@ use std::hash::Hash;
 
 use meristem::ViewSequence;
 
+use crate::carry::{Carry, CarryStep};
 use crate::{
-    Action, GenetCtx, GenetElement, Key, Keyed, NamedKey, PointerEvent, PointerPhase, View, el,
-    on_key, on_pointer, request_focus,
+    Action, FocusEvent, FocusPhase, GenetCtx, GenetElement, HoverEvent, Key, KeyEvent, Keyed,
+    ListNavigation, NamedKey, PointerEvent, View, el, on_focus, on_hover, on_key, on_pointer,
+    request_focus,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,20 +44,12 @@ pub struct ReorderMove<Id> {
 
 impl<Id> Action for ReorderMove<Id> {}
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum DragInput {
-    Pointer,
-    Keyboard,
-}
-
 #[derive(Clone, Debug, PartialEq)]
 struct DragState<Id> {
     id: Id,
     label: String,
     origin: usize,
     destination: usize,
-    grab_fraction: f32,
-    input: DragInput,
     original_order: Vec<Id>,
 }
 
@@ -65,6 +59,9 @@ pub struct ReorderState<Id> {
     pub label: String,
     active: Option<Id>,
     drag: Option<DragState<Id>>,
+    carry: Carry,
+    /// How far down in its row the pointer took the item, from 0 to 1.
+    grab: f32,
     focus_active: bool,
     announcement: String,
 }
@@ -76,6 +73,8 @@ impl<Id> Default for ReorderState<Id> {
             label: "Reorderable list".into(),
             active: None,
             drag: None,
+            carry: Carry::Free,
+            grab: 0.5,
             focus_active: false,
             announcement: String::new(),
         }
@@ -119,6 +118,7 @@ impl<Id> ReorderState<Id> {
     }
 
     pub fn cancel(&mut self) {
+        self.carry = Carry::Free;
         if let Some(drag) = self.drag.take() {
             self.active = Some(drag.id);
             self.focus_active = true;
@@ -147,18 +147,12 @@ where
             .is_some_and(|drag| drag.original_order != order)
         {
             self.drag = None;
+            self.carry = Carry::Free;
             self.announcement = "Move cancelled because the list changed".into();
         }
     }
 
-    fn begin(
-        &mut self,
-        item: &ReorderItem<Id>,
-        origin: usize,
-        grab_fraction: f32,
-        input: DragInput,
-        order: &[Id],
-    ) {
+    fn begin(&mut self, item: &ReorderItem<Id>, origin: usize, order: &[Id]) {
         self.active = Some(item.id.clone());
         self.focus_active = true;
         self.announcement = format!("Picked up {}, position {}", item.label, origin + 1);
@@ -167,8 +161,6 @@ where
             label: item.label.clone(),
             origin,
             destination: origin,
-            grab_fraction,
-            input,
             original_order: order.to_vec(),
         });
     }
@@ -185,7 +177,17 @@ where
         }
     }
 
+    /// Moves the item to where the pointer is, seen from the item's own row.
+    fn follow(&mut self, (_, y): (f32, f32), (_, height): (f32, f32), len: usize) {
+        let origin = self.drag.as_ref().map(|drag| drag.origin);
+        if let Some(origin) = origin.filter(|_| height > 0.0) {
+            let rows = (y / height - self.grab).round() as isize;
+            self.set_destination((origin as isize + rows).max(0) as usize, len);
+        }
+    }
+
     fn finish(&mut self) -> Option<ReorderMove<Id>> {
+        self.carry = Carry::Free;
         let drag = self.drag.take()?;
         self.active = Some(drag.id.clone());
         self.focus_active = true;
@@ -281,6 +283,7 @@ where
                     .attr("class", "reorder-position")
                     .attr("aria-hidden", "true"),
                     after,
+                    item_drag.and_then(|_| state.carry.cover()),
                 ),
             )
             .attr("id", format!("{root_id}-item-{}", sanitize(&item.dom_id)))
@@ -293,155 +296,34 @@ where
                 format!("{}, position {} of {len}", item.label, index + 1),
             );
 
-            let key_item = item.clone();
-            let key_order = order.clone();
-            let keyboard = on_key(row, move |state: &mut ReorderState<Id>, event| {
-                let direct_destination = if event.mods.alt {
-                    match event.key {
-                        Key::Named(NamedKey::ArrowUp) => Some(index.saturating_sub(1)),
-                        Key::Named(NamedKey::ArrowDown) => {
-                            Some((index + 1).min(len.saturating_sub(1)))
-                        },
-                        _ => None,
+            let place = Place {
+                item: item.clone(),
+                index,
+                order: order.clone(),
+            };
+            let (pointed, hovered, focused) = (place.clone(), place.clone(), place.clone());
+            let row = on_key(row, move |state: &mut ReorderState<Id>, event| {
+                place.key(state, &event)
+            });
+            let row = on_focus(
+                row,
+                move |state: &mut ReorderState<Id>, event: FocusEvent| {
+                    focused.focus(state, event.phase);
+                },
+            );
+            let row = request_focus(row, is_active && state.focus_active);
+            let row = on_hover(
+                row,
+                move |state: &mut ReorderState<Id>, event: HoverEvent| {
+                    if hovered.has_hold(state) && state.carry.follows(&event) {
+                        state.follow(event.local, event.size, hovered.order.len());
                     }
-                } else {
-                    None
-                };
-                if let Some(to) = direct_destination {
-                    event.prevent_default();
-                    state.active = Some(key_item.id.clone());
-                    state.focus_active = true;
-                    if to == index {
-                        return None;
-                    }
-                    state.announcement = format!(
-                        "Moved {} from position {} to {}",
-                        key_item.label,
-                        index + 1,
-                        to + 1
-                    );
-                    return Some(ReorderMove {
-                        id: key_item.id.clone(),
-                        from: index,
-                        to,
-                    });
-                }
-
-                let owns_drag = state.drag.as_ref().is_some_and(|drag| {
-                    drag.id == key_item.id && drag.input == DragInput::Keyboard
-                });
-                if owns_drag {
-                    match event.key {
-                        Key::Named(NamedKey::ArrowUp) => {
-                            let to = state.destination().unwrap_or(index).saturating_sub(1);
-                            state.set_destination(to, len);
-                        },
-                        Key::Named(NamedKey::ArrowDown) => {
-                            let to = (state.destination().unwrap_or(index) + 1)
-                                .min(len.saturating_sub(1));
-                            state.set_destination(to, len);
-                        },
-                        Key::Named(NamedKey::Home) => state.set_destination(0, len),
-                        Key::Named(NamedKey::End) => {
-                            state.set_destination(len.saturating_sub(1), len)
-                        },
-                        Key::Named(NamedKey::Escape) => state.cancel(),
-                        Key::Named(NamedKey::Enter | NamedKey::Space) => {
-                            event.prevent_default();
-                            return state.finish();
-                        },
-                        _ => return None,
-                    }
-                    event.prevent_default();
-                    return None;
-                }
-
-                let destination = match event.key {
-                    Key::Named(NamedKey::ArrowUp) => Some(index.saturating_sub(1)),
-                    Key::Named(NamedKey::ArrowDown) => Some((index + 1).min(len.saturating_sub(1))),
-                    Key::Named(NamedKey::Home) => Some(0),
-                    Key::Named(NamedKey::End) => Some(len.saturating_sub(1)),
-                    Key::Named(NamedKey::Enter | NamedKey::Space) => {
-                        state.begin(&key_item, index, 0.5, DragInput::Keyboard, &key_order);
-                        event.prevent_default();
-                        return None;
-                    },
-                    _ => return None,
-                };
-                if let Some(destination) = destination {
-                    state.active = key_order.get(destination).cloned();
-                    state.focus_active = true;
-                }
-                event.prevent_default();
-                None
-            })
-            .focusable(is_active);
-
-            let pointer_item = item.clone();
-            let pointer_order = order.clone();
+                },
+            );
             let pointer = on_pointer(
-                request_focus(
-                    keyboard,
-                    is_active && state.focus_active && active.as_ref() == Some(&item.id),
-                ),
+                row,
                 move |state: &mut ReorderState<Id>, event: PointerEvent| {
-                    let height = event.size.1.max(1.0);
-                    match event.phase {
-                        PointerPhase::Down => {
-                            state.begin(
-                                &pointer_item,
-                                index,
-                                event.local.1 / height,
-                                DragInput::Pointer,
-                                &pointer_order,
-                            );
-                            event.prop.prevent_default();
-                            None
-                        },
-                        PointerPhase::Move => {
-                            if let Some(drag) = state.drag.as_ref().filter(|drag| {
-                                drag.id == pointer_item.id && drag.input == DragInput::Pointer
-                            }) {
-                                let destination = pointer_destination(
-                                    drag.origin,
-                                    drag.grab_fraction,
-                                    event.local.1,
-                                    height,
-                                    len,
-                                );
-                                state.set_destination(destination, len);
-                            }
-                            event.prop.prevent_default();
-                            None
-                        },
-                        PointerPhase::Cancel => {
-                            state.cancel();
-                            event.prop.prevent_default();
-                            None
-                        },
-                        PointerPhase::Up => {
-                            if let Some(drag) = state.drag.as_ref().filter(|drag| {
-                                drag.id == pointer_item.id && drag.input == DragInput::Pointer
-                            }) {
-                                let origin = drag.origin;
-                                let destination = pointer_destination(
-                                    origin,
-                                    drag.grab_fraction,
-                                    event.local.1,
-                                    height,
-                                    len,
-                                );
-                                state.set_destination(destination, len);
-                                // What stayed in its place can still be clicked.
-                                if destination != origin {
-                                    event.prop.prevent_default();
-                                }
-                                state.finish()
-                            } else {
-                                None
-                            }
-                        },
-                    }
+                    pointed.pointer(state, &event)
                 },
             );
             (item.id, pointer)
@@ -450,7 +332,7 @@ where
 
     let instructions = el::<_, ReorderState<Id>, ReorderMove<Id>>(
         "p",
-        "Press Space or Enter to pick up an item. Use Arrow keys, Home, or End to move it. Press Space or Enter to drop, or Escape to cancel. Alt plus Arrow moves immediately.",
+        "Press Space or Enter to pick up an item. Use Arrow keys, Home, or End to move it. Press Space or Enter to drop, or Escape to cancel. Alt plus Arrow moves immediately. With a pointer, drag an item, or click it and then click where it should go.",
     )
     .attr("id", instructions_id)
     .attr("class", "reorder-instructions");
@@ -472,6 +354,133 @@ where
     .attr("aria-label", state.label.clone())
 }
 
+/// An item and where it is in the list.
+#[derive(Clone)]
+struct Place<Id> {
+    item: ReorderItem<Id>,
+    index: usize,
+    order: Vec<Id>,
+}
+
+impl<Id> Place<Id>
+where
+    Id: Clone + Eq,
+{
+    /// Whether this is the item on the move.
+    fn has_hold(&self, state: &ReorderState<Id>) -> bool {
+        state.dragged() == Some(&self.item.id)
+    }
+
+    fn begin(&self, state: &mut ReorderState<Id>) {
+        if !self.has_hold(state) {
+            state.begin(&self.item, self.index, &self.order);
+        }
+    }
+
+    fn pointer(
+        &self,
+        state: &mut ReorderState<Id>,
+        event: &PointerEvent,
+    ) -> Option<ReorderMove<Id>> {
+        let step = state.carry.pointer(event)?;
+        event.prop.prevent_default();
+        match step {
+            CarryStep::Touched => {
+                state.grab = event.local.1 / event.size.1.max(1.0);
+                None
+            },
+            CarryStep::TakenUp => {
+                self.begin(state);
+                None
+            },
+            CarryStep::Moved => {
+                self.begin(state);
+                state.follow(event.local, event.size, self.order.len());
+                None
+            },
+            CarryStep::PutDown => state.finish(),
+            CarryStep::PutBack => {
+                state.cancel();
+                None
+            },
+        }
+    }
+
+    fn key(&self, state: &mut ReorderState<Id>, event: &KeyEvent) -> Option<ReorderMove<Id>> {
+        let len = self.order.len();
+        let navigation = ListNavigation::new(len);
+        if event.mods.alt && !event.mods.ctrl && !event.mods.meta {
+            let plain = KeyEvent::new(event.key.clone());
+            let to = navigation.go(&plain, Some(self.index), |_| true)?;
+            event.prevent_default();
+            return self.move_at_once(state, to);
+        }
+        let moving = self.has_hold(state);
+        let from = if moving { state.destination() } else { None };
+        if let Some(to) = navigation.go(event, from.or(Some(self.index)), |_| true) {
+            event.prevent_default();
+            if moving {
+                state.set_destination(to, len);
+            } else {
+                state.active = self.order.get(to).cloned();
+                state.focus_active = true;
+            }
+            return None;
+        }
+        match event.key {
+            Key::Named(NamedKey::Enter | NamedKey::Space) if !event.is_shortcut() => {
+                event.prevent_default();
+                if moving {
+                    return state.finish();
+                }
+                self.begin(state);
+            },
+            Key::Named(NamedKey::Escape) if moving => {
+                event.prevent_default();
+                state.cancel();
+            },
+            _ => {},
+        }
+        None
+    }
+
+    fn move_at_once(&self, state: &mut ReorderState<Id>, to: usize) -> Option<ReorderMove<Id>> {
+        state.cancel();
+        state.active = Some(self.item.id.clone());
+        state.focus_active = true;
+        if to == self.index {
+            return None;
+        }
+        state.announcement = format!(
+            "Moved {} from position {} to {}",
+            self.item.label,
+            self.index + 1,
+            to + 1
+        );
+        Some(ReorderMove {
+            id: self.item.id.clone(),
+            from: self.index,
+            to,
+        })
+    }
+
+    fn focus(&self, state: &mut ReorderState<Id>, phase: FocusPhase) {
+        match phase {
+            FocusPhase::Gained => {
+                if state.drag.is_none() {
+                    state.active = Some(self.item.id.clone());
+                }
+            },
+            // Only a button that is held keeps hold of it from elsewhere.
+            FocusPhase::Lost if self.has_hold(state) && state.carry != Carry::Dragged => {
+                state.cancel();
+                state.focus_active = false;
+            },
+            FocusPhase::Lost => {},
+        }
+    }
+}
+
 fn drop_indicator<Id>(
     position: &'static str,
 ) -> impl View<ReorderState<Id>, ReorderMove<Id>, GenetCtx, Element = GenetElement> + use<Id>
@@ -482,17 +491,6 @@ where
         .attr("class", "reorder-drop-indicator")
         .attr("data-position", position)
         .attr("aria-hidden", "true")
-}
-
-fn pointer_destination(
-    origin: usize,
-    grab_fraction: f32,
-    local_y: f32,
-    row_height: f32,
-    len: usize,
-) -> usize {
-    let delta = (local_y / row_height - grab_fraction).round() as isize;
-    (origin as isize + delta).clamp(0, len.saturating_sub(1) as isize) as usize
 }
 
 fn sanitize(value: &str) -> String {

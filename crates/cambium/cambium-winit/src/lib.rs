@@ -1,3 +1,4 @@
+pub mod preferences;
 pub mod scroll;
 
 pub use scroll::{ScrollbarFade, wheel_axes};
@@ -23,6 +24,7 @@ pub fn key_event_from_winit(key: &WinitKey, mods: Modifiers) -> Option<KeyEvent>
             WinitNamedKey::Insert => NamedKey::Insert,
             WinitNamedKey::Home => NamedKey::Home,
             WinitNamedKey::End => NamedKey::End,
+            WinitNamedKey::F2 => NamedKey::F2,
             WinitNamedKey::F10 => NamedKey::F10,
             WinitNamedKey::ContextMenu => NamedKey::ContextMenu,
             WinitNamedKey::Alt => NamedKey::Alt,

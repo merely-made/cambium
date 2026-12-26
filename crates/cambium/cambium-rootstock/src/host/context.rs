@@ -1,5 +1,85 @@
 use super::*;
 
+/// How large and in which manner the app is shown.
+#[derive(Clone, Copy)]
+pub(crate) struct Looks {
+    pub ui_zoom: f32,
+    pub preferences: Preferences,
+    pub system_preferences: Preferences,
+}
+
+impl Default for Looks {
+    fn default() -> Self {
+        Self {
+            ui_zoom: 1.0,
+            preferences: Preferences::default(),
+            system_preferences: Preferences::default(),
+        }
+    }
+}
+
+/// That, and whether it is new to one of the app's hooks.
+#[derive(Clone, Copy)]
+pub(crate) struct News {
+    pub looks: Looks,
+    pub zoom_changed: bool,
+    pub preferences_changed: bool,
+}
+
+impl<'a, State, Logic, V, T> AppCtx<'a, State, Logic, V, T>
+where
+    Logic: FnMut(&State) -> V,
+    V: RootView<State>,
+{
+    /// `None` while no view is mounted.
+    pub(crate) fn over(
+        s: &'a mut HostState<State, Logic, V, T>,
+        wake: &'a HostWake,
+        logical_size: (f32, f32),
+        news: News,
+    ) -> Option<Self> {
+        Some(Self {
+            runner: s.runner.as_mut()?,
+            layout: s.layout.as_ref(),
+            window: s.window.as_deref(),
+            logical_size,
+            ui_zoom: news.looks.ui_zoom,
+            zoom_changed: news.zoom_changed,
+            preferences: news.looks.preferences,
+            system_preferences: news.looks.system_preferences,
+            preferences_changed: news.preferences_changed,
+            leaves: &mut s.shared.leaves,
+            files: &mut s.files,
+            clipboard: &mut s.shared.clipboard,
+            producers: &mut s.shared.producers,
+            set_sheet: &mut s.pending_sheet,
+            set_ui_zoom: &mut s.pending_ui_zoom,
+            set_preferences: &mut s.pending_preferences,
+            close: &mut s.close_requested,
+            wake,
+            capture: &mut s.pending_capture,
+            presentation_observer: &mut s.pending_presentation_observer,
+            capture_stamped: &mut s.pending_stamped_capture,
+            capture_paint: &mut s.pending_paint_capture,
+            pointer: &mut s.pending_pointer,
+            a11y: &mut s.pending_a11y,
+            checks: &mut s.pending_checks,
+            a11y_owner: &s.a11y_owner,
+            a11y_publication: crate::A11yPublicationSnapshot {
+                host: s.presentation_host,
+                sequence: s.a11y_publication_sequence,
+                publication: s.a11y_publication,
+            },
+            scroll: &mut s.pending_scroll,
+            window_commands: &s.commands,
+            render_core: s.shared.render_core.as_ref(),
+            geometry: s.geometry,
+            frame_profile: s.last_frame_profile,
+            presentation: s.last_redraw_presentation,
+        })
+    }
+}
+
 impl<State, Logic, V, T> AppCtx<'_, State, Logic, V, T>
 where
     T: HostTree<State>,

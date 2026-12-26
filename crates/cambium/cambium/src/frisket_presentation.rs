@@ -2,11 +2,10 @@ use workbench::{
     PresentationEvent, SplitAxis, Tile, TileEvent, TileId, TileTree, WorkbenchPresentation,
 };
 
-use crate::frisket::render_stack;
+use crate::frisket::{Room, render_stack, split_of};
 use crate::{
     GenetCtx, GenetElement, Key, NamedKey, OverlayRole, OverlaySurface, PaneView, Placement, Slot,
-    TabMark, View, button, button_with, el, encode_pane_path, on_key, overlay_surface,
-    request_focus,
+    TabMark, View, button, button_with, el, on_key, overlay_surface, request_focus,
 };
 
 pub fn frisket_presented_with<State, Action, Ev, Change, Fill>(
@@ -250,7 +249,7 @@ where
     match node {
         TileTree::Split { axis, children } => {
             let fractions = presentation.fractions(path, children.len());
-            let mut items: Vec<PaneView<State, Action>> = Vec::new();
+            let mut panes = Vec::new();
             for (index, branch) in children.iter().enumerate() {
                 let mut child_path = path.to_vec();
                 child_path.push(index);
@@ -262,21 +261,23 @@ where
                     .and_then(|entry| entry.collapsed.as_ref())
                     .filter(|collapsed| !collapsed.open || collapsed.drawer.is_some());
                 let fraction = fractions.map_or(branch.fraction, |values| values[index]);
-                let style = if let Some(rail) = rail {
+                let (room, style) = if let Some(rail) = rail {
                     let width = pixels(rail.rail_width);
-                    match axis {
+                    let style = match axis {
                         SplitAxis::Row => {
                             format!("flex:0 0 {width}px;min-width:{width}px;min-height:0;")
                         },
                         SplitAxis::Column => {
                             format!("flex:0 0 {width}px;min-width:0;min-height:{width}px;")
                         },
-                    }
+                    };
+                    (Room::Fixed(width), style)
                 } else {
                     let min_width = stack_presentation.map_or(0.0, |entry| pixels(entry.min_width));
-                    format!(
+                    let style = format!(
                         "flex-grow:{fraction};flex-shrink:{fraction};flex-basis:0px;min-width:{min_width}px;min-height:0;"
-                    )
+                    );
+                    (Room::Part(fraction), style)
                 };
                 let inner = render_node(
                     &branch.tree,
@@ -289,42 +290,12 @@ where
                     fill,
                     overlays,
                 );
-                items.push(Box::new(
-                    el::<_, State, Action>("div", inner)
-                        .attr("class", "frisket-branch")
-                        .attr("style", style),
-                ));
-                if index + 1 < children.len() {
-                    items.push(Box::new(
-                        el::<_, State, Action>("div", ())
-                            .attr("class", "frisket-divider")
-                            .attr("role", "separator")
-                            .attr(
-                                "aria-orientation",
-                                match axis {
-                                    SplitAxis::Row => "vertical",
-                                    SplitAxis::Column => "horizontal",
-                                },
-                            )
-                            .attr("data-divider", encode_pane_path(path))
-                            .attr("data-dindex", index.to_string()),
-                    ));
-                }
+                let pane = el::<_, State, Action>("div", inner)
+                    .attr("class", "frisket-branch")
+                    .attr("style", style);
+                panes.push((room, pane));
             }
-            Box::new(
-                el::<_, State, Action>("div", items)
-                    .attr("class", "frisket-split")
-                    .attr(
-                        "style",
-                        format!(
-                            "display:flex;flex-direction:{};",
-                            match axis {
-                                SplitAxis::Row => "row",
-                                SplitAxis::Column => "column",
-                            }
-                        ),
-                    ),
-            )
+            split_of(*axis, path, children, panes, on_event)
         },
         TileTree::Stack(stack) => {
             let entry = presentation.stack(stack);

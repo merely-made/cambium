@@ -46,8 +46,8 @@ mod owned_layout;
 pub use cambium::{CaretAffinity, CaretPosition, CaretSelection};
 pub use genet_livery::VectorImage;
 pub use owned_layout::{
-    HostVectors, LayoutUpdate, OwnedLayout, PaintPlanes, ScrollAlign, ScrollAxis, ScrollTarget,
-    ScrollbarGeometry, SemanticStamp,
+    HostVectors, Interaction, LayoutUpdate, OwnedLayout, PaintPlanes, ScrollAlign, ScrollAxis,
+    ScrollTarget, ScrollbarGeometry, SemanticStamp,
 };
 pub mod producer;
 mod scene_producer;
@@ -84,6 +84,11 @@ pub trait HostWindow {
 
     fn titlebar_insets(&self) -> TitlebarInsets {
         TitlebarInsets::default()
+    }
+
+    /// `None` for a window that no system shows, such as one in a test.
+    fn system_preferences(&self) -> Option<Preferences> {
+        None
     }
 }
 
@@ -382,12 +387,13 @@ pub use capture::{
 pub use genet_livery::{BorrowedLayoutRoute, BoxSpliceRefusal};
 pub use host::{
     AppCtx, AppFrameInsets, AppHook, AppShared, CaptureFn, CaptureFrame, CaptureRefusal,
-    CloseDisposition, CloseRequest, CloseRequestHook, FocusedTextHook, FocusedTextSlot, FrameHook,
-    FrameProfile, HOST_WHEEL_LINE_PX, Hook, Host, HostDisposal, HostFont, HostHooks, HostImage,
-    HostOptions, HostPointer, HostState, IdlePolicy, Init, KeyInterceptHook, PaintCaptureFn,
-    PresentationObserver, PresentedFrame, RelayoutCause, RelayoutProfile, RelayoutWork, Runner,
-    ScrollIntoView, ScrollRequest, StampedCaptureFn, StampedCaptureFrame, VectorImageSource,
-    WheelUnit, WindowFrame, ZOOM_LADDER, env_size, fit_zoom, ladder_step,
+    CloseDisposition, CloseRequest, CloseRequestHook, Contrast, FocusedTextHook, FocusedTextSlot,
+    FrameHook, FrameProfile, HOST_WHEEL_LINE_PX, Hook, Host, HostDisposal, HostFont, HostHooks,
+    HostImage, HostOptions, HostPointer, HostState, IdlePolicy, Init, KeyInterceptHook, Motion,
+    PaintCaptureFn, PreferenceChoices, Preferences, PresentationObserver, PresentedFrame,
+    RelayoutCause, RelayoutProfile, RelayoutWork, Runner, Scheme, ScrollIntoView, ScrollRequest,
+    StampedCaptureFn, StampedCaptureFrame, VectorImageSource, WheelUnit, WindowFrame, ZOOM_LADDER,
+    env_size, fit_zoom, ladder_step,
 };
 pub use multi_host::{MultiHost, MultiRunner, WindowRequests, WindowSlot, WindowTree};
 pub use tree::HostTree;

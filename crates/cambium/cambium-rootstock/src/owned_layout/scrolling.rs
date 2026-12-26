@@ -30,6 +30,11 @@ impl OwnedLayout {
         self.clamp_element_scroll(dom);
     }
 
+    /// How large the window's page is.
+    pub fn viewport(&self) -> (f32, f32) {
+        self.viewport
+    }
+
     pub fn viewport_scroll(&self) -> (f32, f32) {
         self.viewport_scroll
     }

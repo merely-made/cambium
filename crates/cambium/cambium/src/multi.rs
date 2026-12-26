@@ -441,6 +441,18 @@ where
         self.projection(id).and_then(|p| p.tree.focus())
     }
 
+    /// As for one tree, [`crate::GenetAppRunner::focus_shows`].
+    pub fn focus_shows(&self, id: ProjectionId) -> bool {
+        self.projection(id).is_some_and(|p| p.tree.focus_shows())
+    }
+
+    /// As for one tree, [`crate::GenetAppRunner::show_focus`].
+    pub fn show_focus(&mut self, id: ProjectionId) {
+        if let Some(Some(projection)) = self.projections.get_mut(id.0) {
+            projection.tree.show_focus();
+        }
+    }
+
     pub fn set_focus(&mut self, id: ProjectionId, node: Option<NodeId>) {
         let Self {
             state, projections, ..

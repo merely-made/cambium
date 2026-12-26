@@ -94,20 +94,21 @@ fn managed_slider_uses_shared_page_navigation_and_accessibility_value_path() {
             &Namespace::from(""),
             &LocalName::from("aria-valuenow")
         ),
-        Some("0.5")
+        Some("50"),
+        "the slider says the setting's own number"
     );
 
     runner.set_focus(Some(slider));
     runner.dispatch_key(KeyEvent::new(Key::Named(NamedKey::PageUp)));
     assert_number(&session, 100.0);
 
-    runner.dispatch_value(slider, ValueEvent { value: 0.37 });
-    assert_number(&session, 37.0);
+    runner.dispatch_value(slider, ValueEvent { value: 37.0 });
+    assert_number(&session, 40.0);
     assert_eq!(session.snapshot().edit_generation, 2);
 }
 
 #[test]
-fn managed_slider_cancel_does_not_create_a_second_edit() {
+fn a_cancelled_drag_takes_its_edit_back() {
     let (dom, mut runner) = runner(spec(
         SettingControl::Number {
             min: Some(0.0),
@@ -130,8 +131,7 @@ fn managed_slider_cancel_does_not_create_a_second_edit() {
         (90.0, 0.0),
         (100.0, 10.0),
     ));
-    assert_eq!(session.snapshot().edit_generation, 1);
-    assert_number(&session, 0.3);
+    assert_number(&session, 0.5);
 }
 
 #[test]

@@ -15,6 +15,12 @@ pub(crate) struct Pressed {
     caret: Option<(PressUnit, Option<(NodeId, CaretSelection)>)>,
 }
 
+impl Pressed {
+    pub(crate) fn on(&self) -> NodeId {
+        self.path[0]
+    }
+}
+
 impl<State, Logic, V, T> Host<State, Logic, V, T>
 where
     T: crate::HostTree<State>,
@@ -67,15 +73,10 @@ where
         };
         let mut prevented = false;
         if let Some(target) = target
-            && let Some((local, size)) = self.input_local(target)
+            && let Some(event) = self.pointer_event(PointerPhase::Down, target)
             && let Some(runner) = self.s.runner.as_mut()
         {
-            runner.dispatch_pointer_down(
-                node,
-                PointerEvent::new(PointerPhase::Down, local, size)
-                    .with_pointer_id(self.s.pointer_id)
-                    .with_modifiers(self.s.modifiers.into()),
-            );
+            runner.dispatch_pointer_down(node, event);
             prevented = runner.default_prevented();
         }
         let unit = match count {
@@ -95,6 +96,7 @@ where
             hears,
             caret: (!placed).then_some((unit, before)),
         });
+        self.hover();
         self.after_dispatch();
     }
 
@@ -112,6 +114,7 @@ where
     /// No click follows the press that is held now.
     pub fn call_off_click(&mut self) {
         self.s.pressed = None;
+        self.hover();
     }
 
     /// No click follows the press that is held now if the pointer gets further than this from
@@ -143,6 +146,9 @@ where
             .s
             .pressed
             .take_if(|pressed| button == PointerButton::Primary && pressed.pointer == pointer);
+        if pressed.is_some() {
+            self.hover();
+        }
         // What the pointer is on, before anyone hears that the button was let go.
         let under = pressed.as_ref().map(|pressed| self.still_on(pressed));
         let capture = self
@@ -152,15 +158,10 @@ where
             .and_then(|runner| runner.pointer_capture());
         let mut taken = false;
         if let Some(target) = capture
-            && let Some((local, size)) = self.input_local(target)
+            && let Some(event) = self.pointer_event(PointerPhase::Up, target)
         {
             if let Some(runner) = self.s.runner.as_mut() {
-                runner.dispatch_pointer_up(
-                    PointerEvent::new(PointerPhase::Up, local, size)
-                        .with_button(button)
-                        .with_pointer_id(pointer)
-                        .with_modifiers(self.s.modifiers.into()),
-                );
+                runner.dispatch_pointer_up(event.with_button(button));
                 taken = runner.default_prevented();
             }
             self.after_dispatch();

@@ -8,7 +8,7 @@ use cambium::ProjectionId;
 use cambium_rootstock::meristem_bounds::RootView;
 use cambium_rootstock::{
     AppShared, Host, HostFont, HostHooks, HostImage, HostOptions, HostState, HostWake, HostWindow,
-    IdlePolicy, MultiHost, TextPurpose, TitlebarInsets, WindowSlot, WindowTree,
+    IdlePolicy, MultiHost, Preferences, TextPurpose, TitlebarInsets, WindowSlot, WindowTree,
 };
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
@@ -48,6 +48,10 @@ impl HostWindow for PacedWindow {
 
     fn titlebar_insets(&self) -> TitlebarInsets {
         self.window.titlebar_insets()
+    }
+
+    fn system_preferences(&self) -> Option<Preferences> {
+        self.window.system_preferences()
     }
 }
 
@@ -220,7 +224,7 @@ where
             .into_iter()
             .filter(|id| !acting.contains(id))
             .collect();
-        owed.extend(multi.behind_on_sheet());
+        owed.extend(multi.behind_on_looks());
         for id in owed {
             self.want_frame(id);
         }

@@ -1,6 +1,6 @@
 use super::*;
 use crate::tags::custom_leaf;
-use crate::{DomHandle, GenetAppRunner};
+use crate::{DomHandle, GenetAppRunner, PointerClick};
 use genet_scripted_dom::{NodeId, ScriptedDom};
 use layout_dom_api::{LayoutDom, LocalName, Namespace};
 use sprigging::GridColumn;
@@ -244,18 +244,12 @@ fn a_keyed_plain_grid_keeps_row_nodes_across_a_reorder() {
     fn keyed(state: &Items) -> GridView<Items, ()> {
         let order = state.order.clone();
         let keys = order.clone();
-        data_grid_keyed(
-            &spec(),
-            order.len(),
-            300.0,
-            0.0,
-            move |r, c| Box::new(el::<_, Items, ()>("span", format!("item{}c{c}", order[r]))),
-            move |r| GridRowKey::Id(format!("item{}", keys[r])),
-            |_: &mut Items, _| {},
-            |_| None,
-            &GridOptions::default(),
-            |_: &mut Items, _: KeyEvent| {},
-        )
+        DataGrid::new(&spec(), order.len(), 300.0, 0.0)
+            .with_bands(&move |r| GridBand::Id(format!("item{}", keys[r])))
+            .view(
+                move |r, c| Box::new(el::<_, Items, ()>("span", format!("item{}c{c}", order[r]))),
+                |_: &mut Items, _| {},
+            )
     }
     let dom: DomHandle = Rc::new(RefCell::new(ScriptedDom::new()));
     let mut runner = GenetAppRunner::<_, _, _, ()>::new(
@@ -315,22 +309,15 @@ struct Banded {
 
 fn banded(state: &Banded) -> GridView<Banded, ()> {
     let edited = state.edited;
-    data_grid_banded(
-        &spec(),
-        100,
-        300.0,
-        state.scroll,
-        |r, c| {
-            let mark = if edited == Some(r) { "!" } else { "" };
-            CountedCell(format!("r{r}c{c}{mark}"))
-        },
-        |r| GridBand::Id(format!("row{r}")),
-        |_: &mut Banded, _, _: Modifiers| {},
-        |_: &mut Banded, _| {},
-        |_| None,
-        &GridOptions::default(),
-        |_: &mut Banded, _: KeyEvent| {},
-    )
+    DataGrid::new(&spec(), 100, 300.0, state.scroll)
+        .with_bands(&|r| GridBand::Id(format!("row{r}")))
+        .view_cells(
+            |r, c| {
+                let mark = if edited == Some(r) { "!" } else { "" };
+                CountedCell(format!("r{r}c{c}{mark}"))
+            },
+            |_: &mut Banded, _| None,
+        )
 }
 
 fn cell_views() -> usize {
