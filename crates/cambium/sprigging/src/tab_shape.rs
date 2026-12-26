@@ -1,7 +1,10 @@
 //! A panel whose edge climbs around its selected tab, as one line. The labels are the tabs' own.
 use crate::button_shape::{closed, faded, named};
-use crate::contour::{P, arc, cubic, offset};
+use crate::contour::{P, arc, cubic, offset, spread};
 use crate::{ColorF, Leaf, PaintCx, Size, SizeHint, round_stroke};
+
+mod fade;
+pub use fade::{TabsFade, TabsFadeLeaf};
 
 named! {
     /// The names are those a theme publishes in `--tabard-tab-contour`.
@@ -61,6 +64,19 @@ pub const TAB_LINE: f32 = 1.5;
 const LINE: f32 = TAB_LINE;
 /// How far inside the outline the middle of the focus ring runs.
 const RING: f32 = 3.5;
+/// The same under the point of a brace, which already takes some of the room above the word.
+const RING_IN_BRACE: f32 = 2.5;
+/// How far the ring of another tab stays from the raised one.
+const APART: f32 = 3.0;
+
+impl TabContour {
+    fn ring(self) -> f32 {
+        match self {
+            Self::Brace => RING_IN_BRACE,
+            _ => RING,
+        }
+    }
+}
 
 impl TabsPaint {
     /// The line around a tab, from the panel's edge up and back down to it.
@@ -86,9 +102,65 @@ impl TabsPaint {
         line
     }
 
+    /// The closed line of the focus ring. Beside the raised tab it goes along that one's slope.
+    pub fn ring(&self) -> Option<Vec<P>> {
+        let span = self.focus.filter(|span| self.is_seen(*span))?;
+        let ring = offset(&self.climb(span), -self.contour.ring());
+        if ring.len() < 3 {
+            return None;
+        }
+        let raised = (self.raised).filter(|raised| *raised != span && self.is_seen(*raised));
+        Some(match raised {
+            Some(raised) => self.kept_apart(ring, raised),
+            None => ring,
+        })
+    }
+
+    fn kept_apart(&self, ring: Vec<P>, raised: TabSpan) -> Vec<P> {
+        let is_after = |[a, b]: [f32; 2], [c, d]: [f32; 2]| c + d > a + b;
+        let edge = offset(&self.climb(raised), APART);
+        let own = width(&ring);
+        let after = is_after([own[0], own[1]], raised);
+        let kept: Vec<P> = spread(&ring, 0.5)
+            .into_iter()
+            .map(|[x, y]| match (row(&edge, y), after) {
+                (Some([left, _]), true) => [x.min(left), y],
+                (Some([_, right]), false) => [x.max(right), y],
+                (None, _) => [x, y],
+            })
+            .collect();
+        // While the raised part slides over a tab, that tab's ring is whole on top of it.
+        let left = width(&kept);
+        match left[1] - left[0] < 0.6 * (own[1] - own[0]) {
+            true => ring,
+            false => kept,
+        }
+    }
+
     fn is_seen(&self, span: TabSpan) -> bool {
         span[0] < self.seen[1] - 1.0 && span[1] > self.seen[0] + 1.0
     }
+}
+
+fn width(line: &[P]) -> [f32; 2] {
+    line.iter().fold([f32::MAX, f32::MIN], |[left, right], p| {
+        [left.min(p[0]), right.max(p[0])]
+    })
+}
+
+/// Where a closed line is farthest left and right at the height `y`.
+fn row(line: &[P], y: f32) -> Option<[f32; 2]> {
+    let mut found: Option<[f32; 2]> = None;
+    for (i, p) in line.iter().enumerate() {
+        let q = line[(i + 1) % line.len()];
+        if (p[1] - y) * (q[1] - y) > 0.0 || p[1] == q[1] {
+            continue;
+        }
+        let x = p[0] + (q[0] - p[0]) * (y - p[1]) / (q[1] - p[1]);
+        let [left, right] = found.unwrap_or([x, x]);
+        found = Some([left.min(x), right.max(x)]);
+    }
+    found
 }
 
 /// The left side from the foot to the top, and the right side back down.
@@ -157,7 +229,9 @@ fn slopes(contour: TabContour, [x0, x1]: TabSpan, top: f32, foot: f32, a: f32) -
             vec![[x0, foot], [x0, top]]
         },
         TabContour::Brace => {
-            let (middle, shoulder) = ((x0 + x1) / 2.0, top + 0.2 * h);
+            // The word is about 20 px high with some room, and the point gets what is left above it.
+            let peak = (h / 2.0 - 10.0).min(0.2 * h).max(0.04 * h);
+            let (middle, shoulder) = ((x0 + x1) / 2.0, top + peak);
             let bend = (x0 + 0.5 * h * a).min(middle);
             let near = |by: f32| (middle - by * h).max(bend);
             let mut left = cubic(
@@ -170,7 +244,7 @@ fn slopes(contour: TabContour, [x0, x1]: TabSpan, top: f32, foot: f32, a: f32) -
             left.extend(cubic(
                 [near(0.25), shoulder],
                 [near(0.1), shoulder],
-                [near(0.07), shoulder - 0.03 * h],
+                [near(0.07), shoulder - 0.15 * peak],
                 [middle, top],
                 8,
             ));
@@ -242,19 +316,6 @@ fn draw(cx: &mut PaintCx<'_>, [width, height]: P, paint: &TabsPaint) {
             cx.stroke_path(shape, round_stroke(faded(colors.line, touch.press), LINE));
         }
     }
-    let ring = |cx: &mut PaintCx<'_>| {
-        if let Some(span) = paint.focus.filter(|span| paint.is_seen(*span)) {
-            let ring = offset(&paint.climb(span), -RING);
-            if ring.len() > 2 {
-                cx.stroke_path(closed(&ring, here), round_stroke(colors.focus, 2.0));
-            }
-        }
-    };
-    // The ring of another tab is behind the raised one, as that tab is.
-    let is_behind = paint.focus != paint.raised;
-    if is_behind {
-        ring(cx);
-    }
     let (near, far) = (LINE / 2.0, width - LINE / 2.0);
     let (edge, bottom) = (paint.strip - near, height - near);
     let mut outline = vec![[near, edge]];
@@ -265,8 +326,8 @@ fn draw(cx: &mut PaintCx<'_>, [width, height]: P, paint: &TabsPaint) {
     let outline = closed(&outline, here);
     cx.fill_path(outline.clone(), colors.fill);
     cx.stroke_path(outline, round_stroke(colors.line, LINE));
-    if !is_behind {
-        ring(cx);
+    if let Some(ring) = paint.ring() {
+        cx.stroke_path(closed(&ring, here), round_stroke(colors.focus, 2.0));
     }
 }
 

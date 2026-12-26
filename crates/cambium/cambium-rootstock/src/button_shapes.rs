@@ -53,6 +53,9 @@ struct Shown {
     travel: Option<Travel>,
 }
 
+/// An attribute that the host puts on an element or takes off it.
+pub(crate) type Mark = (NodeId, &'static str, Option<&'static str>);
+
 /// A press goes in, stays while it is held, and comes out again. It always gets all the way in.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Press {

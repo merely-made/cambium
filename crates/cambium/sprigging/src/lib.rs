@@ -43,7 +43,8 @@ pub use paint_list_api::{ColorF, PaintCmd};
 pub use path::Path;
 pub use splice::{LeafRefusal, Nesting, SpliceFault, check_splice};
 pub use tab_shape::{
-    TAB_LINE, TabContour, TabSpan, TabTouch, TabsColors, TabsPaint, TabsShapeLeaf,
+    TAB_LINE, TabContour, TabSpan, TabTouch, TabsColors, TabsFade, TabsFadeLeaf, TabsPaint,
+    TabsShapeLeaf,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

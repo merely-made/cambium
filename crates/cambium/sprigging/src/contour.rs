@@ -2,7 +2,7 @@
 //! its ends keep their form while the middle stretches with the label.
 
 mod offset;
-pub(crate) use offset::offset;
+pub(crate) use offset::{offset, spread};
 
 pub(crate) type P = [f32; 2];
 

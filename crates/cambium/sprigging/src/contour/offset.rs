@@ -57,7 +57,7 @@ fn apart(p: P, a: P, b: P) -> f32 {
 }
 
 /// The same closed line, with points no further apart than `most` and none twice.
-fn spread(points: &[P], most: f32) -> Vec<P> {
+pub(crate) fn spread(points: &[P], most: f32) -> Vec<P> {
     let mut all = Vec::new();
     for (i, p) in points.iter().enumerate() {
         let q = points[(i + 1) % points.len()];

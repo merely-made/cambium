@@ -303,9 +303,9 @@ pub use surface::{
     SurfaceSearchRow, SurfaceSearchRows, SurfaceViewport,
 };
 pub use tabs::{
-    SHAPED_TABS_CSS, TABS_SHAPE_ATTRIBUTE, TabAccentColors, TabBar, TabBarNames, TabItem, TabMark,
-    TabStrip, TabStripPolicy, shaped_tabs, tab_bar_view, tab_strip, tab_strip_closable,
-    tab_strip_items,
+    SHAPED_TABS_CSS, TAB_WEARS_ATTRIBUTE, TABS_FADE_ATTRIBUTE, TABS_SHAPE_ATTRIBUTE,
+    TabAccentColors, TabBar, TabBarNames, TabItem, TabMark, TabStrip, TabStripPolicy, shaped_tabs,
+    tab_bar_view, tab_strip, tab_strip_closable, tab_strip_items,
 };
 pub use tags::*;
 pub use text::text;

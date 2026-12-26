@@ -80,6 +80,48 @@ fn a_tab_that_is_not_selected_has_its_ring_on_the_ground_or_its_tint() {
     }
 }
 
+/// Every point of the ring of the tab before the raised one, and of the one after it.
+#[test]
+fn a_ring_beside_the_raised_tab_is_drawn_all_around() {
+    for contour in TabContour::ALL {
+        for direction in ["ltr", "rtl"] {
+            for density in [Density::Compact, Density::Regular] {
+                for (selected, focused) in [(1, 0), (0, 1)] {
+                    let what = format!("{contour:?} {direction} {density:?} {focused}");
+                    let setup = Setup {
+                        density,
+                        ..Setup::of(*contour, 55)
+                    };
+                    let mut page = setup.open(App {
+                        disabled: Some(selected),
+                        selected,
+                        direction,
+                        ..App::default()
+                    });
+                    let resting = Picture::of(page.capture_portable());
+                    page.tab(true);
+                    let paint = shown(&mut page);
+                    assert!(near(paint.focus.unwrap(), span(&page, focused)), "{what}");
+                    let [left, top, ..] = rect(&page, "shaped-tabs", 0);
+                    let picture = Picture::of(page.capture_portable());
+                    for [x, y] in paint.ring().expect("a ring") {
+                        let (x, y) = ((left + x) as usize, (top + y) as usize);
+                        let ring = contrast(picture.at(x, y), resting.at(x, y));
+                        assert!(ring > 1.7, "{what}: {x} {y} {ring}");
+                    }
+                    let [x, y, width, height] = rect(&page, "shaped-tab-label", focused);
+                    for [px, py] in paint.ring().unwrap() {
+                        let (px, py) = (px + left, py + top);
+                        let is_in =
+                            px > x && px < x + width && py > y + 3.0 && py < y + height - 3.0;
+                        assert!(!is_in, "{what}: over the name");
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// The drawn ring is the only one, also in a sheet that gives everything an outline.
 #[test]
 fn a_key_shows_one_ring_and_a_press_shows_none() {

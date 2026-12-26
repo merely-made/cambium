@@ -327,7 +327,9 @@ where
 mod shaped;
 #[path = "tabs/view.rs"]
 mod view;
-pub use shaped::{SHAPED_TABS_CSS, TABS_SHAPE_ATTRIBUTE, shaped_tabs};
+pub use shaped::{
+    SHAPED_TABS_CSS, TAB_WEARS_ATTRIBUTE, TABS_FADE_ATTRIBUTE, TABS_SHAPE_ATTRIBUTE, shaped_tabs,
+};
 pub use view::tab_bar_view;
 pub(crate) use view::{TAB_PANEL_PART, tab_bar_with_panel, tab_part};
 

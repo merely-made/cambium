@@ -3,7 +3,7 @@
 use cambium::{BUTTON_GROUP_ATTRIBUTE, BUTTON_SHAPE_ATTRIBUTE, BUTTON_WEARS_ATTRIBUTE, ButtonKind};
 use layout_dom_api::LayoutDom;
 
-use super::{ButtonShapes, Moment, Properties, attribute};
+use super::{ButtonShapes, Mark, Moment, Properties, attribute};
 use crate::{NodeId, OwnedLayout, WindowDom};
 
 /// How far a button has come from the ordinary look to the primary one.
@@ -115,15 +115,16 @@ impl Properties<'_> {
 }
 
 impl ButtonShapes {
-    /// The marks to put on buttons before a layout, for their labels to have the right colour in it.
+    /// The marks to put on buttons and tabs before a layout, so that it has the right colours for
+    /// their labels.
     pub(crate) fn marks(
         &self,
         dom: &WindowDom<'_>,
         layout: &OwnedLayout,
         mut moment: Moment,
-    ) -> Vec<(NodeId, Option<&'static str>)> {
+    ) -> Vec<Mark> {
         moment.now_ms = self.clock_ms.unwrap_or(moment.now_ms);
-        let mut marks = Vec::new();
+        let mut marks = self.tabs.marks(dom, layout, &moment);
         for (leaf, shown) in &self.shown {
             let Some(button) = Some(*leaf)
                 .filter(|leaf| dom.is_live(*leaf))
@@ -135,7 +136,8 @@ impl ButtonShapes {
             let travel = read.travel(dom, shown.travel, &moment);
             let part = travel.map(|travel| travel.part(moment.now_ms, read.travel_time(&moment)));
             if read.is_behind(dom, part) {
-                marks.push((button, part.and_then(|part| wears(dom, button, part))));
+                let mark = part.and_then(|part| wears(dom, button, part));
+                marks.push((button, BUTTON_WEARS_ATTRIBUTE, mark));
             }
         }
         marks

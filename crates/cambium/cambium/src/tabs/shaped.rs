@@ -13,6 +13,13 @@ pub const SHAPED_TABS_CSS: &str = include_str!(concat!(env!("OUT_DIR"), "/shaped
 /// Marks the leaf that is the edge of a panel with tabs. The host looks after these leaves.
 pub const TABS_SHAPE_ATTRIBUTE: &str = "data-cambium-tabs-shape";
 
+/// Marks the leaf over the strip that fades the names at a side with more tabs.
+pub const TABS_FADE_ATTRIBUTE: &str = "data-cambium-tabs-fade";
+
+/// The host marks a tab `ordinary` or `selected` while its name has the colour of the other state,
+/// since the raised part has yet to reach it or to leave it.
+pub const TAB_WEARS_ATTRIBUTE: &str = "data-cambium-tab-wears";
+
 /// Tabs with the panel that shows what the selected one stands for.
 ///
 /// A theme sets the contour. Where the tabs don't fit they get narrower, down to a least width,
@@ -53,13 +60,15 @@ where
         on_activate,
         on_close,
     );
-    let shape = drawn.then(|| {
+    let leaf = |key: &'static str, class: &'static str, mark: &'static str| {
         el::<_, State, Action>("custom-leaf", ())
-            .attr("key", leaf_key("tabs-shape"))
-            .attr("class", "shaped-tabs-shape")
-            .attr(TABS_SHAPE_ATTRIBUTE, "")
+            .attr("key", leaf_key(key))
+            .attr("class", class)
+            .attr(mark, "")
             .attr("aria-hidden", "true")
-    });
+    };
+    let shape = drawn.then(|| leaf("tabs-shape", "shaped-tabs-shape", TABS_SHAPE_ATTRIBUTE));
+    let fade = drawn.then(|| leaf("tabs-fade", "shaped-tabs-fade", TABS_FADE_ATTRIBUTE));
     let mut content = el::<_, State, Action>("div", panel)
         .attr("class", "shaped-tabs-panel")
         .attr("role", "tabpanel");
@@ -73,13 +82,15 @@ where
             None => content.attr("aria-labelledby", part(tab_part(at))),
         };
     }
-    with_ids(el::<_, State, Action>("div", (shape, strip, content)).attr(
-        "class",
-        match drawn {
-            true => "shaped-tabs",
-            false => "shaped-tabs-beside",
-        },
-    ))
+    with_ids(
+        el::<_, State, Action>("div", (shape, strip, fade, content)).attr(
+            "class",
+            match drawn {
+                true => "shaped-tabs",
+                false => "shaped-tabs-beside",
+            },
+        ),
+    )
 }
 
 fn without_accent(item: TabItem) -> TabItem {

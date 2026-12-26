@@ -52,11 +52,11 @@ where
             let view = crate::WindowDom::new(&dom, runner.mount());
             self.s.button_shapes.marks(&view, layout, moment)
         };
-        for (button, mark) in marks {
-            let name = cambium::attr_qual(cambium::BUTTON_WEARS_ATTRIBUTE);
+        for (node, name, mark) in marks {
+            let name = cambium::attr_qual(name);
             match mark {
-                Some(mark) => dom.borrow_mut().set_attribute(button, name, mark),
-                None => dom.borrow_mut().remove_attribute(button, name),
+                Some(mark) => dom.borrow_mut().set_attribute(node, name, mark),
+                None => dom.borrow_mut().remove_attribute(node, name),
             }
         }
     }

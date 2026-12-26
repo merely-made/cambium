@@ -11,6 +11,8 @@ use sprigging::{TabsPaint, TabsShapeLeaf};
 use tabard::theme::registry::{Mode, THEME_ID_MERELY, ThemeRegistry};
 use tabard::{Density, Motion, NamedLook, Strength, TabContour, TabLook};
 
+#[path = "shaped_tabs/moving.rs"]
+mod moving;
 #[path = "shaped_button/picture.rs"]
 mod picture;
 #[path = "shaped_tabs/places.rs"]
@@ -194,29 +196,6 @@ fn a_theme_sets_the_contour_and_without_one_it_is_uneven_facets() {
 }
 
 #[test]
-fn the_raised_part_slides_to_the_tab_that_is_selected_and_nothing_is_laid_out() {
-    let mut page = Setup::default().open(App::default());
-    let (from, to) = (span(&page, 1), span(&page, 3));
-    assert!(near(shown(&mut page).raised.unwrap(), from));
-    page.set_press_clock(1000.0);
-    page.update(|app| app.selected = 3);
-    page.set_press_clock(1000.0);
-    assert!(near(shown(&mut page).raised.unwrap(), from), "not yet");
-    let mut last = from[0];
-    for now in [1040.0, 1100.0, 1200.0] {
-        page.set_press_clock(now);
-        let work = page.relayout_profile();
-        assert!(!work.layout_rebuilt, "at {now}: {work:?}");
-        assert_eq!((work.layout_mutations, work.leaf_repaints), (0, 1));
-        let [left, _] = shown(&mut page).raised.unwrap();
-        assert!(left > last && left < to[0], "at {now}: {left}");
-        last = left;
-    }
-    page.set_press_clock(1240.0);
-    assert!(near(shown(&mut page).raised.unwrap(), to));
-}
-
-#[test]
 fn less_motion_and_none_raise_the_other_tab_at_once() {
     use cambium_genet_winit_host::{Motion as SystemMotion, Preferences};
     for (motion, system, at_once) in [
@@ -274,6 +253,34 @@ fn states_come_from_the_tabs() {
     let (x, y) = middle(&page, 2);
     page.click_at(x, y);
     assert_eq!(page.state().selected, 0, "it is disabled");
+}
+
+/// Ordinary tabs take a colour behind them under the pointer. A shaped one has its drawn tint.
+#[test]
+fn the_hover_colour_of_ordinary_tabs_is_not_behind_shaped_ones() {
+    let tokens = Setup::default().theme();
+    let tokens = tokens.css_custom_properties_for_mode(&Mode::Light).unwrap();
+    let (controls, shaped) = (cambium::CONTROLS_CSS, SHAPED_TABS_CSS);
+    for sheets in [[controls, shaped], [shaped, controls]] {
+        for (vertical, is_ordinary) in [(false, false), (true, true)] {
+            let app = App {
+                vertical,
+                ..App::default()
+            };
+            let sheet = format!("{tokens}\n{}\n{}", sheets[0], sheets[1]);
+            let mut page = Page::new(sheet, app, view as fn(&App) -> Child);
+            page.layout_at(600.0, 400.0);
+            let behind = |page: &Page| {
+                let tab = find(page, "tab", 2);
+                page.computed_value(tab, "background-color").unwrap()
+            };
+            let resting = behind(&page);
+            let (x, y) = middle(&page, 2);
+            page.move_to(x, y);
+            page.relayout();
+            assert_eq!(behind(&page) != resting, is_ordinary, "{resting}");
+        }
+    }
 }
 
 #[test]

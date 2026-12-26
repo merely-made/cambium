@@ -40,6 +40,15 @@
     height: 100%;
     pointer-events: none;
 }
+/* Over the strip, which shows here that it scrolls. */
+.shaped-tabs-fade {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: var(--cambium-shaped-tabs-height);
+    pointer-events: none;
+}
 .shaped-tabs > .tablist {
     display: flex;
     flex: none;
@@ -72,7 +81,9 @@
     cursor: pointer;
 }
 .shaped-tabs > .tablist > .tab:hover { color: var(--cambium-shaped-tabs-hover-text); }
-.shaped-tabs > .tablist > .tab.selected { color: var(--cambium-shaped-tabs-selected-text); }
+/* The host marks a tab until the raised part has come or gone. */
+.shaped-tabs > .tablist > .tab.selected:where(:not([data-cambium-tab-wears=ordinary])),
+.shaped-tabs > .tablist > .tab[data-cambium-tab-wears=selected] { color: var(--cambium-shaped-tabs-selected-text); }
 .shaped-tabs > .tablist > .tab[aria-disabled=true], .shaped-tabs .tab-main[aria-disabled=true] {
     color: var(--cambium-shaped-tabs-disabled-text);
     cursor: default;
