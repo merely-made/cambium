@@ -17,6 +17,7 @@ pub const MEASURED_SELECTORS: [&str; 0] = [];
 
 include!("shell.rs");
 include!("title_bar.rs");
+include!("shaped_button.rs");
 include!("workspace.rs");
 include!("command_menu_bar.rs");
 include!("status_bar.rs");
@@ -30,6 +31,7 @@ include!("controls.rs");
 pub const CONTROL_SHEETS: &[&ControlSheet] = &[
     &SHELL,
     &TITLE_BAR,
+    &SHAPED_BUTTON,
     &WORKSPACE,
     &COMMAND_MENU_BAR,
     &STATUS_BAR,

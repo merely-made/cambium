@@ -1,6 +1,7 @@
 mod button;
 mod field;
 mod form_field;
+mod shaped_button;
 mod text_input;
 mod toggle;
 
@@ -11,6 +12,11 @@ pub use field::{
     text_field_typed, textarea, textarea_typed,
 };
 pub use form_field::{FieldSpec, form_field, text_field_with};
+pub use shaped_button::{
+    BUTTON_LABEL_ATTRIBUTE, BUTTON_SHAPE_ATTRIBUTE, BUTTON_SHOWS_ATTRIBUTE, ButtonKind,
+    SHAPED_BUTTON_CSS, ShapedButton,
+    shaped_button, shaped_button_with,
+};
 pub(crate) use text_input::TextSnapshot;
 pub use text_input::{
     CaretAffinity, CaretMove, CaretPosition, CaretSelection, ClipboardCommand, Composition, MASK,

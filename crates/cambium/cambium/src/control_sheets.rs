@@ -76,6 +76,11 @@ mod tests {
                 crate::TITLE_BAR_CSS,
             ),
             (
+                &SHAPED_BUTTON,
+                include_str!("shaped_button.css"),
+                crate::SHAPED_BUTTON_CSS,
+            ),
+            (
                 &WORKSPACE,
                 include_str!("instrument.css"),
                 crate::INSTRUMENT_CSS,

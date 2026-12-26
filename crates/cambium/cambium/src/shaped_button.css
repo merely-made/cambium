@@ -1,0 +1,70 @@
+/* What the shape is drawn from. A theme sets the look; the host reads these from the button. */
+.shaped-button {
+    --shape-accent: var(--cambium-shaped-button-edge);
+    --shape-fill-color: var(--cambium-shaped-button-fill);
+    --shape-on-fill: var(--cambium-shaped-button-on-fill);
+    --shape-tint: var(--cambium-shaped-button-tint);
+    --shape-disabled: var(--cambium-shaped-button-disabled);
+    --shape-focus: var(--cambium-shaped-button-focus);
+    --shape-motion: var(--tabard-motion-1, 120ms);
+    --shape-slow-motion: var(--tabard-motion-2, 240ms);
+    position: relative;
+    z-index: 0;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: max-content;
+    margin: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    min-height: var(--cambium-shaped-button-min-height);
+    font-family: inherit;
+    font-size: inherit;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.shaped-button-ordinary {
+    --shape-contour: var(--tabard-button-ordinary-contour, brace);
+    --shape-edge: var(--tabard-button-ordinary-edge, ends);
+    --shape-fill: var(--tabard-button-ordinary-fill, none);
+    --shape-press: var(--tabard-button-ordinary-press, contract);
+    --shape-strength: var(--tabard-button-ordinary-strength, 0.55);
+    color: var(--cambium-shaped-button-ordinary-text);
+    padding: 0 var(--cambium-shaped-button-ordinary-padding);
+}
+.shaped-button-primary {
+    --shape-contour: var(--tabard-button-primary-contour, leaf);
+    --shape-edge: var(--tabard-button-primary-edge, inner);
+    --shape-fill: var(--tabard-button-primary-fill, solid);
+    --shape-press: var(--tabard-button-primary-press, contract);
+    --shape-strength: var(--tabard-button-primary-strength, 0.55);
+    color: var(--cambium-shaped-button-primary-text);
+    padding: 0 var(--cambium-shaped-button-primary-padding);
+}
+.shaped-button-toolbar {
+    --shape-contour: var(--tabard-button-toolbar-contour, leaf);
+    --shape-edge: var(--tabard-button-toolbar-edge, none);
+    --shape-fill: var(--tabard-button-toolbar-fill, none);
+    --shape-press: var(--tabard-button-toolbar-press, flood);
+    --shape-strength: var(--tabard-button-toolbar-strength, 0.55);
+    color: var(--cambium-shaped-button-toolbar-text);
+    padding: 0 var(--cambium-shaped-button-toolbar-padding);
+}
+.shaped-button[aria-disabled=true] {
+    color: var(--cambium-shaped-button-disabled);
+    cursor: default;
+}
+.shaped-button-shape {
+    position: absolute;
+    z-index: -1;
+    left: -8px;
+    top: -8px;
+    width: calc(100% + 16px);
+    height: calc(100% + 16px);
+    pointer-events: none;
+}
+.shaped-button-label { display: block; }

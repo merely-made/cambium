@@ -18,6 +18,7 @@ pub struct AttrValue(Value);
 enum Value {
     Text(String),
     Parts(Vec<Cow<'static, str>>),
+    LeafKey(Cow<'static, str>),
 }
 
 impl<T: Into<String>> From<T> for AttrValue {
@@ -37,23 +38,36 @@ pub fn parts<N: Into<Cow<'static, str>>>(names: impl IntoIterator<Item = N>) -> 
     AttrValue(Value::Parts(names.into_iter().map(Into::into).collect()))
 }
 
+/// The registry key of a leaf that a view draws for itself, made from the id its part would have.
+/// Such keys have their top bit set, which keeps them clear of the small ones an app counts out.
+pub(crate) fn leaf_key(name: impl Into<Cow<'static, str>>) -> AttrValue {
+    AttrValue(Value::LeafKey(name.into()))
+}
+
+fn hashed(id: &str) -> u64 {
+    let hash = id.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3)
+    });
+    hash | 1 << 63
+}
+
 impl AttrValue {
     pub(crate) fn text(&self) -> Option<&str> {
         match &self.0 {
             Value::Text(text) => Some(text),
-            Value::Parts(_) => None,
+            Value::Parts(_) | Value::LeafKey(_) => None,
         }
     }
 
     pub(crate) fn text_mut(&mut self) -> Option<&mut String> {
         match &mut self.0 {
             Value::Text(text) => Some(text),
-            Value::Parts(_) => None,
+            Value::Parts(_) | Value::LeafKey(_) => None,
         }
     }
 
     pub(crate) fn has_ids(&self) -> bool {
-        matches!(self.0, Value::Parts(_))
+        !matches!(self.0, Value::Text(_))
     }
 
     pub(crate) fn resolve(&self, ctx: &GenetCtx) -> Option<Cow<'_, str>> {
@@ -64,6 +78,7 @@ impl AttrValue {
                 let ids: Vec<_> = names.iter().map(|name| ctx.id_of(name)).collect();
                 Some(ids.join(" ").into())
             },
+            Value::LeafKey(name) => Some(hashed(&ctx.id_of(name)).to_string().into()),
         }
     }
 }

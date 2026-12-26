@@ -157,11 +157,11 @@ pub use setting_row_session::{
     SettingRowSession, SettingRowSnapshot,
 };
 pub use controls::{
-    CaretAffinity, CaretMove, CaretPosition, CaretSelection, CheckControl, CheckElement, Checkbox,
+    BUTTON_LABEL_ATTRIBUTE, BUTTON_SHAPE_ATTRIBUTE, BUTTON_SHOWS_ATTRIBUTE, ButtonKind, CaretAffinity, CaretMove, CaretPosition, CaretSelection, CheckControl, CheckElement, Checkbox,
     Checked, ClipboardCommand, Composition, FieldElement, FieldSpec, MASK, SECRET_ATTRIBUTE,
     SINGLE_LINE_FIELD_STYLE, SharedClipboard, TextCommand, TextField, TextFieldMode, TextInput,
     button, button_with, checkbox, checkbox_with, clipboard_command_from_key, field_element,
-    form_field, text_command_from_key, text_field, text_field_typed, text_field_with, textarea,
+    form_field, SHAPED_BUTTON_CSS, ShapedButton, shaped_button, shaped_button_with, text_command_from_key, text_field, text_field_typed, text_field_with, textarea,
     textarea_typed, toggle, toggle_with, word_ranges,
 };
 pub use backstep::{Clipboard, ClipboardError, MemoryClipboard, NoClipboard};
