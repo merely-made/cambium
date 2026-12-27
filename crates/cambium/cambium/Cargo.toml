@@ -17,6 +17,7 @@ persona-picker = ["dep:dramatis", "dep:identity"]
 frozen-table = ["dep:graphshell-client"]
 
 [dependencies]
+scenery = { git = "https://github.com/merely-made/scenograph.git", branch = "main", default-features = false }
 tracing = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 hodograph = { workspace = true }

@@ -12,15 +12,18 @@ where
     Kind: Clone + PartialEq + 'static,
     F: Fn(&mut State, GraphCanvasEvent<Id>) -> Output + 'static,
 {
+    let inset = swatch.node_radius + swatch.edge_width;
     graph_canvas_core(
         swatch,
         |event| event,
-        |event: WheelEvent| {
+        move |event: WheelEvent| {
             if event.delta.1 == 0.0 {
                 return None;
             }
             event.prevent_default();
+            let size = Size { width: event.size.0, height: event.size.1 };
             Some(GraphCanvasEvent::Zoom {
+                anchor: GraphViewport::default().unproject(event.local, size, inset),
                 factor: if event.delta.1 > 0.0 { 1.2 } else { 1.0 / 1.2 },
             })
         },

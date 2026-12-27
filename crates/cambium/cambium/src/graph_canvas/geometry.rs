@@ -85,23 +85,8 @@ pub(super) fn graph_position_at(
     inset: f32,
     local: (f32, f32),
 ) -> (f32, f32) {
-    let width = (size.width - 2.0 * inset).max(0.0);
-    let height = (size.height - 2.0 * inset).max(0.0);
-    let zoom = viewport.zoom.max(0.01);
-    let x = if width > 0.0 {
-        (local.0 - inset) / width
-    } else {
-        0.5
-    };
-    let y = if height > 0.0 {
-        (local.1 - inset) / height
-    } else {
-        0.5
-    };
-    (
-        ((x - 0.5 - viewport.pan.0) / zoom + 0.5).clamp(0.0, 1.0),
-        ((y - 0.5 - viewport.pan.1) / zoom + 0.5).clamp(0.0, 1.0),
-    )
+    let (x, y) = viewport.unproject(local, size, inset);
+    (x.clamp(0., 1.), y.clamp(0., 1.))
 }
 
 pub(super) fn graph_position_at_unclamped(
@@ -110,23 +95,7 @@ pub(super) fn graph_position_at_unclamped(
     inset: f32,
     local: (f32, f32),
 ) -> (f32, f32) {
-    let width = (size.width - 2.0 * inset).max(0.0);
-    let height = (size.height - 2.0 * inset).max(0.0);
-    let zoom = viewport.zoom.max(0.01);
-    let x = if width > 0.0 {
-        (local.0 - inset) / width
-    } else {
-        0.5
-    };
-    let y = if height > 0.0 {
-        (local.1 - inset) / height
-    } else {
-        0.5
-    };
-    (
-        (x - 0.5 - viewport.pan.0) / zoom + 0.5,
-        (y - 0.5 - viewport.pan.1) / zoom + 0.5,
-    )
+    viewport.unproject(local, size, inset)
 }
 
 pub(super) fn route_midpoint_segment(points: &[(f32, f32)]) -> Option<((f32, f32), (f32, f32))> {

@@ -10,6 +10,8 @@ repository.workspace = true
 publish = true
 
 [dependencies]
+sceno = { git = "https://github.com/merely-made/scenograph.git", branch = "main", default-features = false }
+scenery = { git = "https://github.com/merely-made/scenograph.git", branch = "main", default-features = false }
 paint_list_api.workspace = true
 accesskit = { workspace = true, features = ["serde"] }
 vello = { workspace = true }

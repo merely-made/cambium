@@ -89,9 +89,13 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
         let canvas_height = self.height as f32;
         let width = width.max(1.0).min(canvas_width);
         let height = height.max(1.0).min(canvas_height);
+        let rect = scenery::geometry::rect_centred(
+            sceno::Vec2::new(center.0, center.1),
+            sceno::Size2::new(width, height),
+        );
         Some(GraphCanvasNodeRegion {
-            left: (center.0 - width / 2.0).clamp(0.0, canvas_width - width),
-            top: (center.1 - height / 2.0).clamp(0.0, canvas_height - height),
+            left: rect.origin.x.clamp(0.0, canvas_width - width),
+            top: rect.origin.y.clamp(0.0, canvas_height - height),
             width,
             height,
         })
@@ -147,7 +151,9 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
                 });
             }
         }
-        let mut kept: Vec<LabelBox> = Vec::new();
+        use scenery::labels::{LabelSettings, LabelWish, Sides, place_labels};
+        let obstacles: Vec<_> = obstacles.into_iter().map(LabelBox::rect).collect();
+        let mut wishes = Vec::new();
         for index in order {
             let node = &self.graph.nodes[index];
             let (_, (x, y)) = positions[index];
@@ -164,48 +170,41 @@ impl<Id: PartialEq, Kind> GraphCanvasSwatch<Id, Kind> {
             }
             let preferred = self.label_placement(index);
             let explicit = self.label_placements.iter().any(|(id, _)| *id == node.id);
-            let mut candidates = vec![preferred];
-            if !explicit {
-                for side in [
-                    GraphLabelPlacement::Above,
-                    GraphLabelPlacement::Below,
-                    GraphLabelPlacement::Left,
-                    GraphLabelPlacement::Right,
-                ] {
-                    if side != preferred {
-                        candidates.push(side);
-                    }
-                }
-            }
-            let width = label_text_width(&self.label_text(index));
-            let choices: Vec<_> = candidates
-                .into_iter()
-                .filter_map(|placement| {
-                    let bounds = placement.bounds(x, y, clearance, canvas, width);
-                    ((explicit || bounds.width >= width.min(canvas.width))
-                        && bounds.width > 0.0
-                        && bounds.height > 0.0)
-                        .then_some(ResolvedGraphLabel { placement, bounds })
-                })
-                .collect();
-            let resolved = choices
-                .iter()
-                .find(|candidate| {
-                    !kept
-                        .iter()
-                        .chain(obstacles.iter())
-                        .any(|other| candidate.bounds.overlaps(*other))
-                })
-                .copied()
-                .or_else(|| {
-                    (!self.cull_labels)
-                        .then(|| choices.first().copied())
-                        .flatten()
-                });
-            if let Some(label) = resolved {
-                kept.push(label.bounds);
-            }
-            result[index] = resolved;
+            let side = preferred.side();
+            let sides = if explicit {
+                Sides::only(side)
+            } else {
+                Sides::starting(side)
+            };
+            wishes.push(LabelWish {
+                instance: sceno::InstanceId(index as u32),
+                body: sceno::Rect::new(sceno::Vec2::new(x, y), Default::default()),
+                text: sceno::Size2::new(
+                    label_text_width(&self.label_text(index)).min(canvas.width),
+                    14.,
+                ),
+                gap: clearance,
+                sides,
+                squeeze: explicit,
+            });
+        }
+        let settings = LabelSettings {
+            budget: wishes.len(),
+            look_past: 1,
+            spacing: 2.,
+            inside: true,
+            drop_crowded: self.cull_labels,
+        };
+        for label in place_labels(
+            wishes,
+            &obstacles,
+            sceno::Size2::new(canvas.width, canvas.height),
+            &settings,
+        ) {
+            result[label.instance.0 as usize] = Some(ResolvedGraphLabel {
+                placement: GraphLabelPlacement::from_side(label.side),
+                bounds: LabelBox::from_rect(label.rect),
+            });
         }
         result
     }

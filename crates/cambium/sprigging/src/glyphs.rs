@@ -130,13 +130,49 @@ impl Default for GraphViewport {
 }
 
 impl GraphViewport {
+    /// Keep an inner-frame anchor fixed at the zoom accepted by the host.
+    pub fn zoom_about(&mut self, anchor: (f32, f32), zoom: f32) {
+        if zoom == self.zoom || !zoom.is_finite() || zoom <= 0.0 {
+            return;
+        }
+        let size = Size {
+            width: 1.0,
+            height: 1.0,
+        };
+        let (leaf, mut camera) = self.leaf(size, 0.);
+        camera.zoom_about(sceno::Vec2::new(anchor.0, anchor.1), zoom);
+        let pan = leaf.pan_of(camera);
+        self.pan = (pan.x, pan.y);
+        self.zoom = camera.zoom;
+    }
+
+    fn leaf(self, size: Size, inset: f32) -> (scenery::unit::Leaf, scenery::Camera) {
+        let leaf = scenery::unit::Leaf {
+            inner: sceno::Size2::new(
+                (size.width - 2.0 * inset).max(0.),
+                (size.height - 2.0 * inset).max(0.),
+            ),
+            inset,
+        };
+        (
+            leaf,
+            leaf.camera(
+                sceno::Vec2::new(self.pan.0, self.pan.1),
+                self.zoom.max(0.01),
+            ),
+        )
+    }
+
     pub fn project(self, point: (f32, f32), size: Size, inset: f32) -> (f32, f32) {
-        let zoom = self.zoom.max(0.01);
-        let x = (point.0 - 0.5) * zoom + 0.5 + self.pan.0;
-        let y = (point.1 - 0.5) * zoom + 0.5 + self.pan.1;
-        let width = (size.width - 2.0 * inset).max(0.0);
-        let height = (size.height - 2.0 * inset).max(0.0);
-        (inset + x * width, inset + y * height)
+        let (leaf, camera) = self.leaf(size, inset);
+        let at = camera.to_screen(leaf.pixels(sceno::Vec2::new(point.0, point.1)));
+        (at.x, at.y)
+    }
+
+    pub fn unproject(self, at: (f32, f32), size: Size, inset: f32) -> (f32, f32) {
+        let (leaf, camera) = self.leaf(size, inset);
+        let point = leaf.unit_at(camera, sceno::Vec2::new(at.0, at.1));
+        (point.x, point.y)
     }
 }
 

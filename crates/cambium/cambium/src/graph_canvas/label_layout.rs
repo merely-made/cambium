@@ -10,6 +10,27 @@ impl GraphLabelPlacement {
         }
     }
 
+    pub(super) fn side(self) -> scenery::labels::LabelSide {
+        use scenery::labels::LabelSide;
+        match self {
+            Self::Above => LabelSide::Above,
+            Self::Below => LabelSide::Below,
+            Self::Left => LabelSide::Left,
+            Self::Right => LabelSide::Right,
+        }
+    }
+
+    pub(super) fn from_side(side: scenery::labels::LabelSide) -> Self {
+        use scenery::labels::LabelSide;
+        match side {
+            LabelSide::Above => Self::Above,
+            LabelSide::Below => Self::Below,
+            LabelSide::Left => Self::Left,
+            LabelSide::Right => Self::Right,
+        }
+    }
+
+    #[cfg(test)]
     pub(super) fn bounds(
         self,
         x: f32,
@@ -18,52 +39,42 @@ impl GraphLabelPlacement {
         canvas: Size,
         text_width: f32,
     ) -> LabelBox {
-        let width = text_width.min(canvas.width).max(0.0);
-        let height = 14.0_f32.min(canvas.height).max(0.0);
-        let centred_left = (x - width * 0.5).clamp(0.0, (canvas.width - width).max(0.0));
-        let centred_top = (y - height * 0.5).clamp(0.0, (canvas.height - height).max(0.0));
-        match self {
-            Self::Above => LabelBox {
-                left: centred_left,
-                top: (y - clearance - height).max(0.0),
-                width,
-                height,
-            },
-            Self::Below => LabelBox {
-                left: centred_left,
-                top: (y + clearance).min((canvas.height - height).max(0.0)),
-                width,
-                height,
-            },
-            Self::Left => {
-                let room = (x - clearance).clamp(0.0, width);
-                LabelBox {
-                    left: (x - clearance - room).max(0.0),
-                    top: centred_top,
-                    width: room,
-                    height,
-                }
-            },
-            Self::Right => {
-                let left = (x + clearance).min(canvas.width);
-                LabelBox {
-                    left,
-                    top: centred_top,
-                    width: (canvas.width - left).clamp(0.0, width),
-                    height,
-                }
-            },
-        }
+        use scenery::labels::{LabelWish, Sides, label_rect};
+        let wish = LabelWish {
+            instance: sceno::InstanceId(0),
+            body: sceno::Rect::new(sceno::Vec2::new(x, y), Default::default()),
+            text: sceno::Size2::new(text_width, 14.),
+            gap: clearance,
+            sides: Sides::only(self.side()),
+            squeeze: true,
+        };
+        LabelBox::from_rect(label_rect(
+            &wish,
+            self.side(),
+            sceno::Size2::new(canvas.width, canvas.height),
+            true,
+        ))
     }
 }
 
 impl LabelBox {
+    pub(super) fn from_rect(r: sceno::Rect) -> Self {
+        Self {
+            left: r.origin.x,
+            top: r.origin.y,
+            width: r.size.w,
+            height: r.size.h,
+        }
+    }
+    pub(super) fn rect(self) -> sceno::Rect {
+        sceno::Rect::new(
+            sceno::Vec2::new(self.left, self.top),
+            sceno::Size2::new(self.width, self.height),
+        )
+    }
+    #[cfg(test)]
     pub(super) fn overlaps(self, other: Self) -> bool {
-        const GAP: f32 = 2.0;
-        self.left < other.left + other.width + GAP
-            && other.left < self.left + self.width + GAP
-            && self.top < other.top + other.height + GAP
-            && other.top < self.top + self.height + GAP
+        scenery::geometry::rects_meet(self.rect(), other.rect(), 2.)
     }
 }
 

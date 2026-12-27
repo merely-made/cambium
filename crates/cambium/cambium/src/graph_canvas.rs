@@ -137,7 +137,9 @@ pub enum GraphCanvasEvent<Id> {
     Drag(GraphCanvasNodeDrag<Id>),
     RelationActivate(String),
     Pan { delta: (f32, f32) },
-    Zoom { factor: f32 },
+    /// Pointer in fractions of the inner leaf, before pan and zoom. Insets
+    /// can put the pointer outside 0..1, so the anchor is not clamped.
+    Zoom { factor: f32, anchor: (f32, f32) },
 }
 
 impl<Id> crate::Action for GraphCanvasEvent<Id> {}

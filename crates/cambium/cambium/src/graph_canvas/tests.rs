@@ -64,6 +64,7 @@ fn view(state: &State) -> TestView {
 struct ViewportState {
     pans: Vec<(f32, f32)>,
     zooms: Vec<f32>,
+    anchors: Vec<(f32, f32)>,
 }
 
 type ViewportView = Box<dyn AnyView<ViewportState, (), GenetCtx, GenetElement>>;
@@ -74,7 +75,10 @@ fn viewport_view(_state: &ViewportState) -> ViewportView {
         &swatch,
         |state: &mut ViewportState, event: GraphCanvasEvent<u8>| match event {
             GraphCanvasEvent::Pan { delta } => state.pans.push(delta),
-            GraphCanvasEvent::Zoom { factor } => state.zooms.push(factor),
+            GraphCanvasEvent::Zoom { factor, anchor } => {
+                state.zooms.push(factor);
+                state.anchors.push(anchor);
+            }
             _ => {},
         },
     ))
@@ -101,6 +105,14 @@ fn background_drag_pans_and_wheel_zooms() {
     runner.dispatch_wheel(canvas, WheelEvent::new((0.0, 3.0), (5.0, 5.0), size));
     runner.dispatch_wheel(canvas, WheelEvent::new((0.0, -3.0), (5.0, 5.0), size));
     assert_eq!(runner.state().zooms, vec![1.2, 1.0 / 1.2]);
+    let swatch = model(None, None);
+    let inset = swatch.node_radius + swatch.edge_width;
+    let size = Size { width: size.0, height: size.1 };
+    let mut view = GraphViewport { pan: (0.12, -0.3), zoom: 7.9 };
+    let before = view.unproject((5., 5.), size, inset);
+    view.zoom_about(runner.state().anchors[0], (view.zoom * 1.2).min(8.));
+    let after = view.project(before, size, inset);
+    assert!((after.0 - 5.).abs() < 0.001 && (after.1 - 5.).abs() < 0.001);
 }
 
 #[derive(Default)]
