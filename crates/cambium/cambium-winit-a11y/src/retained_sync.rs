@@ -204,7 +204,7 @@ impl A11yHost {
         let refused = |host: &mut Self, reason, issue: String| {
             host.clear_publication();
             eprintln!("[cambium-winit] accessibility publication refused: {issue}");
-            window.set_visible(true);
+            host.show_if_requested(window.as_ref());
             A11ySync {
                 requests: Vec::new(),
                 publication: A11yPublication::refused(host.adapter_state(), reason),

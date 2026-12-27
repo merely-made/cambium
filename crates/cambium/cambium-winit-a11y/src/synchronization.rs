@@ -110,7 +110,7 @@ impl A11yHost {
             Err((reason, issue)) => {
                 self.clear_publication();
                 eprintln!("[cambium-winit] accessibility publication refused: {issue}");
-                window.set_visible(true);
+                self.show_if_requested(window.as_ref());
                 return A11ySync {
                     requests,
                     publication: A11yPublication::refused(self.adapter_state(), reason),
@@ -146,7 +146,7 @@ impl A11yHost {
                     eprintln!("[cambium-winit] accessibility install failed: {e}");
                 },
             }
-            window.set_visible(true);
+            self.show_if_requested(window.as_ref());
         } else if let Err(error) = crate::forest_publisher::submit_root(&mut self.bridge, tree) {
             self.clear_publication();
             outcome = A11yPublicationOutcome::Refused {

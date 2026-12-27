@@ -341,6 +341,7 @@ where
     #[cfg(target_os = "windows")]
     pub(crate) snap_layout: Option<windows_snap::SnapLayoutBridge>,
     pub(crate) native_window: Option<Arc<dyn Window>>,
+    reveal_on_present: bool,
     pub(crate) resize_hint: Option<winit::window::ResizeDirection>,
     pub(crate) cadence: ClickCadence,
     pub(crate) presses: cambium_rootstock::PressCadence,
@@ -385,6 +386,7 @@ where
             #[cfg(target_os = "windows")]
             snap_layout: None,
             native_window: None,
+            reveal_on_present: false,
             resize_hint: None,
             cadence: ClickCadence::new(),
             presses: Default::default(),
@@ -909,6 +911,11 @@ where
         let surface = self.boot_surface(window.clone(), size.width.max(1), size.height.max(1))?;
         let mut a11y = A11yHost::new(self.a11y_waker());
         a11y.attach(window.clone())?;
+        #[cfg(target_os = "linux")]
+        {
+            self.reveal_on_present = x11_frame::is_x11(window.as_ref());
+            a11y.set_auto_show(!self.reveal_on_present);
+        }
         self.s.a11y = Some(Box::new(a11y));
         self.s.files = Some(Box::new(DialogFileChooser));
         self.s.shared.clipboard.get_or_insert_with(system_clipboard);
@@ -927,7 +934,7 @@ where
 
     pub(crate) fn first_frame(&mut self, restored: Option<WindowGeometry>) {
         self.redraw();
-        self.sync_a11y();
+        self.sync_after_redraw();
         #[cfg(target_os = "macos")]
         if let Some(window) = self.native_window.as_ref() {
             trace_owned_macos_window(window.as_ref(), "initial reveal");

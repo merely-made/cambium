@@ -74,9 +74,40 @@ impl Driver {
     }
 }
 
+#[cfg(target_os = "linux")]
+fn x11_map_state(window: &dyn Window) -> Option<x11rb::protocol::xproto::MapState> {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use x11rb::protocol::xproto::ConnectionExt as _;
+    let RawWindowHandle::Xlib(handle) = window.window_handle().unwrap().as_raw() else {
+        return None;
+    };
+    let (connection, _) = x11rb::connect(None).unwrap();
+    let xid = u32::try_from(handle.window).unwrap();
+    Some(
+        connection
+            .get_window_attributes(xid)
+            .unwrap()
+            .reply()
+            .unwrap()
+            .map_state,
+    )
+}
+
 impl ApplicationHandler for Driver {
     fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
         self.host.can_create_surfaces(event_loop);
+        // Hold the event loop here. The worker may finish, but its first
+        // frame cannot be accepted until the UI thread collects it.
+        #[cfg(target_os = "linux")]
+        if self.host.s.presentation_sequence == 0
+            && let Some(state) = x11_map_state(self.host.native_window.as_deref().unwrap())
+        {
+            assert_eq!(
+                state,
+                x11rb::protocol::xproto::MapState::UNMAPPED,
+                "X11 exposed an empty window before the first presentation"
+            );
+        }
     }
 
     fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
@@ -113,6 +144,13 @@ impl ApplicationHandler for Driver {
                         .is_some_and(|packet| packet.proposed_sequence == sequence)
             })
         {
+            return;
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(state) = x11_map_state(self.host.native_window.as_deref().unwrap())
+            && state != x11rb::protocol::xproto::MapState::VIEWABLE
+        {
+            // A window manager may finish mapping it on a later turn.
             return;
         }
         self.host

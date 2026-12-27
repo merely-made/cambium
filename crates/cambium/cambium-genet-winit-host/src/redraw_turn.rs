@@ -62,9 +62,26 @@ where
         false
     }
 
+    pub(crate) fn sync_after_redraw(&mut self) {
+        self.sync_a11y();
+        // X11 maps an empty black window if the accessibility bootstrap
+        // reveals it while the first native frame is still on the worker.
+        if self.reveal_on_present
+            && self.s.last_redraw_presentation.is_some()
+            && !self.s.hidden
+            && !self.s.close_requested
+            && let Some(window) = self.native_window.as_ref()
+        {
+            self.reveal_on_present = false;
+            window.set_visible(true);
+            // Mapping can discard the contents of an unmapped drawable.
+            window.request_redraw();
+        }
+    }
+
     pub(crate) fn finish_redraw_attempt(&mut self) {
         let a11y_started = std::time::Instant::now();
-        self.sync_a11y();
+        self.sync_after_redraw();
         if let Some(profile) = self.s.last_frame_profile.as_mut() {
             profile.a11y_us = a11y_started.elapsed().as_micros().min(u64::MAX as u128) as u64;
             profile.total_us = profile.total_us.saturating_add(profile.a11y_us);

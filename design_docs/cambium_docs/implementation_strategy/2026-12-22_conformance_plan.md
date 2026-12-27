@@ -569,6 +569,14 @@ U4 in `graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-06
 
 **Done when:** a hundred requests against an unchanged window project it at most once; a window with an unchanged leaf skips composition as one without does; a window nobody has asked about composes nothing; and all three are asserted by counting projections, with timings in the receipts.
 
+**Linux X11, 2026-12-27.** A cold graphics cache can leave the first
+frame pending well after the accessibility adapter is ready. The desktop
+host installs the accessible window root immediately and maps the X11
+window after the first successful presentation. It requests a redraw on
+mapping. The [native input test](../../../crates/cambium/cambium-genet-winit-host/src/headed_tests/input_snapshot.rs)
+checks the window on the X server before collection and after presentation,
+then exercises input against the displayed frame.
+
 ### CF13. Machine acceptance on native and web
 
 - **Windows:** a UI Automation client in its own process opens a disclosure, picks a `select` option, types into a field, steps a slider and closes a dialog in the catalog, reading each result back.

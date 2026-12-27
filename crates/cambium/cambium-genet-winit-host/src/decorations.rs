@@ -199,8 +199,10 @@ where
         match command {
             WindowCommand::Resize(..) => {},
             WindowCommand::Show => {
-                window.set_visible(true);
-                window.set_minimized(false);
+                if !self.reveal_on_present {
+                    window.set_visible(true);
+                    window.set_minimized(false);
+                }
                 window.request_redraw();
                 self.s.hidden = false;
             },

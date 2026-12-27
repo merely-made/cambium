@@ -7,6 +7,15 @@ use x11rb::wrapper::ConnectionExt as _;
 
 const GTK_FRAME_EXTENTS: &[u8] = b"_GTK_FRAME_EXTENTS";
 
+pub(crate) fn is_x11(window: &dyn Window) -> bool {
+    window.window_handle().is_ok_and(|handle| {
+        matches!(
+            handle.as_raw(),
+            RawWindowHandle::Xlib(_) | RawWindowHandle::Xcb(_)
+        )
+    })
+}
+
 fn device_extents(insets: AppFrameInsets, layout_scale: f64) -> [u32; 4] {
     let device = insets.scaled(layout_scale);
     [device.left, device.right, device.top, device.bottom]

@@ -12,6 +12,18 @@ fn window_root() -> TreeUpdate {
 }
 
 impl A11yHost {
+    /// By default, installing the adapter reveals the window. A host that
+    /// owns the reveal can install the same accessible root while hidden.
+    pub fn set_auto_show(&mut self, auto_show: bool) {
+        self.auto_show = auto_show;
+    }
+
+    pub(super) fn show_if_requested(&self, window: &dyn Window) {
+        if self.auto_show {
+            window.set_visible(true);
+        }
+    }
+
     pub(super) fn bootstrap_native_window(&mut self) {
         if self.installed {
             return;
@@ -30,7 +42,7 @@ impl A11yHost {
                 eprintln!("[cambium-winit] accessibility window bootstrap failed: {error}");
             },
         }
-        window.set_visible(true);
+        self.show_if_requested(window.as_ref());
     }
 }
 
