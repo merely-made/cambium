@@ -429,3 +429,13 @@ section, with Genet 0cc5ea12ae0 and Netrender 5296b447, Windows, debug build:
 - With a fresh cache, `a_given_back_output_is_painted_over_and_matches_a_new_one`
   exceeded the five-second GPU wait on both the earlier and updated builds.
   Both passed when repeated with the same cache.
+- [Genet ff99fbb9](https://github.com/merely-made/genet/commit/ff99fbb9eda1e54221ff898f966c7136ed71ddfb)
+  keeps letter positions stable across changes of colour. The first blocking
+  draw on a CPU adapter now allows 30 seconds for shader startup by default.
+  Later draws and hardware adapters keep the five-second wait.
+- With that revision, the same Linux workspace run started with an empty Mesa
+  cache and passed 2,570 tests with 34 ignored. Five X11 window tests and both
+  all-feature catalog tests passed separately.
+- In a fresh process with its own empty cache, the output
+  reuse test passed in 7.68 s. A second process using that cache passed in
+  1.75 s. Both runs used lavapipe on one CPU.
