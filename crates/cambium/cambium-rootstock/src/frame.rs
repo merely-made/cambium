@@ -117,16 +117,20 @@ struct SpriggingSource<'a> {
 }
 
 impl SpriggingSource<'_> {
-    fn leaf_commands(&self, key: u64) -> Option<Vec<PaintCmd>> {
+    fn leaf_commands(
+        &self,
+        key: u64,
+        images: &mut Vec<paint_list_api::ImageResource>,
+    ) -> Option<Vec<PaintCmd>> {
         if let Some(plan) = self.portable {
             return plan
                 .commands(key)
                 .or_else(|| self.producers.contains(key).then(Vec::new))
-                .or_else(|| self.rendered.get(key).map(<[_]>::to_vec));
+                .or_else(|| self.rendered.commands_with_images(key, images));
         }
         self.producers
             .commands(key)
-            .or_else(|| self.rendered.get(key).map(<[_]>::to_vec))
+            .or_else(|| self.rendered.commands_with_images(key, images))
     }
 }
 
@@ -160,7 +164,7 @@ where
         lw: f32,
         lh: f32,
         portable: Option<&crate::producer::registry::PortablePlan>,
-    ) -> Option<genet_livery::LiveryPaintList> {
+    ) -> Option<PaintEnvelope> {
         let focused = self
             .focused_overlay()
             .map(|(node, caret, selection)| (node, (!self.s.away).then_some(caret), selection));
@@ -174,28 +178,28 @@ where
             producers: &self.s.shared.producers,
             portable,
         };
+        let mut images = Vec::new();
         let mut list = layout.emit_paint_list_with_leaves(
             &view,
             DeviceIntSize::new(lw as i32, lh as i32),
             focused,
-            |key| source.leaf_commands(key),
+            |key| source.leaf_commands(key, &mut images),
             |_| None,
         );
         let now = crate::Instant::now();
         let fade = &self.s.scrollbar_fade;
         let calm = self.s.preferences.motion == crate::Motion::Reduced;
         let cursor = self.s.cursor;
-        let dragging = self
-            .s
-            .scrollbar_drag
-            .map(|drag| (drag.target, drag.axis));
+        let dragging = self.s.scrollbar_drag.map(|drag| (drag.target, drag.axis));
         let alpha = |target| {
             let alpha = fade.alpha(target, now);
             if calm { alpha.ceil() } else { alpha }
         };
         let covers = |container| covers::covers(runner, (&dom_ref, &view), layout, container);
         layout.append_scrollbars_with_state(&view, &mut list, cursor, dragging, &alpha, &covers);
-        Some(list)
+        let mut envelope = paint_envelope(&list);
+        envelope.images.extend(images);
+        Some(envelope)
     }
 
     pub fn capture_portable(
@@ -243,11 +247,7 @@ where
         let list = self
             .emit_paint_list(width, height, Some(&plan))
             .ok_or(PortableCaptureError::MissingLayout)?;
-        let capture = self
-            .s
-            .shared
-            .producers
-            .admit_portable(plan, paint_envelope(&list))?;
+        let capture = self.s.shared.producers.admit_portable(plan, list)?;
         if let Some((profile, plan_started, assembly_started)) = timing {
             profile.portable_producer_plan_us =
                 elapsed_us(assembly_started.duration_since(plan_started));
@@ -264,10 +264,9 @@ where
         Option<(PaintEnvelope, paint_list_render::TranslatedDisplayList)>,
         paint_list_render::TranslationError,
     > {
-        let Some(list) = self.emit_paint_list(lw, lh, None) else {
+        let Some(envelope) = self.emit_paint_list(lw, lh, None) else {
             return Ok(None);
         };
-        let envelope = paint_envelope(&list);
         let mut translated =
             paint_list_render::translate_envelope_with_external_textures(&envelope)?;
         if let Err(error) = self

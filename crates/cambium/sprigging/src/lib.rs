@@ -61,6 +61,7 @@ pub struct Size {
 
 pub struct PaintCx<'a> {
     cmds: &'a mut Vec<PaintCmd>,
+    images: Vec<paint_list_api::ImageResource>,
     scene: Option<vello::Scene>,
     size: Size,
 }
@@ -69,6 +70,7 @@ impl<'a> PaintCx<'a> {
     pub fn new(cmds: &'a mut Vec<PaintCmd>, size: Size) -> Self {
         Self {
             cmds,
+            images: Vec::new(),
             scene: None,
             size,
         }
@@ -353,6 +355,7 @@ struct RenderedLeaf {
     lifetime: LeafLifetime,
     size: Size,
     splice: Vec<PaintCmd>,
+    images: Vec<paint_list_api::ImageResource>,
     scene: Option<vello::Scene>,
     epoch: u64,
 }
@@ -438,8 +441,10 @@ impl LeafRegistry<u64> {
             let mut cx = PaintCx::new(&mut cmds, size);
             leaf.paint(&mut cx);
             let scene = cx.take_scene().or(prior_scene);
+            let images = cx.images;
             let entry = match scene {
                 Some(scene) => RenderedLeaf {
+                    images: Vec::new(),
                     lifetime,
                     size,
                     splice: vec![PaintCmd::DrawExternalTexture(ExternalTextureItem {
@@ -455,6 +460,7 @@ impl LeafRegistry<u64> {
                     epoch,
                 },
                 None => RenderedLeaf {
+                    images,
                     lifetime,
                     size,
                     splice: match check_splice(&cmds) {
@@ -478,6 +484,8 @@ impl LeafRegistry<u64> {
         painted
     }
 }
+
+mod images;
 
 pub struct Swatch {
     pub color: ColorF,

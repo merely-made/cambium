@@ -33,7 +33,7 @@ where
         let (list, marks) =
             layout.emit_marked_paint_list(&view, size, |key| match drawn.get(key) {
                 Some(drawn) => Some(drawn.to_vec()),
-                None => source.leaf_commands(key),
+                None => source.leaf_commands(key, &mut Vec::new()),
             });
         let envelope = PaintEnvelope::from_list(&list);
         Some((envelope.commands, marks))

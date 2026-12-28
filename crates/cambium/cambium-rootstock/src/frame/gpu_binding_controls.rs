@@ -152,11 +152,10 @@ impl sprigging::Leaf for UnresolvedLeaf {
     }
 }
 
-#[test]
-fn actual_host_missing_gpu_binding_refuses_all_capture_forms_once_and_keeps_authority() {
+fn leaf_host(leaf: Box<dyn sprigging::Leaf>) -> Host<App, Logic, Child> {
     let mut state: HostState<App, Logic, Child> = HostState::new();
     state.shared.sheet = "custom-leaf { display:block;width:8px;height:6px; }".into();
-    state.shared.leaves.insert(7, Box::new(UnresolvedLeaf));
+    state.shared.leaves.insert(7, leaf);
     state.runner = Some(Runner::new(
         Rc::new(RefCell::new(ScriptedDom::new())),
         root as Logic,
@@ -173,6 +172,12 @@ fn actual_host_missing_gpu_binding_refuses_all_capture_forms_once_and_keeps_auth
         wake,
     );
     host.relayout(8.0, 6.0);
+    host
+}
+
+#[test]
+fn actual_host_missing_gpu_binding_refuses_all_capture_forms_once_and_keeps_authority() {
+    let mut host = leaf_host(Box::new(UnresolvedLeaf));
     let list = host.emit_paint_list(8.0, 6.0, None).unwrap();
     assert!(list.commands().iter().any(|command| matches!(command,
         PaintCmd::DrawExternalTexture(item) if item.texture_key == 7 && item.content_generation == Some(1))));
@@ -220,4 +225,103 @@ fn actual_host_missing_gpu_binding_refuses_all_capture_forms_once_and_keeps_auth
         format!("{:?}", after.commands()),
         format!("{:?}", list.commands())
     );
+}
+
+struct Photo;
+impl sprigging::Leaf for Photo {
+    fn measure(&mut self, _: sprigging::SizeHint, _: sprigging::SizeHint) -> sprigging::Size {
+        sprigging::Size {
+            width: 8.,
+            height: 6.,
+        }
+    }
+    fn paint(&mut self, cx: &mut sprigging::PaintCx<'_>) {
+        use paint_list_api::{
+            AlphaType, ColorF, IdNamespace, ImageItem, ImageKey, ImageRendering, ImageResource,
+        };
+        let key = ImageKey(IdNamespace(0), 1);
+        let item = ImageItem {
+            placement: CommonPlacement::new(LayoutRect::new(
+                LayoutPoint::zero(),
+                LayoutPoint::new(8., 6.),
+            )),
+            image_key: key,
+            image_rendering: ImageRendering::Auto,
+            alpha_type: AlphaType::Alpha,
+            color: ColorF::new(1., 1., 1., 1.),
+        };
+        for n in [0, 4, 5] {
+            let pixels = ImageResource {
+                key,
+                width: 1,
+                height: 1,
+                data: Arc::new(vec![255; n]),
+            };
+            assert_eq!(cx.draw_image(item.clone(), pixels), n == 4);
+        }
+    }
+    fn paint_dirty(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn leaf_image_keys_are_local_until_they_share_a_frame() {
+    let mut registry = sprigging::LeafRegistry::default();
+    let mut leaves = sprigging::RenderedLeaves::new();
+    for key in [7, 8] {
+        registry.insert(key, Box::new(Photo));
+    }
+    registry.render_into(
+        |_| {
+            Some(sprigging::Size {
+                width: 8.,
+                height: 6.,
+            })
+        },
+        &mut leaves,
+    );
+    let mut images = Vec::new();
+    for key in [8, 7] {
+        let commands = leaves.commands_with_images(key, &mut images).unwrap();
+        let mut keys = commands.iter().filter_map(|cmd| match cmd {
+            PaintCmd::DrawImage(item) => Some(item.image_key),
+            _ => None,
+        });
+        assert_eq!(keys.next(), Some(images.last().unwrap().key));
+        assert!(keys.next().is_none());
+    }
+    assert_ne!(images[0].key, images[1].key);
+    assert_eq!(leaves.images(7)[0].key, leaves.images(8)[0].key);
+}
+
+#[test]
+fn only_current_leaf_images_reach_native_and_portable_frames() {
+    let mut host = leaf_host(Box::new(Photo));
+    for expected in [1, 1, 0] {
+        if expected == 0 {
+            host.s
+                .shared
+                .leaves
+                .insert(7, Box::new(BorderLeaf(Default::default())));
+        }
+        host.relayout(8., 6.);
+        let (envelope, native) = host.emit_native_scene(8., 6.).unwrap().unwrap();
+        assert_eq!(envelope.images.len(), expected);
+        let portable = crate::CheckedCapture::new(host.capture_portable().unwrap())
+            .unwrap()
+            .translate()
+            .unwrap();
+        for scene in [native.scene, portable.scene] {
+            assert_eq!(
+                scene
+                    .ops
+                    .iter()
+                    .filter(|op| matches!(op, netrender::SceneOp::Image(_)))
+                    .count(),
+                expected
+            );
+            assert_eq!(scene.image_sources.len(), expected);
+        }
+    }
 }

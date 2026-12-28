@@ -305,39 +305,19 @@ where
                 continue;
             }
             seen.push(key);
-            match self.s.shared.leaf_fragments.get(&key) {
-                Some((_, e)) if *e == epoch => {},
-                Some(&(id, _)) => {
-                    let fragment =
-                        paint_list_render::translate_paint_cmds_to_fragment(splice, &[], &[])
-                            .map_err(|error| LeafFragmentAdmissionError::Translation {
-                                key,
-                                epoch,
-                                error,
-                            })?;
-                    renderer
-                        .try_update_fragment(id, fragment)
-                        .map_err(|error| LeafFragmentAdmissionError::Retained {
-                            key,
-                            epoch,
-                            error,
-                        })?;
-                    self.s.shared.leaf_fragments.insert(key, (id, epoch));
-                },
-                None => {
-                    let fragment =
-                        paint_list_render::translate_paint_cmds_to_fragment(splice, &[], &[])
-                            .map_err(|error| LeafFragmentAdmissionError::Translation {
-                                key,
-                                epoch,
-                                error,
-                            })?;
-                    let id = renderer.try_register_fragment(fragment).map_err(|error| {
-                        LeafFragmentAdmissionError::Retained { key, epoch, error }
-                    })?;
-                    self.s.shared.leaf_fragments.insert(key, (id, epoch));
-                },
+            let prior = self.s.shared.leaf_fragments.get(&key).copied();
+            if prior.is_some_and(|(_, e)| e == epoch) {
+                continue;
             }
+            let images = self.s.shared.rendered.images(key);
+            let fragment = paint_list_render::translate_paint_cmds_to_fragment(splice, &[], images)
+                .map_err(|error| LeafFragmentAdmissionError::Translation { key, epoch, error })?;
+            let id = match prior {
+                Some((id, _)) => renderer.try_update_fragment(id, fragment).map(|_| id),
+                None => renderer.try_register_fragment(fragment),
+            }
+            .map_err(|error| LeafFragmentAdmissionError::Retained { key, epoch, error })?;
+            self.s.shared.leaf_fragments.insert(key, (id, epoch));
         }
         let stale: Vec<u64> = self
             .s
