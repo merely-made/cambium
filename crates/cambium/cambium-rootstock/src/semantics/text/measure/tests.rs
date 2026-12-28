@@ -171,7 +171,8 @@ impl Page {
                 assert!(
                     close(left, expected.x)
                         && close(width, expected.width)
-                        && close(shape.rect.y, expected.y),
+                        && close(shape.rect.y, expected.y)
+                        && close(shape.rect.height, expected.height),
                     "{bytes:?}: {expected:?} in {shape:?}"
                 );
             }

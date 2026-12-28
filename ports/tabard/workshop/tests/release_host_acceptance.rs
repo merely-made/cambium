@@ -140,9 +140,10 @@ fn release_production_preview_semantics_follow_native_bindings_and_geometry() {
         host.layout_at(width, height);
         host.prepare_frame();
         host.relayout();
-        let (tree, map) = host.a11y_tree();
+        let projection = host.semantic_projection();
         for snippet in ["The leaves hold yesterday's weather", "Every path begins"] {
-            let (id, preview) = tree
+            let (id, _) = projection
+                .tree
                 .nodes
                 .iter()
                 .find(|(_, node)| {
@@ -150,9 +151,13 @@ fn release_production_preview_semantics_follow_native_bindings_and_geometry() {
                         && node.label().is_some_and(|label| label.contains(snippet))
                 })
                 .unwrap_or_else(|| panic!("native producer preview missing: {snippet}"));
-            let bounds = preview.bounds().expect("preview accessibility bounds");
+            // AccessKit nodes carry local bounds. Compare both boxes in window coordinates.
+            let bounds = projection
+                .absolute_bounds(*id)
+                .expect("preview accessibility bounds");
             assert!(bounds.x1 > bounds.x0 && bounds.y1 > bounds.y0);
-            let dom_node = map
+            let dom_node = projection
+                .dom_targets
                 .get(id)
                 .expect("producer semantics routes to its retained owner");
             let painted = host.painted_rect(*dom_node).expect("producer owner paints");

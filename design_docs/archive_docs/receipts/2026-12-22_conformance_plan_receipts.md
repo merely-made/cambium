@@ -410,3 +410,22 @@ section, with Genet 0cc5ea12ae0 and Netrender 5296b447, Windows, debug build:
   drawing (520 px in Woodshed) it scrolled by the 2 px of its border, and took the first turn of the
   wheel. A part inside its border scrolls now, and nothing does where the drawing fits. A test in
   `touch_and_scroll.rs` has a drawing of 300 px in places of 310, 300 and 160 px.
+
+## 2026-12-28
+
+- Reproduced all 11 Linux failures at `ce7d53af`. All 11 passed after the
+  fixes, both separately and in the workspace with `ae30be71` included.
+- [Genet 215e5bfb](https://github.com/merely-made/genet/commit/215e5bfb6f69279a8dbf2595c0319cb3f7259aa6)
+  gives carets and accessibility the same line boxes as selection. Moving
+  inline text preserves its width and height until paint. The two retained
+  layout tests still compare every paint command with a fresh layout.
+- Tabard checks preview bounds in window coordinates at both widths.
+  Regenerating the narrow and regular catalogs changed only the left
+  positions of crowded nodes 1, 5 and 9 by 0.000004 px in each.
+- On Linux X11 with lavapipe, one CPU and 3 GiB, `cargo test --workspace
+  --locked --no-fail-fast` passed 2,570 tests with 34 ignored and a warm
+  Mesa cache. Five native window tests and both all-feature catalog tests
+  passed separately.
+- With a fresh cache, `a_given_back_output_is_painted_over_and_matches_a_new_one`
+  exceeded the five-second GPU wait on both the earlier and updated builds.
+  Both passed when repeated with the same cache.

@@ -198,8 +198,8 @@ impl OwnedLayout {
 }
 
 impl TextPlane<'_> {
-    /// The letters of several texts in the order of their bytes, without the line breaks. One pass
-    /// over the window's text finds them all.
+    /// The letters of several texts in byte order, without the line breaks. Carets and
+    /// accessibility follow selection lines even when the font extends outside a line.
     pub fn letters(self, texts: &[&LaidText<'_>]) -> Vec<Vec<Letter>> {
         let mut letters = vec![Vec::new(); texts.len()];
         let mut owners = HashMap::new();
@@ -212,7 +212,7 @@ impl TextPlane<'_> {
             return letters;
         }
         let mut last = None;
-        for cluster in self.fragments.text_clusters() {
+        for cluster in self.fragments.selection_clusters() {
             let owner = match last {
                 Some((node, owner)) if node == cluster.node => owner,
                 _ => owners.get(&cluster.node).copied(),
@@ -274,7 +274,7 @@ impl TextPlane<'_> {
         let before = holder(byte.checked_sub(1), text.previous(byte));
         let after = holder(Some(byte), text.next(byte));
         let mut found = [None, None];
-        for cluster in self.fragments.text_clusters() {
+        for cluster in self.fragments.selection_clusters() {
             let bytes = |start: usize| start + cluster.range.start..start + cluster.range.end;
             let letter = |start| Letter {
                 bytes: bytes(start),
