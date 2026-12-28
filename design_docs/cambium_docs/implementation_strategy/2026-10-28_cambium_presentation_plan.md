@@ -1,5 +1,8 @@
 # Cambium presentation: browser tenants, UA widgets, portable tiles and operator presence
 
+**Status 2026-12-28.** [Gemini Pelt](#q6-gemini-pelt) is planned.
+Turnstone owns the build choices and browser acceptance.
+
 **Status:** 2026-12-24: in progress. Borders the renderer cannot draw are drawn solid (D5, landed). The second browser viewport (V1, D4) landed on 2026-12-21. Browser acceptance belongs to Turnstone. Previous review, 2026-12-08: in progress; no phase here is recorded as done. The composition plan is archived: its P0 to P5 are implemented and P6's machine-checkable part is met on macOS (2026-11-20); what it left open is under "Received from the composition plan". The raster retention plan is archived with R8 complete; its open items are under "Received from the raster retention plan". D1 to D3 (2026-11-21) are ruled and unbuilt. This plan retains the browser-tenant, UA-widget, portable-tile and operator-presence residue cut on 2026-10-28. Browser presentation tenants are built and qualified within their recorded scopes; overlay roots P0–P2 retired with their substrate and P3–P6 remain unstarted. Turnstone already supplies the retained whole-pane owner used by the settings pilot; broader portable-tile and headed acceptance remain below. Operator presence still lacks a live host/source.
 
 Revised 2026-12-08 against graphshell host code: status brought up to date; the composition and raster retention plans' open items received below; citations of the 2026-10-28 archive now name Mere's archive by path, where those plans are; `PortableKeyed`'s file and workbench's version corrected.
@@ -68,6 +71,42 @@ presentation. Diagnostic collection and exact-frame qualification remain in
 the diagnostics plan (`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-10-28_diagnostics_and_accessibility_plan.md`).
 
 ## Phases
+
+### Q6. Gemini Pelt
+
+Use one desktop shell to exercise the builds in
+`turnstone/design_docs/2026-08-03_turnstone_engine_adoption_plan.md`
+under “Pelt build prototypes”. Start with Q6. Keep build names in the
+application. The controller consumes the host's available transports,
+registered readers, effective settings and fallback policy.
+
+1. In [Pelt core](../../../ports/pelt/core/src/workspace.rs), test
+   `PeltRegistries::choose` with just Gemtext and with an empty registry.
+   Allow a host to omit the fallback document engine. Apply the same
+   availability checks to automatic and pinned choices. Return Inker's
+   typed decision, including a terminal refusal, before creating a
+   destination controller. Preserve the current page and its history on
+   refusal. Keep an explicit fallback working for existing callers.
+2. Separate the common window, input, accessibility and presentation
+   dependencies in the [desktop manifest](../../../ports/pelt/desktop/Cargo.toml)
+   from Livery registration in the
+   [workspace viewer](../../../ports/pelt/desktop/workspace_viewer.rs).
+   Check the [core features](../../../ports/pelt/core/Cargo.toml) too.
+   Compose the same viewer with Gemtext alone and then with Markdown.
+   The selected features must control registration and the dependency graph.
+3. Carry host loading through `PeltWorkspace` and `PeltContent`.
+   Let the host admit each address before fetching and select a reader
+   after it knows the response type. Feed progress, trust prompts and
+   results back to the originating load. Keep a blocked link distinct
+   from an unavailable reader in the window and its accessibility tree.
+   Keep external launch a host decision.
+
+**Done when** [workspace tests](../../../ports/pelt/desktop/workspace_viewer/tests.rs)
+cover a disabled pin, missing reader, held-body re-selection, late result
+after Stop, and Back/Forward and Reload on successful loads. Run the
+existing mixed viewer and held Gemtext checks as controls. Verify that
+both Q6 windows use the same navigation, scrolling and accessible link
+actions. A test-only viewer cannot stand in for the ordinary window.
 
 ### V1. A second browser viewport (2026-12-21)
 
@@ -273,6 +312,12 @@ frame; none is built, and no phase is sized yet (open question 14).
 15. Added 2026-12-08: raster retention R4 names Isocosm's products (VTT, Eponym, Wing). Does that phase stay with Cambium presentation, received below, or move to Isocosm's plans?
 
 ## Findings
+
+- 2026-12-28. The [Gemtext receipt](../../../ports/pelt/desktop/smolweb_glue.rs)
+  supplies a body directly to a controller. In the workspace viewer,
+  `smolweb` adds multiple registrations, and both the route policy and
+  registry fallback name Livery. The held example cannot establish that
+  a browser works with Livery absent.
 
 - 2026-12-24, fixed the same day: windows of one `run_windows` app that
   animate at the same time did not share the frames. One frame is in flight
