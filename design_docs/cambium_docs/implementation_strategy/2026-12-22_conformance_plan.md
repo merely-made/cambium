@@ -672,6 +672,12 @@ Inker's and Graphshell's fixes are on their mains. Isocosm's is not needed any m
   revealing a child, resizing, drawing and dragging a thumb, and deciding which words can
   be reached. Test the left end of an overflowing right-to-left panel through each input.
   Links: area accessibility · summary Rootstock uses Genet's range and direction to reach the left end of right-to-left content
+- **D10. Investigate the missing Turnstone checks separately (Mark, 2026-12-29).**
+  Refines D1 for the two D7 failures only: "Authorize a separate Turnstone investigation into both failures and a rerun, after checking ownership".
+  Check who owns the affected files before investigating the second window that
+  stops presenting and the Inspector that stays at Ready when asked to save.
+  Rerun the affected scripts and count checks at the requested states.
+  Links: area accessibility · amends conformance D1 · summary investigate Turnstone's second window and source saving separately and rerun the missed checks
 
 ## Calls Mark has not made
 
@@ -701,6 +707,10 @@ The project's coordinator, another Claude, settled these two on 2026-12-23. Neit
   reports missing envelopes. Its Workshop has low-contrast focus marks on the
   light and dark buttons. These are findings in the apps, not a list of callers
   broken by changing Genet (D1). A script can fail its own assertions separately.
+- D7 is incomplete. All Workshop captures ran, but the Turnstone shell stopped
+  presenting after a second window opened, and the Inspector stayed at Ready when
+  asked to save the source. These prevent checking later states. Neither failure
+  has been traced to Cambium. D10 carries both into a separate Turnstone investigation.
 
 2026-12-28:
 
@@ -854,7 +864,7 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
-- 2026-12-29: Fixed panels keep their position and hit targets. A scroll need not start on the left. The catalog and the web mirror pass without the old tab and table exceptions. D6 to D9 record Mark's answers.
+- 2026-12-29: Fixed panels keep their position and hit targets. A scroll need not start on the left. The catalog and the web mirror pass without the old tab and table exceptions (24e655df). Turnstone's independent overrides landed in 87c11315. D6 to D9 record Mark's answers.
 
 - 2026-12-26: The checker finds words that are cut off and words that lie over each other (WCAG 1.4.4 and 1.4.12), also with the wider spacing that a reader may set. A slider's pins and the interaction history are corrected by it. With `MANDRAKE_SURVEY=1` any script of an app checks the window at each of its pictures and tells what it finds.
 - 2026-12-26: CF13 and the rest of CF7 and CF8 landed on main. Scripts work the catalog from outside on Windows, Linux and macOS and in Chromium, and what they found is corrected: a screen reader on Linux and macOS hears where the focus is, and a window on macOS says that it has the keyboard only when it does. Everything reads from right to left as well. A list or menu at the edge of the window opens where it can be seen. Two new rules look for states that only colour shows and for what no scrolling reaches. Pelt's toolbar, tabs, dividers and drawers take the keyboard.

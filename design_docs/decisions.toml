@@ -203,6 +203,13 @@ source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformanc
 area = "accessibility"
 summary = "Rootstock uses Genet's range and direction to reach the left end of right-to-left content"
 
+[decisions."conformance D10"]
+title = "Investigate the missing Turnstone checks separately (Mark, 2026-12-29)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md"
+area = "accessibility"
+summary = "investigate Turnstone's second window and source saving separately and rerun the missed checks"
+amends = ["conformance D1"]
+
 [decisions."mere-title-bar D1"]
 title = "Two histories (Mark, 2026-12-13)"
 source = "design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md"

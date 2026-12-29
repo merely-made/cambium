@@ -505,3 +505,24 @@ remaining 26 checks were not passes: several scripts stopped presenting frames
 after tearing out a pane, others needed local page or custody fixtures, and
 `session_saving` closed without writing its receipt. Workshop's three captures
 above are separate, not shell lint.
+
+Rechecking with Turnstone a79b5e42 plus the D6 changes recovered three checks
+in `browsing_trail_native` using loopback pages and one in `session_saving` by
+ending the run just after its only capture, before Close. For each script, counting
+the run with the most paired checks gives 351 of 373 (349 ordinary captures and
+both extra checks), 52,073 reported occurrences. Of 91 shell scripts, 81 reached
+every check. Apart from the lint output, 61 reported other failures.
+
+The remaining 22 checks were not reached. Nine scripts stopped presenting after
+opening a second window (12 checks); `frame_lens_accessibility` stopped at 40
+frames, recording repeated draws without a presentation. In `r1_source_keep_seed`
+the inspector still said Ready after waiting 600 frames for Saved, with 10 captures
+to go. Clicking the named button instead of looking for a row also failed to save.
+
+#### Turnstone settings
+
+The settings tests passed on X-PC and O-PC (147 each), and again on Windows
+after merging 5f601e84. This kept the assertions on the adaptive Map toggle.
+In an empty Windows profile, selecting Reduced and applying it kept contrast
+and text size on the system setting and stored the motion override. The three
+captures before selection, before Apply and afterwards were nonblank.
