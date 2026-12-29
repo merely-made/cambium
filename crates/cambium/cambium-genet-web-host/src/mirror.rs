@@ -70,6 +70,55 @@ pub fn plan(projection: &SemanticProjection, scale: f32) -> Vec<MirrorNode> {
     source.lower_children(root, place)
 }
 
+/// Keep the named region for a canvas that has no main landmark of its own.
+/// A main landmark cannot be nested inside the host's region.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(crate) fn root_role(nodes: &[MirrorNode]) -> &'static str {
+    fn has_main(nodes: &[MirrorNode]) -> bool {
+        nodes
+            .iter()
+            .any(|node| node.role() == Some("main") || has_main(&node.children))
+    }
+    if has_main(nodes) { "group" } else { "region" }
+}
+
+fn description_list(children: &[MirrorNode]) -> bool {
+    // A dl can wrap each term and its definitions in a div.
+    !children.is_empty()
+        && children.iter().all(|child| match child.role() {
+            Some("term" | "definition") => true,
+            None | Some("generic" | "presentation" | "none") => description_list(&child.children),
+            _ => false,
+        })
+}
+
+/// ARIA only admits tabs in a tab list. Keep their close buttons in order immediately
+/// after it. Their boxes are relative to the list or to a wrapper around a tab and
+/// its close button. The canvas, action targets and tab stops do not change.
+fn after_tabs(parent: &mut MirrorNode, mut offset: [f32; 2], buttons: &mut Vec<MirrorNode>) {
+    if let Some([x, y, ..]) = parent.rect {
+        offset[0] += x;
+        offset[1] += y;
+    }
+    parent.children.retain_mut(|child| {
+        match child.role() {
+            Some("button") => {
+                if let Some([x, y, ..]) = &mut child.rect {
+                    *x += offset[0];
+                    *y += offset[1];
+                }
+                buttons.push(std::mem::take(child));
+                return false;
+            },
+            None | Some("generic" | "group" | "presentation" | "none") => {
+                after_tabs(child, offset, buttons);
+            },
+            _ => {},
+        }
+        true
+    });
+}
+
 struct Source<'a> {
     nodes: HashMap<NodeId, &'a Node>,
     actions: &'a HashMap<NodeId, cambium_rootstock::ProducedAction>,
@@ -94,12 +143,22 @@ fn translation(node: &Node) -> [f64; 2] {
 
 impl Source<'_> {
     fn lower_children(&self, parent: &Node, place: Place) -> Vec<MirrorNode> {
-        let children = parent.children().iter();
+        let mut children = Vec::with_capacity(parent.children().len());
+        for &id in parent.children() {
+            let Some(node) = self.nodes.get(&id).filter(|node| !node.is_hidden()) else {
+                continue;
+            };
+            let mut child = self.lower(id, node, place);
+            if node.role() == Role::TabList {
+                let mut buttons = Vec::new();
+                after_tabs(&mut child, [0.0, 0.0], &mut buttons);
+                children.push(child);
+                children.extend(buttons);
+            } else {
+                children.push(child);
+            }
+        }
         children
-            .filter_map(|id| self.nodes.get(id).map(|node| (*id, *node)))
-            .filter(|(_, node)| !node.is_hidden())
-            .map(|(id, node)| self.lower(id, node, place))
-            .collect()
     }
 
     fn lower(&self, id: NodeId, node: &Node, place: Place) -> MirrorNode {
@@ -125,7 +184,11 @@ impl Source<'_> {
             set: node.size_of_set().or(place.set),
         };
         let children = self.lower_children(node, within);
-        let role = aria_role(node.role());
+        let role = match aria_role(node.role()) {
+            // A description list contains terms and definitions, not ARIA list items.
+            Some("list") if description_list(&children) => Some("group"),
+            role => role,
+        };
         let mut attrs = Vec::new();
         if let Some(role) = role {
             attrs.push(("role", role.to_owned()));
@@ -293,6 +356,65 @@ pub fn aria_role(role: Role) -> Option<&'static str> {
         Role::PasswordInput => Some("textbox"),
         Role::EditableComboBox => Some("combobox"),
         _ => document_session_api::a11y::accesskit_aria_role(role),
+    }
+}
+
+#[cfg(test)]
+mod structure_tests {
+    use super::*;
+    use cambium_rootstock::{LeafRegistry, OwnedLayout, ProducerRegistry, project_semantics};
+    use genet_scripted_dom::ScriptedDom;
+    use layout_dom_api::LayoutDomMut as _;
+
+    fn rendered(html: &str) -> Vec<MirrorNode> {
+        let mut dom = ScriptedDom::new();
+        let root = dom.document();
+        dom.set_inner_html(root, html);
+        let layout = OwnedLayout::new(&dom, &[""], 600.0, 400.0, &[], &Default::default());
+        let projection = project_semantics(
+            &WindowDom::document(&dom),
+            &layout,
+            &LeafRegistry::new(),
+            &ProducerRegistry::new(),
+            None,
+        );
+        plan(&projection, 1.0)
+    }
+
+    #[test]
+    fn close_buttons_keep_their_positions_and_targets_after_the_list() {
+        let plan = rendered(
+            "<div role=tablist style='margin:12px'>\
+             <div style='margin:4px'><span role=tab tabindex=0>Map</span>\
+             <button data-cambium-focusable=true tabindex=0 aria-label='Close Map' style='position:absolute;left:100px;top:40px'>x</button></div>\
+             <span role=tab tabindex=-1>Notes</span><button aria-label='Close Notes'>x</button></div>\
+             <button>New tab</button>",
+        );
+        assert_eq!(plan.len(), 4);
+        assert_eq!(plan[0].role(), Some("tablist"));
+        assert_eq!(plan[1].text.as_deref(), Some("Close Map"));
+        assert_eq!(plan[2].text.as_deref(), Some("Close Notes"));
+        let [x, y, ..] = plan[1].rect.unwrap();
+        assert_eq!([x, y], [100.0, 40.0]);
+        assert!(plan[1].focusable);
+        assert!(presses(&plan).contains_key(&plan[1].id));
+    }
+
+    #[test]
+    fn main_is_a_top_level_landmark_and_description_lists_keep_their_roles() {
+        let catalog = rendered("<main><dl><dt>Links</dt><dd>12</dd></dl></main>");
+        assert_eq!(root_role(&catalog), "group");
+        let facts = &catalog[0].children[0];
+        assert_eq!(facts.role(), Some("group"));
+        assert_eq!(facts.children[0].role(), Some("term"));
+        assert_eq!(facts.children[1].role(), Some("definition"));
+
+        let wrapped = rendered("<dl><div><dt>Links</dt><dd>12</dd></div></dl>");
+        assert_eq!(wrapped[0].role(), Some("group"));
+        let ordinary = rendered("<ul><li>Links</li></ul>");
+        assert_eq!(root_role(&ordinary), "region");
+        assert_eq!(ordinary[0].role(), Some("list"));
+        assert_eq!(ordinary[0].children[0].role(), Some("listitem"));
     }
 }
 

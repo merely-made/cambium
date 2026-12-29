@@ -124,8 +124,7 @@ fn build_axis_bars(
         let track_y = cy + SCROLLBAR_INSET;
         let track_h = (ch - SCROLLBAR_INSET * 2.0 - corner).max(SCROLLBAR_MIN_THUMB);
         let content_h = ch + range.1;
-        let thumb_h = ((ch / content_h) * track_h)
-            .clamp(SCROLLBAR_MIN_THUMB, track_h);
+        let thumb_h = ((ch / content_h) * track_h).clamp(SCROLLBAR_MIN_THUMB, track_h);
         let travel = (track_h - thumb_h).max(0.0);
         let ratio = (offset.1 / range.1).clamp(0.0, 1.0);
         let thumb_y = track_y + ratio * travel;
@@ -146,8 +145,7 @@ fn build_axis_bars(
         let track_y = cy + ch - SCROLLBAR_THICKNESS - SCROLLBAR_INSET;
         let track_w = (cw - SCROLLBAR_INSET * 2.0 - corner).max(SCROLLBAR_MIN_THUMB);
         let content_w = cw + range.0;
-        let thumb_w = ((cw / content_w) * track_w)
-            .clamp(SCROLLBAR_MIN_THUMB, track_w);
+        let thumb_w = ((cw / content_w) * track_w).clamp(SCROLLBAR_MIN_THUMB, track_w);
         let travel = (track_w - thumb_w).max(0.0);
         let ratio = (offset.0 / range.0).clamp(0.0, 1.0);
         let thumb_x = track_x + ratio * travel;
@@ -218,7 +216,9 @@ pub(crate) fn parse_css_color(value: &str) -> Option<ColorF> {
         if let Some(pct) = part.strip_suffix('%') {
             pct.parse::<f32>().ok().map(|v| (v / 100.0).clamp(0.0, 1.0))
         } else {
-            part.parse::<f32>().ok().map(|v| (v / 255.0).clamp(0.0, 1.0))
+            part.parse::<f32>()
+                .ok()
+                .map(|v| (v / 255.0).clamp(0.0, 1.0))
         }
     };
     let r = channel(parts[0])?;
@@ -293,8 +293,7 @@ fn is_single_line_text_control<D: LayoutDom<NodeId = NodeId>>(dom: &D, node: Nod
     if !is_field {
         return false;
     }
-    dom.attribute(node, &ns, &LocalName::from("aria-multiline"))
-        != Some("true")
+    dom.attribute(node, &ns, &LocalName::from("aria-multiline")) != Some("true")
 }
 
 impl OwnedLayout {
@@ -322,7 +321,16 @@ impl OwnedLayout {
             };
             let range = element_scroll_range(dom, &self.styles, &self.fragments, node);
             let offset = self.element_scroll.get(&node).copied().unwrap_or_default();
-            build_axis_bars(ScrollTarget::Element(node), rect, axes, offset, range, &mut out);
+            let min = self.scroll_minimum(node, range);
+            let position = (offset.0 - min.0, offset.1 - min.1);
+            build_axis_bars(
+                ScrollTarget::Element(node),
+                rect,
+                axes,
+                position,
+                range,
+                &mut out,
+            );
         });
         out
     }
@@ -336,7 +344,7 @@ impl OwnedLayout {
     ) -> impl Fn(ScrollTarget) -> bool {
         let hit = std::cell::LazyCell::new(move || self.hit_test(dom, x, y));
         let holds = move |around: NodeId, node: NodeId| {
-            std::iter::successors(Some(node), |at| dom.parent(*at)).any(|at| at == around)
+            node == around || self.holders(node).any(|at| at == around)
         };
         move |target| match target {
             ScrollTarget::Document => true,
@@ -414,24 +422,23 @@ impl OwnedLayout {
     ) -> bool {
         match target {
             ScrollTarget::Document => {
-                let before = self.viewport_scroll;
-                let range = self.window_range();
-                match axis {
-                    ScrollAxis::Horizontal => self.viewport_scroll.0 = value.clamp(0.0, range.0),
-                    ScrollAxis::Vertical => self.viewport_scroll.1 = value.clamp(0.0, range.1),
-                }
-                self.viewport_scroll != before
+                let (x, y) = self.viewport_scroll;
+                self.scroll_page_to(match axis {
+                    ScrollAxis::Horizontal => (value, y),
+                    ScrollAxis::Vertical => (x, value),
+                })
             },
             ScrollTarget::Element(node) => {
                 let (scrolls_x, scrolls_y) = scroll_axes(&self.styles, node);
                 let range = element_scroll_range(dom, &self.styles, &self.fragments, node);
                 let current = self.element_scroll.get(&node).copied().unwrap_or_default();
+                let min = self.scroll_minimum(node, range);
                 let next = match axis {
                     ScrollAxis::Horizontal if scrolls_x => {
-                        (value.clamp(0.0, range.0), current.1)
+                        (min.0 + value.clamp(0.0, range.0), current.1)
                     },
                     ScrollAxis::Vertical if scrolls_y => {
-                        (current.0, value.clamp(0.0, range.1))
+                        (current.0, min.1 + value.clamp(0.0, range.1))
                     },
                     _ => current,
                 };
@@ -459,9 +466,9 @@ impl OwnedLayout {
             _ => ScrollAxis::Vertical,
         };
         let mut candidates: Vec<ScrollTarget> = Vec::new();
-        let push_ancestors = |start: Option<NodeId>, out: &mut Vec<ScrollTarget>| {
-            let mut cursor_node = start;
-            while let Some(node) = cursor_node {
+        let push_holders = |start: Option<NodeId>, out: &mut Vec<ScrollTarget>| {
+            let holders = start.into_iter().flat_map(|node| self.holders(node));
+            for node in start.into_iter().chain(holders) {
                 let axes = scroll_axes(&self.styles, node);
                 let matches = match axis {
                     ScrollAxis::Horizontal => axes.0,
@@ -473,12 +480,11 @@ impl OwnedLayout {
                         out.push(target);
                     }
                 }
-                cursor_node = dom.parent(node);
             }
         };
-        push_ancestors(focused, &mut candidates);
+        push_holders(focused, &mut candidates);
         let hit = self.hit_test(dom, cursor.0, cursor.1);
-        push_ancestors(hit, &mut candidates);
+        push_holders(hit, &mut candidates);
         if !candidates.contains(&ScrollTarget::Document) {
             candidates.push(ScrollTarget::Document);
         }

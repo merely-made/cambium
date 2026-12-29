@@ -439,3 +439,69 @@ section, with Genet 0cc5ea12ae0 and Netrender 5296b447, Windows, debug build:
 - In a fresh process with its own empty cache, the output
   reuse test passed in 7.68 s. A second process using that cache passed in
   1.75 s. Both runs used lavapipe on one CPU.
+
+### 2026-12-28: CF13, on Cambium 5a7db2f8 with local changes
+
+- O-PC, Chromium with Genet 215e5bfb and Netrender 5296b447: all 27 catalog
+  and 126 actions checks passed separately on WebGPU, portable and WebGL.
+  axe-core 4.14.1, verified against the npm package integrity before use, went
+  from eight findings to none on the catalog mirror. The browser named all three
+  close buttons, Tab reached Close Map and Delete removed Map and its button.
+  The actions page previously compared the shadow against a pixel of the Preferences
+  lettering (red 29). Bare ground beside the card gave 250 against 183 in the shadow.
+- X-PC, Xvfb with xfwm4, lavapipe, a private session bus and the test settings portal,
+  Genet d7f73376: 20 of 20 AT-SPI checks passed. A previous attempt lost the app
+  during an AT-SPI lookup. The repeat allowed a longer D-Bus response time and
+  retried stale lookups, without repeating actions. Four of five headed tests passed
+  on the first run with the XKB library available. `one_core` missed the first frame
+  with a cold cache and passed on the repeat.
+
+### 2026-12-29: CF4, CF7, CF8 and CF13, Cambium 5b049b12 with local changes
+
+- X-PC: the baseline and the change to which boxes move together ran the same 66
+  labelled steps (the earlier 62 plus the newer steps). Excluding setup, both gave
+  624 boxes laid out incrementally and 16,037 in whole layouts, with eight rejected
+  scroll batches. On Genet 28ab1d9 the candidate gave 780 and 10,143, with five
+  rejected batches. All three had 435 boxes restyled and 1,163 mutations. The last
+  comparison includes changes in Genet and cannot isolate the effect of Rootstock.
+- Windows: Genet's tests for the containing block of an out-of-flow percentage,
+  empty fixed-width content, longest menu line, moving text and table reuse passed,
+  including `a_table_that_moves_by_whole_pixels_is_reused`. On X-PC the dialog
+  and outside-press checks both failed with the new tests on the baseline. After
+  the change all seven popover tests passed.
+- O-PC, Genet 28ab1d9: the Windows workspace passed 2,587 tests, 34 ignored.
+  The catalog and shaped tabs passed separately on both O-PC and X-PC (5 and 33).
+  These cover both ordinary widths, 320 px, larger and more widely spaced text,
+  right-to-left layout, themes and densities. X-PC's workspace run passed 2,580,
+  failed two and ignored 34 before correcting the shaped-tab control. The other
+  failure, Pelt's `livery_child_accessibility_text_values_are_namespaced_stale_safe_and_submit_forms`,
+  also failed at the submit click on unchanged 5b049b12 with the same dependencies.
+- On Windows UI Automation passed 18 and 32 checks. Chromium repeated 27 catalog
+  and 126 actions checks on each of WebGPU, portable and WebGL, including axe-core
+  4.14.1 on the catalog. All passed. On X-PC all five headed tests and the 28 web
+  mirror tests passed. The catalog passed all 20 AT-SPI checks on a private X
+  display with the test settings portal. The macOS result above was not repeated.
+
+#### Application survey
+
+The existing captures and the additional runs use a disposable profile per script.
+Equal messages after replacing numbers count once in the fourth column. The last
+column counts scripts that reported failure, separately from the checker's findings.
+
+| Application | Scripts | Windows checked | Distinct messages | Occurrences | Scripts reporting failure |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Hocket | 5 | 16 | 147 | 1,144 | 3 |
+| Redshank | 12 | 56 | 464 | 2,636 | 2 |
+| Woodshed | 35 | 152 | 3,641 | 20,904 | 21 |
+| Cleromancy | 19 | 118 | 302 | 4,641 | 17 |
+| Knot | 29 | 111 | 157 | 2,231 | 13 |
+| Turnstone Workshop | 2 | 3 | 68 | 191 | 0 |
+
+Turnstone's first Windows sweep used the scripts and shell from 58b86b71.
+Of 373 shell checks, 347 returned findings (345 at captures and both without a
+capture). They reported 51,935 occurrences. The short sample at the start of each
+report included `MissingEnvelope`. This does not identify every finding. The
+remaining 26 checks were not passes: several scripts stopped presenting frames
+after tearing out a pane, others needed local page or custody fixtures, and
+`session_saving` closed without writing its receipt. Workshop's three captures
+above are separate, not shell lint.

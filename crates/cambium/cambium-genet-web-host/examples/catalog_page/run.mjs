@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { drive } from "../browser.mjs";
 
-const codes = { Enter: 13, Tab: 9, ArrowDown: 40, ArrowRight: 39, ArrowLeft: 37 };
+const codes = { Enter: 13, Delete: 46, Tab: 9, ArrowDown: 40, ArrowRight: 39, ArrowLeft: 37 };
 
 await drive("catalog-page", async ({ check, colours, computed, evaluate, key, send, settle, until }) => {
   await until("!!at('button', 'Node details')");
@@ -97,4 +97,24 @@ await drive("catalog-page", async ({ check, colours, computed, evaluate, key, se
       ({ id, nodes }) => nodes.map((node) => id + ': ' + node.html.slice(0, 160))))`);
     check("axe-core finds nothing", [], faults);
   }
+
+  const strip = "at('tablist', 'With close buttons')";
+  check("the close buttons follow the tab list in order", ["Close Letter", "Close Map", "Close Receipt"],
+    await evaluate(`(() => {
+      const list = ${strip};
+      const names = [];
+      for (let button = list.nextElementSibling; button?.getAttribute("role") === "button"; button = button.nextElementSibling)
+        names.push(button.getAttribute("aria-label") ?? button.textContent);
+      return names;
+    })()`));
+  const { spoken } = await computed();
+  check("the browser names all three close buttons", [true, true, true],
+    ["Letter", "Map", "Receipt"].map(name => !!spoken("button", "Close " + name)));
+  await focus("tab", "Map");
+  await press("Tab");
+  check("Tab reaches the open tab's close button", "Close Map", await holds());
+  await focus("tab", "Map");
+  await press("Delete");
+  check("Delete removes the tab and its button", [false, false],
+    await evaluate(`[!!at('tab', 'Map'), !!at('button', 'Close Map')]`));
 });

@@ -56,6 +56,9 @@ impl OwnedLayout {
                 .unwrap_or_else(|| self.copy_input_planes());
         }
         self.input_planes.writable = None;
+        Rc::get_mut(&mut self.fragments)
+            .expect("writable fragments")
+            .set_page_scroll(self.viewport_scroll);
     }
 
     pub(super) fn captures_input_planes(&self) -> bool {

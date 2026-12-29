@@ -144,7 +144,7 @@ impl PresentedInput {
         if !self.dom.is_live(field) || !x.is_finite() || !y.is_finite() {
             return None;
         }
-        let (nested_x, nested_y) = ancestor_scroll(&self.dom, field, &self.element_scroll);
+        let (nested_x, nested_y) = ancestor_scroll(&self.fragments, &self.element_scroll, field);
         let (own_x, own_y) = self.element_scroll.get(&field).copied().unwrap_or_default();
         Some((
             x + self.viewport_scroll.0 + nested_x + own_x,

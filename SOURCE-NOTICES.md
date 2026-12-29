@@ -241,6 +241,8 @@ SPDX-License-Identifier: MPL-2.0
 - `crates/cambium/cambium-rootstock/src/owned_layout/construction.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/graph_label_tests.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/hidden_panel_tests.rs`
+- `crates/cambium/cambium-rootstock/src/owned_layout/holders.rs`
+- `crates/cambium/cambium-rootstock/src/owned_layout/holders/tests.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/incremental_tests.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/incremental_tests/sidebar.rs`
 - `crates/cambium/cambium-rootstock/src/owned_layout/input_planes.rs`

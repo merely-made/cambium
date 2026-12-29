@@ -214,7 +214,7 @@ impl OwnedLayout {
         } else {
             0
         };
-        self.clamp_viewport_scroll();
+        self.scroll_page_to(self.viewport_scroll);
         self.clamp_element_scroll(dom);
         self.generation = self.generation.saturating_add(1);
     }

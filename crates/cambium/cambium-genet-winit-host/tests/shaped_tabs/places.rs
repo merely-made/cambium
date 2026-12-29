@@ -175,7 +175,7 @@ fn long_names_get_shorter_before_the_strip_scrolls() {
 /// Also with the spacing that a reader may set by WCAG 1.4.12.
 #[test]
 fn in_a_small_window_short_names_stay_whole() {
-    let cut = |names: &[&'static str]| {
+    let cut = |names: &[&'static str], extra: &str| {
         let names = names.to_vec();
         let app = App {
             names,
@@ -183,14 +183,16 @@ fn in_a_small_window_short_names_stay_whole() {
         };
         let spaced = "main { width:240px !important; } \
             * { letter-spacing:0.12em !important; word-spacing:0.16em !important; }";
-        let mut page = ring::with_more(spaced, app);
+        let mut page = ring::with_more(&format!("{spaced} {extra}"), app);
         page.layout_at(480.0, 200.0);
         let report = page.conformance(&[]);
         let words = report.findings.iter();
         words.filter(|found| found.rule == Rule::Words).count()
     };
-    assert_eq!(cut(&MANY[..11]), 0);
-    assert_eq!(cut(&LONG), LONG.len(), "the test can tell");
+    let clip = ".shaped-tabs > .tablist .shaped-tab-label { text-overflow:clip !important; }";
+    assert_eq!(cut(&MANY[..11], clip), 0);
+    assert_eq!(cut(&LONG, ""), 0, "dots announce a shortened name");
+    assert_eq!(cut(&LONG, clip), LONG.len(), "unmarked cuts are still found");
 }
 
 /// Nothing past the left edge can be scrolled to.

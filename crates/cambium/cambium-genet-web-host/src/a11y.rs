@@ -417,7 +417,9 @@ impl Accessibility for DomAccessibility {
             }
         }
         let mut live = HashSet::new();
-        if self.write(&root, plan, &mut live).is_err() {
+        if root.set_attribute("role", mirror::root_role(plan)).is_err()
+            || self.write(&root, plan, &mut live).is_err()
+        {
             self.clear_publication();
             return A11ySync {
                 requests: Vec::new(),

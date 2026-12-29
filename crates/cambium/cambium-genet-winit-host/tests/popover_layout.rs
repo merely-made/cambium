@@ -1,6 +1,6 @@
 use cambium::{
-    AnyView, GenetCtx, GenetElement, POPOVER_CSS, Popover, PopoverPlacement, PopoverState, button,
-    el, popover,
+    AnswerKind, AnyView, CONTROLS_CSS, Dialog, DialogAnswer, GenetCtx, GenetElement, POPOVER_CSS,
+    Popover, PopoverPlacement, PopoverState, button, dialog, el, popover,
 };
 use cambium_genet_winit_host::{Harness, Init, inert_hooks};
 use genet_scripted_dom::{NodeId, ScriptedDom};
@@ -26,7 +26,14 @@ fn root(case: &Case) -> Child {
         Popover::new("Open", &state)
             .with_placement(case.placement)
             .with_trigger_attr("id", "trigger"),
-        |_: &mut Case, _| {},
+        |case: &mut Case, event| {
+            let mut state = PopoverState {
+                open: case.open,
+                return_focus: false,
+            };
+            state.apply(event);
+            case.open = state.open;
+        },
         || Some(Box::new(el("div", "Panel").attr("style", "width:160px; height:40px;")) as Child),
     );
     Box::new(el(
@@ -54,11 +61,26 @@ fn find(dom: &ScriptedDom, node: NodeId, name: &str, value: &str) -> Option<Node
         .find_map(|child| find(dom, child, name, value))
 }
 
+/// A long page that asks something.
+fn asks(case: &Case) -> Child {
+    let yes = DialogAnswer::new("yes", "Yes", AnswerKind::Main);
+    let ask = Dialog::new("Go on?").with_answers([yes]);
+    let ask = case
+        .open
+        .then(|| dialog(&ask, (), |case: &mut Case, _| case.open = false));
+    let page = el("div", "A long page").attr("style", "height:1500px;");
+    Box::new(el("div", (page, ask)))
+}
+
 fn host(case: Case, sheet: &str) -> Harness<Case, Logic, Child> {
+    host_of(root, case, sheet)
+}
+
+fn host_of(logic: Logic, case: Case, sheet: &str) -> Harness<Case, Logic, Child> {
     let mut host = Harness::with_hooks(
         Init {
             state: case,
-            logic: root as Logic,
+            logic,
             sheet: format!("{POPOVER_CSS}{sheet}"),
             fonts: Vec::new(),
             images: Vec::new(),
@@ -203,4 +225,39 @@ fn a_panel_opens_inside_a_window_that_is_scrolled_and_stays_put() {
     host.update(|case| case.toolbar = "display:flex; width:1300px; padding-left:800px;");
     near(moved(&host), by, "the panel beside its trigger");
     assert_eq!(host.viewport_scroll(), scrolled);
+}
+
+const FAR_DOWN: Case = Case {
+    placement: PopoverPlacement::BelowStart,
+    toolbar: "display:flex; padding:700px 0;",
+    open: false,
+};
+
+#[test]
+fn a_press_anywhere_in_a_window_that_is_scrolled_closes_a_popover() {
+    let mut host = host(FAR_DOWN, "");
+    host.wheel_at(10.0, 10.0, 0.0, 650.0);
+    let scrolled = host.viewport_scroll();
+    assert_eq!(scrolled, (0.0, 650.0));
+    for at in [(5.0, 5.0), (750.0, 390.0)] {
+        host.update(|case| case.open = true);
+        let layer = rect_in(&host, "class", "popover-dismiss");
+        assert_eq!(layer, (0.0, 0.0, 800.0, 400.0));
+        host.click_at(at.0, at.1);
+        assert!(!host.state().open, "a press at {at:?}");
+    }
+    assert_eq!(host.viewport_scroll(), scrolled);
+}
+
+#[test]
+fn a_dialog_opens_in_the_middle_of_a_window_that_is_scrolled() {
+    let mut host = host_of(asks, FAR_DOWN, CONTROLS_CSS);
+    host.wheel_at(10.0, 10.0, 0.0, 700.0);
+    let scrolled = host.viewport_scroll();
+    assert_eq!(scrolled, (0.0, 700.0));
+    host.update(|case| case.open = true);
+    let (x, y, width, height) = rect_in(&host, "class", "dialog");
+    near(x + width / 2.0, 400.0, "its middle across");
+    near(y + height / 2.0, 200.0, "its middle down");
+    assert_eq!(host.viewport_scroll(), scrolled, "its focus is in view");
 }

@@ -31,7 +31,7 @@ body { margin: 0; min-width: 420px; }
 .password-field-show { box-sizing:border-box; flex:none; }
 .password-field-show[aria-pressed="true"] { background-color:var(--cambium-password-field-shown-background, var(--tabard-color-surface-hover, #e8eef8)); border-color:var(--cambium-password-field-shown-border, var(--tabard-color-accent, var(--tabard-color-primary, #3568b8))); }
 .progress { display:flex; flex-direction:column; gap:var(--cambium-progress-gap, var(--tabard-space-2, 0.25rem)); min-width:0; }
-.progress-words { display:flex; gap:var(--cambium-progress-words-gap, var(--tabard-space-5, 0.75rem)); justify-content:space-between; }
+.progress-words { display:flex; flex-wrap:wrap; gap:var(--cambium-progress-gap, var(--tabard-space-2, 0.25rem)) var(--cambium-progress-words-gap, var(--tabard-space-5, 0.75rem)); justify-content:space-between; }
 .progress-label { color:var(--cambium-progress-label-text, var(--tabard-color-text, #202733)); min-width:0; }
 .progress-amount { color:var(--cambium-progress-amount-text, var(--tabard-color-text-dim, #5d6879)); flex:none; }
 .progress-bar { background-color:var(--cambium-progress-bar-background, var(--tabard-color-surface, #ffffff)); border:1px solid var(--cambium-progress-bar-border, var(--tabard-color-border-strong, #788396)); border-radius:var(--cambium-progress-bar-radius, 999px); box-sizing:border-box; height:var(--cambium-progress-bar-height, 0.6rem); overflow:hidden; position:relative; }

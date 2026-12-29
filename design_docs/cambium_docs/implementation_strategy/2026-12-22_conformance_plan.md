@@ -1,6 +1,6 @@
 # Standards conformance: controls, assistive technology, automation and diagnostics
 
-**Status:** 2026-12-26: CF1 to CF12 are built. CF13 has run on Windows, Linux and macOS and in Chromium; the ARIA checker over the browser's mirror waits for Mark's yes to download it. Pelt, Knot, Cleromancy, Turnstone and Woodshed with Hocket and Redshank follow the system's preferences, each on its own main. Mark has answered all five questions (Decisions).
+**Status:** 2026-12-29: In progress. CF1 to CF12 are built. CF13 has run on Windows, Linux and macOS and in Chromium. The catalog now passes the native checks in both directions and the web mirror passes axe-core 4.14.1. See CF7 and the findings below for Turnstone and the application survey.
 
 **For:** everything in Cambium that a published accessibility or automation standard speaks to: what a control says and does, what assistive technology can do to it, how a script finds and operates it, and how the result is checked. Mark, 2026-12-22: "i authorize a max, ultra opus 5.6 thread to work on standards conformance. implementing ui staples, performance, really anything's good automation, diagnostics, accessibility, all sound reasonable to me. plans on hand?"
 
@@ -299,6 +299,7 @@ pub fn on_hover_content(child, |state, HoverContent { shown }| ..);
 - Escape closes the topmost thing that listens, wherever the focus is, and nothing below it.
 - `overlay_surface`, popovers and command surfaces use this. A `select` list does not contain the focus.
 - What hangs off its opener stays between the sides of the window. Rootstock moves it back in after the layout, by margins at the end of its own style, so its styles go on saying where it belongs. One that is wider than the window begins at the left edge. Its height is left to the styles.
+- What has a fixed position stays in its place in the window while the page scrolls under it: a dialog, the notices, the layer that takes a press beside a popover. A box scrolls with the boxes that hold it by CSS Positioned Layout, and only those cut it off, not all that it lies in. Genet says which they are (`carriers`), and Rootstock follows that for everything it measures.
 
 **What a key or a request gives the focus to is scrolled into view**, by the least that shows it, as browsers do (CSSOM View, "nearest"). Something taller than its area stays where it is if any of it shows. A press scrolls nothing.
 
@@ -446,12 +447,13 @@ As built, in Cambium:
 - Pelt's toolbar, tabs, dividers and drawers take the keyboard. F6 leads there and back, and Tab, the arrow keys, Enter, Space, Delete and Escape do there what they do in Cambium's own controls. The keyboard's focus and a screen reader's are one and the same.
 - Pelt's tabs move from a menu as well as by dragging. "Move" in the toolbar opens it for the pane in front, and the Menu key, Shift+F10 or the other button of the mouse on a tab. The focus goes along with the tab.
 
+- A box whose content extends to the left has a negative horizontal scroll offset at that end. Genet supplies the range and direction. Rootstock keeps CSS offsets for drawing and input, and measures a thumb's position and reachable edges from the physical left or top (D9).
+- Turnstone offers the three choices in Appearance. Each follows the system until set. Mere's Pandect stores only the overrides (D6).
+
 Still to come:
 
-- Turnstone follows the system and has no choices of its own yet. It keeps its settings in Mere's `pandect`, which needs a field for them.
 - In Pelt the text of the viewer for a single document doesn't follow the text size, and a document isn't told about contrast and motion: a Genet session takes a preferred colour scheme only.
 - Pelt draws its toolbar from a copy of a Cambium page that has no handlers, so its address and its search field take letters and Backspace only. On a Rootstock host they would be Cambium's text fields.
-- A box in a right-to-left part that is too wide for its place can't be scrolled to its end yet. Genet gives a scroll range to the right and below only, and changes that when scrollable overflow moves into Buckram's fragment tree.
 
 **Done when:** changing each setting on Windows, macOS, Linux and in a browser changes a running catalog, an app override wins, and the catalog passes contrast and target checks in every Tabard theme and density, at 200% text, 320 px wide and right-to-left.
 
@@ -485,7 +487,7 @@ A finding names the rule, node, authored key, role, name and measured value. A w
 - Contrast is worked out from the paint list, letter by letter and edge by edge, against what is painted below. A picture, a gradient or a filter leaves that open, and the report says how much was left out.
 - In a script `conforms` checks the window as it stands, and `conforms in <control>` one control with all that is in it, such as a dialog that has opened. `waive <rule> <control> because <reason>` before it excuses one fault, for the next check only, and a waiver that excuses nothing fails. The report is in the lane's receipt.
 - With `MANDRAKE_SURVEY=1` a script checks the window at each `capture` as well. The receipt has what that finds, and nothing fails by it, so the scripts that the apps have already tell how their windows stand.
-- The component catalog passes at both widths, and its script checks each state that it brings up. It is allowed one thing, with its reason: ARIA has no place for the buttons that close a tab. In a narrow window it is allowed the names of pane tabs that are cut off, until Genet draws the dots that their sheet asks for (`text-overflow`), and from right to left the last column of its tables, which lies where Genet doesn't scroll to yet.
+- The component catalog passes at both widths, and its script checks each state that it brings up. Its native tab lists also hold the buttons that close their tabs (D8). The specimen button named Focused is always drawn with its focus ring. Those are the exceptions. Genet now draws the dots that a short tab asks for (`text-overflow`), and D9 lets a right-to-left table reach its last column.
 - All of a window is looked at, also what has to be scrolled to. For that the checker scrolls a layout of its own, so nothing moves on the screen. A small target is compared with what was in view together with it, and with a part of something only where that part is.
 - What no scrolling shows is worked out from the boxes around a control: what each of them cuts off, and how far it scrolls. Where an app takes the wheel itself, as a grid does for its rows, what its boxes cut off counts as shown, unless they scroll by their style. Of controls that lie in each other only the outermost is named. A window narrower than 320 px may scroll both ways, and of any other the parts that are too wide are named.
 - Words are cut off where a box that doesn't scroll ends before their last letter, or takes a part of their height. Dots at the end of a line (`text-overflow`) excuse that, as W3C's explanation of 1.4.12 does. So does a field, whose words move with its caret, and a box that its own style makes no more than 2 px wide or high, which hides them on purpose. Two lines lie over each other when letters share a third of their place and nothing opaque is painted between them.
@@ -643,6 +645,34 @@ D4 and D5 were asked on 2026-12-23 and 2026-12-24. He answered both on 2026-12-2
 
 Inker's and Graphshell's fixes are on their mains. Isocosm's is not needed any more: another session removed that test on 2026-12-25, and Isocosm's scripts press and let go.
 
+- **D6. Keep Turnstone's overrides with its application settings (Mark, 2026-12-28).**
+  Refines D3: "Authorize the optional group and Turnstone wiring once the files are free".
+  Mere's Pandect stores one optional group in `ApplicationSettings`. Turnstone offers contrast,
+  text size and motion. Each follows the system independently until set. Choosing the system for
+  all three removes the group. Theme mode and UI zoom keep their own settings.
+  Links: area accessibility · amends conformance D3 · summary Turnstone keeps its three optional overrides in Pandect
+- **D7. Check Turnstone's two hosts separately (Mark, 2026-12-28).**
+  Applies CF8: "Run native lint at all 374 captures plus the two capture-free scripts, and run CF8 on its Mandrake Workshop separately".
+  Turnstone's Taproot shell checks its composed accessibility tree. Only the Workshop runs
+  Mandrake's window checker. Of the 374 pictures in the 93 scripts, 371 are shell
+  pictures. The other three belong to the two Workshop scripts driven by
+  `frame_appearance` and `tabard_application`. Report the two sets of findings separately.
+  Links: area accessibility · summary Turnstone checks the native shell and the Workshop by their own routes
+- **D8. Keep close buttons beside the tab list in the web mirror (Mark, 2026-12-28).**
+  Refines CF5 and CF13: "Place the close buttons immediately after the tab list in the web
+  accessibility tree, keeping their visual positions, names, Tab and Delete behavior".
+  The web mirror changes their parent and adjusts the coordinates relative to that parent.
+  The canvas still draws each button beside its tab. Tab reaches the open tab's button,
+  and Delete on the tab closes it.
+  Links: area accessibility · summary the web mirror puts close buttons after their tab list
+
+- **D9. Follow Genet's signed scroll range (Mark, 2026-12-29).**
+  Refines CF4 and CF8: "Authorize this thread to extend Genet’s scroll range and Cambium’s consumption after checking M4 ownership".
+  The layout work on M4 already supplied the direction in Genet. Use it when scrolling,
+  revealing a child, resizing, drawing and dragging a thumb, and deciding which words can
+  be reached. Test the left end of an overflowing right-to-left panel through each input.
+  Links: area accessibility · summary Rootstock uses Genet's range and direction to reach the left end of right-to-left content
+
 ## Calls Mark has not made
 
 The project's coordinator, another Claude, settled these two on 2026-12-23. Neither is Mark's approval, and both are easy to change back.
@@ -651,6 +681,45 @@ The project's coordinator, another Claude, settled these two on 2026-12-23. Neit
 - **No colour picker for now.** It stays an open option for CF6. No published pattern covers one, and settings rows edit colour as text today (`control-tokens.md`, "Setting kinds for tokens").
 
 ## Findings
+
+2026-12-29:
+
+- Genet resolved text through its generated box in 97b4b67. A regression with a
+  `display: contents` span in a fixed scroller failed before that change and passed
+  after it (38fd3ed9). The optional preference group in Pandect is in cbf005a0d.
+- Genet 28ab1d9 supplies the signed offset. With that change alone the horizontal thumb
+  in a 100 px panel containing a 300 px row started at 0 rather than 200. With D9 a wheel
+  reaches the left end at −200, the thumb returns to the right at 0, and revealing the
+  leftmost child after that scrolls the panel alone.
+- CF8 no longer needs the exceptions for the right-to-left history table and narrow
+  tab labels. The negative control forces `text-overflow: clip` instead of dots and
+  detects all four cuts. The progress label now wraps before it meets its value.
+- CF8 in the apps found weak outlines on Hocket's Mute and Solo switches, lost
+  words and multiple Tab stops in Redshank, small targets and unnamed controls
+  in Woodshed, duplicate banners and names on roles that forbid them in Cleromancy,
+  and controls without roles or a route to focus in Knot. Turnstone's native tree
+  reports missing envelopes. Its Workshop has low-contrast focus marks on the
+  light and dark buttons. These are findings in the apps, not a list of callers
+  broken by changing Genet (D1). A script can fail its own assertions separately.
+
+2026-12-28:
+
+- Turnstone's `shell/drive/impl_taproot_driveable_for_shell.rs` schedules a picture on
+  `capture`. It calls the native checker on `lint-a11y`. Only `shell/appearance_receipt.rs`
+  attaches a Mandrake lane, under `TURNSTONE_THEME`. A shell receipt without a conformance
+  section therefore says nothing about CF8.
+- CF4: where an absolute element is positioned by a box outside a scroller, that scroller
+  neither clips it nor moves it. For a fixed element held by the window, revealing a descendant
+  may scroll a box inside it but must preserve the page's offset. A submitted frame must keep
+  its own hit geometry until the next frame is shown.
+- CF8: the DOM parent of text is not necessarily a box. For example a span with
+  `display: contents` inside a fixed, scrolling panel does not carry its text. Genet must
+  resolve the carrier from the text's generated box. Treating a missing principal box as
+  page ownership both missed real clipping and reported reachable words as lost.
+- CF13: axe-core 4.14.1 found the same eight errors on all three renderers: four tab
+  lists with buttons (D8), three description lists with terms and definitions presented
+  as lists of items, and a main landmark inside a region. The mirror groups the terms
+  and definitions and only adds its region if the page has no main landmark.
 
 All 2026-12-22, read from source and not run, unless stated.
 
@@ -784,6 +853,8 @@ Read from source:
 ## Progress
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
+
+- 2026-12-29: Fixed panels keep their position and hit targets. A scroll need not start on the left. The catalog and the web mirror pass without the old tab and table exceptions. D6 to D9 record Mark's answers.
 
 - 2026-12-26: The checker finds words that are cut off and words that lie over each other (WCAG 1.4.4 and 1.4.12), also with the wider spacing that a reader may set. A slider's pins and the interaction history are corrected by it. With `MANDRAKE_SURVEY=1` any script of an app checks the window at each of its pictures and tells what it finds.
 - 2026-12-26: CF13 and the rest of CF7 and CF8 landed on main. Scripts work the catalog from outside on Windows, Linux and macOS and in Chromium, and what they found is corrected: a screen reader on Linux and macOS hears where the focus is, and a window on macOS says that it has the keyboard only when it does. Everything reads from right to left as well. A list or menu at the edge of the window opens where it can be seen. Two new rules look for states that only colour shows and for what no scrolling reaches. Pelt's toolbar, tabs, dividers and drawers take the keyboard.

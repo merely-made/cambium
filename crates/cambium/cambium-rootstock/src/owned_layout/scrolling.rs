@@ -30,6 +30,23 @@ impl Opening {
 }
 
 impl OwnedLayout {
+    /// CSS offsets are signed. Scrollbars and openings measure distance from the physical
+    /// left and top ends, whichever end the writing direction starts at.
+    pub(super) fn scroll_minimum(&self, node: NodeId, range: (f32, f32)) -> (f32, f32) {
+        if range == (0.0, 0.0) {
+            return (0.0, 0.0);
+        }
+        self.styles.get(node).map_or((0.0, 0.0), |style| {
+            genet_livery::clamp_element_scroll_offset(
+                style,
+                &self.fragments,
+                node,
+                (-range.0, -range.1),
+                range,
+            )
+        })
+    }
+
     pub fn element_scroll(&self) -> &HashMap<NodeId, (f32, f32)> {
         &self.element_scroll
     }
@@ -59,8 +76,7 @@ impl OwnedLayout {
     }
 
     pub(crate) fn set_viewport_scroll(&mut self, scroll: (f32, f32)) {
-        self.viewport_scroll = scroll;
-        self.clamp_viewport_scroll();
+        self.scroll_page_to(scroll);
     }
 
     /// Scrolls the innermost box at a point that can still move that way. An open dialog keeps
@@ -72,8 +88,9 @@ impl OwnedLayout {
         (dx, dy): (f32, f32),
         in_use: impl Fn(NodeId) -> bool,
     ) -> Option<ScrollTarget> {
-        let mut candidate = self.hit_test(dom, x, y);
-        while let Some(node) = candidate {
+        let hit = self.hit_test(dom, x, y);
+        let holders = hit.into_iter().flat_map(|node| self.holders(node));
+        for node in hit.into_iter().chain(holders).collect::<Vec<_>>() {
             if !in_use(node) {
                 return None;
             }
@@ -81,14 +98,15 @@ impl OwnedLayout {
             if scrolls_x || scrolls_y {
                 let range = element_scroll_range(dom, &self.styles, &self.fragments, node);
                 let current = self.element_scroll.get(&node).copied().unwrap_or_default();
+                let min = self.scroll_minimum(node, range);
                 let next = (
                     if scrolls_x {
-                        (current.0 + dx).clamp(0.0, range.0)
+                        (current.0 + dx).clamp(min.0, min.0 + range.0)
                     } else {
                         current.0
                     },
                     if scrolls_y {
-                        (current.1 + dy).clamp(0.0, range.1)
+                        (current.1 + dy).clamp(min.1, min.1 + range.1)
                     } else {
                         current.1
                     },
@@ -98,16 +116,13 @@ impl OwnedLayout {
                     return Some(ScrollTarget::Element(node));
                 }
             }
-            candidate = dom.parent(node);
         }
         if !in_use(dom.document()) {
             return None;
         }
-        let before = self.viewport_scroll;
-        self.viewport_scroll.0 += dx;
-        self.viewport_scroll.1 += dy;
-        self.clamp_viewport_scroll();
-        (self.viewport_scroll != before).then_some(ScrollTarget::Document)
+        let (x, y) = self.viewport_scroll;
+        self.scroll_page_to((x + dx, y + dy))
+            .then_some(ScrollTarget::Document)
     }
 
     pub(crate) fn scroll_into_view<D: LayoutDom<NodeId = NodeId>>(
@@ -121,11 +136,9 @@ impl OwnedLayout {
         }
         let mut moved = Vec::new();
         let mut vertical_align = align;
-        let mut ancestor = dom.parent(node);
-        while let Some(container) = ancestor {
+        for container in self.holders(node).collect::<Vec<_>>() {
             let axes = scroll_axes(&self.styles, container);
             if !axes.0 && !axes.1 {
-                ancestor = dom.parent(container);
                 continue;
             }
             let range = element_scroll_range(dom, &self.styles, &self.fragments, container);
@@ -144,7 +157,9 @@ impl OwnedLayout {
             if changed {
                 moved.push(ScrollTarget::Element(container));
             }
-            ancestor = dom.parent(container);
+        }
+        if self.stays_in_window(node) {
+            return moved;
         }
         let mut changed = self.reveal_horizontal(dom, node, None);
         if let Some((_, top, _, height)) = self.painted_rect(dom, node) {
@@ -186,14 +201,14 @@ impl OwnedLayout {
         is_moved: impl Fn(NodeId) -> bool,
     ) -> Option<[f32; 2]> {
         let rect = self.painted_rect(dom, node)?;
-        Some(self.lost_of(dom, dom.parent(node), rect, is_moved))
+        Some(self.lost_of(dom, node, rect, is_moved))
     }
 
-    /// The same of a place in the window that lies in an element.
+    /// The same of a place in the window that moves with a node.
     pub(crate) fn lost_of<D: LayoutDom<NodeId = NodeId>>(
         &self,
         dom: &D,
-        inside: Option<NodeId>,
+        node: NodeId,
         (x, y, width, height): (f32, f32, f32, f32),
         is_moved: impl Fn(NodeId) -> bool,
     ) -> [f32; 2] {
@@ -212,15 +227,25 @@ impl OwnedLayout {
                 }
             }
         };
-        let mut ancestor = inside;
-        while let Some(around) = ancestor {
+        for around in self.holders(node) {
             if let Some((x, y, width, height)) = self.content_clip(dom, around) {
-                let offset = self.element_scroll.get(&around).copied().unwrap_or_default();
+                let offset = self
+                    .element_scroll
+                    .get(&around)
+                    .copied()
+                    .unwrap_or_default();
                 let range = element_scroll_range(dom, &self.styles, &self.fragments, around);
+                let min = self.scroll_minimum(around, range);
+                let offset = (offset.0 - min.0, offset.1 - min.1);
                 let axes = scroll_axes(&self.styles, around);
                 let opening = |scrolls: bool, from: f32, size: f32, offset: f32, range: f32| {
                     let (offset, range) = if scrolls { (offset, range) } else { (0.0, 0.0) };
-                    Opening { from, to: from + size, offset, range }
+                    Opening {
+                        from,
+                        to: from + size,
+                        offset,
+                        range,
+                    }
                 };
                 let is_moved = is_moved(around);
                 look_through(
@@ -231,10 +256,17 @@ impl OwnedLayout {
                     [!axes.0 && is_moved, !axes.1 && is_moved],
                 );
             }
-            ancestor = dom.parent(around);
         }
-        let (scroll, range) = (self.viewport_scroll, self.window_range());
-        let page = |to: f32, offset: f32, range: f32| Opening { from: 0.0, to, offset, range };
+        let (scroll, range) = match self.stays_in_window(node) {
+            true => Default::default(),
+            false => (self.viewport_scroll, self.window_range()),
+        };
+        let page = |to: f32, offset: f32, range: f32| Opening {
+            from: 0.0,
+            to,
+            offset,
+            range,
+        };
         look_through(
             [
                 page(self.viewport.0, scroll.0, range.0),
@@ -247,10 +279,7 @@ impl OwnedLayout {
 
     /// The middles of the letters that each text shows, from the first to the last across and
     /// down in the window.
-    pub(crate) fn letter_middles<D: LayoutDom<NodeId = NodeId>>(
-        &self,
-        dom: &D,
-    ) -> HashMap<NodeId, [f32; 4]> {
+    pub(crate) fn letter_middles(&self) -> HashMap<NodeId, [f32; 4]> {
         let mut middles: HashMap<NodeId, [f32; 4]> = HashMap::new();
         for letter in self.fragments.text_clusters() {
             let shown = self.fragments.shown_text(letter.node);
@@ -264,7 +293,8 @@ impl OwnedLayout {
             *all = [all[0].min(x), all[1].min(y), all[2].max(x), all[3].max(y)];
         }
         for (node, [left, top, right, bottom]) in &mut middles {
-            let (nested_x, nested_y) = ancestor_scroll(dom, *node, &self.element_scroll);
+            let (nested_x, nested_y) =
+                ancestor_scroll(&self.fragments, &self.element_scroll, *node);
             let (x, y) = (
                 self.viewport_scroll.0 + nested_x,
                 self.viewport_scroll.1 + nested_y,
@@ -294,8 +324,7 @@ impl OwnedLayout {
             return false;
         };
         let (mut left, mut right) = (left, left + width);
-        let mut ancestor = dom.parent(node);
-        while let Some(container) = ancestor {
+        for container in self.holders(node) {
             if plane.is_some_and(|(owner, _)| owner == container) {
                 break;
             }
@@ -306,7 +335,6 @@ impl OwnedLayout {
                     return false;
                 }
             }
-            ancestor = dom.parent(container);
         }
         let (area_left, area_width, current, range) = match plane {
             Some((container, range)) => {
@@ -332,7 +360,8 @@ impl OwnedLayout {
         };
         let to_left = left - area_left;
         let to_right = right - (area_left + area_width);
-        let next = (current + nearest(to_left, to_right)).clamp(0.0, range);
+        let min = plane.map_or(0.0, |(node, _)| self.scroll_minimum(node, (range, 0.0)).0);
+        let next = (current + nearest(to_left, to_right)).clamp(min, min + range);
         if next == current {
             return false;
         }
@@ -340,7 +369,7 @@ impl OwnedLayout {
             Some((container, _)) => {
                 self.element_scroll_mut().entry(container).or_default().0 = next
             },
-            None => self.viewport_scroll.0 = next,
+            None => return self.scroll_page_to((next, self.viewport_scroll.1)),
         }
         true
     }
@@ -348,6 +377,7 @@ impl OwnedLayout {
     pub(super) fn follow_out<D: LayoutDom<NodeId = NodeId>>(
         &mut self,
         dom: &D,
+        node: NodeId,
         first: Option<(NodeId, f32)>,
         align: ScrollAlign,
         target: impl Fn(&Self, &D) -> Option<(f32, f32)>,
@@ -355,6 +385,9 @@ impl OwnedLayout {
         let mut moved = Vec::new();
         let (mut plane, mut align) = (first, align);
         loop {
+            if plane.is_none() && self.stays_in_window(node) {
+                return moved;
+            }
             let Some((top, height)) = target(self, dom) else {
                 return moved;
             };
@@ -397,7 +430,8 @@ impl OwnedLayout {
             ScrollAlign::End => to_bottom,
             ScrollAlign::Nearest => nearest(to_top, to_bottom),
         };
-        let next = (current + delta).clamp(0.0, range);
+        let min = container.map_or(0.0, |(node, _)| self.scroll_minimum(node, (0.0, range)).1);
+        let next = (current + delta).clamp(min, min + range);
         if next == current {
             return None;
         }
@@ -407,7 +441,7 @@ impl OwnedLayout {
                 ScrollTarget::Element(container)
             },
             None => {
-                self.viewport_scroll.1 = next;
+                self.scroll_page_to((self.viewport_scroll.0, next));
                 ScrollTarget::Document
             },
         })
@@ -418,23 +452,13 @@ impl OwnedLayout {
         dom: &D,
         node: NodeId,
     ) -> Option<(NodeId, f32)> {
-        let mut candidate = dom.parent(node);
-        while let Some(ancestor) = candidate {
-            if scroll_axes(&self.styles, ancestor).1 {
-                let range = element_scroll_range(dom, &self.styles, &self.fragments, ancestor).1;
-                if range > 0.0 {
-                    return Some((ancestor, range));
-                }
-            }
-            candidate = dom.parent(ancestor);
-        }
-        None
-    }
-
-    pub(super) fn clamp_viewport_scroll(&mut self) {
-        let range = self.window_range();
-        self.viewport_scroll.0 = self.viewport_scroll.0.clamp(0.0, range.0);
-        self.viewport_scroll.1 = self.viewport_scroll.1.clamp(0.0, range.1);
+        self.holders(node)
+            .filter(|holder| scroll_axes(&self.styles, *holder).1)
+            .map(|holder| {
+                let range = element_scroll_range(dom, &self.styles, &self.fragments, holder);
+                (holder, range.1)
+            })
+            .find(|(_, range)| *range > 0.0)
     }
 
     pub(super) fn clamp_element_scroll<D: LayoutDom<NodeId = NodeId>>(&mut self, dom: &D) {
@@ -448,7 +472,13 @@ impl OwnedLayout {
                     return Some((node, None));
                 }
                 let range = element_scroll_range(dom, styles, fragments, node);
-                let clamped = (offset.0.clamp(0.0, range.0), offset.1.clamp(0.0, range.1));
+                let clamped = genet_livery::clamp_element_scroll_offset(
+                    styles.get(node)?,
+                    fragments,
+                    node,
+                    offset,
+                    range,
+                );
                 (clamped != offset).then_some((node, Some(clamped)))
             })
             .collect();

@@ -83,13 +83,11 @@ impl OwnedLayout {
             - computed_px(&self.styles, container, "border-right-width")
             - computed_px(&self.styles, container, "padding-right");
         let mut shown = rect.x;
-        let mut current = Some(node);
-        while let Some(box_node) = current {
-            shown -= self.element_scroll.get(&box_node).map_or(0.0, |s| s.0);
-            if box_node == container {
+        for around in std::iter::once(node).chain(self.holders(node)) {
+            shown -= self.element_scroll.get(&around).map_or(0.0, |s| s.0);
+            if around == container {
                 break;
             }
-            current = dom.parent(box_node);
         }
         let width = rect.width.max(1.0);
         let delta = if shown < left {
@@ -122,7 +120,7 @@ impl OwnedLayout {
             Some(range) => Some((node, range)),
             None => self.vertical_scroll_container(dom, node),
         };
-        self.follow_out(dom, first, ScrollAlign::Nearest, |layout, dom| {
+        self.follow_out(dom, node, first, ScrollAlign::Nearest, |layout, dom| {
             let rect = layout.caret_rect_at(dom, node, caret)?;
             Some((
                 rect.y - layout.content_scroll(dom, node).1,
@@ -184,7 +182,7 @@ impl OwnedLayout {
             Some(range) => Some((node, range)),
             None => self.vertical_scroll_container(dom, node),
         };
-        self.follow_out(dom, first, align, |layout, dom| {
+        self.follow_out(dom, node, first, align, |layout, dom| {
             let rect = layout.caret_rect_at(dom, node, caret)?;
             Some((
                 rect.y - layout.content_scroll(dom, node).1,

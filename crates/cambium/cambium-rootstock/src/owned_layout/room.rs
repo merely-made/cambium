@@ -25,23 +25,11 @@ impl OwnedLayout {
         let window = (0.0, 0.0, self.viewport.0, self.viewport.1);
         let mut by = vec![window];
         let mut seen = None;
-        let mut in_flow = false;
-        let mut around = dom.parent(node);
-        while let Some(at) = around {
-            let position = self.computed_value(at, "position");
-            let position = position.as_deref().unwrap_or("static");
-            // A box doesn't cut off what is placed by something further out.
-            if in_flow || position != "static" {
-                if let Some(clip) = self.content_clip(dom, at) {
-                    seen = Some(seen.map_or(clip, |seen| shown(seen, clip, near)));
-                    by.extend(self.page_rect(at));
-                }
-                if position == "fixed" {
-                    break;
-                }
-                in_flow = position != "absolute";
+        for holder in self.holders(node) {
+            if let Some(clip) = self.content_clip(dom, holder) {
+                seen = Some(seen.map_or(clip, |seen| shown(seen, clip, near)));
+                by.extend(self.page_rect(holder));
             }
-            around = dom.parent(at);
         }
         let seen = seen.map_or(window, |seen| shown(seen, window, near));
         Room { seen, by }

@@ -38,7 +38,7 @@ pub(super) fn cut<State>(
     lost: &HashMap<NodeId, [f64; 2]>,
 ) -> Vec<(TreeAddress, Unread)> {
     let is_moved = |around| tree.wheel_target(around).is_some();
-    let middles = window.layout.letter_middles(window.dom);
+    let middles = window.layout.letter_middles();
     let cut = window.order.iter().filter_map(|text| {
         let [left, top, right, bottom] = *middles.get(text)?;
         let owner = window.dom.parent(*text)?;
@@ -61,7 +61,7 @@ pub(super) fn cut<State>(
         let letters = (left, top, right - left, bottom - top);
         let lost = window
             .layout
-            .lost_of(window.dom, Some(owner), letters, is_moved);
+            .lost_of(window.dom, *text, letters, is_moved);
         let mut lost = lost.map(|side| if side > ROUNDING { side.into() } else { 0.0 });
         if says_so(window, owner) {
             lost[0] = 0.0;

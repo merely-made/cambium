@@ -17,7 +17,7 @@
 .password-field-show { box-sizing:border-box; flex:none; }
 .password-field-show[aria-pressed="true"] { background-color:var(--cambium-password-field-shown-background); border-color:var(--cambium-password-field-shown-border); }
 .progress { display:flex; flex-direction:column; gap:var(--cambium-progress-gap); min-width:0; }
-.progress-words { display:flex; gap:var(--cambium-progress-words-gap); justify-content:space-between; }
+.progress-words { display:flex; flex-wrap:wrap; gap:var(--cambium-progress-gap) var(--cambium-progress-words-gap); justify-content:space-between; }
 .progress-label { color:var(--cambium-progress-label-text); min-width:0; }
 .progress-amount { color:var(--cambium-progress-amount-text); flex:none; }
 .progress-bar { background-color:var(--cambium-progress-bar-background); border:1px solid var(--cambium-progress-bar-border); border-radius:var(--cambium-progress-bar-radius); box-sizing:border-box; height:var(--cambium-progress-bar-height); overflow:hidden; position:relative; }

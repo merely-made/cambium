@@ -40,53 +40,6 @@ fn always_focused() -> Waiver {
     )
 }
 
-/// A table that is wider than its place scrolls to its last column, but not from right to left:
-/// Genet doesn't count what lies past a left edge yet.
-fn past_the_left_edge() -> impl Iterator<Item = Waiver> {
-    let hours = [
-        (6, "Paint the shed"),
-        (1, "Order seeds"),
-        (2, "Mend the gate"),
-        (1, "Call the vet"),
-        (3, "Sharpen tools"),
-        (2, "Clear the gutter"),
-    ];
-    let cells = hours.map(|(hours, task)| {
-        let said = format!("{hours} Less hours for {task} More hours for {task}");
-        (Role::GridCell, said)
-    });
-    let headers = [(Role::ColumnHeader, "Hours"), (Role::Button, "Status")];
-    let headers = headers.map(|(role, name)| (role, name.to_owned()));
-    let columns = cells.into_iter().chain(headers);
-    let columns = columns.map(|(role, name)| (Rule::Reflow, role, name));
-    let words = (Rule::Words, Role::Cell, "syncing".to_owned());
-    columns.chain([words]).map(|(rule, role, name)| {
-        let cut = Excused::Named(role, name);
-        Waiver::new(rule, cut, "Genet doesn't scroll to it")
-    })
-}
-
-/// The names of pane tabs that a narrow window cuts off, and the long ones of shaped tabs. Their
-/// sheets ask for dots at the end.
-fn without_dots(width: f32) -> impl Iterator<Item = Waiver> {
-    let cut = match width {
-        ..400.0 => 3,
-        ..500.0 => 2,
-        _ => 0,
-    };
-    let tabs = ["Settings", "Preview", "Activity"].into_iter();
-    let long = [
-        "Notes on the long way round",
-        "Sources that were hard to find",
-        "History of the whole undertaking",
-        "Links to everything else there is",
-    ];
-    tabs.take(cut).chain(long).map(|name| {
-        let tab = Excused::Named(Role::Tab, name.into());
-        Waiver::new(Rule::Words, tab, "Genet draws no dots yet")
-    })
-}
-
 type Page = Harness<CatalogState, CatalogLogic, CatalogView>;
 
 /// What a reader may set by WCAG 1.4.12 without losing any words.
@@ -128,10 +81,6 @@ fn faults(look: &Look) -> String {
     let name = &look.name;
     let mut waivers = close_buttons();
     waivers.push(always_focused());
-    waivers.extend(without_dots(look.width));
-    if look.right_to_left && look.width < 500.0 {
-        waivers.extend(past_the_left_edge());
-    }
     let report = page(look).conformance(&waivers);
     assert!(report.nodes > 300, "{name}: only {} nodes", report.nodes);
     match report.findings.len() + report.unused.len() {

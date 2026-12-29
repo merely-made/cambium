@@ -178,6 +178,31 @@ source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformanc
 area = "accessibility"
 summary = "the conformance plan may make three small fixes, one each in Inker, Isocosm and Graphshell"
 
+[decisions."conformance D6"]
+title = "Keep Turnstone's overrides with its application settings (Mark, 2026-12-28)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md"
+area = "accessibility"
+summary = "Turnstone keeps its three optional overrides in Pandect"
+amends = ["conformance D3"]
+
+[decisions."conformance D7"]
+title = "Check Turnstone's two hosts separately (Mark, 2026-12-28)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md"
+area = "accessibility"
+summary = "Turnstone checks the native shell and the Workshop by their own routes"
+
+[decisions."conformance D8"]
+title = "Keep close buttons beside the tab list in the web mirror (Mark, 2026-12-28)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md"
+area = "accessibility"
+summary = "the web mirror puts close buttons after their tab list"
+
+[decisions."conformance D9"]
+title = "Follow Genet's signed scroll range (Mark, 2026-12-29)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-22_conformance_plan.md"
+area = "accessibility"
+summary = "Rootstock uses Genet's range and direction to reach the left end of right-to-left content"
+
 [decisions."mere-title-bar D1"]
 title = "Two histories (Mark, 2026-12-13)"
 source = "design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md"

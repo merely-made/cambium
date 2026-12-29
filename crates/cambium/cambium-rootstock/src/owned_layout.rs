@@ -1,10 +1,10 @@
 use std::{collections::HashMap, rc::Rc};
 
 use genet_livery::{
-    Device, IncrementalStyle, InteractionStates, LiveryLayout, LiveryPaintList, Overflow, StylePlane,
-    StyleSet, TextPaintPhase, TextRange, TextSystem, ViewportSizes,
-    emit_paint_list_with_text_system_scrolled_with_images, hit_test_with_scroll,
-    layout_with_text_system,
+    ContainingBlock, Device, IncrementalStyle, InteractionStates, LiveryLayout, LiveryPaintList,
+    Overflow, PositioningScheme, StylePlane, StyleSet, TextPaintPhase, TextRange, TextSystem,
+    ViewportSizes, ancestor_scroll, emit_paint_list_with_text_system_scrolled_with_images,
+    hit_test_with_scroll, layout_with_text_system,
 };
 use genet_render::{VisualAffinity, VisualCaret, VisualSelection};
 use genet_scripted_dom::NodeId;
@@ -22,6 +22,7 @@ pub use embedding::{LayoutUpdate, PaintPlanes};
 mod graph_label_tests;
 #[cfg(test)]
 mod hidden_panel_tests;
+mod holders;
 #[cfg(test)]
 mod incremental_tests;
 mod input_planes;
@@ -154,11 +155,11 @@ impl OwnedLayout {
 
     pub fn painted_rect<D: LayoutDom<NodeId = NodeId>>(
         &self,
-        dom: &D,
+        _dom: &D,
         node: NodeId,
     ) -> Option<(f32, f32, f32, f32)> {
         let fragment = self.fragments.get(node)?;
-        let (nested_x, nested_y) = ancestor_scroll(dom, node, &self.element_scroll);
+        let (nested_x, nested_y) = ancestor_scroll(&self.fragments, &self.element_scroll, node);
         Some((
             fragment.x - self.viewport_scroll.0 - nested_x,
             fragment.y - self.viewport_scroll.1 - nested_y,
@@ -220,18 +221,16 @@ impl OwnedLayout {
         node: NodeId,
     ) -> Option<(f32, f32, f32, f32)> {
         let mut rect = self.painted_rect(dom, node)?;
-        let mut ancestor = dom.parent(node);
-        while let Some(current) = ancestor {
-            if let Some(clip) = self.content_clip(dom, current) {
+        for holder in self.holders(node) {
+            if let Some(clip) = self.content_clip(dom, holder) {
                 rect = intersect(rect, clip)?;
             }
-            ancestor = dom.parent(current);
         }
         Some(rect)
     }
 
-    fn content_scroll<D: LayoutDom<NodeId = NodeId>>(&self, dom: &D, node: NodeId) -> (f32, f32) {
-        let (nested_x, nested_y) = ancestor_scroll(dom, node, &self.element_scroll);
+    fn content_scroll<D: LayoutDom<NodeId = NodeId>>(&self, _dom: &D, node: NodeId) -> (f32, f32) {
+        let (nested_x, nested_y) = ancestor_scroll(&self.fragments, &self.element_scroll, node);
         let (own_x, own_y) = self.element_scroll.get(&node).copied().unwrap_or_default();
         (
             self.viewport_scroll.0 + nested_x + own_x,
@@ -279,17 +278,11 @@ impl OwnedLayout {
         dom: &D,
         node: NodeId,
     ) -> Option<(NodeId, f32)> {
-        let mut candidate = Some(node);
-        while let Some(box_node) = candidate {
-            if scroll_axes(&self.styles, box_node).0 {
-                let range = element_scroll_range(dom, &self.styles, &self.fragments, box_node).0;
-                if range > 0.0 {
-                    return Some((box_node, range));
-                }
-            }
-            candidate = dom.parent(box_node);
-        }
-        None
+        std::iter::once(node)
+            .chain(self.holders(node))
+            .filter(|node| scroll_axes(&self.styles, *node).0)
+            .map(|node| (node, element_scroll_range(dom, &self.styles, &self.fragments, node).0))
+            .find(|(_, range)| *range > 0.0)
     }
 
     pub fn computed_value(&self, node: NodeId, property: &str) -> Option<String> {
@@ -439,23 +432,6 @@ pub(crate) use cambium::{custom_leaf_key, is_custom_leaf as has_custom_leaf_tag}
 
 /// A box that leaves less than this of what it holds hides it, in px.
 const SHUT: f32 = 2.0;
-
-fn ancestor_scroll<D: LayoutDom<NodeId = NodeId>>(
-    dom: &D,
-    node: NodeId,
-    scroll: &HashMap<NodeId, (f32, f32)>,
-) -> (f32, f32) {
-    let mut total = (0.0, 0.0);
-    let mut current = dom.parent(node);
-    while let Some(parent) = current {
-        if let Some((x, y)) = scroll.get(&parent) {
-            total.0 += x;
-            total.1 += y;
-        }
-        current = dom.parent(parent);
-    }
-    total
-}
 
 fn text_positions<D: LayoutDom<NodeId = NodeId>>(
     dom: &D,
