@@ -526,3 +526,35 @@ after merging 5f601e84. This kept the assertions on the adaptive Map toggle.
 In an empty Windows profile, selecting Reduced and applying it kept contrast
 and text size on the system setting and stored the motion override. The three
 captures before selection, before Apply and afterwards were nonblank.
+
+#### 2026-12-29: Turnstone D7 and D10, O-PC
+
+Turnstone 1f96e06d restored presentation in both windows and hit testing on
+the Inspector overlay. Ten native scripts ran again, with the ten-second
+presentation guard in place. Their 32 checks included all 12 missing
+second-window captures and all 10 missing source captures. Each had its
+own two markers around the lint report, then the named capture and a
+nonblank presentation receipt. The 22 recovered checks reported 1,570
+occurrences.
+
+Combined with the earlier runs, selecting one complete receipt per script:
+
+| Checker | Scripts | Checks reached | Findings | Scripts with other failures |
+| --- | ---: | ---: | ---: | ---: |
+| Native shell | 91 | 373/373 (371 pictures and two extra checks) | 53,561 | 53 |
+| Workshop CF8 (earlier run) | 2 | 3/3 | 191 | 0 |
+
+The full original runs are retained. On the 200% desktop the floating-pane
+script needed its pointer positions on the current headers. The workbench
+used a loopback page. In the primary frame a click on Roster exposed the Map
+tab for the original focus action. The compact lens had no visible divider
+for the increment request. The no-wallet control refused to save; Graphshell's
+synthetic private-workshop fixture permitted five real saves and Turnstone
+refused both stale requests. Three search assertions still expected the old
+suggestion list without the web row. Those three assertions and the divider
+request are the four other failures among the ten selected reruns.
+
+See `Code/testing/cambium/2026-12-28-cf/turnstone-coverage.json` and
+`Code/testing/turnstone/2026-12-29-d10/` on O-PC. The latter holds
+`before.json`, `recovered.json`, `other.json` and `verify.py`. The archived
+Turnstone architecture receipt identifies the binary and native controls.

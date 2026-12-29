@@ -707,10 +707,12 @@ The project's coordinator, another Claude, settled these two on 2026-12-23. Neit
   reports missing envelopes. Its Workshop has low-contrast focus marks on the
   light and dark buttons. These are findings in the apps, not a list of callers
   broken by changing Genet (D1). A script can fail its own assertions separately.
-- D7 is incomplete. All Workshop captures ran, but the Turnstone shell stopped
-  presenting after a second window opened, and the Inspector stayed at Ready when
-  asked to save the source. These prevent checking later states. Neither failure
-  has been traced to Cambium. D10 carries both into a separate Turnstone investigation.
+- D10 traced both interruptions to Turnstone. A waiting lens could starve
+  the window that owned the pending frame (`src/shell/native_frames.rs`).
+  A press on the Inspector overlay reached the Map behind it
+  (`src/outer_frame/outer_frame_set_main_view_switch.rs`). After the fixes
+  the shell reached every D7 check. Workshop remains a separate CF8 run.
+  The accessibility findings and other scenario failures remain distinct.
 
 2026-12-28:
 
@@ -864,6 +866,7 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-29: D10 completed D7 coverage. The rerun checked the primary and lens windows and verified the Inspector's saves and refusals. It did not resolve the survey's accessibility findings.
 - 2026-12-29: Fixed panels keep their position and hit targets. A scroll need not start on the left. The catalog and the web mirror pass without the old tab and table exceptions (24e655df). Turnstone's independent overrides landed in 87c11315. D6 to D9 record Mark's answers.
 
 - 2026-12-26: The checker finds words that are cut off and words that lie over each other (WCAG 1.4.4 and 1.4.12), also with the wider spacing that a reader may set. A slider's pins and the interaction history are corrected by it. With `MANDRAKE_SURVEY=1` any script of an app checks the window at each of its pictures and tells what it finds.
