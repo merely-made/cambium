@@ -17,12 +17,20 @@ use workbench::{
 use crate::content::{PeltContent, PeltLane, PeltLayer};
 use crate::{PeltClock, PeltController, PeltHostEffect};
 
+use inker::routing::{ReaderAvailability, ReaderRoute};
+
+#[derive(Clone)]
+enum Selection {
+    Fallback(String),
+    Readers(Arc<dyn Fn(&str) -> bool + Send + Sync>),
+}
+
 pub struct PeltRegistries<F> {
     sessions: Arc<SessionRegistry<F>>,
     surfaces: Arc<SurfaceEngineRegistry>,
     policy: EngineRoutePolicy,
     workspace_id: WorkspaceRouteId,
-    fallback_document_engine: String,
+    selection: Selection,
     surface_profile: EngineProfileBinding,
     host_loading: bool,
     host_history: bool,
@@ -35,7 +43,7 @@ impl<F> Clone for PeltRegistries<F> {
             surfaces: self.surfaces.clone(),
             policy: self.policy.clone(),
             workspace_id: self.workspace_id.clone(),
-            fallback_document_engine: self.fallback_document_engine.clone(),
+            selection: self.selection.clone(),
             surface_profile: self.surface_profile.clone(),
             host_loading: self.host_loading,
             host_history: self.host_history,
@@ -57,11 +65,60 @@ impl<F> PeltRegistries<F> {
             surfaces: Arc::new(surfaces),
             policy,
             workspace_id: WorkspaceRouteId::new(workspace_id),
-            fallback_document_engine: fallback_document_engine.into(),
+            selection: Selection::Fallback(fallback_document_engine.into()),
             surface_profile,
             host_loading: false,
             host_history: false,
         }
+    }
+
+    /// Only admit documents selected from the response. No fallback engine is required.
+    pub fn readers(
+        sessions: SessionRegistry<F>,
+        policy: EngineRoutePolicy,
+        workspace_id: impl Into<String>,
+        enabled: impl Fn(&str) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            sessions: Arc::new(sessions),
+            surfaces: Arc::new(SurfaceEngineRegistry::new()),
+            policy,
+            workspace_id: WorkspaceRouteId::new(workspace_id),
+            selection: Selection::Readers(Arc::new(enabled)),
+            surface_profile: EngineProfileBinding::default(),
+            host_loading: true,
+            host_history: false,
+        }
+    }
+
+    pub(crate) fn readers_only(&self) -> bool {
+        matches!(self.selection, Selection::Readers(_))
+    }
+
+    /// Explain selection using the live registry and settings.
+    pub fn reader_route(
+        &self,
+        address: &str,
+        media: Option<&str>,
+        pin: Option<&str>,
+    ) -> ReaderRoute {
+        self.select_reader(&self.route_request(address, media, pin))
+    }
+
+    fn select_reader(&self, request: &EngineRouteRequest) -> ReaderRoute {
+        self.policy.route_response(
+            request,
+            |id| {
+                if !self.sessions.contains(id) {
+                    ReaderAvailability::Absent
+                } else if matches!(&self.selection, Selection::Readers(enabled) if !enabled(id)) {
+                    ReaderAvailability::Disabled
+                } else {
+                    ReaderAvailability::Available
+                }
+            },
+            false,
+        )
     }
 
     pub fn with_host_loading(mut self) -> Self {
@@ -102,6 +159,22 @@ impl<F> PeltRegistries<F> {
         Arc::clone(&self.surfaces)
     }
 
+    fn route_request(
+        &self,
+        address: &str,
+        media: Option<&str>,
+        pin: Option<&str>,
+    ) -> EngineRouteRequest {
+        EngineRouteRequest {
+            workspace_id: self.workspace_id.clone(),
+            view: None,
+            node: None,
+            address: address.to_owned(),
+            content_type: media.map(str::to_owned),
+            pinned_engine: pin.map(str::to_owned),
+        }
+    }
+
     pub(crate) fn choose(
         &self,
         address: &str,
@@ -109,13 +182,28 @@ impl<F> PeltRegistries<F> {
         engine_override: Option<&str>,
         documents_only: bool,
     ) -> Result<LoadRoute, String> {
-        let route_request = EngineRouteRequest {
-            workspace_id: self.workspace_id.clone(),
-            view: None,
-            node: None,
-            address: address.to_owned(),
-            content_type: content_type.map(str::to_owned),
-            pinned_engine: engine_override.map(str::to_owned),
+        let route_request = self.route_request(address, content_type, engine_override);
+        let Selection::Fallback(fallback) = &self.selection else {
+            let answer = self.select_reader(&route_request);
+            let decision = answer.selected.ok_or_else(|| {
+                format!(
+                    "no reader for {content_type:?}: {:?} {:?}",
+                    answer.failure, answer.skipped
+                )
+            })?;
+            let source = if answer.rule == Some(inker::routing::ReaderRule::Pin) {
+                PeltRouteSource::UserOverride
+            } else {
+                PeltRouteSource::Automatic
+            };
+            return Ok(LoadRoute::Document {
+                engine_id: decision.engine_id.clone(),
+                route: Some(PeltRoute {
+                    decision,
+                    source,
+                    state: PeltRouteState::Document,
+                }),
+            });
         };
         let source = if engine_override.is_some() {
             PeltRouteSource::UserOverride
@@ -149,7 +237,7 @@ impl<F> PeltRegistries<F> {
             route.state = PeltRouteState::Surface;
             return Ok(LoadRoute::Surface(route));
         }
-        let fallback = self.fallback_document_engine.clone();
+        let fallback = fallback.clone();
         if !self.sessions.contains(&fallback) {
             return Err(format!(
                 "selected engine {selected} is unavailable and fallback engine {fallback} is not registered"
@@ -1070,6 +1158,50 @@ impl<F: 'static> PeltWorkspace<F> {
             .handled
     }
 
+    /// Drain a tile's exact request IDs, including cancellation on replacement.
+    pub fn take_load_commands(&mut self, tile: TileId) -> Vec<crate::PeltLoadCommand> {
+        self.contents
+            .get_mut(&tile)
+            .map(PeltContent::take_load_commands)
+            .unwrap_or_default()
+    }
+
+    pub fn accept_progress(
+        &mut self,
+        tile: TileId,
+        progress: crate::PageProgress,
+        now: u64,
+    ) -> PeltHostEffect {
+        let effect = self
+            .contents
+            .get_mut(&tile)
+            .map(|content| content.accept_progress(progress, now))
+            .unwrap_or_default();
+        self.after_load(tile, effect)
+    }
+
+    pub fn accept_outcome(
+        &mut self,
+        tile: TileId,
+        outcome: crate::FetchOutcome,
+        now: u64,
+    ) -> PeltHostEffect {
+        let effect = self
+            .contents
+            .get_mut(&tile)
+            .map(|content| content.accept_outcome(outcome, now))
+            .unwrap_or_default();
+        self.after_load(tile, effect)
+    }
+
+    fn after_load(&mut self, tile: TileId, effect: PeltHostEffect) -> PeltHostEffect {
+        if effect.navigated {
+            self.sync_one_tile_metadata(tile);
+            self.sync_visibility();
+        }
+        effect
+    }
+
     pub fn command(&mut self, command: SessionNavigationCommand) -> PeltHostEffect {
         let Some(tile) = self.focused else {
             return PeltHostEffect::default();
@@ -1086,11 +1218,7 @@ impl<F: 'static> PeltWorkspace<F> {
             return PeltHostEffect::default();
         };
         let effect = content.command(command);
-        if effect.navigated {
-            self.sync_one_tile_metadata(tile);
-            self.sync_visibility();
-        }
-        effect
+        self.after_load(tile, effect)
     }
 
     fn focus(&mut self, tile: TileId) {

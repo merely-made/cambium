@@ -18,6 +18,7 @@ bench = false
 [features]
 default = ["livery", "reader", "netfetch", "image-decode"]
 image-decode = ["genet-livery?/image-decode", "genet-render?/image-decode", "genet-documents?/image-decode", "genet-scripted?/image-decode"]
+gemini = ["present", "dep:accesskit", "dep:document-session-api", "dep:parley"]
 present = [
     "dep:netrender", "dep:genet-winit", "dep:inker", "dep:wgpu",
     "dep:raw-window-handle", "dep:image",
@@ -89,6 +90,7 @@ genet-livery = { workspace = true, optional = true }
 genet-render = { workspace = true, optional = true }
 inker = { workspace = true, optional = true }
 accesskit = { workspace = true, optional = true }
+parley = { workspace = true, optional = true }
 pelt-core = { workspace = true }
 tabard = { workspace = true }
 tinct = { workspace = true, optional = true }

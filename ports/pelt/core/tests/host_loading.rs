@@ -523,3 +523,6 @@ fn stopping_a_presented_prefix_keeps_it_ready_and_shown() {
         Some(&LoadPhase::Stopped { received_bytes: 4 })
     );
 }
+
+#[path = "host_loading/restricted.rs"]
+mod restricted;

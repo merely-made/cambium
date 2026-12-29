@@ -2008,14 +2008,14 @@ impl windowed::ViewerContent for ControllerViewerContent {
 
 #[cfg(feature = "present")]
 pub(crate) fn run_headed_with<C: windowed::ViewerContent + 'static>(
-    config: StaticViewerConfig,
+    config: impl Into<windowed::WindowConfig>,
     content: C,
 ) -> Result<StaticViewerOutcome, String> {
     use winit::event_loop::EventLoop;
 
     let mut event_loop =
         EventLoop::new().map_err(|error| format!("could not create event loop: {error}"))?;
-    let mut app = windowed::ViewerApp::new(config, content);
+    let mut app = windowed::ViewerApp::new(config.into(), content);
     event_loop
         .run_on_demand_ext()
         .ok_or_else(|| "this platform has no run-on-demand event loop".to_string())?
@@ -2050,6 +2050,28 @@ pub(crate) mod windowed {
         ViewerScrollKey,
     };
 
+    // A host choosing its reader after a response has no static engine profile.
+    #[derive(Default)]
+    pub(crate) struct WindowConfig {
+        pub url: String,
+        pub size: Option<(u32, u32)>,
+        pub frames: Option<u32>,
+        pub product_receipt: Option<StaticProductReceipt>,
+        pub artifact: Option<std::path::PathBuf>,
+    }
+
+    impl From<StaticViewerConfig> for WindowConfig {
+        fn from(config: StaticViewerConfig) -> Self {
+            Self {
+                url: config.url,
+                size: config.size,
+                frames: config.frames,
+                product_receipt: config.product_receipt,
+                artifact: config.artifact,
+            }
+        }
+    }
+
     pub(crate) type ViewerAction = pelt_core::PeltHostEffect;
 
     pub(crate) trait ViewerContent {
@@ -2072,6 +2094,16 @@ pub(crate) mod windowed {
             ))
         }
         fn frame(&mut self, width: u32, height: u32) -> Scene;
+        // A loading or permission screen does not satisfy a document frame limit.
+        fn presented(&mut self, _window: &Arc<dyn Window>, _limited: bool) -> Result<bool, String> {
+            Ok(true)
+        }
+        fn pending(&self) -> bool {
+            false
+        }
+        fn poll(&mut self) -> bool {
+            false
+        }
         fn scroll_by(&mut self, dx: f32, dy: f32) -> bool;
         fn scroll_at(&mut self, _x: f32, _y: f32, dx: f32, dy: f32) -> bool {
             self.scroll_by(dx, dy)
@@ -2175,7 +2207,7 @@ pub(crate) mod windowed {
     }
 
     pub(crate) struct ViewerApp<C: ViewerContent> {
-        config: StaticViewerConfig,
+        config: WindowConfig,
         doc: Box<C>,
         window: Option<Arc<dyn Window>>,
         host: Option<SurfaceHost>,
@@ -2193,7 +2225,7 @@ pub(crate) mod windowed {
     }
 
     impl<C: ViewerContent> ViewerApp<C> {
-        pub(crate) fn new(config: StaticViewerConfig, doc: C) -> Self {
+        pub(crate) fn new(config: WindowConfig, doc: C) -> Self {
             Self {
                 width: config.size.map_or(800, |size| size.0),
                 height: config.size.map_or(600, |size| size.1),
@@ -2311,7 +2343,10 @@ pub(crate) mod windowed {
             } else {
                 None
             };
-            let Some(frame) = host.acquire() else { return };
+            let Some(frame) = host.acquire() else {
+                self.request_redraw();
+                return;
+            };
             let target = frame
                 .texture
                 .create_view(&wgpu::TextureViewDescriptor::default());
@@ -2325,6 +2360,17 @@ pub(crate) mod windowed {
                 ExternalTexturePlacement::new([0.0, 0.0, self.width as f32, self.height as f32]),
             );
             host.queue().present(frame);
+            if let Some(window) = self.window.as_ref() {
+                match self.doc.presented(window, self.config.frames.is_some()) {
+                    Ok(true) => {},
+                    Ok(false) => return,
+                    Err(error) => {
+                        self.receipt_failure = Some(error);
+                        event_loop.exit();
+                        return;
+                    },
+                }
+            }
             self.redraws += 1;
             if let Some(captured) = captured {
                 let receipt = self
@@ -2394,7 +2440,7 @@ pub(crate) mod windowed {
             let window: Arc<dyn Window> = match event_loop.create_window(attributes) {
                 Ok(window) => Arc::from(window),
                 Err(err) => {
-                    eprintln!("[pelt-viewer] could not create window: {err}");
+                    self.receipt_failure = Some(format!("could not create window: {err}"));
                     event_loop.exit();
                     return;
                 },
@@ -2412,13 +2458,26 @@ pub(crate) mod windowed {
             match SurfaceHost::boot(window.clone(), self.width, self.height, options) {
                 Ok(host) => self.host = Some(host),
                 Err(err) => {
-                    eprintln!("[pelt-viewer] {err}");
+                    self.receipt_failure = Some(err);
                     event_loop.exit();
                     return;
                 },
             }
             window.request_redraw();
             self.window = Some(window);
+        }
+
+        fn about_to_wait(&mut self, event_loop: &dyn ActiveEventLoop) {
+            if self.doc.pending() && self.doc.poll() {
+                self.request_redraw();
+            }
+            if self.doc.pending() {
+                event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
+                    Instant::now() + std::time::Duration::from_millis(16),
+                ));
+            } else {
+                event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
+            }
         }
 
         fn window_event(
@@ -2487,9 +2546,14 @@ pub(crate) mod windowed {
                 },
                 WindowEvent::PointerButton {
                     state,
+                    position,
                     button: ButtonSource::Mouse(button),
                     ..
                 } => {
+                    self.cursor = (
+                        super::logical_position(position.x as f32, self.scale_factor),
+                        super::logical_position(position.y as f32, self.scale_factor),
+                    );
                     let (x, y) = self.cursor;
                     let action = self.doc.input(SessionInput::PointerButton {
                         x,

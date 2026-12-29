@@ -28,6 +28,10 @@ mod macos_surface;
 #[cfg(all(target_os = "macos", feature = "macos-present"))]
 #[cfg(feature = "livery")]
 pub use macos_surface::OpaqueIOSurfaceFrame;
+#[cfg(feature = "gemini")]
+mod document_viewer;
+#[cfg(feature = "gemini")]
+pub use document_viewer::{DocumentHost, run_document_viewer};
 mod profile;
 #[cfg(feature = "present")]
 mod receipt_capture;

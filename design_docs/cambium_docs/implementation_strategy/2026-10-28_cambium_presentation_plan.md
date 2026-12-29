@@ -1,6 +1,7 @@
 # Cambium presentation: browser tenants, UA widgets, portable tiles and operator presence
 
-**Status 2026-12-28.** [Gemini Pelt](#q6-gemini-pelt) is planned.
+**Status 2026-12-28.** [Gemini Pelt](#q6-gemini-pelt) uses the shared host
+loading path and a native document viewer.
 Turnstone owns the build choices and browser acceptance.
 
 **Status:** 2026-12-24: in progress. Borders the renderer cannot draw are drawn solid (D5, landed). The second browser viewport (V1, D4) landed on 2026-12-21. Browser acceptance belongs to Turnstone. Previous review, 2026-12-08: in progress; no phase here is recorded as done. The composition plan is archived: its P0 to P5 are implemented and P6's machine-checkable part is met on macOS (2026-11-20); what it left open is under "Received from the composition plan". The raster retention plan is archived with R8 complete; its open items are under "Received from the raster retention plan". D1 to D3 (2026-11-21) are ruled and unbuilt. This plan retains the browser-tenant, UA-widget, portable-tile and operator-presence residue cut on 2026-10-28. Browser presentation tenants are built and qualified within their recorded scopes; overlay roots P0–P2 retired with their substrate and P3–P6 remain unstarted. Turnstone already supplies the retained whole-pane owner used by the settings pilot; broader portable-tile and headed acceptance remain below. Operator presence still lacks a live host/source.
@@ -73,6 +74,16 @@ the diagnostics plan (`graphshell/design_docs/graphshell_docs/implementation_str
 ## Phases
 
 ### Q6. Gemini Pelt
+
+**Implementation 2026-12-28.** `PeltRegistries::readers` selects from
+registered, enabled readers after the host obtains a complete response.
+[Host loading tests](../../../ports/pelt/core/tests/host_loading/restricted.rs)
+cover a disabled pin, an empty registry, partial bodies and late delivery.
+The [document viewer](../../../ports/pelt/desktop/document_viewer.rs)
+shares the desktop event loop and presenter. Its four focused tests pass
+with `--no-default-features --features gemini`. They exercise the keyboard,
+pointer, accessibility controls and a visible certificate decision.
+Turnstone owns the real TLS fixture and both executable builds.
 
 Use one desktop shell to exercise the builds in
 `turnstone/design_docs/2026-08-03_turnstone_engine_adoption_plan.md`

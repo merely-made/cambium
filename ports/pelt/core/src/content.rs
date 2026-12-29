@@ -60,6 +60,9 @@ impl<F: 'static> PeltContent<F> {
         request: PeltTileRequest,
         clock_for: Arc<dyn Fn() -> Box<dyn PeltClock>>,
     ) -> Result<Self, String> {
+        if registries.readers_only() && request.request.body.is_none() {
+            return Err("a reader requires a held response before opening".into());
+        }
         let choice = registries.choose(
             &request.request.address,
             request.request.content_type.as_deref(),

@@ -2,6 +2,15 @@
 
 `pelt-core` is the embeddable controller of the Pelt reference browser.
 
+For a host that fetches before choosing a reader, use
+`PeltRegistries::readers` and provide an initial held response.
+Check `reader_route` with each final address and media type. Feed
+the admitted outcome back with the same request ID. If the matching
+reader is disabled, `defer_reader` keeps the current session and history
+in place. Save the response in the host and call `open_deferred` with
+its ID after enabling the reader. A new load invalidates that ID.
+See the [restricted workspace tests](tests/host_loading/restricted.rs).
+
 - A `PeltController` owns one retained document session, its engine
   registries, navigation history, host-neutral input effects, target size,
   and frame production.

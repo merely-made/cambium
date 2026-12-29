@@ -25,7 +25,7 @@ inker.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-nematic.workspace = true
+nematic = { workspace = true, features = ["readers"] }
 accesskit_consumer.workspace = true
 
 [lints]

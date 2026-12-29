@@ -32,6 +32,7 @@ pub use content::{PeltContent, PeltLane, PeltLayer};
 pub mod cue;
 pub use page_load::{
     FetchFailure, FetchOutcome, FetchRequestId, Fetched, LoadPhase, LoadedDocument, PageProgress,
+    next_fetch_request_id,
 };
 use page_load::{LoadAnswer, PageLoad};
 pub use surface_policy::SurfaceResourcePolicy;
@@ -230,6 +231,7 @@ pub struct PeltController<F> {
     history_mode: PeltHistoryMode,
     load: PageLoad,
     pending: Option<PendingLoad>,
+    deferred_reader: Option<(FetchRequestId, HistoryCommit)>,
     load_commands: Vec<PeltLoadCommand>,
     body_replacer: Option<PeltBodyReplacer<F>>,
     router: Option<PeltRouter<F>>,
@@ -359,6 +361,7 @@ impl<F: 'static> PeltController<F> {
             history_mode: config.history_mode,
             load: PageLoad::default(),
             pending: None,
+            deferred_reader: None,
             load_commands: Vec::new(),
             body_replacer: None,
             router: None,
@@ -403,6 +406,38 @@ impl<F: 'static> PeltController<F> {
 
     pub fn pending_request(&self) -> Option<FetchRequestId> {
         self.pending.as_ref().map(|pending| pending.request)
+    }
+
+    /// The fetch finished with a disabled reader. Keep the source ready and
+    /// preserve how this exact load would have changed its history.
+    pub fn defer_reader(&mut self, request: FetchRequestId) -> bool {
+        if !self.readers_only() || self.pending_request() != Some(request) {
+            return false;
+        }
+        let Some(pending) = self.pending.take() else {
+            return false;
+        };
+        let _ = self.load.stop_active();
+        self.settle_document_state(false);
+        self.deferred_reader = Some((request, pending.commit));
+        true
+    }
+
+    /// Recheck a held response after the reader setting changes. A new
+    /// navigation or a previous installation invalidates the request.
+    pub fn open_deferred(
+        &mut self,
+        request: FetchRequestId,
+        response: SessionSpawnRequest,
+    ) -> Option<PeltHostEffect> {
+        if response.body.is_none() || self.deferred_reader.as_ref()?.0 != request {
+            return None;
+        }
+        let (_, commit) = self.deferred_reader.take()?;
+        let mut effect = PeltHostEffect::default();
+        let response = response.with_viewport(self.viewport.0, self.viewport.1);
+        self.load_request(response, commit, &mut effect);
+        Some(effect)
     }
 
     pub fn load_phase(&self) -> Option<&LoadPhase> {
@@ -779,6 +814,10 @@ impl<F: 'static> PeltController<F> {
         else {
             return host_effect;
         };
+        // A restricted reader receives the complete, admitted response only.
+        if self.readers_only() {
+            return host_effect;
+        }
         let await_http_response = url::Url::parse(&progress.response_url)
             .is_ok_and(|url| matches!(url.scheme(), "http" | "https"));
         let url = progress.url.clone();
@@ -824,8 +863,14 @@ impl<F: 'static> PeltController<F> {
         if self.pending_request() != Some(outcome.request) {
             return host_effect;
         }
-        let pending = self.pending.take().expect("checked pending request");
+        let mut pending = self.pending.take().expect("checked pending request");
         let url = outcome.url.clone();
+        if self.readers_only() {
+            // Redirected responses own their base URL. Recheck a history entry
+            // against the current policy and response type before installation.
+            pending.entry.address.clone_from(&url);
+            pending.engine = None;
+        }
         match self.load.accept_outcome(outcome, admitted_at_ms) {
             LoadAnswer::Stale => {},
             LoadAnswer::Document => {
@@ -932,6 +977,7 @@ impl<F: 'static> PeltController<F> {
         engine: Option<String>,
         commit: HistoryCommit,
     ) {
+        self.deferred_reader = None;
         entry.body = None;
         entry.content_type = None;
         entry.http_response = None;
@@ -1004,6 +1050,7 @@ impl<F: 'static> PeltController<F> {
     }
 
     fn abandon_pending(&mut self) {
+        self.deferred_reader = None;
         if self.pending.take().is_some()
             && let Some(request) = self.load.stop_active()
         {
@@ -1055,12 +1102,24 @@ impl<F: 'static> PeltController<F> {
         self.load_request(request, HistoryCommit::Push, host_effect);
     }
 
+    fn readers_only(&self) -> bool {
+        self.router
+            .as_ref()
+            .is_some_and(|router| router.registries.readers_only())
+    }
+
     fn load_request(
         &mut self,
         request: SessionSpawnRequest,
         commit: HistoryCommit,
         host_effect: &mut PeltHostEffect,
     ) {
+        if self.readers_only() && request.body.is_none() {
+            self.begin_load(request, None, commit);
+            host_effect.handled = true;
+            host_effect.redraw = true;
+            return;
+        }
         let choice = match self.route_load(&request) {
             Ok(choice) => choice,
             Err(error) => return self.document_error(request.address, error, host_effect),
