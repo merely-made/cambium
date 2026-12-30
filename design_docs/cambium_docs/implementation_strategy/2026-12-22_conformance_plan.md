@@ -461,6 +461,11 @@ Still to come:
 
 ### CF8. A conformance checker
 
+**D7 follow-up (2026-12-30).** Native lint checks visible text and
+controls on both sides of a tree join. Inherited hiding and a transparent
+mount do not require geometry. Always check structure, envelopes and
+action routes. These are native lint rules, separate from Workshop CF8.
+
 `uxtree::conformance`, beside `uxtree::lint`, over the composed tree and layout facts. Turnstone and Graphshell's registry already run `lint`, so they can run this without new plumbing.
 
 | Rule | Source |
@@ -696,6 +701,11 @@ The project's coordinator, another Claude, settled these two on 2026-12-23. Neit
 
 ## Findings
 
+- 2026-12-30: [Native lint](../../../crates/forme/uxtree/src/lint.rs)
+  checked only the local hidden flag. Servo can hide an entire subtree
+  at its root. A plain graft is also transparent to AccessKit, but
+  its guest is not. Neither case justifies skipping text runs, other
+  generic containers or interactive mounts.
 - 2026-12-29: The Workshop's repeated focus reports have two sources.
   The instrument frame used a secondary fill as its focus colour. Graph
   hit targets took their ink from the editor rather than the specimen
@@ -884,6 +894,9 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-30: D7 native lint reuses the structural walk for visibility
+  through local children and guest roots. The Turnstone architecture
+  receipt records the macOS Servo producer and consumer checks.
 - 2026-12-29: The shared Workshop now passes CF8 in the native harness for the font editor's starting theme and the edited theme at both widths. The [Turnstone receipt](https://github.com/merely-made/turnstone/blob/main/design_docs/archive_docs/receipts/2026-11-02_architecture_plan_receipts.md) records the separate consumer run.
 - 2026-12-29: D10 completed D7 coverage. The rerun checked the primary and lens windows and verified the Inspector's saves and refusals. It did not resolve the survey's accessibility findings.
 - 2026-12-29: Fixed panels keep their position and hit targets. A scroll need not start on the left. The catalog and the web mirror pass without the old tab and table exceptions (24e655df). Turnstone's independent overrides landed in 87c11315. D6 to D9 record Mark's answers.

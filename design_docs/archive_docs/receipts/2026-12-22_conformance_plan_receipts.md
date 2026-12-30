@@ -582,3 +582,14 @@ cambium-desktop --test catalog_conformance` passed 5 (2 ignored).
 O-PC: `Code/testing/turnstone/2026-12-29-shell-workshop/` holds
 `before/workshop/`, `workshop-native-red.log`, `workshop-final.log` and
 `instrument-check.log`. The post-update consumer run belongs in Turnstone.
+
+## 2026-12-30: D7 native lint visibility
+
+O-PC, `Code/testing/turnstone/2026-12-30-servo-bounds/`. The new
+`geometry_follows_visibility_across_tree_joins` test failed on the original
+checker (`planted.log`). With visibility carried through the composed walk,
+`cargo test -p uxtree -p cambium-a11y --lib` passed 113 tests with the
+timing probe ignored (`lint-suite.log`). The test hides and restores a
+guest, checks a missing label and bounds on visible content, makes the
+mount interactive and plants envelope and route faults in hidden content.
+The native mixed-view run is in Turnstone's architecture receipt.

@@ -165,8 +165,9 @@ impl<'a> Forest<'a> {
         }
     }
 
-    fn check_structure(&mut self, root: TreeId) {
-        let mut visited = HashSet::new();
+    // Record effective visibility on the existing walk, including across tree joins.
+    fn check_structure(&mut self, root: TreeId) -> HashMap<TreeAddress, bool> {
+        let mut visited = HashMap::new();
         if let Some(root) = self.root(root, None) {
             self.walk(root, &mut visited);
         }
@@ -174,28 +175,29 @@ impl<'a> Forest<'a> {
             .order
             .iter()
             .copied()
-            .filter(|address| !visited.contains(address))
+            .filter(|address| !visited.contains_key(address))
             .collect();
         for &(tree, node) in &unreachable {
             self.issue(tree, Some(node), StructureIssue::UnreachableNode);
         }
         for address in unreachable {
-            if !visited.contains(&address) {
+            if !visited.contains_key(&address) {
                 self.walk(address, &mut visited);
             }
         }
+        visited
     }
 
-    fn walk(&mut self, root: TreeAddress, visited: &mut HashSet<TreeAddress>) {
+    fn walk(&mut self, root: TreeAddress, visited: &mut HashMap<TreeAddress, bool>) {
         enum Step {
-            Enter(TreeAddress),
+            Enter(TreeAddress, bool),
             Exit(TreeAddress),
         }
         let mut active = HashSet::new();
-        let mut pending = vec![Step::Enter(root)];
+        let mut pending = vec![Step::Enter(root, true)];
         while let Some(step) = pending.pop() {
-            let address @ (tree, local) = match step {
-                Step::Enter(address) => address,
+            let (address @ (tree, local), parent_visible) = match step {
+                Step::Enter(address, visible) => (address, visible),
                 Step::Exit(address) => {
                     active.remove(&address);
                     continue;
@@ -205,21 +207,28 @@ impl<'a> Forest<'a> {
                 self.issue(tree, Some(local), StructureIssue::Cycle);
                 continue;
             }
-            if !visited.insert(address) {
+            let std::collections::hash_map::Entry::Vacant(entry) = visited.entry(address) else {
                 self.issue(tree, Some(local), StructureIssue::RepeatedChild);
                 continue;
-            }
+            };
             let Some(node) = self.nodes.get(&address).copied() else {
+                entry.insert(false);
                 self.issue(tree, Some(local), StructureIssue::DanglingNode);
                 continue;
             };
+            let visible = parent_visible && !node.is_hidden();
+            entry.insert(visible);
             active.insert(address);
             pending.push(Step::Exit(address));
-            pending.extend(node.children().iter().map(|id| Step::Enter((tree, *id))));
+            pending.extend(
+                node.children()
+                    .iter()
+                    .map(|id| Step::Enter((tree, *id), visible)),
+            );
             if let Some(guest) = node.tree_id()
                 && let Some(guest_root) = self.root(guest, Some(address))
             {
-                pending.push(Step::Enter(guest_root));
+                pending.push(Step::Enter(guest_root, visible));
             }
         }
     }
@@ -238,7 +247,7 @@ pub fn inspect(
     has_route: impl Fn(TreeAddress, Action) -> bool,
 ) -> Report {
     let mut forest = Forest::new(trees);
-    forest.check_structure(root);
+    let visible = forest.check_structure(root);
     for address @ (tree, local) in forest.order {
         let node = forest.nodes[&address];
         let mut add = |kind| {
@@ -251,8 +260,8 @@ pub fn inspect(
         if !has_envelope(address) {
             add(FindingKind::MissingEnvelope);
         }
-        if !node.is_hidden() {
-            if node.bounds().is_none() {
+        if visible[&address] {
+            if node.bounds().is_none() && !is_tree_join(node) {
                 add(FindingKind::MissingBounds);
             }
             if requires_label(node) && !has_label(address, node, &forest.nodes) {
@@ -272,6 +281,19 @@ pub fn inspect(
         },
         findings: forest.findings,
     }
+}
+
+// AccessKit replaces a plain graft with its guest root in the exposed tree.
+// This is not a blanket exemption for containers or for guest content.
+fn is_tree_join(node: &Node) -> bool {
+    node.tree_id().is_some()
+        && node.role() == Role::GenericContainer
+        && node.children().is_empty()
+        && node.label().is_none()
+        && node.value().is_none()
+        && !ADVERTISED_ACTIONS
+            .iter()
+            .any(|&action| node.supports_action(action))
 }
 
 fn requires_label(node: &Node) -> bool {

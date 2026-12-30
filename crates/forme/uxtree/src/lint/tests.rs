@@ -102,6 +102,64 @@ fn stitching_the_same_path_twice_reports_the_duplicate() {
 }
 
 #[test]
+fn geometry_follows_visibility_across_tree_joins() {
+    use FindingKind::*;
+
+    let mut host = fixture();
+    let mut guest = fixture();
+    let id = crate::tree_id_for_path("lint/visibility");
+    guest.tree_id = id;
+    guest.nodes[1].1.clear_bounds();
+    guest.nodes[1].1.clear_label();
+    let mut text = Node::new(Role::TextRun);
+    text.set_value("Visible words");
+    guest.nodes[0].1.push_child(NodeId(3));
+    guest.nodes.push((NodeId(3), text));
+    let mut join = Node::new(Role::GenericContainer);
+    join.set_tree_id(id);
+    host.nodes[1].1 = join;
+
+    let check = |host: &TreeUpdate, guest: &TreeUpdate| {
+        inspect(
+            TreeId::ROOT,
+            &[host.clone(), guest.clone()],
+            |_| true,
+            |_, _| true,
+        )
+        .findings
+        .into_iter()
+        .map(|f| (f.tree, f.node.unwrap().0, f.kind))
+        .collect::<Vec<_>>()
+    };
+    let expected = [
+        (id, 2, MissingBounds),
+        (id, 2, MissingLabel),
+        (id, 3, MissingBounds),
+    ];
+    assert_eq!(check(&host, &guest), expected);
+    host.nodes[0].1.set_hidden();
+    assert!(check(&host, &guest).is_empty());
+    let report = inspect(
+        TreeId::ROOT,
+        &[host.clone(), guest.clone()],
+        |address| address != (id, NodeId(2)),
+        |_, action| action != Action::Click,
+    );
+    assert_eq!(report.size.nodes, 5);
+    assert_eq!(
+        report.findings.iter().map(|f| f.kind).collect::<Vec<_>>(),
+        [MissingEnvelope, UnroutedAction(Action::Click)]
+    );
+    host.nodes[0].1.clear_hidden();
+    guest.nodes[0].1.set_hidden();
+    assert!(check(&host, &guest).is_empty());
+    guest.nodes[0].1.clear_hidden();
+    assert_eq!(check(&host, &guest), expected);
+    host.nodes[1].1.add_action(Action::Focus);
+    assert_eq!(check(&host, &guest)[0], (TreeId::ROOT, 2, MissingBounds));
+}
+
+#[test]
 fn graft_walk_uses_tree_ids_and_finds_malformed_edges() {
     let mut host = fixture();
     let mut guest = fixture();
