@@ -497,6 +497,14 @@ A finding names the rule, node, authored key, role, name and measured value. A w
 
 **Done when:** each rule has a tree that passes and one that fails, the catalog test runs the checker over every state, and a Mandrake step runs it on a live window and writes the findings into the report.
 
+#### Turnstone Workshop follow-up (2026-12-29)
+
+Apply D7 to the shared Tabard Workshop. Done when its font editor and
+authored sheet at both widths pass the window checker with the preview
+content intact, the real controls still operable and no new waivers.
+Check in the shared host as well as in Turnstone. Record shell results
+separately in Turnstone's architecture plan.
+
 ### CF9. Finding and operating controls by role and name
 
 **Where:** Genet `components/taproot/`; `mandrake/src/{probe,clicks}.rs`.
@@ -688,6 +696,16 @@ The project's coordinator, another Claude, settled these two on 2026-12-23. Neit
 
 ## Findings
 
+- 2026-12-29: The Workshop's repeated focus reports have two sources.
+  The instrument frame used a secondary fill as its focus colour. Graph
+  hit targets took their ink from the editor rather than the specimen
+  behind them. The frame also used a divider for an input edge. Use the
+  [workspace focus token](../../../crates/cambium/cambium/src/control_sheets/workspace.rs),
+  the specimen's own ink and the theme's strong border. In the
+  [previews](../../../ports/tabard/workshop/src/surface/previews.rs)
+  Explore is a colour sample, not a command. The Rust example needs a
+  nameable group. The Workshop itself supplies the language of its controls.
+
 2026-12-29:
 
 - Genet resolved text through its generated box in 97b4b67. A regression with a
@@ -866,6 +884,7 @@ Read from source:
 
 Runs, counts and timings are in the [receipts](../../archive_docs/receipts/2026-12-22_conformance_plan_receipts.md).
 
+- 2026-12-29: The shared Workshop now passes CF8 in the native harness for the font editor's starting theme and the edited theme at both widths. The [Turnstone receipt](https://github.com/merely-made/turnstone/blob/main/design_docs/archive_docs/receipts/2026-11-02_architecture_plan_receipts.md) records the separate consumer run.
 - 2026-12-29: D10 completed D7 coverage. The rerun checked the primary and lens windows and verified the Inspector's saves and refusals. It did not resolve the survey's accessibility findings.
 - 2026-12-29: Fixed panels keep their position and hit targets. A scroll need not start on the left. The catalog and the web mirror pass without the old tab and table exceptions (24e655df). Turnstone's independent overrides landed in 87c11315. D6 to D9 record Mark's answers.
 

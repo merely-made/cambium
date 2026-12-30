@@ -15,6 +15,43 @@ fn host() -> Host {
     )
 }
 
+#[cfg(feature = "native-host")]
+#[test]
+fn workshop_controls_and_specimens_conform_at_both_widths() {
+    use cambium_genet_winit_host::WindowCommands;
+    use tabard_workshop::native_host::{native_hooks, native_init};
+
+    let mut host = Harness::with_hooks(
+        native_init(WorkshopState::in_memory(), &WindowCommands::new()),
+        native_hooks(|_| panic!("unexpected export")),
+    );
+    let mut failures = String::new();
+    for (width, open_editor) in [(1180., false), (1180., true), (640., false)] {
+        host.prepare_frame();
+        host.layout_at(width, 780.);
+        if open_editor {
+            let toggle =
+                taproot::Selector::role("button").with_attr("data-action", "toggle-stylesheet");
+            assert!(host.click_on(&toggle));
+            host.update(|state| {
+                *state.text_field_mut("seed-hex").unwrap() = cambium::TextInput::new("#2F7FFF");
+                assert!(state.apply_hex());
+                state.set_mode(Mode::Dark);
+                *state.text_field_mut("mode-sheet").unwrap() =
+                    cambium::TextInput::new(":root { --tabard-color-bg: #142238; }");
+                state.apply_stylesheet();
+            });
+            host.prepare_frame();
+        }
+        let report = host.conformance(&[]);
+        assert!(report.nodes > 150, "expected a populated workshop");
+        if !report.findings.is_empty() {
+            failures.push_str(&format!("{width}: {report}\n"));
+        }
+    }
+    assert!(failures.is_empty(), "{failures}");
+}
+
 #[test]
 fn wide_and_narrow_frames_keep_real_theme_identity_and_mode_controls() {
     let mut host = host();

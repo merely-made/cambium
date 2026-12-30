@@ -73,7 +73,7 @@ button[aria-pressed="true"] { background: var(--workshop-button-pressed-backgrou
 .address-field { padding: var(--workshop-address-field-padding); border-radius: var(--workshop-address-field-radius); font-size: var(--workshop-address-field-font-size); margin-bottom: 15px; }
 .specimen-title { font-size: var(--workshop-specimen-title-font-size); font-weight: 700; }
 .specimen-copy { font-size: var(--workshop-specimen-copy-font-size); line-height: var(--workshop-specimen-copy-line-height); margin: 7px 0 12px; }
-.specimen-action { padding: var(--workshop-specimen-action-padding); font-weight: 600; border: none; }
+.specimen-action { display: inline-block; padding: var(--workshop-specimen-action-padding); font-weight: 600; border-radius: var(--workshop-button-radius); }
 .reader-specimen { padding: 0; }
 .syntax-specimen { padding: var(--workshop-syntax-specimen-padding); }
 .code-filename { font-family: var(--workshop-code-filename-font); font-size: var(--workshop-code-filename-font-size); padding-bottom: var(--workshop-code-filename-padding-bottom); }
@@ -82,7 +82,7 @@ button[aria-pressed="true"] { background: var(--workshop-button-pressed-backgrou
 .graph-heading { font-size: var(--workshop-graph-heading-font-size); margin-bottom: 12px; }
 .graph-component { display: flex; justify-content: center; }
 .graph-specimen .graph-canvas-swatch { background: transparent; border: 0; }
-.graph-specimen .graph-canvas-swatch-label { color: inherit; }
+.graph-specimen .graph-canvas-swatch-label, .graph-specimen .graph-canvas-swatch-node { color: inherit; }
 .graph-caption { margin-top: 13px; font-size: var(--workshop-graph-caption-font-size); }
 .palette-section { margin-top: 22px; padding-top: var(--workshop-palette-section-padding-top); border-top: 1px solid var(--workshop-palette-section-border-top); }
 .palette-section h3 { font-size: var(--workshop-palette-heading-font-size); margin-bottom: 12px; color: var(--workshop-palette-heading-text); }

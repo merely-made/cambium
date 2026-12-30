@@ -558,3 +558,27 @@ See `Code/testing/cambium/2026-12-28-cf/turnstone-coverage.json` and
 `Code/testing/turnstone/2026-12-29-d10/` on O-PC. The latter holds
 `before.json`, `recovered.json`, `other.json` and `verify.py`. The archived
 Turnstone architecture receipt identifies the binary and native controls.
+
+## 2026-12-29: D7 Workshop follow-up
+
+Fresh O-PC Turnstone run at 6df1da04 with Cambium 5b049b1. CF8 counted
+61 reports at `frame_fonts_editor`, 65 at `workshop_authored` and 65 at
+`workshop_narrow`. Both child scripts passed their own assertions. The
+191 reports repeat five defects across controls, actions and widths:
+
+| Cause | Reports |
+| --- | ---: |
+| Focus mark against the wrong surface (156 frame, 6 graph) | 162 |
+| Divider in place of a field edge (15 single line, 2 multiline) | 17 |
+| Missing inherited language | 3 |
+| Colour sample offering Click and Focus | 6 |
+| Name on the generic code container | 3 |
+
+All five reproduced with the native Workshop hooks. CF8 and its thresholds
+are unchanged. With the fixes, `cargo test -p tabard-workshop --features
+native-host --lib --tests` passed 86 tests (3 ignored), including unwaived
+conformance at both widths. `cargo test -p cambium --test instrument -p
+cambium-desktop --test catalog_conformance` passed 5 (2 ignored).
+O-PC: `Code/testing/turnstone/2026-12-29-shell-workshop/` holds
+`before/workshop/`, `workshop-native-red.log`, `workshop-final.log` and
+`instrument-check.log`. The post-update consumer run belongs in Turnstone.

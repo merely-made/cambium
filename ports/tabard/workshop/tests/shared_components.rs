@@ -84,11 +84,27 @@ fn declaration(style: &str, property: &str) -> Option<String> {
 }
 
 #[test]
+fn chrome_accent_shows_a_sample_without_offering_an_action() {
+    let host = host(WorkshopState::in_memory());
+    let accent = by_id(&host, "chrome-accent");
+    host.with_dom(|dom| {
+        assert_eq!(text(dom, accent), "Explore");
+        assert_eq!(&*dom.element_name(accent).unwrap().local, "span");
+        assert_eq!(attr(dom, accent, "tabindex"), None);
+    });
+}
+
+#[test]
 fn workshop_code_is_actual_readonly_rust_with_illume_runs() {
     let mut host = host(WorkshopState::in_memory());
     let code = by_id(&host, "syntax-code");
     let subtree = host.with_dom(|dom| {
         assert_eq!(&*dom.element_name(code).unwrap().local, "pre");
+        assert_eq!(attr(dom, code, "role"), Some("group"));
+        assert_eq!(
+            attr(dom, code, "aria-label"),
+            Some("Read-only Rust syntax preview")
+        );
         assert_eq!(attr(dom, code, "data-language"), Some("rust"));
         assert_eq!(text(dom, code), WORKSHOP_CODE_SAMPLE);
         for (class, lexeme) in [

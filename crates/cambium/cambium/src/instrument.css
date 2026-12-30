@@ -10,7 +10,7 @@
     --workspace-accent-text: var(--tabard-color-accent, var(--tabard-color-primary));
     --workspace-selected: var(--tabard-color-tertiary);
     --workspace-selected-ink: var(--tabard-color-on-tertiary);
-    --workspace-focus: var(--tabard-color-secondary);
+    --workspace-focus: var(--tabard-color-focus);
     --workspace-padding: 12px;
     color: var(--cambium-workspace-text);
     background: var(--cambium-workspace-background);

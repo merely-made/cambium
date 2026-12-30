@@ -53,10 +53,6 @@ path = "ports/tabard/workshop/src/state.rs"
 reason = "State. Existing source-size debt; a responsibility split must preserve SeedRole, WorkshopState and existing module visibility."
 
 [[exception]]
-path = "ports/tabard/workshop/src/surface.rs"
-reason = "Surface. Existing source-size debt; a responsibility split must preserve WorkshopView and existing module visibility."
-
-[[exception]]
 path = "ports/tabard/workshop/tests/interchange.rs"
 reason = "Interchange. Existing source-size debt; a responsibility split must preserve existing entry points, fixture identity and module visibility."
 
