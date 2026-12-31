@@ -1,7 +1,7 @@
 # Inspect → Customize in Cambium
 
 **Status: plan, 2026-12-31.** The proposed inspector connects existing
-controls, settings, style tables and input routes. Turnstone already has
+controls, settings, style tables, influence trails and input routes. Turnstone already has
 personal controls. The common inspector, part metadata and scoped editor
 described here remain to be built.
 
@@ -167,6 +167,70 @@ sample. **Motion** needs a measured contribution. A receiver
 that accepts references cannot consume a force. An action such as
 **Add to notebook** opens a separate binding and authorization path.
 Scoped CSS can draw the wire but cannot create or retarget it.
+
+### Follow an influence
+
+Use one inspector for the chain. The row on which inspection began
+remains the return point. In a wide view keep the trail beside the
+selected step. At narrow widths show the current detail, the previous
+step and a list of visited stops. Support both the stack's keyboard
+commands and a plain ordered list. A graph overview is an alternate
+presentation of the same stops and choices.
+
+**Inputs** follows upstream evidence. **Uses** follows disclosed
+consumers. Keep arrows in the original direction of flow. Show the
+active branch, the selected observation and one useful detail per
+step. For example, **Field notes** used **Pilot**. The separate
+**About** input and the citation in **Field research** both contributed.
+Expanding the citation leaves the subject branch available. Changing
+direction preserves the selected binding. For a join, keep the other
+inputs visible as siblings. Going back restores the chosen branch.
+Collapse repeated sections and reveal branches on demand. The owner supplies permitted neighbors
+and whether more results can be requested.
+
+- **Stay here.** Move through the disclosed steps without opening an
+  app or changing the inspected result. A highlight is local and
+  temporary. **Reveal** requests an admitted handoff to the actual
+  owner. Return restores local focus and scroll when possible. If
+  the original control has gone, focus the nearest surviving stop.
+- **Evidence.** Distinguish a configured link from an observed input.
+  Put the consumed value, revision and evidence status in detail.
+  Keep an observation while its reference is valid. Indicate a newer
+  sample quietly. Switching to live refreshes valid stops without
+  stealing focus or rebasing a draft. Surface a gap where permitted.
+  A held reference is not a recording.
+- **Customize.** Resolve the editable definition separately from the
+  evidence. Open a local draft for a published property, a compatible
+  endpoint picker for a wire or a named owner handoff. Keep the path
+  and its scroll position. Make the edited instance and scope explicit.
+  With no edit offer, leave inspection available. A disabled reason
+  must be safe to display.
+- **Review.** Compare the proposed outputs with the same sample and
+  list affected rows by identity. Group pending operations by owner.
+  Show each owner's current result, changes, scope and individual
+  Apply or Undo. Acknowledgment, refusal, changed base, disconnected
+  owner and pending reconciliation have distinct states. An earlier
+  acknowledgment cannot erase a newer draft. Confirmation of protected
+  actions stays in the trusted owner surface.
+- **Return.** Escape first leaves a transient reveal or preview.
+  Preserve an unsaved draft or offer Discard before abandoning it.
+  Keep this history separate from browser Back and the undo history.
+  Revoke invalid accessible names and pending announcements along
+  with the visual content. Keep ordinary focus changes from generating
+  an invitation, an invocation or another trace request.
+
+Keep the shared controls small. For **Review → About**, one row can
+show the reference and its destination. Selecting it reveals the
+accepted delivery and the current binding side by side. **Rebind**
+opens the compatible sources for About. If a protected editor must
+take over, give it the target and an expiring return handle. Resume
+at the same row after checking the returned revision. A canceled
+handoff leaves unrelated local drafts alone.
+
+Use Graphshell pane workspace W3b in
+`graphshell/design_docs/graphshell_docs/implementation_strategy/2026-12-19_pane_workspace_plan.md`
+for the trail contract. Cambium receives keyed rows and scoped outcomes.
+It cannot infer a connection from an arrow, a label or a similar value.
 
 ### Inspect a permission
 
@@ -383,6 +447,7 @@ an unconstrained slot. Retain the host's effective touch target.
 | Restraint | Review a toolbar, a canvas, a standalone readout and a protected prompt at compact and large text sizes. Remove redundant captions and decoration. Verify that commands remain identifiable by keyboard, touch and assistive technology, labels can be restored, focus and targets remain clear, and the protected effect stays visible without invoking help |
 | Pick and explain | Pointer, touch, keyboard and an assistive action identify the same Clip member. An inspection press, hold and release produce zero invocations. At 100% and 200% scale, hit a wedge, a shared edge, a transparent corner and a covered control. Compare the outline to the actual clip and semantic bounds |
 | Trace and connect | Reach the same typed link from a note, Map and the keyboard list. Connect a field's members by drag and by chooser. Abort over Clip. Verify one draft and zero dispatches. Deny a recipient, revoke during preview and replace an endpoint. No hidden counts, stale highlights, accessible labels or inherited grants remain |
+| Follow an influence | Follow one disclosed branch in either direction by pointer, touch and keyboard. Switch between compact and wide views. Update a held result, reveal a stop in another window, receive two different owner outcomes, then return. Verify focus, draft isolation and removal of private content after withdrawal |
 | Review access | Select a wire and a permission for the same app. Verify separate actions. Compare pointer, keyboard and assistive review across devices. Test a blocked app, offline device, stale preview, hidden owner control, persona switch and grant removal while focused. Only trusted confirmation submits the exact displayed change |
 | Compose | Place Clip twice. Edit one label, change its contour and move it while previewing. Cancel and repeat with Apply. Only the intended copy changes. Switch compact and wide layouts, then reopen. Verify command identity, focus, text composition, held input and overflow |
 | Style | Edit the label through controls and CSS. Exercise an inherited token, a local override, a narrower host limit, invalid syntax, a missing part, a theme change and reset. Check a custom-painted part with and without a registered mapping |
@@ -398,6 +463,11 @@ Keep actual assistive technology checks separate from automated tree
 checks under [the conformance plan](2026-12-22_conformance_plan.md).
 
 ## Findings
+
+**2026-12-31.** The [setting row session](../../../crates/cambium/cambium/src/setting_row_session.rs)
+tracks edit generation, acknowledgment and unavailability. Reuse that
+discipline for each editable trail entry. A setting's local status
+cannot establish another owner's result.
 
 **2026-12-31.** [CommandItem::new](../../../crates/cambium/cambium/src/command_surface.rs)
 initializes the ID from the label. Use the explicit ID supplied through
@@ -442,6 +512,8 @@ The shared inspector must preserve their actual availability differences.
 
 ## Progress
 
+- **2026-12-31.** Added the influence trail, accessible return behavior
+  and review by owner under Graphshell pane workspace W3b. Design only.
 - **2026-12-31.** Recorded D1 as a stack design principle. Revised the
   inspector examples and added checks for compact and accessible use.
 - **2026-12-31.** Specified the permission inspector, owner handoff,
