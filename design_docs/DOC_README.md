@@ -7,7 +7,14 @@ Graphshell dependencies belong to its contract workspace only. Keep host-specifi
 views in Graphshell. The source transition is recorded in
 graphshell/design_docs/archive_docs/2026-12-14/2026-12-13_cambium_split_plan.md.
 
+Use the presented input route for interface inspection. Keep inspection
+and preview separate from activation. Hosts own edits and permissions.
+Use the [stack design principle](cambium_docs/implementation_strategy/2026-12-30_inspect_customize_plan.md#design-principle-for-the-stack)
+for everyday controls, optional detail and decisions that must stay visible.
+
 ## Cambium family
+
+- [Inspect → Customize](cambium_docs/implementation_strategy/2026-12-30_inspect_customize_plan.md) is a **plan, 2026-12-31** for the shared picker and editor, published parts, CSS, layout, behavior and guarded changes in Turnstone and standalone hosts.
 
 - Scenograph engine boundary (2026-12-19): `scenograph/design_docs/scenograph_docs/implementation_strategy/2026-12-19_scenograph_engine_plan.md`. The [toolkit architecture](cambium_docs/technical_architecture/2026-09-03_cambium_architecture.md) describes how Cambium hosts it.
 

@@ -210,6 +210,14 @@ area = "accessibility"
 summary = "investigate Turnstone's second window and source saving separately and rerun the missed checks"
 amends = ["conformance D1"]
 
+[decisions."inspect-customize D1"]
+title = "Restraint in the shared interface (Mark, 2026-12-31)"
+source = "design_docs/cambium_docs/implementation_strategy/2026-12-30_inspect_customize_plan.md"
+area = "Surfaces"
+summary = "Keep everyday surfaces quiet and legible. Use concise names and put optional explanations in Inspect."
+draws_on = ["cambium-presentation D1"]
+plans = ["inspect-customize"]
+
 [decisions."mere-title-bar D1"]
 title = "Two histories (Mark, 2026-12-13)"
 source = "design_docs/cambium_docs/implementation_strategy/2026-12-05_mere_title_bar_plan.md"
