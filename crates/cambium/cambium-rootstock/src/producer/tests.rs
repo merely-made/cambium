@@ -393,7 +393,11 @@ fn gpu_flat_tree_tests_receive_shadow_and_slotted_pixels_and_retire_removed_slot
         dom.set_attribute(decoy, name("slot"), "not-offered");
         let shadow = dom.attach_shadow_unchecked(host, ShadowRootInit::default(), false);
         let (leaf, fallback) = if slotted {
-            let slot = dom.create_element(name("slot"));
+            let slot = dom.create_element(QualName::new(
+                None,
+                Namespace::from("http://www.w3.org/1999/xhtml"),
+                LocalName::from("slot"),
+            ));
             dom.set_attribute(slot, name("name"), "scene");
             dom.append_child(shadow, slot);
             let fallback = leaf_under(&mut dom, slot, "7");

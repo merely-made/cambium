@@ -424,7 +424,13 @@ fn frozen_dom_retains_scoped_light_shadow_slot_attribute_and_text_facts() {
     let unslotted = element(&mut dom, host, "span", "");
     dom.set_attribute(unslotted, name("slot"), "missing");
     let shadow = dom.attach_shadow_unchecked(host, ShadowRootInit::default(), false);
-    let slot = element(&mut dom, shadow, "slot", "");
+    let slot = dom.create_element(QualName::new(
+        None,
+        Namespace::from("http://www.w3.org/1999/xhtml"),
+        LocalName::from("slot"),
+    ));
+    dom.set_attribute(slot, name("style"), "");
+    dom.append_child(shadow, slot);
     let fallback = element(&mut dom, slot, "i", "");
     let view = WindowDom::new(&dom, window);
     let frozen = FrozenDom::capture(&view);

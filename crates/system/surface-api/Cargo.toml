@@ -7,7 +7,7 @@ authors.workspace = true
 license.workspace = true
 edition.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 description = "Application host contracts above Genet: the settings projection and product surface admission vocabulary. Formerly mere-surface-api."
 keywords = ["mere", "host", "settings", "surface", "contract"]
 categories = ["gui", "api-bindings"]

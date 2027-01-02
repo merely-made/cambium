@@ -5,7 +5,7 @@ authors.workspace = true
 license = "MPL-2.0"
 edition.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 repository.workspace = true
 description = "Reusable split-and-tab workspace organization for Genet hosts."
 keywords = ["genet", "workspace", "tabs", "split", "gui"]

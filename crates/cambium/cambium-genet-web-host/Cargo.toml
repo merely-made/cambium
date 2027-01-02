@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "The browser event source for a Cambium application host: DOM events and a canvas, grafted onto cambium-rootstock"
 edition.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 license = "MPL-2.0"
 repository.workspace = true
 publish = false

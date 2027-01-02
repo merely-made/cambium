@@ -5,7 +5,7 @@ description = "An editor's ephemeral state: snapshot undo with keyed coalescing 
 authors.workspace = true
 edition.workspace = true
 
-rust-version = "1.97.1"
+rust-version = "1.101"
 license = "MPL-2.0"
 repository.workspace = true
 keywords = ["undo", "redo", "history", "editor", "clipboard"]

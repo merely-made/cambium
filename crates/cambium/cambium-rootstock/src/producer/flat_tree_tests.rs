@@ -47,7 +47,12 @@ fn fixture(boundary: Boundary) -> Fixture {
         shadow = dom.attach_shadow_unchecked(nested, ShadowRootInit::default(), false);
     }
     let (node, slot, fallback) = if matches!(boundary, Boundary::Slotted) {
-        let slot = element(&mut dom, shadow, "slot");
+        let slot = dom.create_element(QualName::new(
+            None,
+            Namespace::from("http://www.w3.org/1999/xhtml"),
+            LocalName::from("slot"),
+        ));
+        dom.append_child(shadow, slot);
         dom.set_attribute(slot, name("name"), "scene");
         let fallback = leaf(&mut dom, slot);
         let assigned = leaf(&mut dom, host);
